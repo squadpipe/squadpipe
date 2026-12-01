@@ -846,6 +846,9 @@ export function sendControllerError(
     return res.status(error.statusCode || 403).json(planBody);
   }
   const status = typeof error?.statusCode === 'number' ? error.statusCode : fallbackStatus;
+  if (status >= 500) {
+    console.error(`[Controller Error ${status}]`, error?.message || error);
+  }
   return res.status(status).json({
     success: false,
     message: error?.message || fallbackMessage,

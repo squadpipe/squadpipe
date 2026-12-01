@@ -26,6 +26,10 @@ import {
 } from 'lucide-react';
 import { AiMark } from '../../components/shared/AiBrand';
 import { apiClient } from '../../config/api.config';
+import {
+  ensurePaddleInitialized,
+  openPaddleCheckoutOverlay,
+} from '../../utils/paddleCheckout';
 import { ActionButton } from '../../components/shared/ActionButton';
 import { PageHeader } from '../../components/shared/PageHeader';
 import { StatusBadge } from '../../components/shared/StatusBadge';
@@ -111,6 +115,7 @@ interface PublicPaymentConfig {
   paymentEnvironment: 'sandbox' | 'production';
   configured: boolean;
   selfServeEnabled: boolean;
+  clientToken?: string;
   extraSeatMonthlyCents: number;
   catalogAvailability?: Record<string, boolean>;
 }
@@ -371,6 +376,95 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
     }
   }, []);
 
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      paymentConfig?.provider !== 'paddle' ||
+      !paymentConfig?.clientToken
+    ) {
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (!params.get('_ptxn')) return;
+
+    void ensurePaddleInitialized({
+      environment: paymentConfig.paymentEnvironment,
+      clientToken: paymentConfig.clientToken,
+      onCompleted: () => {
+        showToast(
+          'Checkout Complete',
+          'Payment received. Plan updates and credits sync automatically within a few seconds.',
+          'success'
+        );
+        void loadUsageData(false);
+      },
+    }).catch(() => undefined);
+  }, [paymentConfig?.provider, paymentConfig?.paymentEnvironment, paymentConfig?.clientToken]);
+
+  const launchGatewayCheckout = async (
+    checkoutData: {
+      provider?: 'paddle' | 'dodopayments';
+      paymentEnvironment?: 'sandbox' | 'production';
+      checkoutUrl?: string | null;
+      sessionId?: string | null;
+      upgradedInPlace?: boolean;
+    },
+    inPlaceToastMessage?: string
+  ) => {
+    if (checkoutData?.upgradedInPlace) {
+      showToast(
+        'Plan Updated',
+        inPlaceToastMessage || 'Workspace subscription updated with immediate proration.',
+        'success'
+      );
+      await loadUsageData(false);
+      return;
+    }
+
+    const activeProvider = checkoutData?.provider || paymentConfig?.provider;
+    const activeEnv =
+      checkoutData?.paymentEnvironment || paymentConfig?.paymentEnvironment || 'sandbox';
+
+    if (activeProvider === 'paddle' && checkoutData?.sessionId) {
+      const clientToken = paymentConfig?.clientToken?.trim() || '';
+      if (!clientToken) {
+        showToast(
+          'Paddle Client Token Missing',
+          'Set PADDLE_SANDBOX_CLIENT_TOKEN (or PADDLE_PRODUCTION_CLIENT_TOKEN) on the server so Paddle Checkout overlay can open.',
+          'warning'
+        );
+        return;
+      }
+
+      const successUrl =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/usage?checkout=success`
+          : undefined;
+      await openPaddleCheckoutOverlay({
+        transactionId: checkoutData.sessionId,
+        environment: activeEnv,
+        clientToken,
+        successUrl,
+        onCompleted: () => {
+          showToast(
+            'Checkout Complete',
+            'Your payment was received. Plan updates and credits sync automatically within a few seconds.',
+            'success'
+          );
+          void loadUsageData(false);
+        },
+      });
+      return;
+    }
+
+    if (checkoutData?.checkoutUrl) {
+      window.location.assign(checkoutData.checkoutUrl);
+      return;
+    }
+
+    showToast('Checkout Unavailable', 'No checkout session returned by payment gateway.', 'error');
+  };
+
   const handlePlanCheckout = async (planCode: 'starter' | 'growth' | 'enterprise') => {
     if (!paymentConfig?.selfServeEnabled) {
       showToast(
@@ -390,19 +484,10 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
         extraSeats: checkoutExtraSeats[planCode] || 0,
         returnPath: '/usage',
       });
-      const checkoutData = res.data?.data;
-      if (checkoutData?.upgradedInPlace) {
-        showToast(
-          'Plan Updated',
-          `Workspace subscription switched to ${PLAN_DISPLAY_LABELS[planCode]} (${billingInterval}) with immediate proration.`,
-          'success'
-        );
-        await loadUsageData(false);
-      } else if (checkoutData?.checkoutUrl) {
-        window.location.assign(checkoutData.checkoutUrl);
-      } else {
-        showToast('Checkout Unavailable', 'No checkout URL returned by payment gateway.', 'error');
-      }
+      await launchGatewayCheckout(
+        res.data?.data || {},
+        `Workspace subscription switched to ${PLAN_DISPLAY_LABELS[planCode]} (${billingInterval}) with immediate proration.`
+      );
     } catch (err: any) {
       showToast(
         'Checkout Error',
@@ -439,12 +524,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
         packCode,
         returnPath: '/usage',
       });
-      const checkoutUrl = res.data?.data?.checkoutUrl;
-      if (checkoutUrl) {
-        window.location.assign(checkoutUrl);
-      } else {
-        showToast('Checkout Unavailable', 'No checkout URL returned by payment gateway.', 'error');
-      }
+      await launchGatewayCheckout(res.data?.data || {});
     } catch (err: any) {
       showToast(
         'Checkout Error',
