@@ -163,7 +163,9 @@ export function useBulkResumeQueue({
       try {
         const parseForm = new FormData();
         parseForm.append('file', item.file);
-        const parseRes = await apiClient.post('/parse-resume', parseForm);
+        const parseRes = await apiClient.post('/parse-resume', parseForm, {
+          headers: { 'X-Upload-Mode': 'bulk' },
+        });
         const mapped = mapParsedResumeToDraft(parseRes.data, item.file, currencySymbolRef.current, {
           defaultRecruiter: defaultRecruiterRef.current,
           uniqueFallbackEmail: true,
@@ -173,10 +175,18 @@ export function useBulkResumeQueue({
         itemAiUsed = mapped.aiUsed;
       } catch (err: any) {
         failedCount++;
+        const errCode = err?.response?.data?.code;
         updateItem(item.id, {
           status: 'failed',
           message: err?.response?.data?.message || err?.message || 'Unable to parse resume file.',
         });
+        if (
+          errCode === 'PLAN_FEATURE_LOCKED' ||
+          errCode === 'PLAN_LIMIT_REACHED' ||
+          errCode === 'TRIAL_EXPIRED'
+        ) {
+          break;
+        }
         continue;
       }
 
@@ -195,7 +205,8 @@ export function useBulkResumeQueue({
       try {
         const saveRes = await apiClient.post(
           '/candidates',
-          buildCandidateFormData(payload, item.file)
+          buildCandidateFormData(payload, item.file),
+          { headers: { 'X-Upload-Mode': 'bulk' } }
         );
         const savedCandidate: Candidate = saveRes.data?.data
           ? mapCandidateFromApi(saveRes.data.data)
@@ -244,6 +255,7 @@ export function useBulkResumeQueue({
           });
         } else {
           failedCount++;
+          const errCode = err?.response?.data?.code;
           updateItem(item.id, {
             status: 'failed',
             candidateName: draft.fullName,
@@ -251,6 +263,13 @@ export function useBulkResumeQueue({
             aiUsed: itemAiUsed,
             message: msg,
           });
+          if (
+            errCode === 'PLAN_FEATURE_LOCKED' ||
+            errCode === 'PLAN_LIMIT_REACHED' ||
+            errCode === 'TRIAL_EXPIRED'
+          ) {
+            break;
+          }
         }
       }
     }

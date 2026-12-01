@@ -16,6 +16,12 @@ import {
 import { analyticsService } from '../services/analytics.service';
 import { aiUsageService } from '../services/ai/aiUsage.service';
 import {
+  PlanUpgradeError,
+  assertTrialSignupEmailEligible,
+  extractWorkEmailDomainPure,
+  sendControllerError,
+} from '../services/billing/planLimits';
+import {
   complianceService,
   extractRequestNetworkMeta,
 } from '../services/compliance.service';
@@ -631,8 +637,9 @@ export const signup = async (req: Request, res: Response) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const passwordHash = await bcrypt.hash(password, 10);
-    const assignedDesk = desk?.trim() || 'US IT Contract (C2C & W2)';
+    const allowDemoDomainJoin = process.env.ALLOW_DEMO_DOMAIN_JOIN === 'true';
+    const isDemoDomain =
+      allowDemoDomainJoin && normalizedEmail.endsWith('@squadpipe-agency.com');
 
     // Check if user already exists
     const existing = await prisma.user.findUnique({
@@ -647,6 +654,14 @@ export const signup = async (req: Request, res: Response) => {
           message: 'An account with this email address already exists. Please sign in.'
         });
       }
+
+      await assertTrialSignupEmailEligible(normalizedEmail, {
+        isDemoDomain,
+        excludeTenantId: existing.tenantId,
+      });
+
+      const passwordHash = await bcrypt.hash(password, 10);
+      const assignedDesk = desk?.trim() || 'US IT Contract (C2C & W2)';
 
       // Allow restarting/resuming an unverified signup for the same email
       const updatedPendingUser = await prisma.user.update({
@@ -698,10 +713,14 @@ export const signup = async (req: Request, res: Response) => {
     const assignedRole: UserRole = UserRole.ADMINISTRATOR;
     const rateMasked = false; // Owner/Admin of new tenant has unmasked rate view
 
-    // Determine Tenant ID & Agency Name (domain auto-join disabled unless ALLOW_DEMO_DOMAIN_JOIN=true)
-    const allowDemoDomainJoin = process.env.ALLOW_DEMO_DOMAIN_JOIN === 'true';
-    const isDemoDomain =
-      allowDemoDomainJoin && normalizedEmail.endsWith('@squadpipe-agency.com');
+    // Enforce work-email requirement & one 14-day trial per company domain
+    const { domain: companyDomain } = await assertTrialSignupEmailEligible(normalizedEmail, {
+      isDemoDomain,
+    });
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const assignedDesk = desk?.trim() || 'US IT Contract (C2C & W2)';
+
     const tenantId = isDemoDomain
       ? 'squadpipe-agency'
       : `tenant_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
@@ -737,7 +756,9 @@ export const signup = async (req: Request, res: Response) => {
       onboardingCompleted: false,
     }).catch(() => { });
 
-    await aiUsageService.attachDefaultFreePlan(tenantId).catch(() => { });
+    await aiUsageService
+      .attachDefaultFreePlan(tenantId, { companyDomain })
+      .catch(() => { });
 
     const otpResult = await dispatchSignupOtp({
       userId: user.id,
@@ -774,6 +795,9 @@ export const signup = async (req: Request, res: Response) => {
         : 'Email delivery unavailable in local mode — enter the preview verification code below to continue.',
     });
   } catch (error: any) {
+    if (error instanceof PlanUpgradeError || error?.name === 'PlanUpgradeError') {
+      return sendControllerError(res, error);
+    }
     console.error('Signup error:', error);
     res.status(500).json({
       success: false,
@@ -917,7 +941,11 @@ export const verifySignupOtp = async (req: Request, res: Response) => {
       issueSessionRefreshToken(verifiedUser.id, true),
     ]);
 
-    await aiUsageService.attachDefaultFreePlan(session.tenantId).catch(() => {});
+    await aiUsageService
+      .attachDefaultFreePlan(session.tenantId, {
+        companyDomain: extractWorkEmailDomainPure(verifiedUser.email),
+      })
+      .catch(() => {});
 
     setSessionRefreshCookie(req, res, refreshSessionData.rawToken, true);
 

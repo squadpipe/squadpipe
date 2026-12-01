@@ -4,6 +4,7 @@ import { candidateIndexingService } from './vector/candidateIndexing.service';
 import { extractNormalizedSkills } from '../utils/skillMatcher';
 import { getTenantSettings } from '../config/smtp.config';
 import { computeRetentionExpiresAt } from './compliance.service';
+import { planEnforcementService } from './billing/planLimits';
 
 export interface CsvCandidateRow {
   fullName: string;
@@ -32,6 +33,27 @@ export function parseCsvHourlyRates(rateDisplayInput?: string) {
 
 export class CsvImporterService {
   async importCandidates(rows: CsvCandidateRow[], tenantId: string = 'squadpipe-agency', recruiterId?: string) {
+    await planEnforcementService.assertFeatureEnabled(tenantId, 'csvImportEnabled');
+
+    const normalizedValidEmails = Array.from(
+      new Set(
+        rows
+          .filter((r) => Boolean(r?.fullName && r?.email))
+          .map((r) => r.email.trim().toLowerCase())
+      )
+    );
+    if (normalizedValidEmails.length > 0) {
+      const existingCandidates = await prisma.candidate.findMany({
+        where: { tenantId, email: { in: normalizedValidEmails } },
+        select: { email: true },
+      });
+      const existingSet = new Set(existingCandidates.map((c) => c.email.toLowerCase()));
+      const newCount = normalizedValidEmails.filter((e) => !existingSet.has(e)).length;
+      if (newCount > 0) {
+        await planEnforcementService.assertQuotaLimit(tenantId, 'candidates', newCount);
+      }
+    }
+
     const results = [];
     const now = new Date();
     const { general: tenantGeneral } = await getTenantSettings(tenantId).catch(() => ({

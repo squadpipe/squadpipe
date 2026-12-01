@@ -5,6 +5,7 @@ import {
   requirementService,
 } from '../services/requirement.service';
 import { parseSortParams } from '../utils/tableSort';
+import { sendControllerError } from '../services/billing/planLimits';
 
 export const getRequirements = async (req: Request, res: Response) => {
   try {
@@ -87,7 +88,7 @@ export const createRequirement = async (req: Request, res: Response) => {
   } catch (error: any) {
     const status = error?.statusCode || 500;
     if (status >= 500) console.error('Error creating requirement:', error);
-    res.status(status).json({ success: false, message: error.message || 'Failed to create requirement' });
+    sendControllerError(res, error, 500, 'Failed to create requirement');
   }
 };
 
@@ -98,8 +99,7 @@ export const updateRequirement = async (req: Request, res: Response) => {
     const updated = await requirementService.updateRequirement(id, req.body, tenantId);
     res.json({ success: true, data: updated });
   } catch (error: any) {
-    const status = error?.statusCode || 500;
-    res.status(status).json({ success: false, message: error.message || 'Failed to update requirement' });
+    sendControllerError(res, error, 500, 'Failed to update requirement');
   }
 };
 
@@ -111,7 +111,7 @@ export const updateRequirementStage = async (req: Request, res: Response) => {
     const updated = await requirementService.updateRequirementStage(id, status, resourceName, tenantId);
     res.json({ success: true, data: updated });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Failed to update requirement stage' });
+    sendControllerError(res, error, 500, 'Failed to update requirement stage');
   }
 };
 

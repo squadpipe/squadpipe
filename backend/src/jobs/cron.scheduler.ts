@@ -3,10 +3,14 @@ import { runSlaRadarJob } from './slaRadar.job';
 import { runComplianceWatchJob } from './complianceWatch.job';
 import { candidateIndexingService } from '../services/vector/candidateIndexing.service';
 import { complianceService } from '../services/compliance.service';
+import { trialLifecycleService } from '../services/billing/trialLifecycle.service';
 
 const CRON_ADVISORY_LOCK_KEY = 948201;
+const TRIAL_SWEEP_LOCK_KEY = 948202;
+const TRIAL_SWEEP_INTERVAL_MS = 30 * 60 * 1000;
 let schedulerInterval: NodeJS.Timeout | null = null;
 let jobInProgress = false;
+let lastTrialSweepAt = 0;
 
 async function executeScheduledJobsWithLock() {
   if (jobInProgress) return;
@@ -47,6 +51,36 @@ async function executeScheduledJobsWithLock() {
       .catch((err) => {
         console.warn('[Scheduler] Background vector backfill paused:', err?.message || err);
       });
+
+    // Automatic 14-day trial reminder emails, 15-day read-only transitions & post-grace cleanup
+    const nowMs = Date.now();
+    if (nowMs - lastTrialSweepAt >= TRIAL_SWEEP_INTERVAL_MS) {
+      lastTrialSweepAt = nowMs;
+      try {
+        const lockRows = await prisma.$queryRaw<Array<{ locked: boolean }>>`
+          SELECT pg_try_advisory_lock(${TRIAL_SWEEP_LOCK_KEY}) AS locked
+        `;
+        if (lockRows?.[0]?.locked) {
+          try {
+            const summary = await trialLifecycleService.runSweep({
+              allowPurge: process.env.TRIAL_AUTO_PURGE !== 'false',
+            });
+            if (
+              summary.reminderStage1Sent > 0 ||
+              summary.movedToReadOnlyStage2 > 0 ||
+              summary.finalWarningStage3Sent > 0 ||
+              summary.purgedWorkspaces > 0
+            ) {
+              console.log('[Scheduler] Automatic trial lifecycle sweep:', summary);
+            }
+          } finally {
+            await prisma.$queryRaw`SELECT pg_advisory_unlock(${TRIAL_SWEEP_LOCK_KEY})`.catch(() => {});
+          }
+        }
+      } catch (err: any) {
+        console.warn('[Scheduler] Automatic trial lifecycle sweep warning:', err?.message || err);
+      }
+    }
   } catch (error) {
     console.error('[Scheduler] Failed during locked cron execution:', error);
   } finally {

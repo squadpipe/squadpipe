@@ -10,6 +10,8 @@ import {
   APP_TOAST_EVENT,
   AUTH_EXPIRED_EVENT,
   cleanCustomerErrorMessage,
+  PLAN_UPGRADE_REQUIRED_EVENT,
+  type PlanUpgradePromptDetail,
   USER_SESSION_SYNC_EVENT,
 } from './config/api.config';
 import {
@@ -44,6 +46,7 @@ import { SlaDrawer } from './components/layout/SlaDrawer';
 import { CommandPaletteModal } from './components/layout/CommandPaletteModal';
 import { PageSkeleton } from './components/shared/PageSkeleton';
 import { AccessRestrictedView } from './components/shared/AccessRestrictedView';
+import { UpgradePromptModal } from './components/shared/UpgradePromptModal';
 
 // Feature Views
 import { DashboardView } from './features/dashboard/DashboardView';
@@ -464,6 +467,12 @@ export const App: React.FC = () => {
 
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [upgradePrompt, setUpgradePrompt] = useState<PlanUpgradePromptDetail | null>(null);
+  const [trialBanner, setTrialBanner] = useState<{
+    status: string;
+    daysRemaining: number | null;
+    readOnlyDaysRemaining: number | null;
+  } | null>(null);
   const [selectedReqForDetail, setSelectedReqForDetail] = useState<Requirement | null>(null);
   const [reqDetailReturnView, setReqDetailReturnView] = useState<string>('pipeline');
   const [reqDetailInitialTab, setReqDetailInitialTab] = useState<
@@ -1197,7 +1206,17 @@ export const App: React.FC = () => {
       }
     };
     window.addEventListener(APP_TOAST_EVENT, handleAppToast);
-    return () => window.removeEventListener(APP_TOAST_EVENT, handleAppToast);
+    const handleUpgradePrompt = (event: Event) => {
+      const detail = (event as CustomEvent<PlanUpgradePromptDetail>).detail;
+      if (detail?.message) {
+        setUpgradePrompt(detail);
+      }
+    };
+    window.addEventListener(PLAN_UPGRADE_REQUIRED_EVENT, handleUpgradePrompt);
+    return () => {
+      window.removeEventListener(APP_TOAST_EVENT, handleAppToast);
+      window.removeEventListener(PLAN_UPGRADE_REQUIRED_EVENT, handleUpgradePrompt);
+    };
   }, []);
 
   // Dedicated, view-scoped fetch functions
@@ -1483,6 +1502,38 @@ export const App: React.FC = () => {
 
   const normalizedUserRole = formatUserRole(currentUser?.role);
   const isAdmin = normalizedUserRole === 'Administrator';
+
+  useEffect(() => {
+    if ((!authToken && !currentUser) || !isAdmin) {
+      setTrialBanner(null);
+      return;
+    }
+    let cancelled = false;
+    const syncTrialStatus = async () => {
+      try {
+        const res = await apiClient.get('/settings/ai-usage');
+        const trial = res.data?.data?.trial;
+        if (!cancelled && trial && trial.isTrial) {
+          setTrialBanner({
+            status: trial.status,
+            daysRemaining: trial.daysRemaining ?? null,
+            readOnlyDaysRemaining: trial.readOnlyDaysRemaining ?? null,
+          });
+        } else if (!cancelled) {
+          setTrialBanner(null);
+        }
+      } catch {
+        // Non-blocking background check
+      }
+    };
+    void syncTrialStatus();
+    const handleBillingUpdated = () => void syncTrialStatus();
+    window.addEventListener('squadpipe:billing-updated', handleBillingUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('squadpipe:billing-updated', handleBillingUpdated);
+    };
+  }, [authToken, isAdmin]);
   const needsTenantOnboarding = Boolean(
     currentUser && isAdmin && currentUser.onboardingCompleted === false
   );
@@ -3915,6 +3966,43 @@ export const App: React.FC = () => {
 
         {/* Dynamic View Body */}
         <main className="flex-1 overflow-y-auto px-2 py-4 space-y-5">
+          {trialBanner &&
+            (trialBanner.status === 'trial_read_only' ||
+              trialBanner.status === 'trial_deletion_due' ||
+              (trialBanner.status === 'trial_active' &&
+                trialBanner.daysRemaining !== null &&
+                trialBanner.daysRemaining <= 4)) && (
+              <div
+                className={`max-w-7xl mx-auto px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs ${
+                  trialBanner.status === 'trial_active'
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                }`}
+              >
+                <div className="font-medium">
+                  {trialBanner.status === 'trial_active'
+                    ? `Your 14-day Starter Trial ends in ${trialBanner.daysRemaining} day${trialBanner.daysRemaining === 1 ? '' : 's'}. Upgrade to keep editing and running SquadAI without interruption.`
+                    : `Your 14-day Starter Trial ended — workspace is in read-only mode${
+                        trialBanner.readOnlyDaysRemaining !== null
+                          ? ` (${trialBanner.readOnlyDaysRemaining} day${trialBanner.readOnlyDaysRemaining === 1 ? '' : 's'} left before cleanup)`
+                          : ''
+                      }. Upgrade to Starter ($199/mo) to restore full access.`}
+                </div>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => handleNavigateView('usage')}
+                    className={`px-3 py-1.5 rounded-lg font-semibold text-[11px] text-white transition-colors cursor-pointer ${
+                      trialBanner.status === 'trial_active'
+                        ? 'bg-amber-700 hover:bg-amber-800'
+                        : 'bg-rose-600 hover:bg-rose-700'
+                    }`}
+                  >
+                    Upgrade Plan
+                  </button>
+                )}
+              </div>
+            )}
           <React.Suspense
             fallback={
               <PageSkeleton
@@ -5423,6 +5511,17 @@ export const App: React.FC = () => {
         onClose={() => setShowSignOutModal(false)}
         currentUser={currentUser}
         onConfirm={handleSignOut}
+      />
+
+      {/* Plan Limit / Feature Upgrade Modal */}
+      <UpgradePromptModal
+        detail={upgradePrompt}
+        isAdmin={isAdmin}
+        onClose={() => setUpgradePrompt(null)}
+        onGoToBilling={() => {
+          setActiveCreateModal(null);
+          handleNavigateView('usage');
+        }}
       />
     </div>
   );

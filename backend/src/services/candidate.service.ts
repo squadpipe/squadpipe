@@ -22,6 +22,7 @@ import {
 import { parseCustomFields } from '../utils/customFields';
 import { parseRateNumber } from '../utils/rateParser';
 import { candidateIndexingService } from './vector/candidateIndexing.service';
+import { planEnforcementService } from './billing/planLimits';
 import {
   SortDirection,
   buildPrismaOrderBy,
@@ -729,6 +730,17 @@ export class CandidateService {
     recruiterId?: string,
     cvFile?: UploadedCvFile
   ) {
+    await planEnforcementService.assertQuotaLimit(tenantId, 'candidates', 1);
+    if (cvFile) {
+      await planEnforcementService.assertQuotaLimit(tenantId, 'cvFiles', 1);
+      const fileBytes = typeof cvFile.size === 'number' ? cvFile.size : cvFile.buffer.length;
+      await planEnforcementService.assertQuotaLimit(
+        tenantId,
+        'storageMb',
+        Math.max(0.01, fileBytes / (1024 * 1024))
+      );
+    }
+
     const rateDisplay = raw.hourlyRateDisplay || raw.hourlyRate || '$90/hr (W2)';
     const rateDigits = Math.round(parseRateNumber(rateDisplay, 90)) || 90;
     const isC2C = String(rateDisplay).toUpperCase().includes('C2C');
@@ -915,6 +927,15 @@ export class CandidateService {
 
     let storedCv: StoredCvMetadata | null = null;
     if (cvFile) {
+      if (!existing.resumeFileUrl) {
+        await planEnforcementService.assertQuotaLimit(existing.tenantId, 'cvFiles', 1);
+      }
+      const fileBytes = typeof cvFile.size === 'number' ? cvFile.size : cvFile.buffer.length;
+      await planEnforcementService.assertQuotaLimit(
+        existing.tenantId,
+        'storageMb',
+        Math.max(0.01, fileBytes / (1024 * 1024))
+      );
       storedCv = await cvStorageService.uploadCv(cvFile, existing.tenantId);
       data.resumeFileUrl = storedCv.storageUri;
       data.resumeFileName = storedCv.originalFileName;

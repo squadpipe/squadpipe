@@ -263,6 +263,7 @@ export class ComplianceService {
       actorUserId?: string;
       from?: string;
       to?: string;
+      maxRetentionDays?: number | null;
       page?: number;
       limit?: number;
     } = {}
@@ -282,6 +283,12 @@ export class ComplianceService {
     if (params.from) {
       const fromDate = new Date(params.from);
       if (!Number.isNaN(fromDate.getTime())) createdAtFilter.gte = fromDate;
+    }
+    if (typeof params.maxRetentionDays === 'number' && params.maxRetentionDays > 0) {
+      const retentionCutoff = resolveSecurityAuditRetentionCutoff(new Date(), params.maxRetentionDays);
+      if (!createdAtFilter.gte || createdAtFilter.gte < retentionCutoff) {
+        createdAtFilter.gte = retentionCutoff;
+      }
     }
     if (params.to) {
       const toDate = new Date(params.to);

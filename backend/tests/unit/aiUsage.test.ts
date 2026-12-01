@@ -49,10 +49,34 @@ export const runAiUsageTests = async () => {
 
   const defaultFreeEnt = resolveTenantPlanEntitlementPure(rawBaseConfig, null);
   assert.equal(defaultFreeEnt.planCode, 'free');
-  assert.equal(defaultFreeEnt.planName, 'Free Trial');
+  assert.equal(defaultFreeEnt.planName, '14-Day Starter Trial');
   assert.equal(defaultFreeEnt.monthlyPlanCredits, 100);
+  assert.equal(defaultFreeEnt.aiCreditsOneTime, true);
   assert.equal(defaultFreeEnt.isCustomPlan, false);
   assert.equal(defaultFreeEnt.purchasedCreditsBalance, 0);
+
+  // Even if .env sets AI_ACTION_CENTER_AGENT=true or AI_ALLOW_BYO_KEY=true, free Trial stays locked
+  const permissiveBase = resolveAiConfig({
+    AI_PROVIDER: 'openai',
+    OPENAI_API_KEY: 'sk-test',
+    AI_ACTION_CENTER_AGENT: 'true',
+    AI_ALLOW_BYO_KEY: 'true',
+  });
+  const strictFreeFromEnv = resolveTenantPlanEntitlementPure(permissiveBase, null);
+  assert.equal(strictFreeFromEnv.actionCenterAgentEnabled, false);
+  assert.equal(strictFreeFromEnv.allowByoKey, false);
+
+  // Verify Starter ($199/mo) & Growth ($399/mo) defaults
+  assert.equal(DEFAULT_SAAS_PLANS[1].priceMonthlyCents, 19900);
+  assert.equal(DEFAULT_SAAS_PLANS[1].priceAnnualCents, 198000);
+  assert.equal(DEFAULT_SAAS_PLANS[1].monthlyAiCredits, 2000);
+  assert.equal(DEFAULT_SAAS_PLANS[1].includedUsers, 5);
+  assert.equal(DEFAULT_SAAS_PLANS[1].maxUsers, 8);
+  assert.equal(DEFAULT_SAAS_PLANS[2].priceMonthlyCents, 39900);
+  assert.equal(DEFAULT_SAAS_PLANS[2].priceAnnualCents, 396000);
+  assert.equal(DEFAULT_SAAS_PLANS[2].monthlyAiCredits, 6000);
+  assert.equal(DEFAULT_SAAS_PLANS[2].includedUsers, 15);
+  assert.equal(DEFAULT_SAAS_PLANS[2].maxUsers, 20);
 
   const customSub: TenantSubscriptionSnapshot = {
     aiEnabled: true,
@@ -273,7 +297,7 @@ export const runAiUsageTests = async () => {
     let attachedPlanId: string | null = null;
     (prisma.subscriptionPlan as any).createMany = async () => ({ count: 5 });
     (prisma.subscriptionPlan as any).findUnique = async ({ where }: any) =>
-      where?.code === 'free' ? { id: 'plan_free', code: 'free', name: 'Free Trial' } : null;
+      where?.code === 'free' ? { id: 'plan_free', code: 'free', name: '14-Day Starter Trial' } : null;
     (prisma.tenantSubscription as any).findUnique = async () => null;
     (prisma.tenantSubscription as any).upsert = async ({ create }: any) => {
       attachedPlanId = create.planId;
@@ -374,7 +398,8 @@ export const runAiUsageTests = async () => {
 
     const summary = await aiUsageService.getMonthlyUsageSummary('tenant-credits-test');
     assert.equal(summary.plan.code, 'free');
-    assert.equal(summary.plan.name, 'Free Trial');
+    assert.equal(summary.plan.name, '14-Day Starter Trial');
+    assert.equal(summary.plan.aiCreditsOneTime, true);
     assert.equal(summary.availablePlans.length, 3); // Free, Starter, Growth only (Enterprise & Custom are custom-only)
     assert.deepEqual(
       summary.availablePlans.map((p) => p.code),

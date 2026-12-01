@@ -8,6 +8,7 @@ import {
   extractRequestNetworkMeta,
 } from '../services/compliance.service';
 import { parseSortParams } from '../utils/tableSort';
+import { planEnforcementService, sendControllerError } from '../services/billing/planLimits';
 
 export const getCandidates = async (req: Request, res: Response) => {
   try {
@@ -115,13 +116,20 @@ export const matchSearchCandidates = async (req: Request, res: Response) => {
 export const createCandidate = async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    if (req.headers['x-upload-mode'] === 'bulk' || req.query?.bulk === 'true') {
+      await planEnforcementService.assertFeatureEnabled(tenantId, 'bulkUploadEnabled');
+    }
     const recruiterId = req.user?.id;
     const candidate = await candidateService.createCandidate(req.body, tenantId, recruiterId, req.file);
     res.status(201).json({ success: true, data: candidate });
   } catch (error: any) {
     console.error('Error creating candidate:', error);
-    const status = error.statusCode || (String(error.message || '').includes('Unsupported CV') || String(error.message || '').includes('CV file') ? 400 : 500);
-    res.status(status).json({ success: false, message: error.message || 'Failed to create candidate' });
+    const fallbackStatus =
+      String(error?.message || '').includes('Unsupported CV') ||
+      String(error?.message || '').includes('CV file')
+        ? 400
+        : 500;
+    sendControllerError(res, error, fallbackStatus, 'Failed to create candidate');
   }
 };
 
@@ -142,8 +150,12 @@ export const updateCandidate = async (req: Request, res: Response) => {
     const updated = await candidateService.updateCandidate(req.params.id, req.body, tenantId, req.file);
     res.json({ success: true, data: updated });
   } catch (error: any) {
-    const status = error.statusCode || (String(error.message || '').includes('Unsupported CV') || String(error.message || '').includes('CV file') ? 400 : 500);
-    res.status(status).json({ success: false, message: error.message || 'Failed to update candidate' });
+    const fallbackStatus =
+      String(error?.message || '').includes('Unsupported CV') ||
+      String(error?.message || '').includes('CV file')
+        ? 400
+        : 500;
+    sendControllerError(res, error, fallbackStatus, 'Failed to update candidate');
   }
 };
 
@@ -156,8 +168,12 @@ export const uploadCandidateCv = async (req: Request, res: Response) => {
     const updated = await candidateService.uploadCandidateCv(req.params.id, req.file, tenantId);
     res.json({ success: true, data: updated });
   } catch (error: any) {
-    const status = error.statusCode || (String(error.message || '').includes('Unsupported CV') || String(error.message || '').includes('CV file') ? 400 : 500);
-    res.status(status).json({ success: false, message: error.message || 'Failed to upload CV' });
+    const fallbackStatus =
+      String(error?.message || '').includes('Unsupported CV') ||
+      String(error?.message || '').includes('CV file')
+        ? 400
+        : 500;
+    sendControllerError(res, error, fallbackStatus, 'Failed to upload CV');
   }
 };
 

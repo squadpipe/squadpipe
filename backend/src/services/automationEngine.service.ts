@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma.config';
 import { AuditStatus, AutomationCategory, Prisma, TriggerEvent } from '@prisma/client';
 import { SortDirection, buildPrismaOrderBy } from '../utils/tableSort';
+import { planEnforcementService } from './billing/planLimits';
 
 export const AUDIT_LOG_SORTABLE_FIELDS = [
   'createdAt',
@@ -276,6 +277,10 @@ export class AutomationEngineService {
     });
     const existingNames = new Set(existing.map((r) => r.name));
     const missing = DEFAULT_TENANT_RULES.filter((r) => !existingNames.has(r.name));
+
+    if (missing.length > 0) {
+      await planEnforcementService.assertQuotaLimit(tenantId, 'automationRules', missing.length);
+    }
 
     const created = [];
     for (const template of missing) {

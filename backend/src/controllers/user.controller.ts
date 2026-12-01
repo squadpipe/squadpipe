@@ -5,6 +5,7 @@ import {
   extractRequestNetworkMeta,
 } from '../services/compliance.service';
 import { parseSortParams } from '../utils/tableSort';
+import { PlanUpgradeError, sendControllerError } from '../services/billing/planLimits';
 
 export const getUsers = async (req: Request, res: Response) => {
   try {
@@ -59,6 +60,9 @@ export const toggleUserRateMask = async (req: Request, res: Response) => {
     });
     res.json({ success: true, data: updated });
   } catch (error: any) {
+    if (error instanceof PlanUpgradeError || error?.name === 'PlanUpgradeError') {
+      return sendControllerError(res, error);
+    }
     const status = error.message === 'User not found' ? 404 : 500;
     res.status(status).json({ success: false, message: error.message || 'Failed to toggle rate mask' });
   }
@@ -82,6 +86,9 @@ export const inviteUser = async (req: Request, res: Response) => {
     });
     res.status(201).json({ success: true, data: user });
   } catch (error: any) {
+    if (error instanceof PlanUpgradeError || error?.name === 'PlanUpgradeError') {
+      return sendControllerError(res, error);
+    }
     const msg = error?.message || 'Failed to invite user';
     const status = msg.includes('already exists') ? 409 : msg.includes('valid corporate email') ? 400 : 500;
     res.status(status).json({ success: false, message: msg });
@@ -113,10 +120,17 @@ export const inviteUsersBatch = async (req: Request, res: Response) => {
         metadata: { role: invited.role, rateMasked: invited.rateMasked, batch: true },
       });
     }
+    if (batch.created.length === 0 && batch.firstPlanError) {
+      return sendControllerError(res, batch.firstPlanError);
+    }
     const status = batch.created.length > 0 ? 201 : 400;
     res.status(status).json({
       success: batch.created.length > 0,
-      data: batch,
+      data: {
+        results: batch.results.map(({ planError: _pe, ...rest }) => rest),
+        created: batch.created,
+        failed: batch.failed,
+      },
       message:
         batch.created.length > 0
           ? `Invited ${batch.created.length} team member${batch.created.length === 1 ? '' : 's'}.`

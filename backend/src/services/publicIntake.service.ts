@@ -46,6 +46,7 @@ import { REQUIREMENT_INCLUDE, RequirementStatus } from './requirement.service';
 import { resumeParserClientService } from './resumeParserClient.service';
 import { slaEngineService } from './slaEngine.service';
 import { candidateIndexingService } from './vector/candidateIndexing.service';
+import { PlanUpgradeError, planEnforcementService } from './billing/planLimits';
 import { extractNormalizedSkills } from '../utils/skillMatcher';
 import {
   buildClientSafePublicSummaryHtml,
@@ -625,6 +626,9 @@ export class PublicIntakeService {
     }
 
     const nextEnabled = enabled !== undefined ? Boolean(enabled) : existing.publicFormEnabled;
+    if (nextEnabled && !existing.publicFormEnabled) {
+      await planEnforcementService.assertQuotaLimit(tenantId, 'publicIntakeLinks', 1);
+    }
     let nextToken = existing.publicFormToken;
     if (regenerateToken === true || (nextEnabled && !nextToken)) {
       nextToken = generatePublicFormToken();
@@ -935,7 +939,7 @@ export class PublicIntakeService {
           email: valid.email,
         },
       },
-      select: { id: true },
+      select: { id: true, resumeFileUrl: true },
     });
 
     if (preMatchedCand) {
@@ -957,6 +961,29 @@ export class PublicIntakeService {
     }
 
     const cvFile = params.file!;
+    try {
+      if (!preMatchedCand) {
+        await planEnforcementService.assertQuotaLimit(requirement.tenantId, 'candidates', 1);
+      }
+      if (!preMatchedCand?.resumeFileUrl) {
+        await planEnforcementService.assertQuotaLimit(requirement.tenantId, 'cvFiles', 1);
+      }
+      const cvBytes = typeof cvFile.size === 'number' ? cvFile.size : cvFile.buffer.length;
+      await planEnforcementService.assertQuotaLimit(
+        requirement.tenantId,
+        'storageMb',
+        Math.max(0.01, cvBytes / (1024 * 1024))
+      );
+    } catch (err: any) {
+      if (err instanceof PlanUpgradeError || err?.name === 'PlanUpgradeError') {
+        throw createHttpError(
+          'This position is currently not accepting additional candidate applications.',
+          403
+        );
+      }
+      throw err;
+    }
+
     const storedCv = await cvStorageService.uploadCv(cvFile, requirement.tenantId);
 
     const parsedCv = await parseSubmittedCvSafely(cvFile, requirement.tenantId);

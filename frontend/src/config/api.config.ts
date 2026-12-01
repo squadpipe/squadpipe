@@ -52,6 +52,18 @@ const getCustomerFriendlyErrorMessage = (error: any): string => {
 export const AUTH_EXPIRED_EVENT = 'squadpipe:auth-expired';
 export const USER_SESSION_SYNC_EVENT = 'squadpipe:user-session-sync';
 export const APP_TOAST_EVENT = 'squadpipe:app-toast';
+export const PLAN_UPGRADE_REQUIRED_EVENT = 'squadpipe:plan-upgrade-required';
+
+export interface PlanUpgradePromptDetail {
+  code: 'TRIAL_EXPIRED' | 'PLAN_LIMIT_REACHED' | 'PLAN_FEATURE_LOCKED' | 'WORK_EMAIL_REQUIRED';
+  limitType?: string;
+  current?: number | null;
+  limit?: number | null;
+  requiredPlan?: string | null;
+  canAddExtraSeat?: boolean;
+  extraSeatMonthlyCents?: number;
+  message: string;
+}
 
 export function emitAppToast(
   title: string,
@@ -246,6 +258,31 @@ apiClient.interceptors.response.use(
     }
     if (error && typeof error === 'object') {
       error.message = friendlyMsg;
+    }
+
+    const errData = error?.response?.data;
+    const planCode = errData?.code;
+    if (
+      typeof window !== 'undefined' &&
+      !isPublicAuthCall &&
+      (planCode === 'TRIAL_EXPIRED' ||
+        planCode === 'PLAN_LIMIT_REACHED' ||
+        planCode === 'PLAN_FEATURE_LOCKED')
+    ) {
+      window.dispatchEvent(
+        new CustomEvent<PlanUpgradePromptDetail>(PLAN_UPGRADE_REQUIRED_EVENT, {
+          detail: {
+            code: planCode,
+            limitType: errData?.limitType,
+            current: errData?.current ?? null,
+            limit: errData?.limit ?? null,
+            requiredPlan: errData?.requiredPlan ?? null,
+            canAddExtraSeat: Boolean(errData?.canAddExtraSeat),
+            extraSeatMonthlyCents: errData?.extraSeatMonthlyCents ?? 0,
+            message: friendlyMsg,
+          },
+        })
+      );
     }
 
     return Promise.reject(error);

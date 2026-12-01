@@ -7,6 +7,14 @@ import {
 } from '../../config/ai.config';
 import { prisma } from '../../config/prisma.config';
 import { decryptSecret, encryptSecret } from '../../utils/cryptoSecret';
+import {
+  computeTrialDates,
+  evaluateTrialLifecyclePure,
+  planEnforcementService,
+  type TrialLifecycleState,
+  type WorkspacePlanPolicySnapshot,
+  type WorkspaceUsageCounters,
+} from '../billing/planLimits';
 
 export const AI_USAGE_FEATURES = [
   'resume_parse',
@@ -27,6 +35,27 @@ export interface SeedPlanDefinition {
   name: string;
   description: string;
   monthlyAiCredits: number;
+  priceMonthlyCents: number;
+  priceAnnualCents: number;
+  includedUsers: number | null;
+  maxUsers: number | null;
+  extraUserMonthlyCents: number;
+  maxCandidates: number | null;
+  maxCvFiles: number | null;
+  maxStorageMb: number | null;
+  maxActiveRequirements: number | null;
+  maxPublicIntakeLinks: number | null;
+  maxAutomationRules: number | null;
+  maxCustomFields: number | null;
+  auditLogRetentionDays: number | null;
+  aiCreditsOneTime: boolean;
+  bulkUploadEnabled: boolean;
+  csvImportEnabled: boolean;
+  customFormsEnabled: boolean;
+  rateMaskingEnabled: boolean;
+  roleBasedRateClearance: boolean;
+  complianceExportsEnabled: boolean;
+  topUpsEnabled: boolean;
   aiEnabled: boolean;
   allowByoKey: boolean;
   actionCenterAgentEnabled: boolean;
@@ -35,13 +64,57 @@ export interface SeedPlanDefinition {
   sortOrder: number;
 }
 
+export interface CreditTopUpPackDefinition {
+  code: 'credits_1000' | 'credits_5000';
+  name: string;
+  credits: number;
+  priceCents: number;
+}
+
+export const CREDIT_TOPUP_PACKS: readonly CreditTopUpPackDefinition[] = [
+  {
+    code: 'credits_1000',
+    name: '1,000 SquadAI Credits Pack',
+    credits: 1000,
+    priceCents: 5900,
+  },
+  {
+    code: 'credits_5000',
+    name: '5,000 SquadAI Credits Pack',
+    credits: 5000,
+    priceCents: 24900,
+  },
+];
+
 export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
   {
     id: 'plan_free',
     code: 'free',
-    name: 'Free Trial',
-    description: 'Default workspace trial plan with 100 total SquadAI credits.',
+    name: '14-Day Starter Trial',
+    description:
+      '14-day workspace evaluation (no card required): 2 users, 50 candidates, 50 resumes (100 MB), 5 open jobs, 1 public intake link, and 100 one-time SquadAI credits.',
     monthlyAiCredits: 100,
+    priceMonthlyCents: 0,
+    priceAnnualCents: 0,
+    includedUsers: 2,
+    maxUsers: 2,
+    extraUserMonthlyCents: 0,
+    maxCandidates: 50,
+    maxCvFiles: 50,
+    maxStorageMb: 100,
+    maxActiveRequirements: 5,
+    maxPublicIntakeLinks: 1,
+    maxAutomationRules: 0,
+    maxCustomFields: 0,
+    auditLogRetentionDays: 0,
+    aiCreditsOneTime: true,
+    bulkUploadEnabled: false,
+    csvImportEnabled: false,
+    customFormsEnabled: false,
+    rateMaskingEnabled: false,
+    roleBasedRateClearance: false,
+    complianceExportsEnabled: false,
+    topUpsEnabled: false,
     aiEnabled: true,
     allowByoKey: false,
     actionCenterAgentEnabled: false,
@@ -53,8 +126,30 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     id: 'plan_starter',
     code: 'starter',
     name: 'Starter',
-    description: 'For small staffing teams with 1,000 monthly SquadAI credits and Action Center AI.',
-    monthlyAiCredits: 1000,
+    description:
+      'For solo & boutique US staffing desks ($199/mo): 5 users (+$35/seat up to 8), 5,000 candidates, 10 GB CV storage, 2,000 monthly AI credits, and Action Center AI.',
+    monthlyAiCredits: 2000,
+    priceMonthlyCents: 19900,
+    priceAnnualCents: 198000,
+    includedUsers: 5,
+    maxUsers: 8,
+    extraUserMonthlyCents: 3500,
+    maxCandidates: 5000,
+    maxCvFiles: 5000,
+    maxStorageMb: 10240,
+    maxActiveRequirements: null,
+    maxPublicIntakeLinks: null,
+    maxAutomationRules: 3,
+    maxCustomFields: 5,
+    auditLogRetentionDays: 30,
+    aiCreditsOneTime: false,
+    bulkUploadEnabled: true,
+    csvImportEnabled: true,
+    customFormsEnabled: false,
+    rateMaskingEnabled: true,
+    roleBasedRateClearance: false,
+    complianceExportsEnabled: false,
+    topUpsEnabled: true,
     aiEnabled: true,
     allowByoKey: false,
     actionCenterAgentEnabled: true,
@@ -66,8 +161,30 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     id: 'plan_growth',
     code: 'growth',
     name: 'Growth',
-    description: 'For scaling recruiting teams with 5,000 monthly SquadAI credits.',
-    monthlyAiCredits: 5000,
+    description:
+      'Recommended for scaling multi-desk US agencies ($399/mo): 15 users (+$35/seat up to 20), 25,000 candidates, 50 GB CV storage, 6,000 monthly AI credits, and compliance exports.',
+    monthlyAiCredits: 6000,
+    priceMonthlyCents: 39900,
+    priceAnnualCents: 396000,
+    includedUsers: 15,
+    maxUsers: 20,
+    extraUserMonthlyCents: 3500,
+    maxCandidates: 25000,
+    maxCvFiles: 25000,
+    maxStorageMb: 51200,
+    maxActiveRequirements: null,
+    maxPublicIntakeLinks: null,
+    maxAutomationRules: null,
+    maxCustomFields: null,
+    auditLogRetentionDays: null,
+    aiCreditsOneTime: false,
+    bulkUploadEnabled: true,
+    csvImportEnabled: true,
+    customFormsEnabled: true,
+    rateMaskingEnabled: true,
+    roleBasedRateClearance: true,
+    complianceExportsEnabled: true,
+    topUpsEnabled: true,
     aiEnabled: true,
     allowByoKey: false,
     actionCenterAgentEnabled: true,
@@ -79,8 +196,30 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     id: 'plan_enterprise',
     code: 'enterprise',
     name: 'Enterprise',
-    description: 'Unlimited monthly SquadAI credits with optional Bring-Your-Own-Key support.',
+    description:
+      'Tailored high-volume plan with custom seats, storage, SLA, and optional Bring-Your-Own-Key AI.',
     monthlyAiCredits: 0,
+    priceMonthlyCents: 0,
+    priceAnnualCents: 0,
+    includedUsers: null,
+    maxUsers: null,
+    extraUserMonthlyCents: 0,
+    maxCandidates: null,
+    maxCvFiles: null,
+    maxStorageMb: null,
+    maxActiveRequirements: null,
+    maxPublicIntakeLinks: null,
+    maxAutomationRules: null,
+    maxCustomFields: null,
+    auditLogRetentionDays: null,
+    aiCreditsOneTime: false,
+    bulkUploadEnabled: true,
+    csvImportEnabled: true,
+    customFormsEnabled: true,
+    rateMaskingEnabled: true,
+    roleBasedRateClearance: true,
+    complianceExportsEnabled: true,
+    topUpsEnabled: true,
     aiEnabled: true,
     allowByoKey: true,
     actionCenterAgentEnabled: true,
@@ -92,8 +231,30 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     id: 'plan_custom',
     code: 'custom',
     name: 'Custom Plan',
-    description: 'Custom enterprise plan with bespoke monthly SquadAI credits and capabilities.',
+    description:
+      'From $699/mo for 21+ users or high-volume operations: custom seats, storage, AI credits, retention, and optional BYO AI key.',
     monthlyAiCredits: 0,
+    priceMonthlyCents: 0,
+    priceAnnualCents: 0,
+    includedUsers: null,
+    maxUsers: null,
+    extraUserMonthlyCents: 0,
+    maxCandidates: null,
+    maxCvFiles: null,
+    maxStorageMb: null,
+    maxActiveRequirements: null,
+    maxPublicIntakeLinks: null,
+    maxAutomationRules: null,
+    maxCustomFields: null,
+    auditLogRetentionDays: null,
+    aiCreditsOneTime: false,
+    bulkUploadEnabled: true,
+    csvImportEnabled: true,
+    customFormsEnabled: true,
+    rateMaskingEnabled: true,
+    roleBasedRateClearance: true,
+    complianceExportsEnabled: true,
+    topUpsEnabled: true,
     aiEnabled: true,
     allowByoKey: true,
     actionCenterAgentEnabled: true,
@@ -109,6 +270,27 @@ export interface SubscriptionPlanSummary {
   name: string;
   description: string;
   monthlyAiCredits: number;
+  priceMonthlyCents: number;
+  priceAnnualCents: number;
+  includedUsers: number | null;
+  maxUsers: number | null;
+  extraUserMonthlyCents: number;
+  maxCandidates: number | null;
+  maxCvFiles: number | null;
+  maxStorageMb: number | null;
+  maxActiveRequirements: number | null;
+  maxPublicIntakeLinks: number | null;
+  maxAutomationRules: number | null;
+  maxCustomFields: number | null;
+  auditLogRetentionDays: number | null;
+  aiCreditsOneTime: boolean;
+  bulkUploadEnabled: boolean;
+  csvImportEnabled: boolean;
+  customFormsEnabled: boolean;
+  rateMaskingEnabled: boolean;
+  roleBasedRateClearance: boolean;
+  complianceExportsEnabled: boolean;
+  topUpsEnabled: boolean;
   aiEnabled: boolean;
   allowByoKey: boolean;
   actionCenterAgentEnabled: boolean;
@@ -122,16 +304,56 @@ export interface TenantSubscriptionSnapshot {
   aiEnabled: boolean;
   customPlanName?: string | null;
   customMonthlyCredits?: number | null;
+  customMaxUsers?: number | null;
+  customMaxCandidates?: number | null;
+  customMaxStorageMb?: number | null;
   customAllowByoKey?: boolean | null;
   customActionCenterAgent?: boolean | null;
+  customComplianceExports?: boolean | null;
+  companyDomain?: string | null;
+  trialStartedAt?: Date | string | null;
+  trialEndsAt?: Date | string | null;
+  trialReadOnlyEndsAt?: Date | string | null;
+  trialWarningStage?: number;
+  purchasedExtraSeats?: number;
   purchasedCreditsBalance: number;
   purchasedCreditsTotal: number;
+  billingProvider?: string | null;
+  billingEnvironment?: string | null;
+  billingCustomerId?: string | null;
+  billingSubscriptionId?: string | null;
+  billingStatus?: string | null;
+  billingInterval?: string | null;
+  billingCurrentPeriodEnd?: Date | string | null;
+  billingCancelAtPeriodEnd?: boolean;
+  createdAt?: Date | string | null;
   plan: {
     id?: string;
     code: string;
     name: string;
     description?: string | null;
     monthlyAiCredits: number;
+    priceMonthlyCents?: number;
+    priceAnnualCents?: number;
+    includedUsers?: number | null;
+    maxUsers?: number | null;
+    extraUserMonthlyCents?: number;
+    maxCandidates?: number | null;
+    maxCvFiles?: number | null;
+    maxStorageMb?: number | null;
+    maxActiveRequirements?: number | null;
+    maxPublicIntakeLinks?: number | null;
+    maxAutomationRules?: number | null;
+    maxCustomFields?: number | null;
+    auditLogRetentionDays?: number | null;
+    aiCreditsOneTime?: boolean;
+    bulkUploadEnabled?: boolean;
+    csvImportEnabled?: boolean;
+    customFormsEnabled?: boolean;
+    rateMaskingEnabled?: boolean;
+    roleBasedRateClearance?: boolean;
+    complianceExportsEnabled?: boolean;
+    topUpsEnabled?: boolean;
     aiEnabled: boolean;
     allowByoKey: boolean;
     actionCenterAgentEnabled: boolean;
@@ -146,10 +368,23 @@ export interface ResolvedPlanEntitlement {
   isCustomPlan: boolean;
   aiEnabled: boolean;
   monthlyPlanCredits: number;
+  aiCreditsOneTime: boolean;
   allowByoKey: boolean;
   actionCenterAgentEnabled: boolean;
+  includedUsers: number | null;
+  maxUsers: number | null;
+  extraUserMonthlyCents: number;
+  purchasedExtraSeats: number;
+  topUpsEnabled: boolean;
   purchasedCreditsBalance: number;
   purchasedCreditsTotal: number;
+  trial: TrialLifecycleState;
+  billingProvider: string | null;
+  billingEnvironment: string | null;
+  billingStatus: string | null;
+  billingInterval: string | null;
+  billingCurrentPeriodEnd: string | null;
+  billingCancelAtPeriodEnd: boolean;
 }
 
 export interface StoredTenantAiConfig {
@@ -220,6 +455,9 @@ export interface TenantAiUsageSummary {
     description: string;
     isCustom: boolean;
     monthlyCredits: number;
+    aiCreditsOneTime?: boolean;
+    priceMonthlyCents?: number;
+    priceAnnualCents?: number;
   };
   availablePlans: SubscriptionPlanSummary[];
   aiDisabledByPlan: boolean;
@@ -239,6 +477,18 @@ export interface TenantAiUsageSummary {
   creditHistory: AiCreditHistoryEntry[];
   purchaseHistory: AiCreditPurchaseEntry[];
   byo: PublicTenantByoConfig;
+  limits?: WorkspacePlanPolicySnapshot & { usage: WorkspaceUsageCounters };
+  trial?: TrialLifecycleState;
+  billing?: {
+    provider: string | null;
+    environment: string | null;
+    status: string | null;
+    interval: string | null;
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+    purchasedExtraSeats: number;
+    topUpsEnabled: boolean;
+  };
 }
 
 const VALID_BYO_PROVIDERS = new Set<AiProviderName>([
@@ -300,16 +550,55 @@ function defaultFreeSubscriptionSnapshot(): TenantSubscriptionSnapshot {
     aiEnabled: true,
     customPlanName: null,
     customMonthlyCredits: null,
+    customMaxUsers: null,
+    customMaxCandidates: null,
+    customMaxStorageMb: null,
     customAllowByoKey: null,
     customActionCenterAgent: null,
+    customComplianceExports: null,
+    companyDomain: null,
+    trialStartedAt: null,
+    trialEndsAt: null,
+    trialReadOnlyEndsAt: null,
+    trialWarningStage: 0,
+    purchasedExtraSeats: 0,
     purchasedCreditsBalance: 0,
     purchasedCreditsTotal: 0,
+    billingProvider: null,
+    billingEnvironment: null,
+    billingCustomerId: null,
+    billingSubscriptionId: null,
+    billingStatus: 'trialing',
+    billingInterval: null,
+    billingCurrentPeriodEnd: null,
+    billingCancelAtPeriodEnd: false,
     plan: {
       id: free.id,
       code: free.code,
       name: free.name,
       description: free.description,
       monthlyAiCredits: free.monthlyAiCredits,
+      priceMonthlyCents: free.priceMonthlyCents,
+      priceAnnualCents: free.priceAnnualCents,
+      includedUsers: free.includedUsers,
+      maxUsers: free.maxUsers,
+      extraUserMonthlyCents: free.extraUserMonthlyCents,
+      maxCandidates: free.maxCandidates,
+      maxCvFiles: free.maxCvFiles,
+      maxStorageMb: free.maxStorageMb,
+      maxActiveRequirements: free.maxActiveRequirements,
+      maxPublicIntakeLinks: free.maxPublicIntakeLinks,
+      maxAutomationRules: free.maxAutomationRules,
+      maxCustomFields: free.maxCustomFields,
+      auditLogRetentionDays: free.auditLogRetentionDays,
+      aiCreditsOneTime: free.aiCreditsOneTime,
+      bulkUploadEnabled: free.bulkUploadEnabled,
+      csvImportEnabled: free.csvImportEnabled,
+      customFormsEnabled: free.customFormsEnabled,
+      rateMaskingEnabled: free.rateMaskingEnabled,
+      roleBasedRateClearance: free.roleBasedRateClearance,
+      complianceExportsEnabled: free.complianceExportsEnabled,
+      topUpsEnabled: free.topUpsEnabled,
       aiEnabled: free.aiEnabled,
       allowByoKey: free.allowByoKey,
       actionCenterAgentEnabled: free.actionCenterAgentEnabled,
@@ -324,6 +613,27 @@ function serializePlanRow(row: {
   name: string;
   description: string | null;
   monthlyAiCredits: number;
+  priceMonthlyCents?: number | null;
+  priceAnnualCents?: number | null;
+  includedUsers?: number | null;
+  maxUsers?: number | null;
+  extraUserMonthlyCents?: number | null;
+  maxCandidates?: number | null;
+  maxCvFiles?: number | null;
+  maxStorageMb?: number | null;
+  maxActiveRequirements?: number | null;
+  maxPublicIntakeLinks?: number | null;
+  maxAutomationRules?: number | null;
+  maxCustomFields?: number | null;
+  auditLogRetentionDays?: number | null;
+  aiCreditsOneTime?: boolean | null;
+  bulkUploadEnabled?: boolean | null;
+  csvImportEnabled?: boolean | null;
+  customFormsEnabled?: boolean | null;
+  rateMaskingEnabled?: boolean | null;
+  roleBasedRateClearance?: boolean | null;
+  complianceExportsEnabled?: boolean | null;
+  topUpsEnabled?: boolean | null;
   aiEnabled: boolean;
   allowByoKey: boolean;
   actionCenterAgentEnabled: boolean;
@@ -331,12 +641,54 @@ function serializePlanRow(row: {
   active: boolean;
   sortOrder: number;
 }): SubscriptionPlanSummary {
+  const fallback = DEFAULT_SAAS_PLANS.find((p) => p.code === row.code);
   return {
     id: row.id,
     code: row.code,
     name: row.name,
     description: row.description || '',
     monthlyAiCredits: Math.max(0, Math.floor(row.monthlyAiCredits)),
+    priceMonthlyCents: Math.max(0, Math.floor(row.priceMonthlyCents ?? fallback?.priceMonthlyCents ?? 0)),
+    priceAnnualCents: Math.max(0, Math.floor(row.priceAnnualCents ?? fallback?.priceAnnualCents ?? 0)),
+    includedUsers: row.includedUsers !== undefined ? row.includedUsers : fallback?.includedUsers ?? null,
+    maxUsers: row.maxUsers !== undefined ? row.maxUsers : fallback?.maxUsers ?? null,
+    extraUserMonthlyCents: Math.max(
+      0,
+      Math.floor(row.extraUserMonthlyCents ?? fallback?.extraUserMonthlyCents ?? 0)
+    ),
+    maxCandidates: row.maxCandidates !== undefined ? row.maxCandidates : fallback?.maxCandidates ?? null,
+    maxCvFiles: row.maxCvFiles !== undefined ? row.maxCvFiles : fallback?.maxCvFiles ?? null,
+    maxStorageMb: row.maxStorageMb !== undefined ? row.maxStorageMb : fallback?.maxStorageMb ?? null,
+    maxActiveRequirements:
+      row.maxActiveRequirements !== undefined
+        ? row.maxActiveRequirements
+        : fallback?.maxActiveRequirements ?? null,
+    maxPublicIntakeLinks:
+      row.maxPublicIntakeLinks !== undefined
+        ? row.maxPublicIntakeLinks
+        : fallback?.maxPublicIntakeLinks ?? null,
+    maxAutomationRules:
+      row.maxAutomationRules !== undefined
+        ? row.maxAutomationRules
+        : fallback?.maxAutomationRules ?? null,
+    maxCustomFields:
+      row.maxCustomFields !== undefined ? row.maxCustomFields : fallback?.maxCustomFields ?? null,
+    auditLogRetentionDays:
+      row.auditLogRetentionDays !== undefined
+        ? row.auditLogRetentionDays
+        : fallback?.auditLogRetentionDays ?? null,
+    aiCreditsOneTime: Boolean(row.aiCreditsOneTime ?? fallback?.aiCreditsOneTime ?? false),
+    bulkUploadEnabled: Boolean(row.bulkUploadEnabled ?? fallback?.bulkUploadEnabled ?? false),
+    csvImportEnabled: Boolean(row.csvImportEnabled ?? fallback?.csvImportEnabled ?? false),
+    customFormsEnabled: Boolean(row.customFormsEnabled ?? fallback?.customFormsEnabled ?? false),
+    rateMaskingEnabled: Boolean(row.rateMaskingEnabled ?? fallback?.rateMaskingEnabled ?? false),
+    roleBasedRateClearance: Boolean(
+      row.roleBasedRateClearance ?? fallback?.roleBasedRateClearance ?? false
+    ),
+    complianceExportsEnabled: Boolean(
+      row.complianceExportsEnabled ?? fallback?.complianceExportsEnabled ?? false
+    ),
+    topUpsEnabled: Boolean(row.topUpsEnabled ?? fallback?.topUpsEnabled ?? false),
     aiEnabled: Boolean(row.aiEnabled),
     allowByoKey: Boolean(row.allowByoKey),
     actionCenterAgentEnabled: Boolean(row.actionCenterAgentEnabled),
@@ -355,6 +707,7 @@ export function resolveTenantPlanEntitlementPure(
 ): ResolvedPlanEntitlement {
   const snap = subscription || defaultFreeSubscriptionSnapshot();
   const plan = snap.plan;
+  const fallback = DEFAULT_SAAS_PLANS.find((p) => p.code === (plan.code || 'free'));
   const aiEnabled = Boolean(snap.aiEnabled && plan.aiEnabled);
   const hasCustomLimit =
     typeof snap.customMonthlyCredits === 'number' && Number.isFinite(snap.customMonthlyCredits);
@@ -363,34 +716,79 @@ export function resolveTenantPlanEntitlementPure(
     : Math.max(0, Math.floor(plan.monthlyAiCredits || 0));
 
   const customPlanName = snap.customPlanName ? snap.customPlanName.trim() : '';
-  const isCustomPlan = Boolean(plan.isCustom || hasCustomLimit || customPlanName);
+  const hasCustomSeats =
+    typeof snap.customMaxUsers === 'number' && Number.isFinite(snap.customMaxUsers);
+  const isCustomPlan = Boolean(plan.isCustom || hasCustomLimit || hasCustomSeats || customPlanName);
   const allowByoKey = aiEnabled
     ? typeof snap.customAllowByoKey === 'boolean'
       ? snap.customAllowByoKey
-      : Boolean(plan.allowByoKey || baseConfig.allowByoKey)
+      : Boolean(plan.allowByoKey)
     : false;
   const actionCenterAgentEnabled = aiEnabled
     ? typeof snap.customActionCenterAgent === 'boolean'
       ? snap.customActionCenterAgent
-      : Boolean(plan.actionCenterAgentEnabled || baseConfig.actionCenterAgentEnabled)
+      : Boolean(plan.actionCenterAgentEnabled)
     : false;
 
+  const planCode = plan.code || 'free';
+  const trial = evaluateTrialLifecyclePure({
+    planCode,
+    billingStatus: snap.billingStatus,
+    billingSubscriptionId: snap.billingSubscriptionId,
+    trialStartedAt: snap.trialStartedAt,
+    trialEndsAt: snap.trialEndsAt,
+    trialReadOnlyEndsAt: snap.trialReadOnlyEndsAt,
+    companyDomain: snap.companyDomain,
+    createdAt: snap.createdAt,
+  });
+
+  const resolvedMaxUsers = hasCustomSeats
+    ? snap.customMaxUsers === 0
+      ? null
+      : Math.max(1, Math.floor(snap.customMaxUsers as number))
+    : plan.maxUsers !== undefined
+      ? plan.maxUsers
+      : fallback?.maxUsers ?? null;
+  const resolvedIncludedUsers = hasCustomSeats
+    ? resolvedMaxUsers
+    : plan.includedUsers !== undefined
+      ? plan.includedUsers
+      : fallback?.includedUsers ?? resolvedMaxUsers;
+
   return {
-    planCode: plan.code || 'free',
-    planName: customPlanName || plan.name || 'Free Trial',
+    planCode,
+    planName: customPlanName || plan.name || '14-Day Starter Trial',
     planDescription: plan.description || '',
     isCustomPlan,
     aiEnabled,
     monthlyPlanCredits,
+    aiCreditsOneTime: Boolean(plan.aiCreditsOneTime ?? fallback?.aiCreditsOneTime ?? planCode === 'free'),
     allowByoKey,
     actionCenterAgentEnabled,
+    includedUsers: resolvedIncludedUsers,
+    maxUsers: resolvedMaxUsers,
+    extraUserMonthlyCents: Math.max(
+      0,
+      Math.floor(plan.extraUserMonthlyCents ?? fallback?.extraUserMonthlyCents ?? 0)
+    ),
+    purchasedExtraSeats: Math.max(0, Math.floor(snap.purchasedExtraSeats || 0)),
+    topUpsEnabled: Boolean(plan.topUpsEnabled ?? fallback?.topUpsEnabled ?? planCode !== 'free'),
     purchasedCreditsBalance: Math.max(0, Math.floor(snap.purchasedCreditsBalance || 0)),
     purchasedCreditsTotal: Math.max(0, Math.floor(snap.purchasedCreditsTotal || 0)),
+    trial,
+    billingProvider: snap.billingProvider || null,
+    billingEnvironment: snap.billingEnvironment || null,
+    billingStatus: snap.billingStatus || (trial.isTrial ? trial.status : null),
+    billingInterval: snap.billingInterval || null,
+    billingCurrentPeriodEnd: snap.billingCurrentPeriodEnd
+      ? new Date(snap.billingCurrentPeriodEnd).toISOString()
+      : null,
+    billingCancelAtPeriodEnd: Boolean(snap.billingCancelAtPeriodEnd),
   };
 }
 
 /**
- * Evaluates monthly plan credits plus non-expiring purchased add-on AI credits.
+ * Evaluates monthly or one-time plan credits plus non-expiring purchased add-on AI credits.
  */
 export function evaluateCreditQuotaPure(params: {
   planCreditsUsed: number;
@@ -399,6 +797,7 @@ export function evaluateCreditQuotaPure(params: {
   purchasedCreditsBalance: number;
   usingByoKey: boolean;
   aiEnabled: boolean;
+  aiCreditsOneTime?: boolean;
 }): QuotaCheckResult {
   const planCreditsUsed = Math.max(0, Math.floor(params.planCreditsUsed || 0));
   const totalCreditsUsedThisMonth = Math.max(
@@ -439,8 +838,9 @@ export function evaluateCreditQuotaPure(params: {
   if (totalCreditsRemaining <= 0) {
     return {
       exceeded: true,
-      reason:
-        'Monthly SquadAI credits exhausted (0 remaining). Upgrade your plan or buy AI credits to continue. Using standard matching mode.',
+      reason: params.aiCreditsOneTime
+        ? 'Your 100 one-time Starter Trial AI credits are used up. Upgrade to Starter ($199/mo) for 2,000 monthly credits.'
+        : 'Monthly SquadAI credits exhausted (0 remaining). Upgrade your plan or buy AI credits to continue. Using standard matching mode.',
       planCreditsUsed,
       totalCreditsUsedThisMonth,
       planCreditsLimit,
@@ -722,6 +1122,27 @@ export class AiUsageService {
           name: plan.name,
           description: plan.description,
           monthlyAiCredits: plan.monthlyAiCredits,
+          priceMonthlyCents: plan.priceMonthlyCents,
+          priceAnnualCents: plan.priceAnnualCents,
+          includedUsers: plan.includedUsers,
+          maxUsers: plan.maxUsers,
+          extraUserMonthlyCents: plan.extraUserMonthlyCents,
+          maxCandidates: plan.maxCandidates,
+          maxCvFiles: plan.maxCvFiles,
+          maxStorageMb: plan.maxStorageMb,
+          maxActiveRequirements: plan.maxActiveRequirements,
+          maxPublicIntakeLinks: plan.maxPublicIntakeLinks,
+          maxAutomationRules: plan.maxAutomationRules,
+          maxCustomFields: plan.maxCustomFields,
+          auditLogRetentionDays: plan.auditLogRetentionDays,
+          aiCreditsOneTime: plan.aiCreditsOneTime,
+          bulkUploadEnabled: plan.bulkUploadEnabled,
+          csvImportEnabled: plan.csvImportEnabled,
+          customFormsEnabled: plan.customFormsEnabled,
+          rateMaskingEnabled: plan.rateMaskingEnabled,
+          roleBasedRateClearance: plan.roleBasedRateClearance,
+          complianceExportsEnabled: plan.complianceExportsEnabled,
+          topUpsEnabled: plan.topUpsEnabled,
           aiEnabled: plan.aiEnabled,
           allowByoKey: plan.allowByoKey,
           actionCenterAgentEnabled: plan.actionCenterAgentEnabled,
@@ -737,7 +1158,10 @@ export class AiUsageService {
     }
   }
 
-  async attachDefaultFreePlan(tenantId = 'squadpipe-agency'): Promise<void> {
+  async attachDefaultFreePlan(
+    tenantId = 'squadpipe-agency',
+    options?: { companyDomain?: string | null; now?: Date }
+  ): Promise<void> {
     const key = (tenantId || 'squadpipe-agency').trim() || 'squadpipe-agency';
     try {
       const existing = await prisma.tenantSubscription.findUnique({
@@ -753,6 +1177,7 @@ export class AiUsageService {
       });
       if (!freePlan) return;
 
+      const trialDates = computeTrialDates(options?.now || new Date());
       await prisma.tenantSubscription.upsert({
         where: { tenantId: key },
         update: {},
@@ -760,6 +1185,11 @@ export class AiUsageService {
           tenantId: key,
           planId: freePlan.id,
           aiEnabled: true,
+          ...(options?.companyDomain ? { companyDomain: options.companyDomain } : {}),
+          trialStartedAt: trialDates.trialStartedAt,
+          trialEndsAt: trialDates.trialEndsAt,
+          trialReadOnlyEndsAt: trialDates.trialReadOnlyEndsAt,
+          billingStatus: 'trialing',
         },
       });
     } catch {
@@ -794,16 +1224,56 @@ export class AiUsageService {
         aiEnabled: row.aiEnabled,
         customPlanName: row.customPlanName,
         customMonthlyCredits: row.customMonthlyCredits,
+        customMaxUsers: row.customMaxUsers,
+        customMaxCandidates: row.customMaxCandidates,
+        customMaxStorageMb: row.customMaxStorageMb,
         customAllowByoKey: row.customAllowByoKey,
         customActionCenterAgent: row.customActionCenterAgent,
+        customComplianceExports: row.customComplianceExports,
+        companyDomain: row.companyDomain,
+        trialStartedAt: row.trialStartedAt,
+        trialEndsAt: row.trialEndsAt,
+        trialReadOnlyEndsAt: row.trialReadOnlyEndsAt,
+        trialWarningStage: row.trialWarningStage,
+        purchasedExtraSeats: row.purchasedExtraSeats,
         purchasedCreditsBalance: row.purchasedCreditsBalance,
         purchasedCreditsTotal: row.purchasedCreditsTotal,
+        billingProvider: row.billingProvider,
+        billingEnvironment: row.billingEnvironment,
+        billingCustomerId: row.billingCustomerId,
+        billingSubscriptionId: row.billingSubscriptionId,
+        billingStatus: row.billingStatus,
+        billingInterval: row.billingInterval,
+        billingCurrentPeriodEnd: row.billingCurrentPeriodEnd,
+        billingCancelAtPeriodEnd: row.billingCancelAtPeriodEnd,
+        createdAt: row.createdAt,
         plan: {
           id: row.plan.id,
           code: row.plan.code,
           name: row.plan.name,
           description: row.plan.description,
           monthlyAiCredits: row.plan.monthlyAiCredits,
+          priceMonthlyCents: row.plan.priceMonthlyCents,
+          priceAnnualCents: row.plan.priceAnnualCents,
+          includedUsers: row.plan.includedUsers,
+          maxUsers: row.plan.maxUsers,
+          extraUserMonthlyCents: row.plan.extraUserMonthlyCents,
+          maxCandidates: row.plan.maxCandidates,
+          maxCvFiles: row.plan.maxCvFiles,
+          maxStorageMb: row.plan.maxStorageMb,
+          maxActiveRequirements: row.plan.maxActiveRequirements,
+          maxPublicIntakeLinks: row.plan.maxPublicIntakeLinks,
+          maxAutomationRules: row.plan.maxAutomationRules,
+          maxCustomFields: row.plan.maxCustomFields,
+          auditLogRetentionDays: row.plan.auditLogRetentionDays,
+          aiCreditsOneTime: row.plan.aiCreditsOneTime,
+          bulkUploadEnabled: row.plan.bulkUploadEnabled,
+          csvImportEnabled: row.plan.csvImportEnabled,
+          customFormsEnabled: row.plan.customFormsEnabled,
+          rateMaskingEnabled: row.plan.rateMaskingEnabled,
+          roleBasedRateClearance: row.plan.roleBasedRateClearance,
+          complianceExportsEnabled: row.plan.complianceExportsEnabled,
+          topUpsEnabled: row.plan.topUpsEnabled,
           aiEnabled: row.plan.aiEnabled,
           allowByoKey: row.plan.allowByoKey,
           actionCenterAgentEnabled: row.plan.actionCenterAgentEnabled,
@@ -839,6 +1309,27 @@ export class AiUsageService {
     name: string;
     description?: string;
     monthlyAiCredits: number;
+    priceMonthlyCents?: number;
+    priceAnnualCents?: number;
+    includedUsers?: number | null;
+    maxUsers?: number | null;
+    extraUserMonthlyCents?: number;
+    maxCandidates?: number | null;
+    maxCvFiles?: number | null;
+    maxStorageMb?: number | null;
+    maxActiveRequirements?: number | null;
+    maxPublicIntakeLinks?: number | null;
+    maxAutomationRules?: number | null;
+    maxCustomFields?: number | null;
+    auditLogRetentionDays?: number | null;
+    aiCreditsOneTime?: boolean;
+    bulkUploadEnabled?: boolean;
+    csvImportEnabled?: boolean;
+    customFormsEnabled?: boolean;
+    rateMaskingEnabled?: boolean;
+    roleBasedRateClearance?: boolean;
+    complianceExportsEnabled?: boolean;
+    topUpsEnabled?: boolean;
     aiEnabled?: boolean;
     allowByoKey?: boolean;
     actionCenterAgentEnabled?: boolean;
@@ -863,6 +1354,60 @@ export class AiUsageService {
     const monthlyAiCredits = Math.max(0, Math.floor(Number(input.monthlyAiCredits ?? 0) || 0));
     await this.ensureDefaultPlansSeeded();
 
+    const optionalFields: Record<string, any> = {
+      ...(input.priceMonthlyCents !== undefined
+        ? { priceMonthlyCents: Math.max(0, Math.floor(Number(input.priceMonthlyCents) || 0)) }
+        : {}),
+      ...(input.priceAnnualCents !== undefined
+        ? { priceAnnualCents: Math.max(0, Math.floor(Number(input.priceAnnualCents) || 0)) }
+        : {}),
+      ...(input.includedUsers !== undefined ? { includedUsers: input.includedUsers } : {}),
+      ...(input.maxUsers !== undefined ? { maxUsers: input.maxUsers } : {}),
+      ...(input.extraUserMonthlyCents !== undefined
+        ? { extraUserMonthlyCents: Math.max(0, Math.floor(Number(input.extraUserMonthlyCents) || 0)) }
+        : {}),
+      ...(input.maxCandidates !== undefined ? { maxCandidates: input.maxCandidates } : {}),
+      ...(input.maxCvFiles !== undefined ? { maxCvFiles: input.maxCvFiles } : {}),
+      ...(input.maxStorageMb !== undefined ? { maxStorageMb: input.maxStorageMb } : {}),
+      ...(input.maxActiveRequirements !== undefined
+        ? { maxActiveRequirements: input.maxActiveRequirements }
+        : {}),
+      ...(input.maxPublicIntakeLinks !== undefined
+        ? { maxPublicIntakeLinks: input.maxPublicIntakeLinks }
+        : {}),
+      ...(input.maxAutomationRules !== undefined
+        ? { maxAutomationRules: input.maxAutomationRules }
+        : {}),
+      ...(input.maxCustomFields !== undefined ? { maxCustomFields: input.maxCustomFields } : {}),
+      ...(input.auditLogRetentionDays !== undefined
+        ? { auditLogRetentionDays: input.auditLogRetentionDays }
+        : {}),
+      ...(input.aiCreditsOneTime !== undefined
+        ? { aiCreditsOneTime: Boolean(input.aiCreditsOneTime) }
+        : {}),
+      ...(input.bulkUploadEnabled !== undefined
+        ? { bulkUploadEnabled: Boolean(input.bulkUploadEnabled) }
+        : {}),
+      ...(input.csvImportEnabled !== undefined
+        ? { csvImportEnabled: Boolean(input.csvImportEnabled) }
+        : {}),
+      ...(input.customFormsEnabled !== undefined
+        ? { customFormsEnabled: Boolean(input.customFormsEnabled) }
+        : {}),
+      ...(input.rateMaskingEnabled !== undefined
+        ? { rateMaskingEnabled: Boolean(input.rateMaskingEnabled) }
+        : {}),
+      ...(input.roleBasedRateClearance !== undefined
+        ? { roleBasedRateClearance: Boolean(input.roleBasedRateClearance) }
+        : {}),
+      ...(input.complianceExportsEnabled !== undefined
+        ? { complianceExportsEnabled: Boolean(input.complianceExportsEnabled) }
+        : {}),
+      ...(input.topUpsEnabled !== undefined
+        ? { topUpsEnabled: Boolean(input.topUpsEnabled) }
+        : {}),
+    };
+
     const row = await prisma.subscriptionPlan.upsert({
       where: { code },
       create: {
@@ -882,6 +1427,7 @@ export class AiUsageService {
           typeof input.sortOrder === 'number' && Number.isFinite(input.sortOrder)
             ? Math.floor(input.sortOrder)
             : 100,
+        ...optionalFields,
       },
       update: {
         name,
@@ -899,6 +1445,7 @@ export class AiUsageService {
         ...(typeof input.sortOrder === 'number' && Number.isFinite(input.sortOrder)
           ? { sortOrder: Math.floor(input.sortOrder) }
           : {}),
+        ...optionalFields,
       },
     });
 
@@ -967,9 +1514,16 @@ export class AiUsageService {
       customPlanName?: string | null;
       customMonthlyCredits?: number | null;
       monthlyActionLimit?: number | null;
+      customMaxUsers?: number | null;
+      customMaxCandidates?: number | null;
+      customMaxStorageMb?: number | null;
+      purchasedExtraSeats?: number | null;
+      extendTrialDays?: number | null;
+      billingStatus?: string | null;
       aiEnabled?: boolean | null;
       allowByoKey?: boolean | null;
       actionCenterAgentEnabled?: boolean | null;
+      customComplianceExports?: boolean | null;
     }
   ): Promise<ResolvedPlanEntitlement> {
     const key = (tenantId || 'squadpipe-agency').trim() || 'squadpipe-agency';
@@ -1011,10 +1565,50 @@ export class AiUsageService {
       throw err;
     }
 
+    const normalizeOptionalLimit = (raw?: number | null): number | null | undefined => {
+      if (raw === undefined) return undefined;
+      if (raw === null) return null;
+      const n = Math.floor(Number(raw));
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+
+    const customMaxUsersInput = normalizeOptionalLimit(input.customMaxUsers);
+    const customMaxCandidatesInput = normalizeOptionalLimit(input.customMaxCandidates);
+    const customMaxStorageMbInput = normalizeOptionalLimit(input.customMaxStorageMb);
+    const extraSeatsInput =
+      typeof input.purchasedExtraSeats === 'number' && Number.isFinite(input.purchasedExtraSeats)
+        ? Math.max(0, Math.floor(input.purchasedExtraSeats))
+        : undefined;
+
+    const trialUpdate: Record<string, any> = {};
+    if (typeof input.extendTrialDays === 'number' && Number.isFinite(input.extendTrialDays)) {
+      const days = Math.max(1, Math.min(90, Math.floor(input.extendTrialDays)));
+      const now = new Date();
+      const baseEnd = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+      trialUpdate.trialStartedAt = current?.trialStartedAt || now;
+      trialUpdate.trialEndsAt = baseEnd;
+      trialUpdate.trialReadOnlyEndsAt = new Date(baseEnd.getTime() + 15 * 24 * 60 * 60 * 1000);
+      trialUpdate.trialWarningStage = 0;
+      trialUpdate.billingStatus = 'trialing';
+    } else if (switchingPlans && targetPlan?.code === 'free') {
+      if (!current?.trialStartedAt) {
+        const dates = computeTrialDates();
+        trialUpdate.trialStartedAt = dates.trialStartedAt;
+        trialUpdate.trialEndsAt = dates.trialEndsAt;
+        trialUpdate.trialReadOnlyEndsAt = dates.trialReadOnlyEndsAt;
+      }
+      trialUpdate.billingStatus = input.billingStatus ?? 'trialing';
+    } else if (switchingPlans && targetPlan && targetPlan.code !== 'free') {
+      trialUpdate.billingStatus = input.billingStatus ?? 'active';
+    } else if (input.billingStatus !== undefined) {
+      trialUpdate.billingStatus = input.billingStatus;
+    }
+
     const updated = await prisma.tenantSubscription.update({
       where: { tenantId: key },
       data: {
         planId,
+        ...trialUpdate,
         ...(input.aiEnabled !== undefined && input.aiEnabled !== null
           ? { aiEnabled: Boolean(input.aiEnabled) }
           : {}),
@@ -1028,9 +1622,28 @@ export class AiUsageService {
           : switchingPlans && targetPlan?.code !== 'custom'
             ? { customMonthlyCredits: null }
             : {}),
+        ...(customMaxUsersInput !== undefined
+          ? { customMaxUsers: customMaxUsersInput }
+          : switchingPlans && targetPlan?.code !== 'custom' && targetPlan?.code !== 'enterprise'
+            ? { customMaxUsers: null }
+            : {}),
+        ...(customMaxCandidatesInput !== undefined
+          ? { customMaxCandidates: customMaxCandidatesInput }
+          : switchingPlans && targetPlan?.code !== 'custom' && targetPlan?.code !== 'enterprise'
+            ? { customMaxCandidates: null }
+            : {}),
+        ...(customMaxStorageMbInput !== undefined
+          ? { customMaxStorageMb: customMaxStorageMbInput }
+          : switchingPlans && targetPlan?.code !== 'custom' && targetPlan?.code !== 'enterprise'
+            ? { customMaxStorageMb: null }
+            : {}),
+        ...(extraSeatsInput !== undefined ? { purchasedExtraSeats: extraSeatsInput } : {}),
         ...(input.allowByoKey !== undefined ? { customAllowByoKey: input.allowByoKey } : {}),
         ...(input.actionCenterAgentEnabled !== undefined
           ? { customActionCenterAgent: input.actionCenterAgentEnabled }
+          : {}),
+        ...(input.customComplianceExports !== undefined
+          ? { customComplianceExports: input.customComplianceExports }
           : {}),
       },
       include: { plan: true },
@@ -1147,6 +1760,21 @@ export class AiUsageService {
         ? false
         : runtime.usingByoKey;
     const monthStart = getUtcMonthStart();
+    const isOneTimeTrial = runtime.entitlement.aiCreditsOneTime;
+
+    if (runtime.entitlement.trial?.isTrial && runtime.entitlement.trial.status !== 'trial_active') {
+      return {
+        exceeded: true,
+        reason:
+          'Your 14-day Starter Trial has ended. Upgrade to Starter ($199/mo) to restore SquadAI features.',
+        planCreditsUsed: runtime.entitlement.monthlyPlanCredits,
+        totalCreditsUsedThisMonth: 0,
+        planCreditsLimit: runtime.entitlement.monthlyPlanCredits,
+        planCreditsRemaining: 0,
+        purchasedCreditsRemaining: runtime.entitlement.purchasedCreditsBalance,
+        totalCreditsRemaining: 0,
+      };
+    }
 
     try {
       const [planCreditsUsed, totalCreditsUsedThisMonth] = await Promise.all([
@@ -1154,7 +1782,7 @@ export class AiUsageService {
           where: {
             tenantId,
             creditSource: 'plan',
-            createdAt: { gte: monthStart },
+            ...(isOneTimeTrial ? {} : { createdAt: { gte: monthStart } }),
           },
         }),
         prisma.aiUsageLog.count({
@@ -1172,6 +1800,7 @@ export class AiUsageService {
         purchasedCreditsBalance: runtime.entitlement.purchasedCreditsBalance,
         usingByoKey,
         aiEnabled: runtime.entitlement.aiEnabled,
+        aiCreditsOneTime: isOneTimeTrial,
       });
     } catch {
       return evaluateCreditQuotaPure({
@@ -1181,6 +1810,7 @@ export class AiUsageService {
         purchasedCreditsBalance: runtime.entitlement.purchasedCreditsBalance,
         usingByoKey,
         aiEnabled: runtime.entitlement.aiEnabled,
+        aiCreditsOneTime: isOneTimeTrial,
       });
     }
   }
@@ -1199,6 +1829,7 @@ export class AiUsageService {
     try {
       const runtime = await this.resolveEffectiveRuntimeConfig(tenantId);
       const monthStart = getUtcMonthStart();
+      const isOneTimeTrial = runtime.entitlement.aiCreditsOneTime;
 
       await prisma.$transaction(async (tx) => {
         let creditSource: AiCreditSource = 'plan';
@@ -1212,7 +1843,7 @@ export class AiUsageService {
             where: {
               tenantId,
               creditSource: 'plan',
-              createdAt: { gte: monthStart },
+              ...(isOneTimeTrial ? {} : { createdAt: { gte: monthStart } }),
             },
           });
           if (planUsed < runtime.entitlement.monthlyPlanCredits) {
@@ -1409,14 +2040,35 @@ export class AiUsageService {
       // Graceful zero usage if table/query is unavailable
     }
 
+    const lifetimePlanCreditsUsed = entitlement.aiCreditsOneTime
+      ? await prisma.aiUsageLog
+          .count({
+            where: {
+              tenantId: key,
+              creditSource: 'plan',
+            },
+          })
+          .catch(() => planCreditsUsed)
+      : planCreditsUsed;
+
+    const effectivePlanCreditsUsed = entitlement.aiCreditsOneTime
+      ? Math.max(planCreditsUsed, lifetimePlanCreditsUsed)
+      : planCreditsUsed;
+
     const quota = evaluateCreditQuotaPure({
-      planCreditsUsed,
+      planCreditsUsed: effectivePlanCreditsUsed,
       totalCreditsUsedThisMonth: creditsUsed,
       planCreditsLimit: entitlement.monthlyPlanCredits,
       purchasedCreditsBalance: entitlement.purchasedCreditsBalance,
       usingByoKey,
       aiEnabled: entitlement.aiEnabled,
+      aiCreditsOneTime: entitlement.aiCreditsOneTime,
     });
+
+    const [policySnapshot, usageCounters] = await Promise.all([
+      planEnforcementService.getPolicySnapshot(key).catch(() => null),
+      planEnforcementService.getUsageCounters(key).catch(() => null),
+    ]);
 
     const availablePlans = allPlans.filter((p) => !p.isCustom || p.code === entitlement.planCode);
 
@@ -1434,11 +2086,12 @@ export class AiUsageService {
         description: entitlement.planDescription,
         isCustom: entitlement.isCustomPlan,
         monthlyCredits: quota.planCreditsLimit,
+        aiCreditsOneTime: entitlement.aiCreditsOneTime,
       },
       availablePlans,
       aiDisabledByPlan,
       creditsUsed,
-      planCreditsUsed,
+      planCreditsUsed: effectivePlanCreditsUsed,
       purchasedCreditsUsedThisMonth,
       creditLimit: quota.planCreditsLimit,
       planCreditLimit: quota.planCreditsLimit,
@@ -1453,6 +2106,20 @@ export class AiUsageService {
       creditHistory,
       purchaseHistory,
       byo: sanitizeStoredTenantAiConfig(stored),
+      ...(policySnapshot && usageCounters
+        ? { limits: { ...policySnapshot, usage: usageCounters } }
+        : {}),
+      trial: entitlement.trial,
+      billing: {
+        provider: entitlement.billingProvider,
+        environment: entitlement.billingEnvironment,
+        status: entitlement.billingStatus,
+        interval: entitlement.billingInterval,
+        currentPeriodEnd: entitlement.billingCurrentPeriodEnd,
+        cancelAtPeriodEnd: entitlement.billingCancelAtPeriodEnd,
+        purchasedExtraSeats: entitlement.purchasedExtraSeats,
+        topUpsEnabled: entitlement.topUpsEnabled,
+      },
     };
   }
 }

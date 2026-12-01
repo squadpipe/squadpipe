@@ -1,0 +1,520 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { prisma } from '../../src/config/prisma.config';
+import {
+  getPublicPaymentConfig,
+  resolveCatalogItemByExternalId,
+  resolvePaymentConfig,
+} from '../../src/config/payment.config';
+import { DEFAULT_SAAS_PLANS } from '../../src/services/ai/aiUsage.service';
+import { PlanUpgradeError } from '../../src/services/billing/planLimits';
+import {
+  PaymentGatewayService,
+  verifyDodoSignaturePure,
+  verifyPaddleSignaturePure,
+} from '../../src/services/billing/paymentGateway.service';
+import { sanitizeErrorMessage } from '../../src/utils/errorSanitizer';
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export const runPaymentBillingTests = async () => {
+  console.log('--- Running Payment Gateway (.env Switch, Paddle & Dodo Webhooks) Tests ---');
+
+  // 1. Env resolution across none, paddle (sandbox vs production), dodopayments (sandbox vs production)
+  const noneCfg = resolvePaymentConfig({});
+  assert.equal(noneCfg.provider, 'none');
+  assert.equal(noneCfg.paymentEnvironment, 'sandbox');
+  assert.equal(noneCfg.configured, false);
+
+  const paddleSandboxCfg = resolvePaymentConfig({
+    PAYMENT_PROVIDER: 'paddle',
+    PAYMENT_ENVIRONMENT: 'sandbox',
+    PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_apikey_123',
+    PADDLE_SANDBOX_WEBHOOK_SECRET: 'pdl_ntfset_sdbx_secret',
+    PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_sdbx_starter_mo',
+    PADDLE_PRODUCTION_API_KEY: 'pdl_live_apikey_999',
+    PADDLE_PRODUCTION_PRICE_STARTER_MONTHLY: 'pri_prod_starter_mo',
+  });
+  assert.equal(paddleSandboxCfg.provider, 'paddle');
+  assert.equal(paddleSandboxCfg.paymentEnvironment, 'sandbox');
+  assert.equal(paddleSandboxCfg.apiBaseUrl, 'https://sandbox-api.paddle.com');
+  assert.equal(paddleSandboxCfg.apiKey, 'pdl_sdbx_apikey_123');
+  assert.equal(paddleSandboxCfg.catalogIds.starter_monthly, 'pri_sdbx_starter_mo');
+  assert.equal(paddleSandboxCfg.selfServeEnabled, true);
+
+  const paddleProdCfg = resolvePaymentConfig({
+    PAYMENT_PROVIDER: 'paddle',
+    PAYMENT_ENVIRONMENT: 'production',
+    PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_apikey_123',
+    PADDLE_PRODUCTION_API_KEY: 'pdl_live_apikey_999',
+    PADDLE_PRODUCTION_WEBHOOK_SECRET: 'pdl_ntfset_prod_secret',
+    PADDLE_PRODUCTION_PRICE_GROWTH_ANNUAL: 'pri_prod_growth_yr',
+  });
+  assert.equal(paddleProdCfg.paymentEnvironment, 'production');
+  assert.equal(paddleProdCfg.apiBaseUrl, 'https://api.paddle.com');
+  assert.equal(paddleProdCfg.apiKey, 'pdl_live_apikey_999');
+  assert.equal(paddleProdCfg.catalogIds.growth_annual, 'pri_prod_growth_yr');
+
+  const dodoSandboxCfg = resolvePaymentConfig({
+    PAYMENT_PROVIDER: 'dodopayments',
+    PAYMENT_ENVIRONMENT: 'sandbox',
+    DODO_SANDBOX_API_KEY: 'dodo_test_key_abc',
+    DODO_SANDBOX_WEBHOOK_SECRET: 'whsec_c2VjcmV0',
+    DODO_SANDBOX_PRODUCT_CREDITS_1000: 'pdt_sdbx_1k',
+  });
+  assert.equal(dodoSandboxCfg.provider, 'dodopayments');
+  assert.equal(dodoSandboxCfg.paymentEnvironment, 'sandbox');
+  assert.equal(dodoSandboxCfg.apiBaseUrl, 'https://test.dodopayments.com');
+  assert.equal(dodoSandboxCfg.apiKey, 'dodo_test_key_abc');
+
+  const dodoProdCfg = resolvePaymentConfig({
+    PAYMENT_PROVIDER: 'dodopayments',
+    PAYMENT_ENVIRONMENT: 'production',
+    DODO_PRODUCTION_API_KEY: 'dodo_live_key_xyz',
+    DODO_PRODUCTION_PRODUCT_STARTER_MONTHLY: 'pdt_prod_starter_mo',
+  });
+  assert.equal(dodoProdCfg.apiBaseUrl, 'https://live.dodopayments.com');
+  assert.equal(dodoProdCfg.apiKey, 'dodo_live_key_xyz');
+
+  const publicCfg = getPublicPaymentConfig(paddleSandboxCfg);
+  const publicJson = JSON.stringify(publicCfg);
+  assert.equal(publicJson.includes('pdl_sdbx_apikey_123'), false);
+  assert.equal(publicJson.includes('pdl_ntfset_sdbx_secret'), false);
+  assert.equal(publicCfg.paymentEnvironment, 'sandbox');
+  assert.equal(resolveCatalogItemByExternalId(paddleSandboxCfg, 'pri_sdbx_starter_mo')?.planCode, 'starter');
+
+  // Error sanitizer redacts payment secrets & env names
+  assert.equal(
+    sanitizeErrorMessage('Bad PADDLE_PRODUCTION_API_KEY token pdl_live_secret123', 'Redacted', false),
+    'Redacted'
+  );
+  assert.equal(
+    sanitizeErrorMessage('Failed with whsec_abc123def456==', 'Redacted', false),
+    'Redacted'
+  );
+
+  // 2. Paddle HMAC Signature Verification & Replay Tolerance
+  const fixedNow = 1796000000;
+  const paddleRaw = JSON.stringify({ event_id: 'evt_pdl_1', event_type: 'transaction.completed' });
+  const paddleSecret = 'pdl_ntfset_test_secret_123';
+  const paddleH1 = crypto
+    .createHmac('sha256', paddleSecret)
+    .update(`${fixedNow}:${paddleRaw}`)
+    .digest('hex');
+
+  assert.equal(
+    verifyPaddleSignaturePure({
+      rawBody: paddleRaw,
+      signatureHeader: `ts=${fixedNow};h1=${paddleH1}`,
+      webhookSecret: paddleSecret,
+      nowSeconds: fixedNow + 20,
+    }).valid,
+    true
+  );
+  assert.equal(
+    verifyPaddleSignaturePure({
+      rawBody: `${paddleRaw} `,
+      signatureHeader: `ts=${fixedNow};h1=${paddleH1}`,
+      webhookSecret: paddleSecret,
+      nowSeconds: fixedNow + 20,
+    }).valid,
+    false
+  );
+  assert.equal(
+    verifyPaddleSignaturePure({
+      rawBody: paddleRaw,
+      signatureHeader: `ts=${fixedNow};h1=${paddleH1}`,
+      webhookSecret: paddleSecret,
+      nowSeconds: fixedNow + 900,
+    }).valid,
+    false
+  );
+
+  // 3. Dodo Standard Webhooks Signature Verification (whsec_ base64 key)
+  const dodoSecretBytes = Buffer.from('super_secret_dodo_signing_key_32', 'utf8');
+  const dodoWhsec = `whsec_${dodoSecretBytes.toString('base64')}`;
+  const dodoId = 'msg_dodo_1001';
+  const dodoBody = JSON.stringify({ type: 'payment.succeeded', data: { payment_id: 'pay_123' } });
+  const dodoSigB64 = crypto
+    .createHmac('sha256', dodoSecretBytes)
+    .update(`${dodoId}.${fixedNow}.${dodoBody}`)
+    .digest('base64');
+
+  assert.equal(
+    verifyDodoSignaturePure({
+      rawBody: dodoBody,
+      headers: {
+        'webhook-id': dodoId,
+        'webhook-timestamp': String(fixedNow),
+        'webhook-signature': `v1,${dodoSigB64}`,
+      },
+      webhookSecret: dodoWhsec,
+      nowSeconds: fixedNow + 15,
+    }).valid,
+    true
+  );
+  assert.equal(
+    verifyDodoSignaturePure({
+      rawBody: dodoBody,
+      headers: {
+        'webhook-id': dodoId,
+        'webhook-timestamp': String(fixedNow),
+        'webhook-signature': 'v1,invalid_signature==',
+      },
+      webhookSecret: dodoWhsec,
+      nowSeconds: fixedNow + 15,
+    }).valid,
+    false
+  );
+
+  // 4. Checkout, Portal, Webhook Fulfillment & Idempotency (Mocked Fetch + Prisma)
+  const origSubFind = prisma.tenantSubscription.findUnique;
+  const origSubFindFirst = prisma.tenantSubscription.findFirst;
+  const origSubUpdate = prisma.tenantSubscription.update;
+  const origPlanFindUnique = prisma.subscriptionPlan.findUnique;
+  const origPlanCreateMany = prisma.subscriptionPlan.createMany;
+  const origPurchaseFindFirst = prisma.aiCreditPurchase.findFirst;
+  const origPurchaseCreate = prisma.aiCreditPurchase.create;
+  const origTransaction = prisma.$transaction;
+
+  try {
+    (prisma.subscriptionPlan as any).createMany = async () => ({ count: 5 });
+    (prisma.subscriptionPlan as any).findUnique = async ({ where }: any) =>
+      DEFAULT_SAAS_PLANS.find((p) => p.code === where?.code) || null;
+
+    // 4a. Trial blocks purchasing credit top-ups before calling gateway
+    (prisma.tenantSubscription as any).findUnique = async () => ({
+      id: 'sub_trial_1',
+      tenantId: 'tenant_trial_1',
+      plan: DEFAULT_SAAS_PLANS[0],
+      billingStatus: 'trialing',
+    });
+
+    const paddleSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        FRONTEND_URL: 'https://app.squadpipe.com',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_key',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
+        PADDLE_SANDBOX_PRICE_CREDITS_1000: 'pri_credits_1k',
+      }),
+      fetchImpl: async (url, init) => {
+        if (url === 'https://sandbox-api.paddle.com/transactions') {
+          const parsed = JSON.parse(String(init?.body || '{}'));
+          assert.equal(parsed.items.length, 2);
+          assert.equal(parsed.items[0].price_id, 'pri_starter_mo');
+          assert.equal(parsed.items[1].price_id, 'pri_seat_mo');
+          assert.equal(parsed.items[1].quantity, 2);
+          return jsonResponse({
+            data: { id: 'txn_sdbx_1', checkout: { url: 'https://sandbox-buy.paddle.com/checkout/txn_sdbx_1' } },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/customers/ctm_123/portal-sessions') {
+          return jsonResponse({
+            data: { urls: { general: { overview: 'https://sandbox-billing.paddle.com/portal/tok' } } },
+          });
+        }
+        throw new Error(`Unexpected Paddle URL: ${url}`);
+      },
+    });
+
+    await assert.rejects(
+      () =>
+        paddleSvc.createCheckoutForTenant({
+          tenantId: 'tenant_trial_1',
+          userEmail: 'admin@agency.com',
+          userName: 'Admin',
+          input: { kind: 'credits', packCode: 'credits_1000' },
+        }),
+      (err: any) => err instanceof PlanUpgradeError && err.code === 'PLAN_FEATURE_LOCKED'
+    );
+
+    const paddleCheckout = await paddleSvc.createCheckoutForTenant({
+      tenantId: 'tenant_trial_1',
+      userEmail: 'admin@agency.com',
+      userName: 'Admin',
+      input: { kind: 'plan', planCode: 'starter', billingInterval: 'monthly', extraSeats: 2 },
+    });
+    assert.equal(paddleCheckout.provider, 'paddle');
+    assert.equal(paddleCheckout.paymentEnvironment, 'sandbox');
+    assert.ok(paddleCheckout.checkoutUrl.includes('txn_sdbx_1'));
+
+    // 4b. Paddle Webhook subscription.activated + duplicate deduplication
+    const seenEvents = new Set<string>();
+    const dbSubState: Record<string, any> = {
+      id: 'sub_trial_1',
+      tenantId: 'tenant_trial_1',
+      planId: 'plan_free',
+      purchasedExtraSeats: 0,
+      purchasedCreditsBalance: 0,
+      purchasedCreditsTotal: 0,
+      billingCustomerId: 'ctm_123',
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      plan: DEFAULT_SAAS_PLANS[0],
+    };
+    const purchaseLogs: any[] = [];
+
+    (prisma as any).$transaction = async (fn: (tx: any) => Promise<any>) => {
+      const txProxy = {
+        paymentWebhookEvent: {
+          create: async ({ data }: any) => {
+            const k = `${data.provider}:${data.eventId}`;
+            if (seenEvents.has(k)) {
+              const dup: any = new Error('Unique constraint');
+              dup.code = 'P2002';
+              throw dup;
+            }
+            seenEvents.add(k);
+            return { id: 'whe_1', ...data };
+          },
+        },
+        tenantSubscription: {
+          findUnique: async () => ({ ...dbSubState }),
+          findFirst: async () => ({ ...dbSubState }),
+          update: async ({ data }: any) => {
+            if (data.planId) dbSubState.planId = data.planId;
+            if (data.purchasedExtraSeats !== undefined) {
+              dbSubState.purchasedExtraSeats = data.purchasedExtraSeats;
+            }
+            if (data.billingStatus) dbSubState.billingStatus = data.billingStatus;
+            if (data.billingSubscriptionId !== undefined) {
+              dbSubState.billingSubscriptionId = data.billingSubscriptionId;
+            }
+            if (data.billingCustomerId) dbSubState.billingCustomerId = data.billingCustomerId;
+            if (data.purchasedCreditsBalance?.increment) {
+              dbSubState.purchasedCreditsBalance += data.purchasedCreditsBalance.increment;
+            }
+            if (data.purchasedCreditsTotal?.increment) {
+              dbSubState.purchasedCreditsTotal += data.purchasedCreditsTotal.increment;
+            }
+            return dbSubState;
+          },
+        },
+        subscriptionPlan: {
+          findUnique: async ({ where }: any) =>
+            DEFAULT_SAAS_PLANS.find((p) => p.code === where?.code) || null,
+        },
+        aiCreditPurchase: {
+          findFirst: async ({ where }: any) =>
+            purchaseLogs.find((p) => p.referenceId === where?.referenceId) || null,
+          create: async ({ data }: any) => {
+            purchaseLogs.push(data);
+            return { id: `pur_${purchaseLogs.length}`, ...data };
+          },
+        },
+      };
+      return fn(txProxy);
+    };
+
+    const subPayload = JSON.stringify({
+      event_id: 'evt_sub_act_1',
+      event_type: 'subscription.activated',
+      data: {
+        id: 'sub_pdl_999',
+        customer_id: 'ctm_123',
+        status: 'active',
+        custom_data: { tenantId: 'tenant_trial_1', planCode: 'starter', billingInterval: 'monthly', extraSeats: '2' },
+        items: [
+          { price: { id: 'pri_starter_mo' }, quantity: 1 },
+          { price: { id: 'pri_seat_mo' }, quantity: 2 },
+        ],
+        current_billing_period: { ends_at: '2027-01-01T00:00:00.000Z' },
+      },
+    });
+    const subSig = crypto
+      .createHmac('sha256', paddleSecret)
+      .update(`${fixedNow}:${subPayload}`)
+      .digest('hex');
+
+    const actRes = await paddleSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: subPayload,
+      headers: { 'paddle-signature': `ts=${fixedNow};h1=${subSig}` },
+      nowSeconds: fixedNow + 5,
+    });
+    assert.equal(actRes.action, 'sync_subscription');
+    assert.equal(dbSubState.planId, 'plan_starter');
+    assert.equal(dbSubState.purchasedExtraSeats, 2);
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_999');
+
+    // Replay same event must deduplicate without double execution
+    const replayRes = await paddleSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: subPayload,
+      headers: { 'paddle-signature': `ts=${fixedNow};h1=${subSig}` },
+      nowSeconds: fixedNow + 5,
+    });
+    assert.equal(replayRes.deduplicated, true);
+
+    // 4c. Dodo Checkout + Portal + payment.succeeded credit pack + subscription.cancelled downgrade
+    (prisma.tenantSubscription as any).findUnique = async () => ({
+      ...dbSubState,
+      billingProvider: 'dodopayments',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'cus_dodo_1',
+      plan: DEFAULT_SAAS_PLANS[1],
+    });
+    const dodoSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'dodopayments',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        FRONTEND_URL: 'https://app.squadpipe.com',
+        DODO_SANDBOX_API_KEY: 'dodo_test_key',
+        DODO_SANDBOX_WEBHOOK_SECRET: dodoWhsec,
+        DODO_SANDBOX_PRODUCT_GROWTH_MONTHLY: 'pdt_growth_mo',
+        DODO_SANDBOX_PRODUCT_CREDITS_1000: 'pdt_credits_1k',
+      }),
+      fetchImpl: async (url) => {
+        if (url === 'https://test.dodopayments.com/checkouts') {
+          return jsonResponse({
+            checkout_url: 'https://test.checkout.dodopayments.com/session/sess_dodo_1',
+            session_id: 'sess_dodo_1',
+          });
+        }
+        if (url === 'https://test.dodopayments.com/customers/cus_dodo_1/customer-portal/session') {
+          return jsonResponse({ link: 'https://test.portal.dodopayments.com/sess_1' });
+        }
+        throw new Error(`Unexpected Dodo URL: ${url}`);
+      },
+    });
+
+    const dodoCheckout = await dodoSvc.createCheckoutForTenant({
+      tenantId: 'tenant_trial_1',
+      userEmail: 'admin@agency.com',
+      userName: 'Admin',
+      input: { kind: 'credits', packCode: 'credits_1000' },
+    });
+    assert.equal(dodoCheckout.provider, 'dodopayments');
+    assert.ok(dodoCheckout.checkoutUrl.includes('sess_dodo_1'));
+
+    const portal = await dodoSvc.createPortalForTenant('tenant_trial_1');
+    assert.ok(portal.portalUrl.includes('portal.dodopayments.com'));
+
+    const dodoPayBody = JSON.stringify({
+      type: 'payment.succeeded',
+      data: {
+        payment_id: 'pay_dodo_77',
+        product_cart: [{ product_id: 'pdt_credits_1k', quantity: 1 }],
+        customer: { customer_id: 'cus_dodo_1' },
+        metadata: { tenantId: 'tenant_trial_1', packCode: 'credits_1000', credits: '1000' },
+      },
+    });
+    const dodoPayId = 'msg_dodo_pay_77';
+    const dodoPaySig = crypto
+      .createHmac('sha256', dodoSecretBytes)
+      .update(`${dodoPayId}.${fixedNow}.${dodoPayBody}`)
+      .digest('base64');
+
+    await dodoSvc.handleWebhook({
+      providerParam: 'dodopayments',
+      rawBody: dodoPayBody,
+      headers: {
+        'webhook-id': dodoPayId,
+        'webhook-timestamp': String(fixedNow),
+        'webhook-signature': `v1,${dodoPaySig}`,
+      },
+      nowSeconds: fixedNow + 5,
+    });
+    assert.equal(dbSubState.purchasedCreditsBalance, 1000);
+    assert.equal(purchaseLogs.length, 1);
+    assert.equal(purchaseLogs[0].creditsAdded, 1000);
+
+    const dodoCancelBody = JSON.stringify({
+      type: 'subscription.cancelled',
+      data: {
+        subscription_id: 'sub_dodo_1',
+        customer: { customer_id: 'cus_dodo_1' },
+        status: 'cancelled',
+        cancel_at_next_billing_date: false,
+        metadata: { tenantId: 'tenant_trial_1' },
+      },
+    });
+    const dodoCancelId = 'msg_dodo_cancel_1';
+    const dodoCancelSig = crypto
+      .createHmac('sha256', dodoSecretBytes)
+      .update(`${dodoCancelId}.${fixedNow}.${dodoCancelBody}`)
+      .digest('base64');
+
+    const cancelRes = await dodoSvc.handleWebhook({
+      providerParam: 'dodopayments',
+      rawBody: dodoCancelBody,
+      headers: {
+        'webhook-id': dodoCancelId,
+        'webhook-timestamp': String(fixedNow),
+        'webhook-signature': `v1,${dodoCancelSig}`,
+      },
+      nowSeconds: fixedNow + 5,
+    });
+    assert.equal(cancelRes.action, 'cancel_subscription');
+    assert.equal(dbSubState.planId, 'plan_free');
+    assert.equal(dbSubState.billingStatus, 'canceled');
+    assert.equal(dbSubState.purchasedExtraSeats, 0);
+
+    // 4d. Active subscription upgrades in-place without opening duplicate checkout
+    let changePlanCalledUrl = '';
+    (prisma.tenantSubscription as any).findUnique = async () => ({
+      id: 'sub_active_1',
+      tenantId: 'tenant_active_1',
+      planId: 'plan_starter',
+      billingProvider: 'dodopayments',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'cus_dodo_active',
+      billingSubscriptionId: 'sub_dodo_active',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 0,
+      plan: DEFAULT_SAAS_PLANS[1],
+    });
+    let inPlaceUpdated: Record<string, any> | null = null;
+    (prisma.tenantSubscription as any).update = async ({ data }: any) => {
+      inPlaceUpdated = data;
+      return data;
+    };
+    const dodoUpgradeSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'dodopayments',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        DODO_SANDBOX_API_KEY: 'dodo_test_key',
+        DODO_SANDBOX_WEBHOOK_SECRET: dodoWhsec,
+        DODO_SANDBOX_PRODUCT_GROWTH_MONTHLY: 'pdt_growth_mo',
+      }),
+      fetchImpl: async (url) => {
+        changePlanCalledUrl = url;
+        return jsonResponse({ ok: true });
+      },
+    });
+    const inPlaceRes = await dodoUpgradeSvc.createCheckoutForTenant({
+      tenantId: 'tenant_active_1',
+      userEmail: 'admin@agency.com',
+      userName: 'Admin',
+      input: { kind: 'plan', planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(inPlaceRes.upgradedInPlace, true);
+    assert.equal(inPlaceRes.checkoutUrl, null);
+    assert.equal(
+      changePlanCalledUrl,
+      'https://test.dodopayments.com/subscriptions/sub_dodo_active/change-plan'
+    );
+    assert.equal((inPlaceUpdated as any)?.planId, 'plan_growth');
+  } finally {
+    prisma.tenantSubscription.findUnique = origSubFind;
+    prisma.tenantSubscription.findFirst = origSubFindFirst;
+    prisma.tenantSubscription.update = origSubUpdate;
+    prisma.subscriptionPlan.findUnique = origPlanFindUnique;
+    prisma.subscriptionPlan.createMany = origPlanCreateMany;
+    prisma.aiCreditPurchase.findFirst = origPurchaseFindFirst;
+    prisma.aiCreditPurchase.create = origPurchaseCreate;
+    prisma.$transaction = origTransaction;
+  }
+
+  console.log('✅ Payment Gateway (.env Switch, Paddle & Dodo Webhooks) Tests: PASSED');
+};

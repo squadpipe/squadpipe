@@ -4,6 +4,7 @@ import {
   automationEngineService,
 } from '../services/automationEngine.service';
 import { parseSortParams } from '../utils/tableSort';
+import { sendControllerError } from '../services/billing/planLimits';
 
 export const getAutomationRules = async (req: Request, res: Response) => {
   try {
@@ -52,6 +53,6 @@ export const seedDefaultAutomationRules = async (req: Request, res: Response) =>
     const rules = await automationEngineService.seedDefaultRulesForTenant(tenantId, req.user?.id);
     res.status(201).json({ success: true, data: rules });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Failed to seed default rules' });
+    sendControllerError(res, error, 500, 'Failed to seed default rules');
   }
 };
