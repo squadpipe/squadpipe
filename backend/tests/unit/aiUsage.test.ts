@@ -183,7 +183,15 @@ export const runAiUsageTests = async () => {
     purchasedCreditsTotal: 0,
     plan: DEFAULT_SAAS_PLANS[3],
   });
-  const activeByo = applyTenantEntitlementAndByoPure(disallowedBase, enterpriseEnt, storedByo);
+  assert.equal(enterpriseEnt.allowByoKey, false);
+
+  const customByoEnt = resolveTenantPlanEntitlementPure(disallowedBase, {
+    aiEnabled: true,
+    purchasedCreditsBalance: 0,
+    purchasedCreditsTotal: 0,
+    plan: DEFAULT_SAAS_PLANS[4],
+  });
+  const activeByo = applyTenantEntitlementAndByoPure(disallowedBase, customByoEnt, storedByo);
   assert.equal(activeByo.usingByoKey, true);
   assert.equal(activeByo.config.configured, true);
   assert.equal(activeByo.config.provider, 'anthropic');
@@ -400,10 +408,10 @@ export const runAiUsageTests = async () => {
     assert.equal(summary.plan.code, 'free');
     assert.equal(summary.plan.name, '14-Day Starter Trial');
     assert.equal(summary.plan.aiCreditsOneTime, true);
-    assert.equal(summary.availablePlans.length, 3); // Free, Starter, Growth only (Enterprise & Custom are custom-only)
+    assert.equal(summary.availablePlans.length, 4); // Free, Starter, Growth, Enterprise (Custom is sales-activated only)
     assert.deepEqual(
       summary.availablePlans.map((p) => p.code),
-      ['free', 'starter', 'growth']
+      ['free', 'starter', 'growth', 'enterprise']
     );
     assert.equal(summary.creditsUsed, 102);
     assert.equal(summary.planCreditsUsed, 100);

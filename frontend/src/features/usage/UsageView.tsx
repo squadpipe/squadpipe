@@ -252,6 +252,19 @@ interface UsageViewProps {
   showToast: (title: string, message: string, icon?: string) => void;
 }
 
+const PLAN_DISPLAY_LABELS: Record<'starter' | 'growth' | 'enterprise', string> = {
+  starter: 'Starter',
+  growth: 'Growth',
+  enterprise: 'Enterprise',
+};
+
+function getMaxExtraSeatsForPlan(planCode?: string | null): number {
+  if (planCode === 'starter') return 3;
+  if (planCode === 'growth') return 5;
+  if (planCode === 'enterprise') return 20;
+  return 0;
+}
+
 const AI_FEATURE_LABELS: Record<string, string> = {
   resume_parse: 'Resume Parse',
   email_parse: 'Email to Job',
@@ -358,7 +371,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
     }
   }, []);
 
-  const handlePlanCheckout = async (planCode: 'starter' | 'growth') => {
+  const handlePlanCheckout = async (planCode: 'starter' | 'growth' | 'enterprise') => {
     if (!paymentConfig?.selfServeEnabled) {
       showToast(
         'Self-Serve Billing Not Active',
@@ -381,7 +394,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
       if (checkoutData?.upgradedInPlace) {
         showToast(
           'Plan Updated',
-          `Workspace subscription switched to ${planCode === 'growth' ? 'Growth' : 'Starter'} (${billingInterval}) with immediate proration.`,
+          `Workspace subscription switched to ${PLAN_DISPLAY_LABELS[planCode]} (${billingInterval}) with immediate proration.`,
           'success'
         );
         await loadUsageData(false);
@@ -405,7 +418,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
     if (aiUsage?.plan?.code === 'free') {
       showToast(
         'Paid Plan Required',
-        'AI credit top-ups are available on Starter ($199/mo), Growth ($399/mo), and Custom plans.',
+        'AI credit top-ups are available on Starter ($199/mo), Growth ($399/mo), Enterprise ($699/mo), and Custom plans.',
         'warning'
       );
       return;
@@ -857,10 +870,8 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
                       ? Math.min(lim.includedUsers + lim.purchasedExtraSeats, lim.maxUsers)
                       : lim.includedUsers + lim.purchasedExtraSeats
                     : lim.maxUsers;
-                const maxExtraAllowed =
-                  lim.planCode === 'starter' ? 3 : lim.planCode === 'growth' ? 5 : 0;
-                const canManageExtraSeats =
-                  (lim.planCode === 'starter' || lim.planCode === 'growth') && maxExtraAllowed > 0;
+                const maxExtraAllowed = getMaxExtraSeatsForPlan(lim.planCode);
+                const canManageExtraSeats = maxExtraAllowed > 0;
 
                 return (
                   <div className="p-4 rounded-xl bg-slate-50/60 border border-slate-200/90 space-y-1.5">
@@ -1241,16 +1252,19 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-                  {aiUsage.availablePlans.map((p) => {
+                  {aiUsage.availablePlans
+                    .filter((p) => !p.isCustom)
+                    .map((p) => {
                     const isCurrent = p.code === aiUsage.plan?.code;
                     const isRecommended = p.code === 'growth';
-                    const isPaidTier = p.code === 'starter' || p.code === 'growth';
+                    const isPaidTier =
+                      p.code === 'starter' || p.code === 'growth' || p.code === 'enterprise';
                     const monthlyUsd =
                       billingInterval === 'annual' && p.priceAnnualCents
                         ? Math.round(p.priceAnnualCents / 1200)
                         : Math.round((p.priceMonthlyCents || 0) / 100);
                     const extraCount = checkoutExtraSeats[p.code] || 0;
-                    const maxExtraForCard = p.code === 'starter' ? 3 : p.code === 'growth' ? 5 : 0;
+                    const maxExtraForCard = getMaxExtraSeatsForPlan(p.code);
 
                     return (
                       <div
@@ -1396,7 +1410,11 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
                                   aiUsage.billing?.interval === billingInterval) ||
                                 busyAction === `plan_${p.code}`
                               }
-                              onClick={() => void handlePlanCheckout(p.code as 'starter' | 'growth')}
+                              onClick={() =>
+                                void handlePlanCheckout(
+                                  p.code as 'starter' | 'growth' | 'enterprise'
+                                )
+                              }
                               className={`w-full py-2 px-3 rounded-lg font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
                                 isCurrent &&
                                 aiUsage.billing?.status === 'active' &&
@@ -1425,44 +1443,45 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
                       </div>
                     );
                   })}
+                </div>
 
-                  {!aiUsage.availablePlans.some((p) => p.code === 'custom' || p.code === 'enterprise') && (
-                    <div className="p-4 rounded-xl border border-slate-200/90 bg-white flex flex-col justify-between gap-3">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900 text-xs">Custom Plan</span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
-                            21+ Users
-                          </span>
-                        </div>
-                        <div className="text-base font-bold text-slate-900">From $699/mo</div>
-                        <div className="text-[11px] font-semibold text-slate-800 pt-1 border-t border-slate-100">
-                          Custom AI Credits + Optional BYO Key
-                        </div>
-                        <ul className="space-y-1 text-[11px] text-slate-600 pt-1">
-                          <li className="flex items-center gap-1.5">
-                            <ShieldCheck className="w-3 h-3 text-brand-600 shrink-0" />
-                            <span>Custom users, candidate cap &amp; storage</span>
-                          </li>
-                          <li className="flex items-center gap-1.5">
-                            <Sparkles className="w-3 h-3 text-brand-600 shrink-0" />
-                            <span>Bring Your Own AI Key (OpenAI / Claude / Gemini)</span>
-                          </li>
-                          <li className="flex items-center gap-1.5">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                            <span>Custom data retention, SLA &amp; migration</span>
-                          </li>
-                        </ul>
-                      </div>
-                      <a
-                        href="mailto:sales@squadpipe.com?subject=SquadPipe%20Custom%20Plan%20Quote"
-                        className="w-full py-2 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <span>Contact Sales</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
+                {/* Custom Plan — Manually Provisioned for 51+ Users / Bespoke Requirements */}
+                <div
+                  className={`p-4 rounded-xl border bg-slate-50/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ${
+                    aiUsage.plan?.isCustom
+                      ? 'border-brand-400 ring-1 ring-brand-200'
+                      : 'border-slate-200/90'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-slate-900 text-xs">
+                        {aiUsage.plan?.isCustom ? aiUsage.plan.name : 'Custom Plan'}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 text-[10px] font-semibold">
+                        51+ Users · Tailored Quote
+                      </span>
+                      {aiUsage.plan?.isCustom ? (
+                        <span className="px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px] font-semibold">
+                          Current (Manual Activation)
+                        </span>
+                      ) : (
+                        <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 text-[10px] font-medium">
+                          Activated Manually via Sales
+                        </span>
+                      )}
                     </div>
-                  )}
+                    <p className="text-[11px] text-slate-600">
+                      Custom seats, candidate &amp; storage quotas, unlimited or custom AI credits, optional Bring-Your-Own AI Key (OpenAI / Claude / Gemini), custom data retention, SLA, and white-glove migration.
+                    </p>
+                  </div>
+                  <a
+                    href="mailto:sales@squadpipe.com?subject=SquadPipe%20Custom%20Plan%20Quote"
+                    className="shrink-0 py-2 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <span>{aiUsage.plan?.isCustom ? 'Contact Account Team' : 'Contact Sales'}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
                 </div>
 
                 {/* Add-on AI Credit Packs */}
@@ -1473,7 +1492,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
                     </span>
                     {aiUsage.plan?.code === 'free' && (
                       <span className="text-[11px] font-medium text-amber-700">
-                        Available once subscribed to Starter or Growth
+                        Available once subscribed to a paid plan (Starter, Growth, or Enterprise)
                       </span>
                     )}
                   </div>

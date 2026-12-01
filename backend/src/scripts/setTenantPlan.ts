@@ -276,7 +276,7 @@ async function main(): Promise<void> {
 
     if (hasPlanChange) {
       const isPresetSwitch =
-        Boolean(opts.planCode) && opts.planCode !== 'custom' && opts.planCode !== 'enterprise';
+        Boolean(opts.planCode) && opts.planCode !== 'custom';
 
       await aiUsageService.savePlatformAiEntitlement(tenantId, {
         ...(opts.planCode ? { planCode: opts.planCode } : {}),

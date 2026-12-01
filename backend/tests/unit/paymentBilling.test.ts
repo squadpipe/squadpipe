@@ -37,6 +37,7 @@ export const runPaymentBillingTests = async () => {
     PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_apikey_123',
     PADDLE_SANDBOX_WEBHOOK_SECRET: 'pdl_ntfset_sdbx_secret',
     PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_sdbx_starter_mo',
+    PADDLE_SANDBOX_PRICE_ENTERPRISE_MONTHLY: 'pri_sdbx_enterprise_mo',
     PADDLE_PRODUCTION_API_KEY: 'pdl_live_apikey_999',
     PADDLE_PRODUCTION_PRICE_STARTER_MONTHLY: 'pri_prod_starter_mo',
   });
@@ -45,6 +46,7 @@ export const runPaymentBillingTests = async () => {
   assert.equal(paddleSandboxCfg.apiBaseUrl, 'https://sandbox-api.paddle.com');
   assert.equal(paddleSandboxCfg.apiKey, 'pdl_sdbx_apikey_123');
   assert.equal(paddleSandboxCfg.catalogIds.starter_monthly, 'pri_sdbx_starter_mo');
+  assert.equal(paddleSandboxCfg.catalogIds.enterprise_monthly, 'pri_sdbx_enterprise_mo');
   assert.equal(paddleSandboxCfg.selfServeEnabled, true);
 
   const paddleProdCfg = resolvePaymentConfig({
@@ -87,6 +89,8 @@ export const runPaymentBillingTests = async () => {
   assert.equal(publicJson.includes('pdl_ntfset_sdbx_secret'), false);
   assert.equal(publicCfg.paymentEnvironment, 'sandbox');
   assert.equal(resolveCatalogItemByExternalId(paddleSandboxCfg, 'pri_sdbx_starter_mo')?.planCode, 'starter');
+  assert.equal(resolveCatalogItemByExternalId(paddleSandboxCfg, 'pri_sdbx_enterprise_mo')?.planCode, 'enterprise');
+  assert.equal(resolveCatalogItemByExternalId(paddleSandboxCfg, 'pri_sdbx_enterprise_mo')?.priceCents, 69900);
 
   // Error sanitizer redacts payment secrets & env names
   assert.equal(
@@ -505,6 +509,60 @@ export const runPaymentBillingTests = async () => {
       'https://test.dodopayments.com/subscriptions/sub_dodo_active/change-plan'
     );
     assert.equal((inPlaceUpdated as any)?.planId, 'plan_growth');
+
+    // 4e. Enterprise ($699/mo) self-serve checkout & extra seat cap (max 50 = 30 + 20 extra)
+    let enterprisePayload: any = null;
+    const paddleEnterpriseSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_ent_key',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: 'pdl_ntfset_ent_secret',
+        PADDLE_SANDBOX_PRICE_ENTERPRISE_MONTHLY: 'pri_ent_mo',
+        PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
+      }),
+      fetchImpl: async (_url, init) => {
+        enterprisePayload = JSON.parse(String(init?.body || '{}'));
+        return jsonResponse({
+          data: {
+            id: 'txn_ent_1',
+            checkout: { url: 'https://checkout.paddle.com/txn_ent_1' },
+          },
+        });
+      },
+    });
+    (prisma.tenantSubscription as any).findUnique = async () => ({
+      id: 'sub_free_ent',
+      tenantId: 'tenant_ent_1',
+      planId: 'plan_free',
+      billingStatus: 'trialing',
+      purchasedExtraSeats: 0,
+      plan: DEFAULT_SAAS_PLANS[0],
+    });
+    const entCheckout = await paddleEnterpriseSvc.createCheckoutForTenant({
+      tenantId: 'tenant_ent_1',
+      userEmail: 'ops@staffing.com',
+      userName: 'Ops Admin',
+      input: { kind: 'plan', planCode: 'enterprise', billingInterval: 'monthly', extraSeats: 10 },
+    });
+    assert.equal(entCheckout.checkoutUrl, 'https://checkout.paddle.com/txn_ent_1');
+    assert.equal(enterprisePayload.items[0].price_id, 'pri_ent_mo');
+    assert.equal(enterprisePayload.items[1].price_id, 'pri_seat_mo');
+    assert.equal(enterprisePayload.items[1].quantity, 10);
+
+    // 21 extra seats on Enterprise (>50 max) prompts Custom Plan
+    (prisma.tenantSubscription as any).findUnique = async () => ({
+      id: 'sub_ent_1',
+      tenantId: 'tenant_ent_1',
+      planId: 'plan_enterprise',
+      billingStatus: 'active',
+      purchasedExtraSeats: 0,
+      plan: DEFAULT_SAAS_PLANS[3],
+    });
+    await assert.rejects(
+      () => paddleEnterpriseSvc.updateExtraSeatsForTenant('tenant_ent_1', 21),
+      (err: any) => err instanceof PlanUpgradeError && err.requiredPlan === 'custom' && err.limit === 50
+    );
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

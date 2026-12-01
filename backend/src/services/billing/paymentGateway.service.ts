@@ -15,9 +15,28 @@ import { createPlanUpgradeError, planEnforcementService } from './planLimits';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
+export type SelfServePlanCode = 'starter' | 'growth' | 'enterprise';
+
+const SELF_SERVE_PLAN_SEATS: Record<SelfServePlanCode, { included: number; maxExtra: number }> = {
+  starter: { included: 5, maxExtra: 3 },
+  growth: { included: 15, maxExtra: 5 },
+  enterprise: { included: 30, maxExtra: 20 },
+};
+
+const CLEAR_CUSTOM_PLAN_OVERRIDES = {
+  customPlanName: null,
+  customMonthlyCredits: null,
+  customMaxUsers: null,
+  customMaxCandidates: null,
+  customMaxStorageMb: null,
+  customAllowByoKey: null,
+  customActionCenterAgent: null,
+  customComplianceExports: null,
+} as const;
+
 export interface CreateCheckoutInput {
   kind: 'plan' | 'credits';
-  planCode?: 'starter' | 'growth';
+  planCode?: SelfServePlanCode;
   billingInterval?: 'monthly' | 'annual';
   extraSeats?: number;
   packCode?: 'credits_1000' | 'credits_5000';
@@ -33,7 +52,7 @@ export interface NormalizedWebhookEvent {
   customerId: string | null;
   subscriptionId: string | null;
   billingStatus: string | null;
-  planCode: 'starter' | 'growth' | null;
+  planCode: SelfServePlanCode | null;
   billingInterval: 'monthly' | 'annual' | null;
   extraSeats: number | null;
   creditsPackCode: 'credits_1000' | 'credits_5000' | null;
@@ -283,10 +302,11 @@ function parseOptionalDate(val: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function resolveMetadataPlanCode(raw?: string | null): 'starter' | 'growth' | null {
+function resolveMetadataPlanCode(raw?: string | null): SelfServePlanCode | null {
   const clean = String(raw || '').trim().toLowerCase();
   if (clean === 'starter') return 'starter';
   if (clean === 'growth') return 'growth';
+  if (clean === 'enterprise') return 'enterprise';
   return null;
 }
 
@@ -755,7 +775,7 @@ export class PaymentGatewayService {
           limitType: 'top_ups',
           requiredPlan: 'starter',
           message:
-            'Add-on SquadAI credit top-ups require an active Starter ($199/mo), Growth ($399/mo), or Custom subscription.',
+            'Add-on SquadAI credit top-ups require an active Starter ($199/mo), Growth ($399/mo), Enterprise ($699/mo), or Custom subscription.',
         });
       }
 
@@ -802,17 +822,17 @@ export class PaymentGatewayService {
     }
 
     const planCode = params.input.planCode;
-    if (planCode !== 'starter' && planCode !== 'growth') {
-      const err: any = new Error('Self-serve checkout supports starter or growth plans only.');
+    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
+      const err: any = new Error('Self-serve checkout supports starter, growth, or enterprise plans only.');
       err.statusCode = 400;
       throw err;
     }
 
+    const seatMeta = SELF_SERVE_PLAN_SEATS[planCode];
     const interval: 'monthly' | 'annual' =
       params.input.billingInterval === 'annual' ? 'annual' : 'monthly';
-    const maxExtra = planCode === 'starter' ? 3 : 5;
     const rawExtra = parseOptionalInt(params.input.extraSeats) ?? 0;
-    const extraSeats = Math.min(maxExtra, Math.max(0, rawExtra));
+    const extraSeats = Math.min(seatMeta.maxExtra, Math.max(0, rawExtra));
 
     const catalogKey: BillingCatalogKey = `${planCode}_${interval}`;
     const externalId = config.catalogIds[catalogKey];
@@ -844,6 +864,24 @@ export class PaymentGatewayService {
       sub.billingProvider === config.provider &&
       sub.billingEnvironment === config.paymentEnvironment
     ) {
+      const currentSeatCap =
+        policy.includedUsers !== null && policy.includedUsers !== undefined
+          ? policy.includedUsers + (policy.purchasedExtraSeats ?? 0)
+          : Number.POSITIVE_INFINITY;
+      const targetSeatCap = seatMeta.included + extraSeats;
+      if (targetSeatCap < currentSeatCap) {
+        const activeUsersCount = await prisma.user.count({
+          where: { tenantId: params.tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
+        });
+        if (activeUsersCount > targetSeatCap) {
+          const err: any = new Error(
+            `Cannot switch to ${planCode} (${targetSeatCap} seats) while ${activeUsersCount} users remain active/invited.`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
       await adapter.updateExtraSeats({
         subscriptionId: sub.billingSubscriptionId,
         planExternalId: externalId,
@@ -856,6 +894,7 @@ export class PaymentGatewayService {
         where: { tenantId: params.tenantId },
         data: {
           ...(targetPlanRow ? { planId: targetPlanRow.id } : {}),
+          ...CLEAR_CUSTOM_PLAN_OVERRIDES,
           billingInterval: interval,
           purchasedExtraSeats: extraSeats,
           billingCancelAtPeriodEnd: false,
@@ -935,32 +974,39 @@ export class PaymentGatewayService {
     }
 
     const planCode = sub.plan.code;
-    if (planCode !== 'starter' && planCode !== 'growth') {
+    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
       throw createPlanUpgradeError({
         code: 'PLAN_FEATURE_LOCKED',
         statusCode: 403,
         limitType: 'extra_seats',
         requiredPlan: 'starter',
-        message: 'Extra seats ($35/mo) can be added on active Starter or Growth subscriptions.',
+        message: 'Extra seats ($35/mo) can be added on active Starter, Growth, or Enterprise subscriptions.',
       });
     }
 
-    const maxExtra = planCode === 'starter' ? 3 : 5;
-    const includedSeats = sub.plan.includedUsers ?? (planCode === 'starter' ? 5 : 15);
+    const seatMeta = SELF_SERVE_PLAN_SEATS[planCode];
+    const maxExtra = seatMeta.maxExtra;
+    const includedSeats = sub.plan.includedUsers ?? seatMeta.included;
     const targetExtraSeats = Math.max(0, Math.floor(Number(targetExtraSeatsInput) || 0));
 
     if (targetExtraSeats > maxExtra) {
+      const nextRequiredPlan =
+        planCode === 'starter' ? 'growth' : planCode === 'growth' ? 'enterprise' : 'custom';
+      const limitMessage =
+        planCode === 'starter'
+          ? 'Starter supports at most 8 total seats (5 included + 3 extra). Upgrade to Growth ($399/mo) for 15–20 seats.'
+          : planCode === 'growth'
+            ? 'Growth supports at most 20 total seats (15 included + 5 extra). Upgrade to Enterprise ($699/mo) for 30–50 seats.'
+            : 'Enterprise supports at most 50 total seats (30 included + 20 extra). Contact us for a Custom Plan (51+ users).';
+
       throw createPlanUpgradeError({
         code: 'PLAN_LIMIT_REACHED',
         statusCode: 403,
         limitType: 'users',
         current: includedSeats + targetExtraSeats,
         limit: includedSeats + maxExtra,
-        requiredPlan: planCode === 'starter' ? 'growth' : 'custom',
-        message:
-          planCode === 'starter'
-            ? 'Starter supports at most 8 total seats (5 included + 3 extra). Upgrade to Growth ($399/mo) for 15–20 seats.'
-            : 'Growth supports at most 20 total seats (15 included + 5 extra). Contact us for Custom (21+ users).',
+        requiredPlan: nextRequiredPlan,
+        message: limitMessage,
       });
     }
 
@@ -1174,7 +1220,7 @@ export class PaymentGatewayService {
         await tx.tenantSubscription.update({
           where: { id: targetSub.id },
           data: {
-            ...(nextPlan ? { planId: nextPlan.id } : {}),
+            ...(nextPlan ? { planId: nextPlan.id, ...CLEAR_CUSTOM_PLAN_OVERRIDES } : {}),
             ...(normalized.extraSeats !== null
               ? { purchasedExtraSeats: normalized.extraSeats }
               : {}),

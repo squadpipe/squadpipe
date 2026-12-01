@@ -6,6 +6,8 @@ export type BillingCatalogKey =
   | 'starter_annual'
   | 'growth_monthly'
   | 'growth_annual'
+  | 'enterprise_monthly'
+  | 'enterprise_annual'
   | 'extra_seat_monthly'
   | 'extra_seat_annual'
   | 'credits_1000'
@@ -14,7 +16,7 @@ export type BillingCatalogKey =
 export interface BillingCatalogItemMeta {
   key: BillingCatalogKey;
   kind: 'plan' | 'extra_seat' | 'credits';
-  planCode?: 'starter' | 'growth';
+  planCode?: 'starter' | 'growth' | 'enterprise';
   billingInterval?: 'monthly' | 'annual';
   credits?: number;
   priceCents: number;
@@ -74,6 +76,22 @@ export const BILLING_CATALOG_META: Record<BillingCatalogKey, BillingCatalogItemM
     billingInterval: 'annual',
     priceCents: 396000,
     label: 'Growth Annual ($3,960/yr)',
+  },
+  enterprise_monthly: {
+    key: 'enterprise_monthly',
+    kind: 'plan',
+    planCode: 'enterprise',
+    billingInterval: 'monthly',
+    priceCents: 69900,
+    label: 'Enterprise Monthly ($699/mo)',
+  },
+  enterprise_annual: {
+    key: 'enterprise_annual',
+    kind: 'plan',
+    planCode: 'enterprise',
+    billingInterval: 'annual',
+    priceCents: 696000,
+    label: 'Enterprise Annual ($6,960/yr)',
   },
   extra_seat_monthly: {
     key: 'extra_seat_monthly',
@@ -141,6 +159,8 @@ function buildPaddleCatalogIds(
     starter_annual: pickEnv(env, `${prefix}_PRICE_STARTER_ANNUAL`, `${altPrefix}_PRICE_STARTER_ANNUAL`),
     growth_monthly: pickEnv(env, `${prefix}_PRICE_GROWTH_MONTHLY`, `${altPrefix}_PRICE_GROWTH_MONTHLY`),
     growth_annual: pickEnv(env, `${prefix}_PRICE_GROWTH_ANNUAL`, `${altPrefix}_PRICE_GROWTH_ANNUAL`),
+    enterprise_monthly: pickEnv(env, `${prefix}_PRICE_ENTERPRISE_MONTHLY`, `${altPrefix}_PRICE_ENTERPRISE_MONTHLY`),
+    enterprise_annual: pickEnv(env, `${prefix}_PRICE_ENTERPRISE_ANNUAL`, `${altPrefix}_PRICE_ENTERPRISE_ANNUAL`),
     extra_seat_monthly: pickEnv(env, `${prefix}_PRICE_EXTRA_SEAT_MONTHLY`, `${altPrefix}_PRICE_EXTRA_SEAT_MONTHLY`),
     extra_seat_annual: pickEnv(env, `${prefix}_PRICE_EXTRA_SEAT_ANNUAL`, `${altPrefix}_PRICE_EXTRA_SEAT_ANNUAL`),
     credits_1000: pickEnv(env, `${prefix}_PRICE_CREDITS_1000`, `${altPrefix}_PRICE_CREDITS_1000`),
@@ -159,11 +179,24 @@ function buildDodoCatalogIds(
     starter_annual: pickEnv(env, `${prefix}_PRODUCT_STARTER_ANNUAL`, `${altPrefix}_PRODUCT_STARTER_ANNUAL`),
     growth_monthly: pickEnv(env, `${prefix}_PRODUCT_GROWTH_MONTHLY`, `${altPrefix}_PRODUCT_GROWTH_MONTHLY`),
     growth_annual: pickEnv(env, `${prefix}_PRODUCT_GROWTH_ANNUAL`, `${altPrefix}_PRODUCT_GROWTH_ANNUAL`),
+    enterprise_monthly: pickEnv(env, `${prefix}_PRODUCT_ENTERPRISE_MONTHLY`, `${altPrefix}_PRODUCT_ENTERPRISE_MONTHLY`),
+    enterprise_annual: pickEnv(env, `${prefix}_PRODUCT_ENTERPRISE_ANNUAL`, `${altPrefix}_PRODUCT_ENTERPRISE_ANNUAL`),
     extra_seat_monthly: pickEnv(env, `${prefix}_PRODUCT_EXTRA_SEAT_MONTHLY`, `${altPrefix}_PRODUCT_EXTRA_SEAT_MONTHLY`),
     extra_seat_annual: pickEnv(env, `${prefix}_PRODUCT_EXTRA_SEAT_ANNUAL`, `${altPrefix}_PRODUCT_EXTRA_SEAT_ANNUAL`),
     credits_1000: pickEnv(env, `${prefix}_PRODUCT_CREDITS_1000`, `${altPrefix}_PRODUCT_CREDITS_1000`),
     credits_5000: pickEnv(env, `${prefix}_PRODUCT_CREDITS_5000`, `${altPrefix}_PRODUCT_CREDITS_5000`),
   };
+}
+
+function hasAnySelfServePlanCatalogId(catalogIds: Record<BillingCatalogKey, string>): boolean {
+  return Boolean(
+    catalogIds.starter_monthly ||
+      catalogIds.starter_annual ||
+      catalogIds.growth_monthly ||
+      catalogIds.growth_annual ||
+      catalogIds.enterprise_monthly ||
+      catalogIds.enterprise_annual
+  );
 }
 
 /**
@@ -198,14 +231,7 @@ export function resolvePaymentConfig(
       : pickEnv(env, 'PADDLE_SANDBOX_WEBHOOK_SECRET');
     const catalogIds = buildPaddleCatalogIds(env, isProd);
     const configured = Boolean(apiKey);
-    const selfServeEnabled =
-      configured &&
-      Boolean(
-        catalogIds.starter_monthly ||
-          catalogIds.starter_annual ||
-          catalogIds.growth_monthly ||
-          catalogIds.growth_annual
-      );
+    const selfServeEnabled = configured && hasAnySelfServePlanCatalogId(catalogIds);
 
     return {
       provider,
@@ -232,14 +258,7 @@ export function resolvePaymentConfig(
       : pickEnv(env, 'DODO_SANDBOX_WEBHOOK_SECRET');
     const catalogIds = buildDodoCatalogIds(env, isProd);
     const configured = Boolean(apiKey);
-    const selfServeEnabled =
-      configured &&
-      Boolean(
-        catalogIds.starter_monthly ||
-          catalogIds.starter_annual ||
-          catalogIds.growth_monthly ||
-          catalogIds.growth_annual
-      );
+    const selfServeEnabled = configured && hasAnySelfServePlanCatalogId(catalogIds);
 
     return {
       provider,
@@ -268,6 +287,8 @@ export function resolvePaymentConfig(
       starter_annual: '',
       growth_monthly: '',
       growth_annual: '',
+      enterprise_monthly: '',
+      enterprise_annual: '',
       extra_seat_monthly: '',
       extra_seat_annual: '',
       credits_1000: '',

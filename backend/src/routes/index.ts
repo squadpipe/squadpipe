@@ -592,7 +592,7 @@ router.get('/candidates/:id/export', requireRole(LEADERSHIP_ROLES), async (req: 
         statusCode: 403,
         limitType: 'compliance_exports',
         requiredPlan: 'growth',
-        message: 'Candidate DSAR & compliance exports require Growth ($399/mo) or Custom.',
+        message: 'Candidate DSAR & compliance exports require Growth ($399/mo) or higher.',
       });
     }
     const netMeta = extractRequestNetworkMeta(req);
@@ -2465,7 +2465,7 @@ router.get(
           statusCode: 403,
           limitType: 'compliance_exports',
           requiredPlan: 'growth',
-          message: 'Full database & GDPR compliance exports require Growth ($399/mo) or Custom.',
+          message: 'Full database & GDPR compliance exports require Growth ($399/mo) or higher.',
         });
       }
       const netMeta = extractRequestNetworkMeta(req);

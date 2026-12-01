@@ -181,7 +181,31 @@ export const runPlanLimitsTests = async () => {
     extraUserMonthlyCents: 3500,
   });
   assert.equal(growthMaxedOut.allowed, false);
-  assert.equal(growthMaxedOut.requiredPlan, 'custom');
+  assert.equal(growthMaxedOut.requiredPlan, 'enterprise');
+  assert.ok(growthMaxedOut.reason?.includes('Enterprise ($699/mo)'));
+
+  const enterpriseExtraSeatOk = evaluateSeatQuotaPure({
+    planCode: 'enterprise',
+    currentUsers: 35,
+    includedUsers: 30,
+    maxUsers: 50,
+    purchasedExtraSeats: 6,
+    extraUserMonthlyCents: 3500,
+  });
+  assert.equal(enterpriseExtraSeatOk.allowed, true);
+  assert.equal(enterpriseExtraSeatOk.effectiveSeatsAllowed, 36);
+
+  const enterpriseMaxedOut = evaluateSeatQuotaPure({
+    planCode: 'enterprise',
+    currentUsers: 50,
+    includedUsers: 30,
+    maxUsers: 50,
+    purchasedExtraSeats: 20,
+    extraUserMonthlyCents: 3500,
+  });
+  assert.equal(enterpriseMaxedOut.allowed, false);
+  assert.equal(enterpriseMaxedOut.canAddExtraSeat, false);
+  assert.equal(enterpriseMaxedOut.requiredPlan, 'custom');
 
   // 5. Resource quota math
   const candBlockedTrial = evaluateResourceQuotaPure({

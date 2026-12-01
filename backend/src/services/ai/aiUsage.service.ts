@@ -197,16 +197,16 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     code: 'enterprise',
     name: 'Enterprise',
     description:
-      'Tailored high-volume plan with custom seats, storage, SLA, and optional Bring-Your-Own-Key AI.',
-    monthlyAiCredits: 0,
-    priceMonthlyCents: 0,
-    priceAnnualCents: 0,
-    includedUsers: null,
-    maxUsers: null,
-    extraUserMonthlyCents: 0,
-    maxCandidates: null,
-    maxCvFiles: null,
-    maxStorageMb: null,
+      'For multi-office & high-volume staffing teams ($699/mo): 30 users (+$35/seat up to 50), 100,000 candidates, 200 GB CV storage, 15,000 monthly AI credits, and compliance exports.',
+    monthlyAiCredits: 15000,
+    priceMonthlyCents: 69900,
+    priceAnnualCents: 696000,
+    includedUsers: 30,
+    maxUsers: 50,
+    extraUserMonthlyCents: 3500,
+    maxCandidates: 100000,
+    maxCvFiles: 100000,
+    maxStorageMb: 204800,
     maxActiveRequirements: null,
     maxPublicIntakeLinks: null,
     maxAutomationRules: null,
@@ -221,9 +221,9 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     complianceExportsEnabled: true,
     topUpsEnabled: true,
     aiEnabled: true,
-    allowByoKey: true,
+    allowByoKey: false,
     actionCenterAgentEnabled: true,
-    isCustom: true,
+    isCustom: false,
     active: true,
     sortOrder: 4,
   },
@@ -232,7 +232,7 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     code: 'custom',
     name: 'Custom Plan',
     description:
-      'From $699/mo for 21+ users or high-volume operations: custom seats, storage, AI credits, retention, and optional BYO AI key.',
+      'For 51+ users or bespoke requirements: custom users, candidate caps, storage, AI credits, retention, SLA, and optional BYO AI key.',
     monthlyAiCredits: 0,
     priceMonthlyCents: 0,
     priceAnnualCents: 0,
@@ -1624,17 +1624,17 @@ export class AiUsageService {
             : {}),
         ...(customMaxUsersInput !== undefined
           ? { customMaxUsers: customMaxUsersInput }
-          : switchingPlans && targetPlan?.code !== 'custom' && targetPlan?.code !== 'enterprise'
+          : switchingPlans && targetPlan?.code !== 'custom'
             ? { customMaxUsers: null }
             : {}),
         ...(customMaxCandidatesInput !== undefined
           ? { customMaxCandidates: customMaxCandidatesInput }
-          : switchingPlans && targetPlan?.code !== 'custom' && targetPlan?.code !== 'enterprise'
+          : switchingPlans && targetPlan?.code !== 'custom'
             ? { customMaxCandidates: null }
             : {}),
         ...(customMaxStorageMbInput !== undefined
           ? { customMaxStorageMb: customMaxStorageMbInput }
-          : switchingPlans && targetPlan?.code !== 'custom' && targetPlan?.code !== 'enterprise'
+          : switchingPlans && targetPlan?.code !== 'custom'
             ? { customMaxStorageMb: null }
             : {}),
         ...(extraSeatsInput !== undefined ? { purchasedExtraSeats: extraSeatsInput } : {}),

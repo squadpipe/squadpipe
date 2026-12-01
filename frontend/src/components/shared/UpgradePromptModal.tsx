@@ -34,11 +34,21 @@ const PLAN_SUMMARY_META: Record<
       'Unlimited automations, custom fields & compliance exports',
     ],
   },
-  custom: {
-    name: 'Custom Plan',
-    price: 'From $699 / month',
+  enterprise: {
+    name: 'Enterprise Plan',
+    price: '$699 / month (or $580/mo billed annually)',
     bullets: [
-      '21+ users with custom candidate & storage quotas',
+      '30 team users included (extra seats $35/mo up to 50)',
+      '100,000 candidate profiles & 200 GB resume storage',
+      '15,000 monthly SquadAI credits + priority support',
+      'Unlimited automations, custom fields & full compliance exports',
+    ],
+  },
+  custom: {
+    name: 'Custom Plan (Manual Activation)',
+    price: 'Tailored Quote',
+    bullets: [
+      '51+ users with custom candidate & storage quotas',
       'Custom or unlimited SquadAI credits + optional BYO Key',
       'Custom retention policies, dedicated SLA & onboarding',
     ],
@@ -56,7 +66,9 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
   const isExpired = detail.code === 'TRIAL_EXPIRED';
   const isLocked = detail.code === 'PLAN_FEATURE_LOCKED';
   const targetKey =
-    detail.requiredPlan === 'growth' || detail.requiredPlan === 'custom'
+    detail.requiredPlan === 'growth' ||
+    detail.requiredPlan === 'enterprise' ||
+    detail.requiredPlan === 'custom'
       ? detail.requiredPlan
       : 'starter';
   const recommended = PLAN_SUMMARY_META[targetKey] || PLAN_SUMMARY_META.starter;
@@ -180,8 +192,14 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
                 >
                   <span>
                     {targetKey === 'custom'
-                      ? 'View Custom Plan & Billing'
-                      : `Upgrade to ${targetKey === 'growth' ? 'Growth' : 'Starter'}`}
+                      ? 'View Custom Plan & Contact Sales'
+                      : `Upgrade to ${
+                          targetKey === 'enterprise'
+                            ? 'Enterprise'
+                            : targetKey === 'growth'
+                              ? 'Growth'
+                              : 'Starter'
+                        }`}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>

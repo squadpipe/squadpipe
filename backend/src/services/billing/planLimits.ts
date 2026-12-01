@@ -142,12 +142,22 @@ export function isFreeConsumerEmailDomain(domain?: string | null): boolean {
   return CONSUMER_EMAIL_DOMAINS.has(domain.trim().toLowerCase());
 }
 
-export function nextUpgradePlanForCode(planCode: PlanCode): 'starter' | 'growth' | 'custom' {
+export function nextUpgradePlanForCode(
+  planCode: PlanCode
+): 'starter' | 'growth' | 'enterprise' | 'custom' {
   const normalized = String(planCode || 'free').trim().toLowerCase();
   if (normalized === 'free') return 'starter';
   if (normalized === 'starter') return 'growth';
+  if (normalized === 'growth') return 'enterprise';
   return 'custom';
 }
+
+const PLAN_UPGRADE_LABELS: Record<'starter' | 'growth' | 'enterprise' | 'custom', string> = {
+  starter: 'Starter ($199/mo)',
+  growth: 'Growth ($399/mo)',
+  enterprise: 'Enterprise ($699/mo)',
+  custom: 'Custom Plan (51+ users)',
+};
 
 export function computeTrialDates(startedAt: Date = new Date()): {
   trialStartedAt: Date;
@@ -309,6 +319,16 @@ export function evaluateSeatQuotaPure(params: {
     (params.maxUsers === null || projectedUsers <= params.maxUsers);
 
   const nextPlan = nextUpgradePlanForCode(params.planCode);
+  const nextPlanName =
+    nextPlan === 'growth'
+      ? 'Growth'
+      : nextPlan === 'enterprise'
+        ? 'Enterprise'
+        : nextPlan === 'starter'
+          ? 'Starter'
+          : 'Custom Plan';
+  const nextPlanLabel = PLAN_UPGRADE_LABELS[nextPlan];
+
   if (canBuyExtraSeat) {
     const extraUsd = Math.round(extraPriceCents / 100);
     return {
@@ -321,7 +341,7 @@ export function evaluateSeatQuotaPure(params: {
       canAddExtraSeat: true,
       extraSeatMonthlyCents: extraPriceCents,
       requiredPlan: nextPlan,
-      reason: `You are using all ${effectiveSeatsAllowed} active seats on ${params.planCode}. Add an extra seat ($${extraUsd}/mo, up to ${params.maxUsers} seats) or upgrade to ${nextPlan === 'growth' ? 'Growth' : 'Custom'}.`,
+      reason: `You are using all ${effectiveSeatsAllowed} active seats on ${params.planCode}. Add an extra seat ($${extraUsd}/mo, up to ${params.maxUsers} seats) or upgrade to ${nextPlanName}.`,
     };
   }
 
@@ -338,7 +358,7 @@ export function evaluateSeatQuotaPure(params: {
     reason:
       params.planCode === 'free'
         ? `Your 14-Day Starter Trial is limited to ${effectiveSeatsAllowed} team users. Upgrade to Starter ($199/mo) for 5+ seats.`
-        : `You have reached the ${effectiveSeatsAllowed}-user maximum for your current plan. Upgrade to ${nextPlan === 'growth' ? 'Growth ($399/mo)' : 'Custom Plan (from $699/mo)'} to add more users.`,
+        : `You have reached the ${effectiveSeatsAllowed}-user maximum for your current plan. Upgrade to ${nextPlanLabel} to add more users.`,
   };
 }
 
@@ -372,12 +392,7 @@ export function evaluateResourceQuotaPure(params: {
   }
 
   const nextPlan = nextUpgradePlanForCode(params.planCode);
-  const upgradeTargetLabel =
-    nextPlan === 'starter'
-      ? 'Starter ($199/mo)'
-      : nextPlan === 'growth'
-        ? 'Growth ($399/mo)'
-        : 'Custom Plan (from $699/mo)';
+  const upgradeTargetLabel = PLAN_UPGRADE_LABELS[nextPlan];
 
   return {
     allowed: false,
@@ -431,7 +446,7 @@ export interface WorkspaceUsageCounters {
 
 const FEATURE_META: Record<
   PlanFeatureKey,
-  { limitType: string; label: string; minPlan: 'starter' | 'growth' | 'custom' }
+  { limitType: string; label: string; minPlan: 'starter' | 'growth' | 'enterprise' | 'custom' }
 > = {
   bulkUploadEnabled: { limitType: 'bulk_upload', label: 'Bulk Resume Upload', minPlan: 'starter' },
   csvImportEnabled: { limitType: 'csv_import', label: 'CSV Candidate Import', minPlan: 'starter' },
@@ -620,7 +635,7 @@ export class PlanEnforcementService {
     const policy = await this.assertWorkspaceWriteAllowed(tenantId);
     if (!policy[feature]) {
       const meta = FEATURE_META[feature];
-      const planLabel = meta.minPlan === 'growth' ? 'Growth ($399/mo)' : 'Starter ($199/mo)';
+      const planLabel = PLAN_UPGRADE_LABELS[meta.minPlan];
       throw createPlanUpgradeError({
         code: 'PLAN_FEATURE_LOCKED',
         statusCode: 403,

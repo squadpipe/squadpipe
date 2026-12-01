@@ -17,7 +17,8 @@ All prices are in **USD**. There is **no permanent free plan** — new organizat
 | **14-Day Starter Trial** (`free`) | **$0** (14 days, no card) | **2 users** | **50 candidates**, **50 resumes / 100 MB**, **5 open jobs**, **1 public intake link** | **100 credits (one-time only, never resets)** | Hands-on evaluation; work email required, one trial per company domain |
 | **Starter** (`starter`) | **$199/mo** or **$165/mo** annual (**$1,980/yr**) | **5 included**; extra users **$35/mo** each up to **8 max** | **5,000 candidates**, **5,000 resumes / 10 GB**, **Unlimited open jobs** | **2,000 credits / mo** (resets 1st UTC) | Solo & boutique US staffing desks |
 | **Growth** *(Recommended)* (`growth`) | **$399/mo** or **$330/mo** annual (**$3,960/yr**) | **15 included**; extra users **$35/mo** each up to **20 max** | **25,000 candidates**, **25,000 resumes / 50 GB**, **Unlimited open jobs** | **6,000 credits / mo** (resets 1st UTC) | Scaling multi-desk US agencies |
-| **Custom** (`custom` / `enterprise`) | **From $699/mo** *(Quote)* | **21+ users** (custom) | **Custom / Unlimited** | **Custom / Unlimited** | High-volume firms, custom SLA, optional BYO AI Key |
+| **Enterprise** (`enterprise`) | **$699/mo** or **$580/mo** annual (**$6,960/yr**) | **30 included**; extra users **$35/mo** each up to **50 max** | **100,000 candidates**, **100,000 resumes / 200 GB**, **Unlimited open jobs** | **15,000 credits / mo** (resets 1st UTC) | Multi-office & high-volume staffing firms (self-serve) |
+| **Custom** (`custom`) | **Tailored Quote** *(Manual)* | **51+ users** (custom) | **Custom / Unlimited** | **Custom / Unlimited** | Bespoke enterprise SLA, retention, optional BYO AI Key |
 
 ### 1.2 Detailed Plan Capabilities & Gates
 
@@ -64,7 +65,7 @@ All prices are in **USD**. There is **no permanent free plan** — new organizat
   - Full audit history & GDPR/compliance exports
 
 #### C. Growth *(Recommended)* — **$399/month** (`$330/month` billed annually = `$3,960/year`)
-- **Seats:** **15 users included**; extra seats **$35/month** each, up to **20 total users** (adding user #21 prompts Custom Plan quote).
+- **Seats:** **15 users included**; extra seats **$35/month** each, up to **20 total users** (adding user #21 prompts upgrade to Enterprise).
 - **Capacity:** **25,000 candidates**, **25,000 resumes / 50 GB (`51,200 MB`) storage**, **Unlimited open jobs**.
 - **AI Credits:** **6,000 SquadAI credits / month** (resets on the 1st of each month UTC).
 - **Included Features (Everything in Starter, plus):**
@@ -77,9 +78,15 @@ All prices are in **USD**. There is **no permanent free plan** — new organizat
   - Eligible to buy **AI Credit Top-Ups**
 - **Locked:** BYO AI Key (Custom only).
 
-#### D. Custom — **From $699/month** *(Custom Quote)*
-- **Seats & Scale:** **21+ users** or high-volume databases (>25k profiles / >50 GB storage).
-- **Included Features (Everything in Growth, plus):**
+#### D. Enterprise — **$699/month** (`$580/month` billed annually = `$6,960/year`) *(Self-Serve)*
+- **Seats:** **30 users included**; extra seats **$35/month** each, up to **50 total users** (adding user #51 prompts Custom Plan quote).
+- **Capacity:** **100,000 candidates**, **100,000 resumes / 200 GB (`204,800 MB`) storage**, **Unlimited open jobs**.
+- **AI Credits:** **15,000 SquadAI credits / month** (resets on the 1st of each month UTC).
+- **Included Features:** Everything in Growth, eligible for **AI Credit Top-Ups**. BYO AI Key stays Custom-only.
+
+#### E. Custom — **Tailored Quote** *(Manually Activated via Sales / `setTenantPlan.ts`)*
+- **Seats & Scale:** **51+ users** or bespoke databases (>100k profiles / >200 GB storage).
+- **Included Features (Everything in Enterprise, plus):**
   - Custom user limit, storage cap, and monthly SquadAI credit pool (or unlimited)
   - Optional **Bring-Your-Own AI Key (BYO Key)** (`allowByoKey: true`)
   - Custom data retention schedule, dedicated SLA & white-glove onboarding
@@ -130,10 +137,10 @@ Use two clean `.env` switches in root `.env`, `backend/.env`, and `docker-compos
 | --- | --- | --- |
 | **Paddle Base URL** | `https://sandbox-api.paddle.com` | `https://api.paddle.com` |
 | **Paddle Credentials** | `PADDLE_SANDBOX_API_KEY`, `PADDLE_SANDBOX_WEBHOOK_SECRET` | `PADDLE_PRODUCTION_API_KEY`, `PADDLE_PRODUCTION_WEBHOOK_SECRET` |
-| **Paddle Catalog Price IDs** | `PADDLE_SANDBOX_PRICE_STARTER_MONTHLY`, `_ANNUAL`, `_GROWTH_MONTHLY`, `_ANNUAL`, `_EXTRA_SEAT_MONTHLY`, `_EXTRA_SEAT_ANNUAL`, `_CREDITS_1000`, `_CREDITS_5000` | `PADDLE_PRODUCTION_PRICE_STARTER_MONTHLY`, `_ANNUAL`, `_GROWTH_MONTHLY`, `_ANNUAL`, `_EXTRA_SEAT_MONTHLY`, `_EXTRA_SEAT_ANNUAL`, `_CREDITS_1000`, `_CREDITS_5000` |
+| **Paddle Catalog Price IDs** | `PADDLE_SANDBOX_PRICE_STARTER_MONTHLY`, `_ANNUAL`, `_GROWTH_MONTHLY`, `_ANNUAL`, `_ENTERPRISE_MONTHLY`, `_ANNUAL`, `_EXTRA_SEAT_MONTHLY`, `_EXTRA_SEAT_ANNUAL`, `_CREDITS_1000`, `_CREDITS_5000` | `PADDLE_PRODUCTION_PRICE_STARTER_MONTHLY`, `_ANNUAL`, `_GROWTH_MONTHLY`, `_ANNUAL`, `_ENTERPRISE_MONTHLY`, `_ANNUAL`, `_EXTRA_SEAT_MONTHLY`, `_EXTRA_SEAT_ANNUAL`, `_CREDITS_1000`, `_CREDITS_5000` |
 | **Dodo Base URL** | `https://test.dodopayments.com` | `https://live.dodopayments.com` |
 | **Dodo Credentials** | `DODO_SANDBOX_API_KEY`, `DODO_SANDBOX_WEBHOOK_SECRET` | `DODO_PRODUCTION_API_KEY`, `DODO_PRODUCTION_WEBHOOK_SECRET` |
-| **Dodo Catalog Product IDs** | `DODO_SANDBOX_PRODUCT_STARTER_MONTHLY`, `_ANNUAL`, `_GROWTH_MONTHLY`, `_ANNUAL`, `_EXTRA_SEAT_MONTHLY`, `_EXTRA_SEAT_ANNUAL`, `_CREDITS_1000`, `_CREDITS_5000` | `DODO_PRODUCTION_PRODUCT_STARTER_MONTHLY`, `_ANNUAL`, `_GROWTH_MONTHLY`, `_ANNUAL`, `_EXTRA_SEAT_MONTHLY`, `_EXTRA_SEAT_ANNUAL`, `_CREDITS_1000`, `_CREDITS_5000` |
+| **Dodo Catalog Product IDs** | `DODO_SANDBOX_PRODUCT_STARTER_MONTHLY`, `_ANNUAL`, `_GROWTH_MONTHLY`, `_ANNUAL`, `_ENTERPRISE_MONTHLY`, `_ANNUAL`, `_EXTRA_SEAT_MONTHLY`, `_EXTRA_SEAT_ANNUAL`, `_CREDITS_1000`, `_CREDITS_5000` | `DODO_PRODUCTION_PRODUCT_STARTER_MONTHLY`, `_ANNUAL`, `_GROWTH_MONTHLY`, `_ANNUAL`, `_ENTERPRISE_MONTHLY`, `_ANNUAL`, `_EXTRA_SEAT_MONTHLY`, `_EXTRA_SEAT_ANNUAL`, `_CREDITS_1000`, `_CREDITS_5000` |
 | **Frontend UI Indicator** | Shows a subtle **`Sandbox Billing Mode`** badge in Settings/Usage billing panel | Clean production checkout (no sandbox badge) |
 
 > **Implementation Safety:** `resolvePaymentConfig(env)` will throw/fail-closed on checkout creation if `PAYMENT_PROVIDER !== 'none'` and the active `PAYMENT_ENVIRONMENT`'s API key or requested catalog ID is missing. `errorSanitizer.ts` will redact any `PADDLE_*` / `DODO_*` key/secret names before responses reach the browser.
