@@ -3,6 +3,7 @@ import { runSlaRadarJob } from './slaRadar.job';
 import { runComplianceWatchJob } from './complianceWatch.job';
 import { candidateIndexingService } from '../services/vector/candidateIndexing.service';
 import { complianceService } from '../services/compliance.service';
+import { paymentGatewayService } from '../services/billing/paymentGateway.service';
 import { trialLifecycleService } from '../services/billing/trialLifecycle.service';
 
 const CRON_ADVISORY_LOCK_KEY = 948201;
@@ -43,6 +44,13 @@ async function executeScheduledJobsWithLock() {
       await complianceService.processPendingErasureOutbox(25);
     } catch (err: any) {
       console.warn('[Scheduler] Privacy & log retention maintenance warning:', err?.message || err);
+    }
+
+    // Apply any end-of-cycle scheduled plan or seat downgrades that are now due
+    try {
+      await paymentGatewayService.processDueScheduledDowngrades();
+    } catch (err: any) {
+      console.warn('[Scheduler] Scheduled downgrade processing warning:', err?.message || err);
     }
 
     // Non-blocking background chunk & vector backfill catch-up for large 10k+ resume pools

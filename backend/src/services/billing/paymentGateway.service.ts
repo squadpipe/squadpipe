@@ -43,6 +43,42 @@ export interface CreateCheckoutInput {
   returnPath?: string;
 }
 
+export type PlanChangeKind =
+  | 'new_subscription'
+  | 'upgrade'
+  | 'addon_seats'
+  | 'downgrade'
+  | 'same';
+
+export interface ExtraSeatAddOnPreviewSummary {
+  provider: Exclude<PaymentProviderName, 'none'>;
+  paymentEnvironment: PaymentEnvironmentName;
+  planCode: SelfServePlanCode;
+  planName: string;
+  billingInterval: 'monthly' | 'annual';
+  currentExtraSeats: number;
+  targetExtraSeats: number;
+  addedSeats: number;
+  seatUnitRecurringCents: number;
+  addedRecurringCents: number;
+  immediateSubtotalCents: number;
+  immediateTaxCents: number;
+  immediateTotalCents: number;
+  currencyCode: string;
+  previewSource: 'gateway_preview' | 'period_estimate';
+  currentPeriodEnd: string | null;
+}
+
+export interface ScheduledDowngradeResult {
+  scheduled: true;
+  currentPlanCode: string;
+  targetPlanCode: SelfServePlanCode;
+  targetPlanName: string;
+  targetBillingInterval: 'monthly' | 'annual';
+  targetExtraSeats: number;
+  effectiveAt: string;
+}
+
 export interface CheckoutPreviewSummary {
   provider: Exclude<PaymentProviderName, 'none'>;
   paymentEnvironment: PaymentEnvironmentName;
@@ -110,8 +146,10 @@ interface ProviderPortalParams {
 interface ProviderUpdateSeatsParams {
   subscriptionId: string;
   planExternalId: string;
-  extraSeatExternalId: string;
+  extraSeatExternalId?: string;
   extraSeats: number;
+  prorationMode?: 'prorated_immediately' | 'do_not_bill';
+  nextBilledAt?: Date | null;
 }
 
 interface ProviderPreviewCreditParams {
@@ -133,6 +171,14 @@ interface PaymentGatewayAdapter {
   previewSubscriptionCredit?(
     params: ProviderPreviewCreditParams
   ): Promise<{ unusedCreditCents: number; currencyCode: string } | null>;
+  previewExtraSeatAddOn?(
+    params: ProviderPreviewCreditParams
+  ): Promise<{
+    immediateSubtotalCents: number;
+    immediateTaxCents: number;
+    immediateTotalCents: number;
+    currencyCode: string;
+  } | null>;
   changePlanCheckoutSession?(params: {
     subscriptionId: string;
     planExternalId: string;
@@ -412,6 +458,47 @@ function resolveSelfServeRecurringCents(params: {
   return baseCents + Math.max(0, params.extraSeats) * seatCents;
 }
 
+const PLAN_TIER_RANK: Record<string, number> = {
+  free: 0,
+  starter: 1,
+  growth: 2,
+  enterprise: 3,
+  custom: 4,
+};
+
+const SELF_SERVE_PLAN_LABELS: Record<SelfServePlanCode, string> = {
+  starter: 'Starter',
+  growth: 'Growth',
+  enterprise: 'Enterprise',
+};
+
+/**
+ * Classifies a workspace billing change into new subscription, upgrade (checkout + balance credit),
+ * same-plan extra seat add-on (no base-plan/balance adjustment), or deferred downgrade.
+ */
+export function classifyPlanChangePure(params: {
+  isActivePaid: boolean;
+  currentPlanCode: string;
+  currentInterval: 'monthly' | 'annual';
+  currentExtraSeats: number;
+  targetPlanCode: SelfServePlanCode;
+  targetInterval: 'monthly' | 'annual';
+  targetExtraSeats: number;
+}): PlanChangeKind {
+  if (!params.isActivePaid) {
+    return 'new_subscription';
+  }
+  const currentRank = PLAN_TIER_RANK[String(params.currentPlanCode || 'free').toLowerCase()] ?? 0;
+  const targetRank = PLAN_TIER_RANK[params.targetPlanCode] ?? 0;
+  if (targetRank > currentRank) return 'upgrade';
+  if (targetRank < currentRank) return 'downgrade';
+  if (params.currentInterval === 'monthly' && params.targetInterval === 'annual') return 'upgrade';
+  if (params.currentInterval === 'annual' && params.targetInterval === 'monthly') return 'downgrade';
+  if (params.targetExtraSeats > params.currentExtraSeats) return 'addon_seats';
+  if (params.targetExtraSeats < params.currentExtraSeats) return 'downgrade';
+  return 'same';
+}
+
 function computeRemainingPeriodCreditCents(params: {
   recurringCents: number;
   currentPeriodEnd: Date | null | undefined;
@@ -538,7 +625,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     const items: Array<{ price_id: string; quantity: number }> = [
       { price_id: params.planExternalId, quantity: 1 },
     ];
-    if (params.extraSeats > 0) {
+    if (params.extraSeats > 0 && params.extraSeatExternalId) {
       items.push({ price_id: params.extraSeatExternalId, quantity: params.extraSeats });
     }
 
@@ -551,9 +638,59 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       providerLabel: 'Paddle',
       body: {
         items,
+        proration_billing_mode: params.prorationMode || 'prorated_immediately',
+        ...(params.nextBilledAt ? { next_billed_at: params.nextBilledAt.toISOString() } : {}),
+      },
+    });
+  }
+
+  async previewExtraSeatAddOn(params: ProviderPreviewCreditParams) {
+    const items: Array<{ price_id: string; quantity: number }> = [
+      { price_id: params.planExternalId, quantity: 1 },
+    ];
+    if (params.extraSeats > 0 && params.extraSeatExternalId) {
+      items.push({ price_id: params.extraSeatExternalId, quantity: params.extraSeats });
+    }
+
+    const res = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}/preview`,
+      method: 'PATCH',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+      body: {
+        items,
         proration_billing_mode: 'prorated_immediately',
       },
     });
+
+    const immediateTotals = res?.data?.immediate_transaction?.details?.totals;
+    if (!immediateTotals) {
+      return null;
+    }
+
+    const immediateSubtotalCents = Math.max(0, parseOptionalInt(immediateTotals.subtotal) ?? 0);
+    const immediateTaxCents = Math.max(0, parseOptionalInt(immediateTotals.tax) ?? 0);
+    const immediateTotalCents = Math.max(
+      0,
+      parseOptionalInt(immediateTotals.total) ?? immediateSubtotalCents + immediateTaxCents
+    );
+    const currencyCode = String(
+      immediateTotals.currency_code ||
+        res?.data?.immediate_transaction?.currency_code ||
+        res?.data?.currency_code ||
+        'USD'
+    )
+      .trim()
+      .toUpperCase();
+
+    return {
+      immediateSubtotalCents,
+      immediateTaxCents,
+      immediateTotalCents,
+      currencyCode: currencyCode || 'USD',
+    };
   }
 
   async previewSubscriptionCredit(params: ProviderPreviewCreditParams) {
@@ -896,7 +1033,7 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
         proration_billing_mode: 'prorated_immediately',
         quantity: 1,
         addons:
-          params.extraSeats > 0
+          params.extraSeats > 0 && params.extraSeatExternalId
             ? [{ addon_id: params.extraSeatExternalId, quantity: params.extraSeats }]
             : [],
       },
@@ -1391,6 +1528,30 @@ export class PaymentGatewayService {
     };
   }
 
+  private isGatewaySubscriptionActive(sub: any, config: ResolvedPaymentConfig): boolean {
+    return Boolean(
+      sub?.billingSubscriptionId &&
+        sub.billingStatus === 'active' &&
+        sub.billingProvider === config.provider &&
+        sub.billingEnvironment === config.paymentEnvironment
+    );
+  }
+
+  private getCurrentSubscriptionChangeContext(sub: any, config: ResolvedPaymentConfig) {
+    const currentPlanCode = String(sub?.plan?.code || 'free').trim().toLowerCase();
+    const currentInterval: 'monthly' | 'annual' =
+      sub?.billingInterval === 'annual' ? 'annual' : 'monthly';
+    const currentExtraSeats = Math.max(0, Number(sub?.purchasedExtraSeats ?? 0) || 0);
+    const isActivePaid =
+      this.isGatewaySubscriptionActive(sub, config) ||
+      (currentPlanCode !== 'free' &&
+        currentPlanCode !== 'custom' &&
+        sub?.billingStatus !== 'canceled' &&
+        Boolean(sub?.billingCurrentPeriodEnd));
+
+    return { currentPlanCode, currentInterval, currentExtraSeats, isActivePaid };
+  }
+
   async previewCheckoutForTenant(params: {
     tenantId: string;
     input: {
@@ -1408,6 +1569,32 @@ export class PaymentGatewayService {
       extraSeats: params.input.extraSeats,
     });
 
+    const ctx = this.getCurrentSubscriptionChangeContext(resolved.sub, config);
+    const changeKind = classifyPlanChangePure({
+      isActivePaid: ctx.isActivePaid,
+      currentPlanCode: ctx.currentPlanCode,
+      currentInterval: ctx.currentInterval,
+      currentExtraSeats: ctx.currentExtraSeats,
+      targetPlanCode: resolved.planCode,
+      targetInterval: resolved.interval,
+      targetExtraSeats: resolved.extraSeats,
+    });
+
+    if (changeKind === 'downgrade') {
+      const err: any = new Error(
+        'Downgrades take effect automatically at the end of your current billing period and do not require checkout.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    if (changeKind === 'addon_seats') {
+      const err: any = new Error(
+        'Adding extra seats updates your current plan add-ons directly without full-plan replacement checkout.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
     const creditSummary = await this.resolveActiveUpgradeCredit({
       config,
       adapter,
@@ -1420,12 +1607,7 @@ export class PaymentGatewayService {
       targetSubtotalCents: resolved.targetSubtotalCents,
     });
 
-    const targetPlanLabel =
-      resolved.planCode === 'starter'
-        ? 'Starter'
-        : resolved.planCode === 'growth'
-          ? 'Growth'
-          : 'Enterprise';
+    const targetPlanLabel = SELF_SERVE_PLAN_LABELS[resolved.planCode];
 
     return {
       provider: config.provider as Exclude<PaymentProviderName, 'none'>,
@@ -1552,6 +1734,32 @@ export class PaymentGatewayService {
       extraSeats: params.input.extraSeats,
     });
 
+    const ctx = this.getCurrentSubscriptionChangeContext(resolved.sub, config);
+    const changeKind = classifyPlanChangePure({
+      isActivePaid: ctx.isActivePaid,
+      currentPlanCode: ctx.currentPlanCode,
+      currentInterval: ctx.currentInterval,
+      currentExtraSeats: ctx.currentExtraSeats,
+      targetPlanCode: resolved.planCode,
+      targetInterval: resolved.interval,
+      targetExtraSeats: resolved.extraSeats,
+    });
+
+    if (changeKind === 'downgrade') {
+      const err: any = new Error(
+        'Downgrades take effect at the end of your current billing period and do not go through checkout.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    if (changeKind === 'addon_seats') {
+      const err: any = new Error(
+        'Extra seat add-ons apply directly to your existing plan without full-plan replacement checkout.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
     const creditSummary = await this.resolveActiveUpgradeCredit({
       config,
       adapter,
@@ -1564,7 +1772,7 @@ export class PaymentGatewayService {
       targetSubtotalCents: resolved.targetSubtotalCents,
     });
 
-    // Every upgrade or plan switch creates an explicit checkout session with balance adjustment.
+    // Plan upgrades create an explicit checkout session with unused balance adjustment.
     // The existing subscription stays intact until checkout payment succeeds.
     if (
       creditSummary.isUpgradeFromActive &&
@@ -1659,9 +1867,152 @@ export class PaymentGatewayService {
     });
   }
 
+  /**
+   * Previews ONLY the add-on seat delta (+N extra seats) without repeating the base plan
+   * or applying full-plan balance adjustments.
+   */
+  async previewExtraSeatAddOnForTenant(
+    tenantId: string,
+    targetExtraSeatsInput: number
+  ): Promise<ExtraSeatAddOnPreviewSummary> {
+    const sub = await prisma.tenantSubscription.findUnique({
+      where: { tenantId },
+      include: { plan: true },
+    });
+    if (!sub || !sub.plan) {
+      const err: any = new Error('Subscription not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const planCode = sub.plan.code;
+    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
+      throw createPlanUpgradeError({
+        code: 'PLAN_FEATURE_LOCKED',
+        statusCode: 403,
+        limitType: 'extra_seats',
+        requiredPlan: 'starter',
+        message: 'Extra seats ($35/mo) can be added on active Starter, Growth, or Enterprise subscriptions.',
+      });
+    }
+
+    const seatMeta = SELF_SERVE_PLAN_SEATS[planCode];
+    const includedSeats = sub.plan.includedUsers ?? seatMeta.included;
+    const currentExtraSeats = Math.max(0, sub.purchasedExtraSeats ?? 0);
+    const targetExtraSeats = Math.max(0, Math.floor(Number(targetExtraSeatsInput) || 0));
+
+    if (targetExtraSeats <= currentExtraSeats) {
+      const err: any = new Error('Select more extra seats than currently active to add seats.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (targetExtraSeats > seatMeta.maxExtra) {
+      const nextRequiredPlan =
+        planCode === 'starter' ? 'growth' : planCode === 'growth' ? 'enterprise' : 'custom';
+      throw createPlanUpgradeError({
+        code: 'PLAN_LIMIT_REACHED',
+        statusCode: 403,
+        limitType: 'users',
+        current: includedSeats + targetExtraSeats,
+        limit: includedSeats + seatMeta.maxExtra,
+        requiredPlan: nextRequiredPlan,
+        message:
+          planCode === 'starter'
+            ? 'Starter supports at most 8 total seats (5 included + 3 extra). Upgrade to Growth ($399/mo) for 15–20 seats.'
+            : planCode === 'growth'
+              ? 'Growth supports at most 20 total seats (15 included + 5 extra). Upgrade to Enterprise ($699/mo) for 30–50 seats.'
+              : 'Enterprise supports at most 50 total seats (30 included + 20 extra). Contact us for a Custom Plan (51+ users).',
+      });
+    }
+
+    const config = resolvePaymentConfig(this.getEnv());
+    const interval: 'monthly' | 'annual' = sub.billingInterval === 'annual' ? 'annual' : 'monthly';
+    const seatKey: BillingCatalogKey =
+      interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+    const seatUnitRecurringCents = BILLING_CATALOG_META[seatKey]?.priceCents ?? 3500;
+    const addedSeats = targetExtraSeats - currentExtraSeats;
+    const addedRecurringCents = addedSeats * seatUnitRecurringCents;
+
+    let immediateSubtotalCents = computeRemainingPeriodCreditCents({
+      recurringCents: addedRecurringCents,
+      currentPeriodEnd: sub.billingCurrentPeriodEnd ? new Date(sub.billingCurrentPeriodEnd) : null,
+      billingInterval: interval,
+    });
+    if (immediateSubtotalCents <= 0) {
+      immediateSubtotalCents = addedRecurringCents;
+    }
+    let immediateTaxCents = 0;
+    let immediateTotalCents = immediateSubtotalCents;
+    let currencyCode = 'USD';
+    let previewSource: 'gateway_preview' | 'period_estimate' = 'period_estimate';
+
+    if (
+      this.isGatewaySubscriptionActive(sub, config) &&
+      config.provider !== 'none' &&
+      config.configured
+    ) {
+      const adapter = this.buildAdapter(config);
+      const planCatalogKey: BillingCatalogKey = `${planCode}_${interval}`;
+      const planExternalId = config.catalogIds[planCatalogKey];
+      const extraSeatExternalId =
+        config.catalogIds[seatKey] || config.catalogIds.extra_seat_monthly;
+
+      if (planExternalId && extraSeatExternalId && typeof adapter.previewExtraSeatAddOn === 'function') {
+        try {
+          const preview = await adapter.previewExtraSeatAddOn({
+            subscriptionId: sub.billingSubscriptionId!,
+            planExternalId,
+            extraSeatExternalId,
+            extraSeats: targetExtraSeats,
+          });
+          if (preview) {
+            immediateSubtotalCents = preview.immediateSubtotalCents;
+            immediateTaxCents = preview.immediateTaxCents;
+            immediateTotalCents = preview.immediateTotalCents;
+            currencyCode = preview.currencyCode || 'USD';
+            previewSource = 'gateway_preview';
+          }
+        } catch (err: any) {
+          console.warn(
+            '[PaymentGateway] Extra seat add-on preview fell back to cycle estimate:',
+            err?.message || err
+          );
+        }
+      }
+    }
+
+    return {
+      provider: (config.provider === 'none' ? 'paddle' : config.provider) as Exclude<
+        PaymentProviderName,
+        'none'
+      >,
+      paymentEnvironment: config.paymentEnvironment,
+      planCode,
+      planName: SELF_SERVE_PLAN_LABELS[planCode],
+      billingInterval: interval,
+      currentExtraSeats,
+      targetExtraSeats,
+      addedSeats,
+      seatUnitRecurringCents,
+      addedRecurringCents,
+      immediateSubtotalCents,
+      immediateTaxCents,
+      immediateTotalCents,
+      currencyCode,
+      previewSource,
+      currentPeriodEnd: sub.billingCurrentPeriodEnd
+        ? new Date(sub.billingCurrentPeriodEnd).toISOString()
+        : null,
+    };
+  }
+
   async updateExtraSeatsForTenant(tenantId: string, targetExtraSeatsInput: number): Promise<{
     purchasedExtraSeats: number;
     effectiveSeatsAllowed: number | null;
+    scheduled?: boolean;
+    effectiveAt?: string;
+    scheduledExtraSeats?: number;
   }> {
     const sub = await prisma.tenantSubscription.findUnique({
       where: { tenantId },
@@ -1687,6 +2038,7 @@ export class PaymentGatewayService {
     const seatMeta = SELF_SERVE_PLAN_SEATS[planCode];
     const maxExtra = seatMeta.maxExtra;
     const includedSeats = sub.plan.includedUsers ?? seatMeta.included;
+    const currentExtraSeats = Math.max(0, sub.purchasedExtraSeats ?? 0);
     const targetExtraSeats = Math.max(0, Math.floor(Number(targetExtraSeatsInput) || 0));
 
     if (targetExtraSeats > maxExtra) {
@@ -1721,11 +2073,23 @@ export class PaymentGatewayService {
       throw err;
     }
 
+    // Reducing extra seats is a downgrade -> takes effect once current billing cycle ends
+    if (targetExtraSeats < currentExtraSeats) {
+      const scheduled = await this.scheduleDowngradeForTenant(tenantId, {
+        extraSeats: targetExtraSeats,
+      });
+      return {
+        purchasedExtraSeats: currentExtraSeats,
+        effectiveSeatsAllowed: includedSeats + currentExtraSeats,
+        scheduled: true,
+        effectiveAt: scheduled.effectiveAt,
+        scheduledExtraSeats: scheduled.targetExtraSeats,
+      };
+    }
+
     const config = resolvePaymentConfig(this.getEnv());
     if (
-      sub.billingSubscriptionId &&
-      sub.billingProvider === config.provider &&
-      sub.billingEnvironment === config.paymentEnvironment &&
+      this.isGatewaySubscriptionActive(sub, config) &&
       config.provider !== 'none' &&
       config.configured
     ) {
@@ -1748,22 +2112,340 @@ export class PaymentGatewayService {
 
       const adapter = this.buildAdapter(config);
       await adapter.updateExtraSeats({
-        subscriptionId: sub.billingSubscriptionId,
+        subscriptionId: sub.billingSubscriptionId!,
         planExternalId,
         extraSeatExternalId,
         extraSeats: targetExtraSeats,
+        prorationMode: 'prorated_immediately',
       });
     }
 
+    // Clear a same-plan pending seat reduction if we just added seats cleanly; preserve any pending plan downgrade
+    const onlySeatReductionPending =
+      Boolean(sub.scheduledChangeEffectiveAt) &&
+      (!sub.scheduledPlanCode || sub.scheduledPlanCode === planCode) &&
+      (!sub.scheduledBillingInterval || sub.scheduledBillingInterval === (sub.billingInterval || 'monthly'));
+
     await prisma.tenantSubscription.update({
       where: { tenantId },
-      data: { purchasedExtraSeats: targetExtraSeats },
+      data: {
+        purchasedExtraSeats: targetExtraSeats,
+        ...(onlySeatReductionPending
+          ? {
+              scheduledPlanCode: null,
+              scheduledBillingInterval: null,
+              scheduledExtraSeats: null,
+              scheduledChangeEffectiveAt: null,
+            }
+          : {}),
+      },
     });
 
     return {
       purchasedExtraSeats: targetExtraSeats,
       effectiveSeatsAllowed: includedSeats + targetExtraSeats,
+      scheduled: false,
     };
+  }
+
+  /**
+   * Schedules a plan tier downgrade, annual->monthly downgrade, or seat reduction to take effect
+   * at the end of the current billing period while preserving all current entitlements until then.
+   */
+  async scheduleDowngradeForTenant(
+    tenantId: string,
+    input: {
+      planCode?: SelfServePlanCode;
+      billingInterval?: 'monthly' | 'annual';
+      extraSeats?: number;
+    }
+  ): Promise<ScheduledDowngradeResult> {
+    const sub = await prisma.tenantSubscription.findUnique({
+      where: { tenantId },
+      include: { plan: true },
+    });
+    if (!sub || !sub.plan) {
+      const err: any = new Error('Subscription not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const config = resolvePaymentConfig(this.getEnv());
+    const ctx = this.getCurrentSubscriptionChangeContext(sub, config);
+    if (ctx.currentPlanCode === 'free' || ctx.currentPlanCode === 'custom') {
+      const err: any = new Error('Scheduled downgrades apply to active paid Starter, Growth, or Enterprise plans.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const targetPlanCode: SelfServePlanCode = (input.planCode ||
+      ctx.currentPlanCode) as SelfServePlanCode;
+    if (
+      targetPlanCode !== 'starter' &&
+      targetPlanCode !== 'growth' &&
+      targetPlanCode !== 'enterprise'
+    ) {
+      const err: any = new Error('Target downgrade plan must be starter, growth, or enterprise.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const targetInterval: 'monthly' | 'annual' = input.billingInterval
+      ? input.billingInterval === 'annual'
+        ? 'annual'
+        : 'monthly'
+      : ctx.currentInterval;
+
+    const seatMeta = SELF_SERVE_PLAN_SEATS[targetPlanCode];
+    const requestedExtraSeats =
+      input.extraSeats !== undefined
+        ? Number(input.extraSeats)
+        : targetPlanCode === ctx.currentPlanCode
+          ? ctx.currentExtraSeats
+          : 0;
+    const targetExtraSeats = Math.min(
+      seatMeta.maxExtra,
+      Math.max(0, Math.floor(Number.isFinite(requestedExtraSeats) ? requestedExtraSeats : 0))
+    );
+
+    const changeKind = classifyPlanChangePure({
+      isActivePaid: true,
+      currentPlanCode: ctx.currentPlanCode,
+      currentInterval: ctx.currentInterval,
+      currentExtraSeats: ctx.currentExtraSeats,
+      targetPlanCode,
+      targetInterval,
+      targetExtraSeats,
+    });
+
+    if (changeKind !== 'downgrade') {
+      const err: any = new Error(
+        'Selected change is not a downgrade. Use Upgrade Checkout or Add Extra Seats instead.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const activeUsersCount = await prisma.user.count({
+      where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
+    });
+    const targetSeatCap = seatMeta.included + targetExtraSeats;
+    if (activeUsersCount > targetSeatCap) {
+      const err: any = new Error(
+        `Cannot downgrade to ${SELF_SERVE_PLAN_LABELS[targetPlanCode]} (${targetSeatCap} seats) while ${activeUsersCount} users remain active/invited. Suspend extra users first.`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    let effectiveAt = sub.billingCurrentPeriodEnd ? new Date(sub.billingCurrentPeriodEnd) : null;
+    if (
+      (!effectiveAt || effectiveAt.getTime() <= Date.now()) &&
+      this.isGatewaySubscriptionActive(sub, config) &&
+      config.provider !== 'none' &&
+      config.configured
+    ) {
+      try {
+        const adapter = this.buildAdapter(config);
+        if (typeof adapter.fetchSubscriptionStatus === 'function') {
+          const live = await adapter.fetchSubscriptionStatus(sub.billingSubscriptionId!);
+          if (live?.currentPeriodEnd && live.currentPeriodEnd.getTime() > Date.now()) {
+            effectiveAt = live.currentPeriodEnd;
+          }
+        }
+      } catch {
+        // Ignore gateway fetch failure and fall back to cycle window below
+      }
+    }
+
+    if (!effectiveAt || effectiveAt.getTime() <= Date.now()) {
+      const cycleDays = ctx.currentInterval === 'annual' ? 365 : 30;
+      effectiveAt = new Date(Date.now() + cycleDays * 24 * 60 * 60 * 1000);
+    }
+
+    // For Paddle, queue the lower items on next renewal with do_not_bill ($0 immediate charge/credit)
+    // while keeping DB on the current higher tier until effectiveAt.
+    if (
+      config.provider === 'paddle' &&
+      this.isGatewaySubscriptionActive(sub, config) &&
+      config.configured
+    ) {
+      const planCatalogKey: BillingCatalogKey = `${targetPlanCode}_${targetInterval}`;
+      const seatCatalogKey: BillingCatalogKey =
+        targetInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+      const planExternalId = config.catalogIds[planCatalogKey];
+      const extraSeatExternalId =
+        config.catalogIds[seatCatalogKey] || config.catalogIds.extra_seat_monthly;
+
+      if (!planExternalId || (targetExtraSeats > 0 && !extraSeatExternalId)) {
+        const err: any = new Error(
+          `Billing catalog ID missing for ${planCatalogKey} (${config.paymentEnvironment}).`
+        );
+        err.statusCode = 503;
+        throw err;
+      }
+
+      const adapter = this.buildAdapter(config);
+      await adapter.updateExtraSeats({
+        subscriptionId: sub.billingSubscriptionId!,
+        planExternalId,
+        extraSeatExternalId,
+        extraSeats: targetExtraSeats,
+        prorationMode: 'do_not_bill',
+        nextBilledAt: targetInterval !== ctx.currentInterval ? effectiveAt : undefined,
+      });
+    }
+
+    await prisma.tenantSubscription.update({
+      where: { tenantId },
+      data: {
+        scheduledPlanCode: targetPlanCode,
+        scheduledBillingInterval: targetInterval,
+        scheduledExtraSeats: targetExtraSeats,
+        scheduledChangeEffectiveAt: effectiveAt,
+        billingCurrentPeriodEnd: sub.billingCurrentPeriodEnd || effectiveAt,
+      },
+    });
+
+    return {
+      scheduled: true,
+      currentPlanCode: ctx.currentPlanCode,
+      targetPlanCode,
+      targetPlanName: SELF_SERVE_PLAN_LABELS[targetPlanCode],
+      targetBillingInterval: targetInterval,
+      targetExtraSeats,
+      effectiveAt: effectiveAt.toISOString(),
+    };
+  }
+
+  /**
+   * Cancels a pending end-of-cycle downgrade and restores the gateway subscription items
+   * back to the workspace's active tier/seats with zero charge.
+   */
+  async cancelScheduledDowngradeForTenant(tenantId: string): Promise<{ cancelled: true }> {
+    const sub = await prisma.tenantSubscription.findUnique({
+      where: { tenantId },
+      include: { plan: true },
+    });
+    if (!sub || !sub.plan) {
+      const err: any = new Error('Subscription not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (!sub.scheduledChangeEffectiveAt && !sub.scheduledPlanCode) {
+      const err: any = new Error('No scheduled downgrade exists on this workspace.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const config = resolvePaymentConfig(this.getEnv());
+    const currentPlanCode = String(sub.plan.code || 'free').trim().toLowerCase();
+    const currentInterval: 'monthly' | 'annual' =
+      sub.billingInterval === 'annual' ? 'annual' : 'monthly';
+    const currentExtraSeats = Math.max(0, sub.purchasedExtraSeats ?? 0);
+
+    if (
+      config.provider === 'paddle' &&
+      this.isGatewaySubscriptionActive(sub, config) &&
+      config.configured &&
+      (currentPlanCode === 'starter' || currentPlanCode === 'growth' || currentPlanCode === 'enterprise')
+    ) {
+      const planCatalogKey: BillingCatalogKey = `${currentPlanCode}_${currentInterval}`;
+      const seatCatalogKey: BillingCatalogKey =
+        currentInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+      const planExternalId = config.catalogIds[planCatalogKey];
+      const extraSeatExternalId =
+        config.catalogIds[seatCatalogKey] || config.catalogIds.extra_seat_monthly;
+
+      if (planExternalId) {
+        const adapter = this.buildAdapter(config);
+        const intervalChanged =
+          Boolean(sub.scheduledBillingInterval) && sub.scheduledBillingInterval !== currentInterval;
+        await adapter.updateExtraSeats({
+          subscriptionId: sub.billingSubscriptionId!,
+          planExternalId,
+          extraSeatExternalId,
+          extraSeats: currentExtraSeats,
+          prorationMode: 'do_not_bill',
+          nextBilledAt:
+            intervalChanged && sub.billingCurrentPeriodEnd
+              ? new Date(sub.billingCurrentPeriodEnd)
+              : undefined,
+        });
+      }
+    }
+
+    await prisma.tenantSubscription.update({
+      where: { tenantId },
+      data: {
+        scheduledPlanCode: null,
+        scheduledBillingInterval: null,
+        scheduledExtraSeats: null,
+        scheduledChangeEffectiveAt: null,
+      },
+    });
+
+    return { cancelled: true };
+  }
+
+  /**
+   * Periodic cron sweep applying any end-of-cycle scheduled downgrades whose effective date passed.
+   */
+  async processDueScheduledDowngrades(): Promise<{ appliedCount: number }> {
+    const now = new Date();
+    let dueSubs: any[] = [];
+    try {
+      dueSubs = await prisma.tenantSubscription.findMany({
+        where: {
+          scheduledChangeEffectiveAt: { lte: now },
+        },
+        include: { plan: true },
+        take: 50,
+      });
+    } catch {
+      return { appliedCount: 0 };
+    }
+
+    let appliedCount = 0;
+    const config = resolvePaymentConfig(this.getEnv());
+    for (const sub of dueSubs) {
+      try {
+        if (
+          config.provider === 'dodopayments' &&
+          this.isGatewaySubscriptionActive(sub, config) &&
+          config.configured &&
+          sub.scheduledPlanCode
+        ) {
+          const targetPlanCode = String(sub.scheduledPlanCode).trim().toLowerCase() as SelfServePlanCode;
+          const targetInterval: 'monthly' | 'annual' =
+            sub.scheduledBillingInterval === 'annual' ? 'annual' : 'monthly';
+          const planExternalId = config.catalogIds[`${targetPlanCode}_${targetInterval}`];
+          const extraSeatExternalId =
+            config.catalogIds[targetInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'] ||
+            config.catalogIds.extra_seat_monthly;
+          if (planExternalId) {
+            const adapter = this.buildAdapter(config);
+            await adapter.updateExtraSeats({
+              subscriptionId: sub.billingSubscriptionId!,
+              planExternalId,
+              extraSeatExternalId,
+              extraSeats: Math.max(0, sub.scheduledExtraSeats ?? 0),
+              prorationMode: 'do_not_bill',
+            });
+          }
+        }
+        await planEnforcementService.materializeDueScheduledDowngrade(sub.tenantId, sub);
+        appliedCount += 1;
+      } catch (err: any) {
+        console.warn(
+          `[PaymentGateway] Failed processing due downgrade for tenant ${sub.tenantId}:`,
+          err?.message || err
+        );
+      }
+    }
+
+    return { appliedCount };
   }
 
   private async cancelPreviousSubscriptionSafely(
@@ -1937,6 +2619,53 @@ export class PaymentGatewayService {
         previousSubscriptionIdToCancel = priorSubId;
       }
 
+      const pendingEffectiveMs = targetSub.scheduledChangeEffectiveAt
+        ? new Date(targetSub.scheduledChangeEffectiveAt).getTime()
+        : 0;
+      const hasFutureScheduledChange =
+        pendingEffectiveMs > Date.now() &&
+        Boolean(
+          targetSub.scheduledPlanCode ||
+            targetSub.scheduledBillingInterval ||
+            (targetSub.scheduledExtraSeats !== null && targetSub.scheduledExtraSeats !== undefined)
+        );
+      const isMidCycleScheduledDowngradeWebhook =
+        hasFutureScheduledChange &&
+        !normalized.replaceSubscriptionId &&
+        (!normalized.subscriptionId || normalized.subscriptionId === priorSubId) &&
+        normalized.eventType === 'subscription.updated' &&
+        (!normalized.planCode ||
+          !targetSub.scheduledPlanCode ||
+          normalized.planCode === targetSub.scheduledPlanCode) &&
+        (!normalized.billingInterval ||
+          !targetSub.scheduledBillingInterval ||
+          normalized.billingInterval === targetSub.scheduledBillingInterval) &&
+        (normalized.extraSeats === null ||
+          targetSub.scheduledExtraSeats === null ||
+          targetSub.scheduledExtraSeats === undefined ||
+          normalized.extraSeats === targetSub.scheduledExtraSeats);
+
+      if (isMidCycleScheduledDowngradeWebhook) {
+        await tx.tenantSubscription.update({
+          where: { id: targetSub.id },
+          data: {
+            billingStatus: 'active',
+            ...(normalized.currentPeriodEnd
+              ? { billingCurrentPeriodEnd: normalized.currentPeriodEnd }
+              : {}),
+            billingCancelAtPeriodEnd: normalized.cancelAtPeriodEnd,
+          },
+        });
+        return {
+          ok: true,
+          applied: true,
+          action: normalized.action,
+          tenantId: resolvedTenantId,
+          planCode: targetSub.plan?.code || normalized.planCode,
+          previousSubscriptionIdToCancel: null,
+        };
+      }
+
       await tx.tenantSubscription.update({
         where: { id: targetSub.id },
         data: {
@@ -1960,6 +2689,10 @@ export class PaymentGatewayService {
             ? { billingCurrentPeriodEnd: normalized.currentPeriodEnd }
             : {}),
           billingCancelAtPeriodEnd: normalized.cancelAtPeriodEnd,
+          scheduledPlanCode: null,
+          scheduledBillingInterval: null,
+          scheduledExtraSeats: null,
+          scheduledChangeEffectiveAt: null,
         },
       });
       return {
@@ -2009,6 +2742,10 @@ export class PaymentGatewayService {
           data: {
             billingCancelAtPeriodEnd: true,
             billingCurrentPeriodEnd: normalized.currentPeriodEnd,
+            scheduledPlanCode: null,
+            scheduledBillingInterval: null,
+            scheduledExtraSeats: null,
+            scheduledChangeEffectiveAt: null,
           },
         });
       } else {
@@ -2025,6 +2762,10 @@ export class PaymentGatewayService {
             billingStatus: 'canceled',
             billingSubscriptionId: null,
             billingCancelAtPeriodEnd: false,
+            scheduledPlanCode: null,
+            scheduledBillingInterval: null,
+            scheduledExtraSeats: null,
+            scheduledChangeEffectiveAt: null,
             trialStartedAt: targetSub.trialStartedAt || new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000),
             trialEndsAt: expiredEnd,
             trialReadOnlyEndsAt: graceEnd,

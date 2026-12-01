@@ -1,5 +1,6 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import { prisma } from '../../config/prisma.config';
+import { sanitizeThrownError } from '../../utils/errorSanitizer';
 import { analyticsService } from '../analytics.service';
 
 export type PlanCode = 'free' | 'starter' | 'growth' | 'enterprise' | 'custom' | string;
@@ -463,11 +464,85 @@ const FEATURE_META: Record<
  * and throws structured `PlanUpgradeError` when any limit or feature gate is crossed.
  */
 export class PlanEnforcementService {
+  /**
+   * Materializes a pending scheduled downgrade once `scheduledChangeEffectiveAt` has arrived,
+   * ensuring workspaces retain their paid tier & seats through the end of the current billing period.
+   */
+  async materializeDueScheduledDowngrade<T extends Record<string, any> | null | undefined>(
+    tenantId: string,
+    existingSub?: T
+  ): Promise<T> {
+    const sub = existingSub;
+    if (!sub?.scheduledChangeEffectiveAt) {
+      return sub as T;
+    }
+
+    const effectiveMs = new Date(sub.scheduledChangeEffectiveAt).getTime();
+    if (!Number.isFinite(effectiveMs) || effectiveMs > Date.now()) {
+      return sub as T;
+    }
+
+    const hasPendingTarget = Boolean(
+      sub.scheduledPlanCode ||
+        sub.scheduledBillingInterval ||
+        (sub.scheduledExtraSeats !== null && sub.scheduledExtraSeats !== undefined)
+    );
+    if (!hasPendingTarget) {
+      return sub as T;
+    }
+
+    try {
+      const targetCode = sub.scheduledPlanCode
+        ? String(sub.scheduledPlanCode).trim().toLowerCase()
+        : null;
+      const targetPlan = targetCode
+        ? await prisma.subscriptionPlan.findUnique({ where: { code: targetCode } })
+        : null;
+
+      const updated = await prisma.tenantSubscription.update({
+        where: { tenantId },
+        data: {
+          ...(targetPlan
+            ? {
+                planId: targetPlan.id,
+                customPlanName: null,
+                customMonthlyCredits: null,
+                customMaxUsers: null,
+                customMaxCandidates: null,
+                customMaxStorageMb: null,
+                customAllowByoKey: null,
+                customActionCenterAgent: null,
+                customComplianceExports: null,
+              }
+            : {}),
+          ...(sub.scheduledBillingInterval
+            ? { billingInterval: sub.scheduledBillingInterval }
+            : {}),
+          ...(sub.scheduledExtraSeats !== null && sub.scheduledExtraSeats !== undefined
+            ? { purchasedExtraSeats: Math.max(0, sub.scheduledExtraSeats) }
+            : {}),
+          scheduledPlanCode: null,
+          scheduledBillingInterval: null,
+          scheduledExtraSeats: null,
+          scheduledChangeEffectiveAt: null,
+        },
+        include: { plan: true },
+      });
+
+      return updated as unknown as T;
+    } catch {
+      return sub as T;
+    }
+  }
+
   async getPolicySnapshot(tenantId = 'squadpipe-agency'): Promise<WorkspacePlanPolicySnapshot> {
-    const sub = await prisma.tenantSubscription.findUnique({
+    let sub = await prisma.tenantSubscription.findUnique({
       where: { tenantId },
       include: { plan: true },
     });
+    if (sub) {
+      sub = await this.materializeDueScheduledDowngrade(tenantId, sub);
+    }
 
     const plan = sub?.plan;
     const planCode = plan?.code || 'free';
@@ -540,7 +615,7 @@ export class PlanEnforcementService {
       bulkUploadEnabled: plan?.bulkUploadEnabled ?? planCode !== 'free',
       csvImportEnabled: plan?.csvImportEnabled ?? planCode !== 'free',
       customFormsEnabled: plan?.customFormsEnabled ?? (planCode === 'growth' || planCode === 'custom' || planCode === 'enterprise'),
-      rateMaskingEnabled: plan?.rateMaskingEnabled ?? planCode !== 'free',
+      rateMaskingEnabled: plan?.rateMaskingEnabled ?? true,
       roleBasedRateClearance:
         plan?.roleBasedRateClearance ?? (planCode === 'growth' || planCode === 'custom' || planCode === 'enterprise'),
       complianceExportsEnabled:
@@ -851,7 +926,7 @@ export function sendControllerError(
   }
   return res.status(status).json({
     success: false,
-    message: error?.message || fallbackMessage,
+    message: sanitizeThrownError(error, fallbackMessage, status >= 500),
   });
 }
 

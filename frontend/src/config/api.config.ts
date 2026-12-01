@@ -7,7 +7,7 @@ import {
 } from '../utils/authStorage';
 
 const TECHNICAL_ERR_RE =
-  /(?:AI JSON repair failed|Schema validation failed|Invalid JSON|Unexpected token|ZodError|\bPrisma(?:Client)?\b|ConnectorError|PostgresError|QueryEngine|Can't reach database|\bdatabase\b.*\bdoes not exist\b|postgresql:\/\/|postgres:\/\/|Invalid `[^`]+` invocation|Unique constraint failed|Foreign key constraint|\brelation "[^"]+"|\bcolumn "[^"]+"|\bpg_hba\b|\bTypeError\b|\bSyntaxError\b|\bReferenceError\b|\bECONN|\bETIMEDOUT|\bENOTFOUND|\bERR_NETWORK\b|authentication server|backend status|environment variable|\bSMTP_[A-Z0-9_]+|\bJWT_[A-Z0-9_]+|JsonWebTokenError|TokenExpiredError|Number must be (?:greater|less) than|Expected (?:string|number)|Request failed with status code|<!DOCTYPE|<html)/i;
+  /(?:AI JSON repair failed|Schema validation failed|Invalid JSON|Unexpected token|ZodError|\bPrisma(?:Client)?\b|ConnectorError|PostgresError|QueryEngine|Can't reach database|\bdatabase\b.*\bdoes not exist\b|postgresql:\/\/|postgres:\/\/|Invalid `[^`]+` invocation|Unique constraint failed|Foreign key constraint|\brelation "[^"]+"|\bcolumn "[^"]+"|\bpg_hba\b|\bTypeError\b|\bSyntaxError\b|\bReferenceError\b|Cannot (?:read|set|assign|delete) propert(?:y|ies) of (?:undefined|null)|\breading '[a-zA-Z0-9_]+'\)|\bis not a function\b|\bECONN|\bETIMEDOUT|\bENOTFOUND|\bERR_NETWORK\b|authentication server|backend status|environment variable|\bSMTP_[A-Z0-9_]+|\bJWT_[A-Z0-9_]+|JsonWebTokenError|TokenExpiredError|Number must be (?:greater|less) than|Expected (?:string|number)|Request failed with status code|<!DOCTYPE|<html)/i;
 
 export function cleanCustomerErrorMessage(
   rawMessage: unknown,

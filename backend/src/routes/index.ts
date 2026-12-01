@@ -2276,6 +2276,26 @@ router.get('/settings/ai-usage', requireRole([UserRole.ADMINISTRATOR]), async (r
   }
 });
 
+// Non-financial workspace plan capabilities, quotas & trial status for UI gating (all workspace roles)
+router.get('/billing/policy', async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const [policy, usage] = await Promise.all([
+      planEnforcementService.getPolicySnapshot(tenantId),
+      planEnforcementService.getUsageCounters(tenantId),
+    ]);
+    res.json({
+      success: true,
+      data: {
+        ...policy,
+        usage,
+      },
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to load workspace plan policy');
+  }
+});
+
 // Self-Serve SaaS Billing, Checkout, Customer Portal & Extra Seat Management (Admin only)
 router.get('/billing/config', requireRole([UserRole.ADMINISTRATOR]), async (_req: Request, res: Response) => {
   try {
@@ -2383,6 +2403,19 @@ router.post('/billing/cancel-subscription', requireRole([UserRole.ADMINISTRATOR]
   }
 });
 
+router.post('/billing/preview-extra-seats', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const result = await paymentGatewayService.previewExtraSeatAddOnForTenant(
+      tenantId,
+      Number(req.body?.extraSeats)
+    );
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to preview extra seat add-on');
+  }
+});
+
 router.post('/billing/extra-seats', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
@@ -2393,10 +2426,45 @@ router.post('/billing/extra-seats', requireRole([UserRole.ADMINISTRATOR]), async
     res.json({
       success: true,
       data: result,
-      message: 'Workspace extra seat allocation updated.',
+      message: result.scheduled
+        ? `Seat reduction scheduled to take effect at the end of your current billing period (${result.effectiveAt ? new Date(result.effectiveAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'period end'}).`
+        : 'Extra team seats added to your active plan.',
     });
   } catch (error: any) {
     sendControllerError(res, error, 500, 'Failed to update extra seats');
+  }
+});
+
+router.post('/billing/schedule-downgrade', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const body = req.body || {};
+    const result = await paymentGatewayService.scheduleDowngradeForTenant(tenantId, {
+      ...(body.planCode ? { planCode: body.planCode } : {}),
+      ...(body.billingInterval ? { billingInterval: body.billingInterval } : {}),
+      ...(body.extraSeats !== undefined ? { extraSeats: Number(body.extraSeats) } : {}),
+    });
+    res.json({
+      success: true,
+      data: result,
+      message: `Downgrade scheduled for ${new Date(result.effectiveAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}. Your current plan stays active until then.`,
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to schedule downgrade');
+  }
+});
+
+router.post('/billing/cancel-scheduled-downgrade', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const result = await paymentGatewayService.cancelScheduledDowngradeForTenant(tenantId);
+    res.json({
+      success: true,
+      data: result,
+      message: 'Scheduled downgrade cancelled. Your current plan will renew as normal.',
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to cancel scheduled downgrade');
   }
 });
 

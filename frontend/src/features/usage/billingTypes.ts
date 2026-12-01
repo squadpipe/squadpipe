@@ -69,6 +69,37 @@ export interface PublicPaymentConfig {
   clientToken?: string;
   extraSeatMonthlyCents: number;
   catalogAvailability?: Record<string, boolean>;
+  catalogLabelsByExternalId?: Record<
+    string,
+    { title: string; subtitle: string; kind: 'plan' | 'extra_seat' | 'credits' }
+  >;
+}
+
+export interface ExtraSeatAddOnPreviewSummary {
+  provider: 'paddle' | 'dodopayments';
+  paymentEnvironment: 'sandbox' | 'production';
+  planCode: 'starter' | 'growth' | 'enterprise';
+  planName: string;
+  billingInterval: 'monthly' | 'annual';
+  currentExtraSeats: number;
+  targetExtraSeats: number;
+  addedSeats: number;
+  seatUnitRecurringCents: number;
+  addedRecurringCents: number;
+  immediateSubtotalCents: number;
+  immediateTaxCents: number;
+  immediateTotalCents: number;
+  currencyCode: string;
+  previewSource: 'gateway_preview' | 'period_estimate';
+  currentPeriodEnd: string | null;
+}
+
+export interface ScheduledBillingChange {
+  planCode: string;
+  planName: string;
+  billingInterval: string;
+  extraSeats: number;
+  effectiveAt: string;
 }
 
 export interface CreditPackOption {
@@ -132,6 +163,35 @@ export interface WorkspaceLimitsOverview {
   };
 }
 
+export interface WorkspacePlanPolicy {
+  planCode: string;
+  planName: string;
+  isCustom: boolean;
+  includedUsers: number | null;
+  maxUsers: number | null;
+  extraUserMonthlyCents: number;
+  purchasedExtraSeats: number;
+  maxCandidates: number | null;
+  maxCvFiles: number | null;
+  maxStorageMb: number | null;
+  maxActiveRequirements: number | null;
+  maxPublicIntakeLinks: number | null;
+  maxAutomationRules: number | null;
+  maxCustomFields: number | null;
+  auditLogRetentionDays: number | null;
+  aiCreditsOneTime: boolean;
+  bulkUploadEnabled: boolean;
+  csvImportEnabled: boolean;
+  customFormsEnabled: boolean;
+  rateMaskingEnabled: boolean;
+  roleBasedRateClearance: boolean;
+  complianceExportsEnabled: boolean;
+  topUpsEnabled: boolean;
+  actionCenterAgentEnabled: boolean;
+  trial: TrialLifecycleInfo;
+  usage: WorkspaceLimitsOverview['usage'];
+}
+
 export interface AiUsageSummaryResponse {
   tenantId: string;
   monthStart: string;
@@ -176,6 +236,7 @@ export interface AiUsageSummaryResponse {
     cancelAtPeriodEnd: boolean;
     purchasedExtraSeats: number;
     topUpsEnabled: boolean;
+    scheduledChange?: ScheduledBillingChange | null;
   };
 }
 

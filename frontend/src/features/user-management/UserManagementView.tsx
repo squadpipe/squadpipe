@@ -50,6 +50,8 @@ import { mapUserFromApi } from '../../utils/entityMappers';
 import { getWorkspaceBrandSlug } from '../../utils/workspaceBrand';
 import { sortArrayByColumn, useTableSort } from '../../utils/tableSort';
 import { AnimatedModal } from '../../components/shared/MotionPrimitives';
+import type { WorkspacePlanPolicy } from '../usage/billingTypes';
+import type { PlanUpgradePromptDetail } from '../../config/api.config';
 import {
   USER_DESK_OPTIONS,
   USER_ROLE_OPTIONS,
@@ -59,6 +61,8 @@ import {
 
 interface UserManagementViewProps {
   users: User[];
+  planPolicy?: WorkspacePlanPolicy | null;
+  onRequestUpgrade?: (detail: PlanUpgradePromptDetail) => void;
   onOpenInvitePage?: () => void;
   onSelectUser?: (user: User, startEditing?: boolean) => void;
   onEditUser?: (user: User) => void;
@@ -73,6 +77,8 @@ interface UserManagementViewProps {
 
 export const UserManagementView: React.FC<UserManagementViewProps> = ({
   users,
+  planPolicy,
+  onRequestUpgrade,
   onOpenInvitePage,
   onSelectUser,
   onEditUser,
@@ -499,26 +505,58 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                         className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <button
-                          onClick={() => onToggleRateMask(u)}
-                          title={u.rateMasked ? 'Click to reveal rates' : 'Click to mask rates'}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${u.rateMasked
-                            ? 'bg-slate-100 text-slate-600 border-slate-200/90 hover:bg-slate-200/70'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                            }`}
-                        >
-                          {u.rateMasked ? (
-                            <>
-                              <EyeOff className="w-3.5 h-3.5 text-slate-400" />
-                              <span>Masked</span>
-                            </>
-                          ) : (
-                            <>
-                              <Eye className="w-3.5 h-3.5 text-brand-600" />
-                              <span>Visible</span>
-                            </>
-                          )}
-                        </button>
+                        {(() => {
+                          const rateLockedByPlan = Boolean(planPolicy && !planPolicy.rateMaskingEnabled);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (rateLockedByPlan && onRequestUpgrade) {
+                                  onRequestUpgrade({
+                                    code: 'PLAN_FEATURE_LOCKED',
+                                    limitType: 'rate_masking',
+                                    requiredPlan: 'starter',
+                                    message: `Rate Masking & C2C Margin Tracking is not available on ${planPolicy?.planName || '14-Day Starter Trial'}. Upgrade to Starter ($199/mo) to control rate visibility.`,
+                                  });
+                                  return;
+                                }
+                                onToggleRateMask(u);
+                              }}
+                              title={
+                                rateLockedByPlan
+                                  ? 'Rate Masking requires Starter ($199/mo)+ — Click to upgrade'
+                                  : u.rateMasked
+                                    ? 'Click to reveal rates'
+                                    : 'Click to mask rates'
+                              }
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                                rateLockedByPlan
+                                  ? 'bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100/70'
+                                  : u.rateMasked
+                                    ? 'bg-slate-100 text-slate-600 border-slate-200/90 hover:bg-slate-200/70'
+                                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                              }`}
+                            >
+                              {rateLockedByPlan ? (
+                                <>
+                                  <EyeOff className="w-3.5 h-3.5 text-amber-600" />
+                                  <span>{u.rateMasked ? 'Masked' : 'Visible'}</span>
+                                  <span className="text-[10px] font-semibold text-amber-700">· Starter+</span>
+                                </>
+                              ) : u.rateMasked ? (
+                                <>
+                                  <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>Masked</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="w-3.5 h-3.5 text-brand-600" />
+                                  <span>Visible</span>
+                                </>
+                              )}
+                            </button>
+                          );
+                        })()}
                       </td>
 
                       {/* Status */}

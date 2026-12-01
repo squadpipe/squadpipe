@@ -7,9 +7,10 @@ import {
   resolvePaymentConfig,
 } from '../../src/config/payment.config';
 import { DEFAULT_SAAS_PLANS } from '../../src/services/ai/aiUsage.service';
-import { PlanUpgradeError } from '../../src/services/billing/planLimits';
+import { PlanUpgradeError, planEnforcementService } from '../../src/services/billing/planLimits';
 import {
   PaymentGatewayService,
+  classifyPlanChangePure,
   verifyDodoSignaturePure,
   verifyPaddleSignaturePure,
 } from '../../src/services/billing/paymentGateway.service';
@@ -186,9 +187,11 @@ export const runPaymentBillingTests = async () => {
   const origPlanCreateMany = prisma.subscriptionPlan.createMany;
   const origPurchaseFindFirst = prisma.aiCreditPurchase.findFirst;
   const origPurchaseCreate = prisma.aiCreditPurchase.create;
+  const origUserCount = prisma.user.count;
   const origTransaction = prisma.$transaction;
 
   try {
+    (prisma.user as any).count = async () => 2;
     (prisma.subscriptionPlan as any).createMany = async () => ({ count: 5 });
     (prisma.subscriptionPlan as any).findUnique = async ({ where }: any) =>
       DEFAULT_SAAS_PLANS.find((p) => p.code === where?.code) || null;
@@ -981,6 +984,254 @@ export const runPaymentBillingTests = async () => {
     assert.equal(directCancel.cancelled, true);
     assert.equal(dbSubState.billingStatus, 'canceled');
     assert.equal(dbSubState.planId, 'plan_free');
+
+    // 4i. Classification, Add-On Extra Seats (no base plan / balance adjustment), and Deferred End-of-Month Downgrades
+    assert.equal(
+      classifyPlanChangePure({
+        isActivePaid: false,
+        currentPlanCode: 'free',
+        currentInterval: 'monthly',
+        currentExtraSeats: 0,
+        targetPlanCode: 'starter',
+        targetInterval: 'monthly',
+        targetExtraSeats: 0,
+      }),
+      'new_subscription'
+    );
+    assert.equal(
+      classifyPlanChangePure({
+        isActivePaid: true,
+        currentPlanCode: 'starter',
+        currentInterval: 'monthly',
+        currentExtraSeats: 2,
+        targetPlanCode: 'growth',
+        targetInterval: 'monthly',
+        targetExtraSeats: 0,
+      }),
+      'upgrade'
+    );
+    assert.equal(
+      classifyPlanChangePure({
+        isActivePaid: true,
+        currentPlanCode: 'growth',
+        currentInterval: 'monthly',
+        currentExtraSeats: 3,
+        targetPlanCode: 'growth',
+        targetInterval: 'monthly',
+        targetExtraSeats: 5,
+      }),
+      'addon_seats'
+    );
+    assert.equal(
+      classifyPlanChangePure({
+        isActivePaid: true,
+        currentPlanCode: 'growth',
+        currentInterval: 'monthly',
+        currentExtraSeats: 3,
+        targetPlanCode: 'starter',
+        targetInterval: 'monthly',
+        targetExtraSeats: 0,
+      }),
+      'downgrade'
+    );
+    assert.equal(
+      classifyPlanChangePure({
+        isActivePaid: true,
+        currentPlanCode: 'growth',
+        currentInterval: 'annual',
+        currentExtraSeats: 3,
+        targetPlanCode: 'growth',
+        targetInterval: 'monthly',
+        targetExtraSeats: 3,
+      }),
+      'downgrade'
+    );
+    assert.equal(
+      classifyPlanChangePure({
+        isActivePaid: true,
+        currentPlanCode: 'growth',
+        currentInterval: 'monthly',
+        currentExtraSeats: 3,
+        targetPlanCode: 'growth',
+        targetInterval: 'monthly',
+        targetExtraSeats: 1,
+      }),
+      'downgrade'
+    );
+
+    const futureCycleEnd = new Date(Date.now() + 18 * 24 * 60 * 60 * 1000);
+    Object.assign(dbSubState, {
+      id: 'sub_addon_1',
+      tenantId: 'tenant_addon_1',
+      planId: 'plan_growth',
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_addon_1',
+      billingSubscriptionId: 'sub_pdl_addon_1',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 3,
+      billingCancelAtPeriodEnd: false,
+      billingCurrentPeriodEnd: futureCycleEnd,
+      scheduledPlanCode: null,
+      scheduledBillingInterval: null,
+      scheduledExtraSeats: null,
+      scheduledChangeEffectiveAt: null,
+      plan: DEFAULT_SAAS_PLANS[2],
+    });
+    (prisma.tenantSubscription as any).findUnique = async ({ where }: any) =>
+      where?.tenantId === 'tenant_addon_1' ? { ...dbSubState } : null;
+    (prisma.tenantSubscription as any).findFirst = async ({ where }: any) =>
+      where?.billingSubscriptionId === 'sub_pdl_addon_1' ? { ...dbSubState } : null;
+    (prisma.tenantSubscription as any).update = async ({ data }: any) => {
+      for (const [k, v] of Object.entries(data || {})) {
+        if (v !== undefined) dbSubState[k] = v;
+      }
+      if (data?.planId) {
+        const matched = DEFAULT_SAAS_PLANS.find((p) => p.id === data.planId);
+        if (matched) dbSubState.plan = matched;
+      }
+      return { ...dbSubState };
+    };
+
+    const recordedPatchPayloads: any[] = [];
+    const addOnDowngradeSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_addon_key',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
+        PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
+      }),
+      fetchImpl: async (url, init) => {
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_addon_1/preview') {
+          return jsonResponse({
+            data: {
+              immediate_transaction: {
+                currency_code: 'USD',
+                details: {
+                  totals: {
+                    subtotal: '4200',
+                    tax: '756',
+                    total: '4956',
+                    currency_code: 'USD',
+                  },
+                },
+              },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_addon_1') {
+          const parsedBody = JSON.parse(String(init?.body || '{}'));
+          recordedPatchPayloads.push(parsedBody);
+          return jsonResponse({ data: { id: 'sub_pdl_addon_1', status: 'active' } });
+        }
+        throw new Error(`Unexpected add-on/downgrade URL: ${url}`);
+      },
+    });
+
+    // Adding seats must reject full-plan replacement checkout & balance adjustment
+    await assert.rejects(
+      () =>
+        addOnDowngradeSvc.createCheckoutForTenant({
+          tenantId: 'tenant_addon_1',
+          userEmail: 'ops@agency.com',
+          userName: 'Ops',
+          input: { kind: 'plan', planCode: 'growth', billingInterval: 'monthly', extraSeats: 5 },
+        }),
+      (err: any) => err?.statusCode === 400
+    );
+
+    // Extra seat add-on preview returns ONLY +2 new seat delta cost (zero base plan or Growth credit)
+    const seatPreview = await addOnDowngradeSvc.previewExtraSeatAddOnForTenant('tenant_addon_1', 5);
+    assert.equal(seatPreview.addedSeats, 2);
+    assert.equal(seatPreview.addedRecurringCents, 7000);
+    assert.equal(seatPreview.immediateSubtotalCents, 4200);
+    assert.equal(seatPreview.immediateTaxCents, 756);
+    assert.equal(seatPreview.immediateTotalCents, 4956);
+    assert.equal('appliedCreditCents' in (seatPreview as any), false);
+
+    // Confirming add-on bills existing subscription prorated_immediately & sets 5 seats without replacing sub
+    const addSeatsRes = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 5);
+    assert.equal(addSeatsRes.scheduled, false);
+    assert.equal(addSeatsRes.purchasedExtraSeats, 5);
+    assert.equal(dbSubState.purchasedExtraSeats, 5);
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(recordedPatchPayloads[0]?.proration_billing_mode, 'prorated_immediately');
+    assert.equal(recordedPatchPayloads[0]?.items?.[1]?.quantity, 5);
+
+    // Seat reduction is scheduled for end of current cycle (keeps 5 seats until period end)
+    const seatReduceRes = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 2);
+    assert.equal(seatReduceRes.scheduled, true);
+    assert.equal(seatReduceRes.scheduledExtraSeats, 2);
+    assert.equal(dbSubState.purchasedExtraSeats, 5);
+    assert.equal(dbSubState.scheduledPlanCode, 'growth');
+    assert.equal(dbSubState.scheduledExtraSeats, 2);
+    assert.equal(recordedPatchPayloads[1]?.proration_billing_mode, 'do_not_bill');
+    assert.equal(recordedPatchPayloads[1]?.items?.[1]?.quantity, 2);
+
+    // Scheduling a tier downgrade to Starter keeps Growth active until futureCycleEnd
+    const tierDowngradeRes = await addOnDowngradeSvc.scheduleDowngradeForTenant('tenant_addon_1', {
+      planCode: 'starter',
+      billingInterval: 'monthly',
+      extraSeats: 0,
+    });
+    assert.equal(tierDowngradeRes.scheduled, true);
+    assert.equal(tierDowngradeRes.targetPlanCode, 'starter');
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.scheduledPlanCode, 'starter');
+    assert.equal(recordedPatchPayloads[2]?.proration_billing_mode, 'do_not_bill');
+    assert.equal(recordedPatchPayloads[2]?.items?.[0]?.price_id, 'pri_starter_mo');
+
+    // Mid-cycle subscription.updated webhook from Paddle must NOT prematurely apply Starter
+    const midCycleBody = JSON.stringify({
+      event_id: 'evt_mid_cycle_downgrade_1',
+      event_type: 'subscription.updated',
+      data: {
+        id: 'sub_pdl_addon_1',
+        customer_id: 'ctm_addon_1',
+        status: 'active',
+        items: [{ price: { id: 'pri_starter_mo' }, quantity: 1 }],
+        current_billing_period: { ends_at: futureCycleEnd.toISOString() },
+      },
+    });
+    const tsMid = 1_700_002_000;
+    const midSig = `ts=${tsMid};h1=${crypto
+      .createHmac('sha256', paddleSecret)
+      .update(`${tsMid}:${midCycleBody}`)
+      .digest('hex')}`;
+    await addOnDowngradeSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: midCycleBody,
+      headers: { 'paddle-signature': midSig },
+      nowSeconds: tsMid + 5,
+    });
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.scheduledPlanCode, 'starter');
+
+    // Canceling scheduled downgrade restores Paddle items to Growth + 5 seats & clears scheduled flags
+    await addOnDowngradeSvc.cancelScheduledDowngradeForTenant('tenant_addon_1');
+    assert.equal(dbSubState.scheduledPlanCode, null);
+    assert.equal(dbSubState.scheduledChangeEffectiveAt, null);
+    assert.equal(recordedPatchPayloads[3]?.proration_billing_mode, 'do_not_bill');
+    assert.equal(recordedPatchPayloads[3]?.items?.[0]?.price_id, 'pri_growth_mo');
+    assert.equal(recordedPatchPayloads[3]?.items?.[1]?.quantity, 5);
+
+    // Once current period ends (effectiveAt <= now), materializeDueScheduledDowngrade transitions DB to Starter
+    dbSubState.scheduledPlanCode = 'starter';
+    dbSubState.scheduledBillingInterval = 'monthly';
+    dbSubState.scheduledExtraSeats = 0;
+    dbSubState.scheduledChangeEffectiveAt = new Date(Date.now() - 60_000);
+    const materialized = await planEnforcementService.materializeDueScheduledDowngrade(
+      'tenant_addon_1',
+      { ...dbSubState }
+    );
+    assert.equal(materialized?.planId, 'plan_starter');
+    assert.equal(materialized?.purchasedExtraSeats, 0);
+    assert.equal(materialized?.scheduledPlanCode, null);
+    assert.equal(materialized?.scheduledChangeEffectiveAt, null);
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;
@@ -989,6 +1240,7 @@ export const runPaymentBillingTests = async () => {
     prisma.subscriptionPlan.createMany = origPlanCreateMany;
     prisma.aiCreditPurchase.findFirst = origPurchaseFindFirst;
     prisma.aiCreditPurchase.create = origPurchaseCreate;
+    prisma.user.count = origUserCount;
     prisma.$transaction = origTransaction;
   }
 

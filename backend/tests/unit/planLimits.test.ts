@@ -15,10 +15,12 @@ import {
   evaluateTrialLifecyclePure,
   extractWorkEmailDomainPure,
   isFreeConsumerEmailDomain,
+  sendControllerError,
   serializePlanUpgradeError,
   trialReadOnlyWriteGuard,
   validateTrialSignupEmailPure,
 } from '../../src/services/billing/planLimits';
+import { sanitizeThrownError } from '../../src/utils/errorSanitizer';
 import { TrialLifecycleService } from '../../src/services/billing/trialLifecycle.service';
 import { smtpService } from '../../src/services/smtp.service';
 
@@ -284,9 +286,13 @@ export const runPlanLimitsTests = async () => {
     assert.equal('createdAt' in seenPlanCountFilters[0], false);
 
     // Enforcement errors carry code, limitType, and upgrade target cleanly
+    assert.equal(DEFAULT_SAAS_PLANS.find((p) => p.code === 'free')?.rateMaskingEnabled, true);
     const enforcement = new PlanEnforcementService();
     (prisma.user as any).count = async () => 2;
     (prisma.candidate as any).count = async () => 50;
+
+    // Rate Access (mask/unmask toggle) is permitted on an active Free Trial
+    await enforcement.assertFeatureEnabled('tenant-trial', 'rateMaskingEnabled');
 
     await assert.rejects(
       () => enforcement.assertFeatureEnabled('tenant-trial', 'bulkUploadEnabled'),
@@ -490,6 +496,43 @@ export const runPlanLimitsTests = async () => {
       else process.env[k] = v;
     }
   }
+
+  // Error sanitization & controller response guards against leaking JS/Prisma internals
+  const rawTypeError = new TypeError("Cannot read properties of undefined (reading 'findUnique')");
+  assert.equal(
+    sanitizeThrownError(rawTypeError, 'Unable to update team member settings.', false),
+    'Unable to update team member settings.'
+  );
+
+  let capturedStatus = 0;
+  let capturedBody: any = null;
+  const mockRes = {
+    status(code: number) {
+      capturedStatus = code;
+      return this;
+    },
+    json(payload: any) {
+      capturedBody = payload;
+      return this;
+    },
+  };
+  sendControllerError(mockRes as any, rawTypeError, 500, 'Unable to update team member settings.');
+  assert.equal(capturedStatus, 500);
+  assert.equal(capturedBody?.message, 'Unable to update team member settings.');
+
+  const upgradeErr = new PlanUpgradeError({
+    code: 'PLAN_FEATURE_LOCKED',
+    limitType: 'bulk_upload',
+    requiredPlan: 'starter',
+    message: 'Bulk Resume Upload is not available on 14-Day Starter Trial. Upgrade to Starter ($199/mo) to unlock this feature.',
+  });
+  sendControllerError(mockRes as any, upgradeErr, 400, 'Fallback message');
+  assert.equal(capturedStatus, 403);
+  assert.equal(capturedBody?.code, 'PLAN_FEATURE_LOCKED');
+  assert.equal(
+    capturedBody?.message,
+    'Bulk Resume Upload is not available on 14-Day Starter Trial. Upgrade to Starter ($199/mo) to unlock this feature.'
+  );
 
   console.log('✅ SaaS Plan Limits, One-Time Trial Credits & Seat Policy Tests: PASSED');
 };

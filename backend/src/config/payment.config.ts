@@ -44,6 +44,7 @@ export interface PublicPaymentConfig {
   clientToken: string;
   extraSeatMonthlyCents: number;
   catalogAvailability: Record<BillingCatalogKey, boolean>;
+  catalogLabelsByExternalId: Record<string, { title: string; subtitle: string; kind: 'plan' | 'extra_seat' | 'credits' }>;
 }
 
 export const BILLING_CATALOG_META: Record<BillingCatalogKey, BillingCatalogItemMeta> = {
@@ -323,8 +324,18 @@ export function getPublicPaymentConfig(
   config: ResolvedPaymentConfig = resolvePaymentConfig()
 ): PublicPaymentConfig {
   const catalogAvailability = {} as Record<BillingCatalogKey, boolean>;
+  const catalogLabelsByExternalId: PublicPaymentConfig['catalogLabelsByExternalId'] = {};
   for (const key of Object.keys(config.catalogIds) as BillingCatalogKey[]) {
-    catalogAvailability[key] = Boolean(config.catalogIds[key]);
+    const extId = config.catalogIds[key];
+    catalogAvailability[key] = Boolean(extId);
+    if (extId) {
+      const meta = BILLING_CATALOG_META[key];
+      catalogLabelsByExternalId[extId] = {
+        title: meta.label.replace(/\s*\(\$[^)]+\)$/, ''),
+        subtitle: meta.label,
+        kind: meta.kind,
+      };
+    }
   }
   return {
     provider: config.provider,
@@ -334,5 +345,6 @@ export function getPublicPaymentConfig(
     clientToken: config.clientToken,
     extraSeatMonthlyCents: 3500,
     catalogAvailability,
+    catalogLabelsByExternalId,
   };
 }

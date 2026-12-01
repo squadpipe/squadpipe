@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, FileSpreadsheet, Files } from 'lucide-react';
+import { ArrowRight, FileSpreadsheet, Files, Lock } from 'lucide-react';
 import { Candidate, Requirement, User } from '../../types';
 import { useAiCapabilities } from '../../utils/workspaceBrand';
 import { MAX_BULK_CV_FILES } from '../../utils/resumeDraftMapper';
@@ -8,6 +8,9 @@ import { DetailBreadcrumb } from '../../components/shared/DetailPageShell';
 import { PageHeader } from '../../components/shared/PageHeader';
 import { SegmentedControl } from '../../components/shared/SegmentedControl';
 import { AiBadge } from '../../components/shared/AiBrand';
+import { PlanLimitBanner } from '../../components/shared/PlanRestrictedView';
+import type { WorkspacePlanPolicy } from '../usage/billingTypes';
+import type { PlanUpgradePromptDetail } from '../../config/api.config';
 import {
   ResumeApproveOptions,
   ResumeImportWorkspace,
@@ -22,6 +25,10 @@ interface ResumeImportPageProps {
   onApprove: (candidate: Candidate, options?: ResumeApproveOptions) => Promise<void> | void;
   onBulkDone?: (addedCount: number, targetRequirement?: Requirement | null) => void;
   onSwitchToCsvImport?: () => void;
+  planPolicy?: WorkspacePlanPolicy | null;
+  isAdmin?: boolean;
+  onUpgradePlan?: () => void;
+  onRequestUpgrade?: (detail: PlanUpgradePromptDetail) => void;
   showToast: (title: string, message: string, icon?: string) => void;
 }
 
@@ -37,18 +44,38 @@ export const ResumeImportPage: React.FC<ResumeImportPageProps> = ({
   onApprove,
   onBulkDone,
   onSwitchToCsvImport,
+  planPolicy,
+  isAdmin = false,
+  onUpgradePlan,
+  onRequestUpgrade,
   showToast,
 }) => {
   const aiCapabilities = useAiCapabilities();
+  const bulkLocked = Boolean(planPolicy && !planPolicy.bulkUploadEnabled);
   const [mode, setMode] = useState<'single' | 'bulk'>(() =>
-    bulkQueue.isRunning || bulkQueue.items.length > 0 ? 'bulk' : 'single'
+    !bulkLocked && (bulkQueue.isRunning || bulkQueue.items.length > 0) ? 'bulk' : 'single'
   );
 
   useEffect(() => {
-    if (bulkQueue.isRunning) {
+    if (bulkLocked && mode === 'bulk') {
+      setMode('single');
+    } else if (!bulkLocked && bulkQueue.isRunning) {
       setMode('bulk');
     }
-  }, [bulkQueue.isRunning]);
+  }, [bulkQueue.isRunning, bulkLocked, mode]);
+
+  const handleModeChange = (nextMode: 'single' | 'bulk') => {
+    if (nextMode === 'bulk' && bulkLocked) {
+      onRequestUpgrade?.({
+        code: 'PLAN_FEATURE_LOCKED',
+        limitType: 'bulk_upload',
+        requiredPlan: 'starter',
+        message: `Bulk Resume Upload is not available on ${planPolicy?.planName || '14-Day Starter Trial'}. Upgrade to Starter ($199/mo) to upload multiple resumes at once.`,
+      });
+      return;
+    }
+    setMode(nextMode);
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 space-y-5 pb-8 animate-fade-in">
@@ -91,7 +118,7 @@ export const ResumeImportPage: React.FC<ResumeImportPageProps> = ({
         actions={
           <SegmentedControl<'single' | 'bulk'>
             value={mode}
-            onChange={setMode}
+            onChange={handleModeChange}
             ariaLabel="Resume upload mode"
             options={[
               { value: 'single', label: 'Single Resume' },
@@ -99,9 +126,13 @@ export const ResumeImportPage: React.FC<ResumeImportPageProps> = ({
                 value: 'bulk',
                 label: (
                   <span className="inline-flex items-center gap-1.5">
-                    <Files className="w-3.5 h-3.5" />
-                    <span>Bulk Upload</span>
-                    {bulkQueue.isRunning && (
+                    {bulkLocked ? (
+                      <Lock className="w-3 h-3 text-amber-500" />
+                    ) : (
+                      <Files className="w-3.5 h-3.5" />
+                    )}
+                    <span>{bulkLocked ? 'Bulk Upload (Starter+)' : 'Bulk Upload'}</span>
+                    {!bulkLocked && bulkQueue.isRunning && (
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                     )}
                   </span>
@@ -112,10 +143,20 @@ export const ResumeImportPage: React.FC<ResumeImportPageProps> = ({
         }
       />
 
+      {bulkLocked && (
+        <PlanLimitBanner
+          title="Single Resume Mode on Free Trial"
+          description="You can parse and upload single PDF or Word resumes one at a time. Upgrade to Starter ($199/mo) to unlock bulk batch resume uploads and CSV import."
+          requiredPlan="starter"
+          isAdmin={isAdmin}
+          onUpgradePlan={onUpgradePlan}
+        />
+      )}
+
       <ResumeImportWorkspace
         variant="page"
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={handleModeChange}
         lockedRequirement={lockedRequirement}
         users={users}
         bulkQueue={bulkQueue}

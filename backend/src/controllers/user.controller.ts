@@ -26,7 +26,7 @@ export const getUsers = async (req: Request, res: Response) => {
     });
     res.json({ success: true, data: result.data, pagination: result.pagination });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Failed to fetch users' });
+    sendControllerError(res, error, 500, 'Failed to fetch users');
   }
 };
 
@@ -39,7 +39,7 @@ export const getUserById = async (req: Request, res: Response) => {
     }
     res.json({ success: true, data: user });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Failed to fetch user details' });
+    sendControllerError(res, error, 500, 'Failed to fetch user details');
   }
 };
 
@@ -63,8 +63,8 @@ export const toggleUserRateMask = async (req: Request, res: Response) => {
     if (error instanceof PlanUpgradeError || error?.name === 'PlanUpgradeError') {
       return sendControllerError(res, error);
     }
-    const status = error.message === 'User not found' ? 404 : 500;
-    res.status(status).json({ success: false, message: error.message || 'Failed to toggle rate mask' });
+    const status = error?.message === 'User not found' ? 404 : error?.statusCode || 500;
+    return sendControllerError(res, error, status, 'Failed to update rate visibility');
   }
 };
 
@@ -91,7 +91,7 @@ export const inviteUser = async (req: Request, res: Response) => {
     }
     const msg = error?.message || 'Failed to invite user';
     const status = msg.includes('already exists') ? 409 : msg.includes('valid corporate email') ? 400 : 500;
-    res.status(status).json({ success: false, message: msg });
+    return sendControllerError(res, error, status, 'Failed to invite user');
   }
 };
 
@@ -137,10 +137,7 @@ export const inviteUsersBatch = async (req: Request, res: Response) => {
           : batch.failed[0]?.error || 'No invitations could be created.',
     });
   } catch (error: any) {
-    res.status(500).json({
-      success: false,
-      message: error?.message || 'Failed to process team invitations',
-    });
+    sendControllerError(res, error, 500, 'Failed to process team invitations');
   }
 };
 
@@ -161,9 +158,6 @@ export const resendUserInvite = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     const status = error?.statusCode || 500;
-    res.status(status).json({
-      success: false,
-      message: error?.message || 'Failed to resend invitation link',
-    });
+    sendControllerError(res, error, status, 'Failed to resend invitation link');
   }
 };

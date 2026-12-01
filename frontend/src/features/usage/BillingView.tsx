@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiClient } from '../../config/api.config';
+import { ModalPortal } from '../../components/shared/ModalPortal';
 import { PageHeader } from '../../components/shared/PageHeader';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import {
@@ -43,6 +44,7 @@ import {
   type AiUsageSummaryResponse,
   type CheckoutPreviewSummary,
   type CreditPackOption,
+  type ExtraSeatAddOnPreviewSummary,
   type PublicPaymentConfig,
 } from './billingTypes';
 
@@ -98,6 +100,23 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     planCode: 'starter' | 'growth' | 'enterprise';
     billingInterval: 'monthly' | 'annual';
     extraSeats: number;
+  } | null>(null);
+
+  // Extra Seat Add-On Modal State (Add-on only — no base plan repeat or balance adjustment)
+  const [seatAddOnModalOpen, setSeatAddOnModalOpen] = useState(false);
+  const [seatAddOnLoading, setSeatAddOnLoading] = useState(false);
+  const [seatAddOnSummary, setSeatAddOnSummary] = useState<ExtraSeatAddOnPreviewSummary | null>(null);
+  const [seatAddOnError, setSeatAddOnError] = useState<string | null>(null);
+  const [seatAddOnTarget, setSeatAddOnTarget] = useState<number | null>(null);
+
+  // Scheduled End-of-Cycle Downgrade Modal State
+  const [downgradeModalOpen, setDowngradeModalOpen] = useState(false);
+  const [schedulingDowngrade, setSchedulingDowngrade] = useState(false);
+  const [downgradeTarget, setDowngradeTarget] = useState<{
+    planCode: 'starter' | 'growth' | 'enterprise';
+    billingInterval: 'monthly' | 'annual';
+    extraSeats: number;
+    isSeatReductionOnly?: boolean;
   } | null>(null);
 
   // In-app Cancel Subscription Modal State
@@ -428,6 +447,112 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     }
   };
 
+  const openSeatAddOnModal = async (targetExtraSeats: number) => {
+    setSeatAddOnTarget(targetExtraSeats);
+    setSeatAddOnSummary(null);
+    setSeatAddOnError(null);
+    setSeatAddOnModalOpen(true);
+    setSeatAddOnLoading(true);
+    try {
+      const res = await apiClient.post('/billing/preview-extra-seats', {
+        extraSeats: targetExtraSeats,
+      });
+      setSeatAddOnSummary(res.data?.data || null);
+    } catch (err: any) {
+      setSeatAddOnError(
+        err?.response?.data?.message || err?.message || 'Unable to calculate add-on seat pricing.'
+      );
+    } finally {
+      setSeatAddOnLoading(false);
+    }
+  };
+
+  const handleConfirmSeatAddOn = async () => {
+    if (seatAddOnTarget === null) return;
+    setBusyAction('extra_seats');
+    try {
+      const res = await apiClient.post('/billing/extra-seats', {
+        extraSeats: seatAddOnTarget,
+      });
+      if (res.data?.success) {
+        showToast(
+          'Extra Seats Added',
+          res.data?.message || 'Extra team seats have been added to your plan.',
+          'success'
+        );
+        setSeatAddOnModalOpen(false);
+        await loadBillingData({ syncSubscriptionFirst: true });
+      }
+    } catch (err: any) {
+      showToast(
+        'Seat Update Failed',
+        err?.response?.data?.message || err?.message || 'Unable to add extra seats.',
+        'error'
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const openDowngradeModal = (target: {
+    planCode: 'starter' | 'growth' | 'enterprise';
+    billingInterval: 'monthly' | 'annual';
+    extraSeats: number;
+    isSeatReductionOnly?: boolean;
+  }) => {
+    setDowngradeTarget(target);
+    setDowngradeModalOpen(true);
+  };
+
+  const handleConfirmScheduleDowngrade = async () => {
+    if (!downgradeTarget) return;
+    setSchedulingDowngrade(true);
+    try {
+      const res = await apiClient.post('/billing/schedule-downgrade', {
+        planCode: downgradeTarget.planCode,
+        billingInterval: downgradeTarget.billingInterval,
+        extraSeats: downgradeTarget.extraSeats,
+      });
+      showToast(
+        'Downgrade Scheduled',
+        res.data?.message ||
+          'Your downgrade will take effect automatically at the end of the current billing period.',
+        'info'
+      );
+      setDowngradeModalOpen(false);
+      await loadBillingData({ syncSubscriptionFirst: false });
+    } catch (err: any) {
+      showToast(
+        'Unable to Schedule Downgrade',
+        err?.response?.data?.message || err?.message || 'Could not schedule downgrade.',
+        'error'
+      );
+    } finally {
+      setSchedulingDowngrade(false);
+    }
+  };
+
+  const handleCancelScheduledDowngrade = async () => {
+    setBusyAction('cancel_scheduled_downgrade');
+    try {
+      const res = await apiClient.post('/billing/cancel-scheduled-downgrade', {});
+      showToast(
+        'Scheduled Downgrade Cancelled',
+        res.data?.message || 'Your current plan will renew normally.',
+        'success'
+      );
+      await loadBillingData({ syncSubscriptionFirst: false });
+    } catch (err: any) {
+      showToast(
+        'Update Failed',
+        err?.response?.data?.message || err?.message || 'Unable to cancel scheduled downgrade.',
+        'error'
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleSeatAdjustmentSubmit = async () => {
     const planCode = aiUsage?.limits?.planCode;
     if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
@@ -438,38 +563,20 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     const currentInterval: 'monthly' | 'annual' =
       aiUsage?.billing?.interval === 'annual' ? 'annual' : billingInterval;
 
-    // Increasing seats requires explicit Checkout + balance adjustment (never silent charge)
-    if (pendingExtraSeats > currentSeats && paymentConfig?.selfServeEnabled) {
-      await openCheckoutPreviewModal({
-        planCode,
-        billingInterval: currentInterval,
-        extraSeats: pendingExtraSeats,
-      });
+    // Increasing extra seats is a pure add-on on the existing subscription (no base plan checkout / balance adjustment)
+    if (pendingExtraSeats > currentSeats) {
+      await openSeatAddOnModal(pendingExtraSeats);
       return;
     }
 
-    // Reducing seats updates next billing allocation directly
-    setBusyAction('extra_seats');
-    try {
-      const res = await apiClient.post('/billing/extra-seats', {
+    // Reducing extra seats is a downgrade -> schedules cleanly for end of current billing period
+    if (pendingExtraSeats < currentSeats) {
+      openDowngradeModal({
+        planCode,
+        billingInterval: currentInterval,
         extraSeats: pendingExtraSeats,
+        isSeatReductionOnly: true,
       });
-      if (res.data?.success) {
-        showToast(
-          'Seats Updated',
-          res.data?.message || 'Workspace extra seat allocation updated.',
-          'success'
-        );
-        await loadBillingData({ syncSubscriptionFirst: true });
-      }
-    } catch (err: any) {
-      showToast(
-        'Seat Update Failed',
-        err?.response?.data?.message || err?.message || 'Unable to update extra seats.',
-        'error'
-      );
-    } finally {
-      setBusyAction(null);
     }
   };
 
@@ -518,6 +625,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     currentPlanCode === 'starter' || currentPlanCode === 'growth' || currentPlanCode === 'enterprise';
   const isSubscriptionActive = billingInfo?.status === 'active';
   const isCancelScheduled = Boolean(isSubscriptionActive && billingInfo?.cancelAtPeriodEnd);
+  const scheduledChange = billingInfo?.scheduledChange || null;
   const isSubscriptionPastDue = billingInfo?.status === 'past_due';
   const isSubscriptionCanceled = billingInfo?.status === 'canceled';
   const canOpenPortal =
@@ -609,6 +717,47 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               </p>
             </div>
           </div>
+        </div>
+      )}
+
+      {scheduledChange && !isCancelScheduled && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
+          <div className="flex items-start gap-2.5">
+            <Calendar className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">Scheduled End-of-Month Plan Change</div>
+              <p className="text-[11px] text-amber-800 mt-0.5">
+                Your <strong>{currentPlanName}</strong> plan and current seat allocation remain active until{' '}
+                <strong>
+                  {new Date(scheduledChange.effectiveAt).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
+                </strong>
+                . After this billing cycle ends, your workspace will automatically move to{' '}
+                <strong>
+                  {scheduledChange.planName} ({scheduledChange.billingInterval === 'annual' ? 'Annual' : 'Monthly'}
+                  {scheduledChange.extraSeats > 0
+                    ? ` + ${scheduledChange.extraSeats} extra seat${scheduledChange.extraSeats === 1 ? '' : 's'}`
+                    : ''}
+                  )
+                </strong>
+                .
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={busyAction === 'cancel_scheduled_downgrade'}
+            onClick={() => void handleCancelScheduledDowngrade()}
+            className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
+          >
+            {busyAction === 'cancel_scheduled_downgrade' && (
+              <Loader2 className="w-3 h-3 animate-spin" />
+            )}
+            <span>Keep Current Plan</span>
+          </button>
         </div>
       )}
 
@@ -884,7 +1033,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             <div>
               <h2 className="text-sm font-bold text-slate-900">Choose or Upgrade Your Plan</h2>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Every upgrade goes through secure checkout and automatically subtracts your unused active balance so you only pay the difference.
+                Upgrades go through secure checkout and deduct your unused active balance. Downgrades keep your current plan active until this billing period finishes.
               </p>
             </div>
             <div className="inline-flex items-center rounded-lg bg-slate-100 p-1 text-[11px] font-semibold">
@@ -928,6 +1077,21 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   billingInfo?.interval === billingInterval;
                 const isRecommended = tierCode === 'growth';
                 const targetRank = PLAN_ORDER[tierCode] ?? 0;
+                const isDowngradeTier = isSubscriptionActive && currentPlanRank > targetRank;
+                const isIntervalDowngrade =
+                  isSubscriptionActive &&
+                  isCurrentPlan &&
+                  billingInfo?.interval === 'annual' &&
+                  billingInterval === 'monthly';
+                const isDowngradeSelection = isDowngradeTier || isIntervalDowngrade;
+                const isAlreadyScheduledTarget = Boolean(
+                  scheduledChange &&
+                    scheduledChange.planCode === tierCode &&
+                    scheduledChange.billingInterval === billingInterval &&
+                    (tierCode === currentPlanCode
+                      ? scheduledChange.extraSeats === currentExtraSeats
+                      : true)
+                );
 
                 const monthlyUsd =
                   billingInterval === 'annual' && p.priceAnnualCents
@@ -937,13 +1101,18 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 let buttonLabel = `Upgrade to ${p.name}`;
                 if (isExactActiveSelection) {
                   buttonLabel = 'Current Active Plan';
+                } else if (isAlreadyScheduledTarget) {
+                  buttonLabel = `Scheduled for ${new Date(scheduledChange!.effectiveAt).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                  })}`;
                 } else if (isCurrentPlan && isSubscriptionActive) {
                   buttonLabel =
                     billingInterval === 'annual'
                       ? 'Switch to Annual & Save ~17%'
-                      : 'Switch to Monthly Billing';
-                } else if (currentPlanRank > targetRank && isSubscriptionActive) {
-                  buttonLabel = `Switch to ${p.name}`;
+                      : 'Switch to Monthly at Renewal';
+                } else if (isDowngradeTier) {
+                  buttonLabel = `Downgrade to ${p.name}`;
                 }
 
                 // When switching interval on same plan keep existing extra seats; when upgrading tiers start clean
@@ -1025,7 +1194,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                             {tierCode === 'starter'
                               ? 'Bulk CV upload, CSV import & AI Action Center'
                               : tierCode === 'growth'
-                                ? 'Rate masking, role clearance & compliance exports'
+                                ? 'Custom intake forms, unlimited rules & compliance exports'
                                 : 'All features + priority capacity & multi-desk scale'}
                           </span>
                         </div>
@@ -1034,23 +1203,35 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
 
                     <button
                       type="button"
-                      disabled={isExactActiveSelection}
-                      onClick={() =>
+                      disabled={isExactActiveSelection || isAlreadyScheduledTarget}
+                      onClick={() => {
+                        if (isDowngradeSelection) {
+                          openDowngradeModal({
+                            planCode: tierCode,
+                            billingInterval,
+                            extraSeats: isCurrentPlan ? currentExtraSeats : 0,
+                          });
+                          return;
+                        }
                         void openCheckoutPreviewModal({
                           planCode: tierCode,
                           billingInterval,
                           extraSeats: checkoutSeatsForCard,
-                        })
-                      }
+                        });
+                      }}
                       className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-default ${
-                        isExactActiveSelection
+                        isExactActiveSelection || isAlreadyScheduledTarget
                           ? 'bg-slate-100 text-slate-500 border border-slate-200'
-                          : isRecommended
-                            ? 'bg-brand-600 hover:bg-brand-700 text-white'
-                            : 'bg-slate-900 hover:bg-slate-800 text-white'
+                          : isDowngradeSelection
+                            ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
+                            : isRecommended
+                              ? 'bg-brand-600 hover:bg-brand-700 text-white'
+                              : 'bg-slate-900 hover:bg-slate-800 text-white'
                       }`}
                     >
-                      {!isExactActiveSelection && <CreditCard className="w-3.5 h-3.5" />}
+                      {!isExactActiveSelection && !isAlreadyScheduledTarget && !isDowngradeSelection && (
+                        <CreditCard className="w-3.5 h-3.5" />
+                      )}
                       <span>{buttonLabel}</span>
                     </button>
                   </div>
@@ -1122,7 +1303,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   Your <strong>{currentPlanName}</strong> plan includes{' '}
                   <strong>{lim?.includedUsers ?? 0} seats</strong> and supports up to{' '}
                   <strong>{maxExtraAllowed} extra seat{maxExtraAllowed === 1 ? '' : 's'}</strong>{' '}
-                  ({(lim?.includedUsers ?? 0) + maxExtraAllowed} total). Adding seats opens checkout with prorated balance adjustment.
+                  ({(lim?.includedUsers ?? 0) + maxExtraAllowed} total). Adding seats charges only the new add-on seats for the rest of this cycle; reducing seats applies after the current month finishes.
                 </p>
 
                 <div className="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
@@ -1180,7 +1361,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   </span>
                 ) : seatDelta < 0 ? (
                   <span className="font-semibold text-slate-700">
-                    {seatDelta} seat{Math.abs(seatDelta) === 1 ? '' : 's'} (reduces next renewal)
+                    {seatDelta} seat{Math.abs(seatDelta) === 1 ? '' : 's'} (applies after this cycle)
                   </span>
                 ) : (
                   <span>Currently {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} active</span>
@@ -1196,13 +1377,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 {busyAction === 'extra_seats' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : seatDelta > 0 ? (
-                  <CreditCard className="w-3.5 h-3.5" />
+                  <PlusCircle className="w-3.5 h-3.5" />
                 ) : null}
                 <span>
                   {seatDelta > 0
-                    ? `Checkout +${seatDelta} Seat${seatDelta === 1 ? '' : 's'}`
+                    ? `Add +${seatDelta} Seat${seatDelta === 1 ? '' : 's'}`
                     : seatDelta < 0
-                      ? 'Apply Seat Reduction'
+                      ? 'Schedule Seat Reduction'
                       : 'No Seat Change'}
                 </span>
               </button>
@@ -1334,10 +1515,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
 
       {/* MODAL 1: Checkout & Balance Adjustment Confirmation Modal */}
       {previewModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
-          onClick={() => !busyAction && setPreviewModalOpen(false)}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+            onClick={() => !busyAction && setPreviewModalOpen(false)}
+          >
           <div
             className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
             onClick={(e) => e.stopPropagation()}
@@ -1486,15 +1668,17 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               )}
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
 
       {/* MODAL 2: Cancel Subscription Modal */}
       {cancelModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
-          onClick={() => !cancellingPlan && setCancelModalOpen(false)}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+            onClick={() => !cancellingPlan && setCancelModalOpen(false)}
+          >
           <div
             className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
             onClick={(e) => e.stopPropagation()}
@@ -1600,7 +1784,259 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               </button>
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
+      )}
+
+      {/* MODAL 3: Extra Seat Add-On Modal (Add-on only — never repeats base plan or balance adjustment) */}
+      {seatAddOnModalOpen && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+            onClick={() => busyAction !== 'extra_seats' && setSeatAddOnModalOpen(false)}
+          >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-brand-600" />
+                <h3 className="text-sm font-bold text-slate-900">Add Extra Team Seats</h3>
+              </div>
+              <button
+                type="button"
+                disabled={busyAction === 'extra_seats'}
+                onClick={() => setSeatAddOnModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {seatAddOnLoading ? (
+                <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-500">
+                  <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
+                  <span>Calculating prorated add-on cost for new seats...</span>
+                </div>
+              ) : seatAddOnError ? (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-rose-800 space-y-1.5">
+                  <div className="font-bold">Unable to Add Seats</div>
+                  <p className="text-[11px] leading-relaxed">{seatAddOnError}</p>
+                </div>
+              ) : seatAddOnSummary ? (
+                <>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                    <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
+                      Add-On Summary ({seatAddOnSummary.planName} Plan)
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+                      <span>
+                        +{seatAddOnSummary.addedSeats} New Extra Seat
+                        {seatAddOnSummary.addedSeats === 1 ? '' : 's'}
+                      </span>
+                      <span className="font-mono">
+                        {formatUsdFromCents(
+                          seatAddOnSummary.seatUnitRecurringCents,
+                          seatAddOnSummary.currencyCode
+                        )}
+                        /{seatAddOnSummary.billingInterval === 'annual' ? 'yr' : 'mo'} ea
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Extra seats: {seatAddOnSummary.currentExtraSeats} →{' '}
+                      <strong>{seatAddOnSummary.targetExtraSeats}</strong>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>Prorated for rest of current cycle</span>
+                      <span className="font-mono font-semibold text-slate-900">
+                        {formatUsdFromCents(
+                          seatAddOnSummary.immediateSubtotalCents,
+                          seatAddOnSummary.currencyCode
+                        )}
+                      </span>
+                    </div>
+                    {seatAddOnSummary.immediateTaxCents > 0 && (
+                      <div className="flex items-center justify-between text-slate-600">
+                        <span>Estimated Tax / GST</span>
+                        <span className="font-mono text-slate-900">
+                          {formatUsdFromCents(
+                            seatAddOnSummary.immediateTaxCents,
+                            seatAddOnSummary.currencyCode
+                          )}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
+                      <span>Due Today (Add-On Only)</span>
+                      <span className="font-mono text-base">
+                        {formatUsdFromCents(
+                          seatAddOnSummary.immediateTotalCents,
+                          seatAddOnSummary.currencyCode
+                        )}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Adds +
+                      {formatUsdFromCents(
+                        seatAddOnSummary.addedRecurringCents,
+                        seatAddOnSummary.currencyCode
+                      )}
+                      /{seatAddOnSummary.billingInterval === 'annual' ? 'yr' : 'mo'} starting on
+                      your next renewal.
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-brand-50/60 border border-brand-200/70 p-3 text-[11px] text-slate-700 leading-relaxed">
+                    Only these new add-on seats are charged using your active payment method. Your existing{' '}
+                    <strong>{seatAddOnSummary.planName}</strong> subscription stays unchanged.
+                  </div>
+                </>
+              ) : null}
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={busyAction === 'extra_seats'}
+                onClick={() => setSeatAddOnModalOpen(false)}
+                className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              {seatAddOnSummary && !seatAddOnError && (
+                <button
+                  type="button"
+                  disabled={busyAction === 'extra_seats' || seatAddOnLoading}
+                  onClick={() => void handleConfirmSeatAddOn()}
+                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {busyAction === 'extra_seats' ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Adding Seats...</span>
+                    </>
+                  ) : (
+                    <>
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      <span>
+                        Confirm &amp; Add +{seatAddOnSummary.addedSeats} Seat
+                        {seatAddOnSummary.addedSeats === 1 ? '' : 's'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+          </div>
+        </ModalPortal>
+      )}
+
+      {/* MODAL 4: End-of-Month Downgrade Confirmation Modal */}
+      {downgradeModalOpen && downgradeTarget && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+            onClick={() => !schedulingDowngrade && setDowngradeModalOpen(false)}
+          >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-amber-600" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  {downgradeTarget.isSeatReductionOnly
+                    ? 'Schedule Seat Reduction'
+                    : `Downgrade to ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}`}
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={schedulingDowngrade}
+                onClick={() => setDowngradeModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3.5 space-y-1.5 text-amber-950">
+                <div className="font-bold">Applies Once This Billing Period Finishes</div>
+                <p className="text-[11px] leading-relaxed text-amber-900">
+                  Your current <strong>{currentPlanName}</strong> plan and seats remain fully active through{' '}
+                  <strong>
+                    {billingInfo?.currentPeriodEnd
+                      ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : 'the end of your current cycle'}
+                  </strong>
+                  . No mid-cycle charges or credits are applied.
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>Active Through Period End:</span>
+                  <span className="font-semibold text-slate-900">
+                    {currentPlanName} ({billingInfo?.interval === 'annual' ? 'Annual' : 'Monthly'}
+                    {currentExtraSeats > 0 ? ` + ${currentExtraSeats} seats` : ''})
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>Next Billing Cycle:</span>
+                  <span className="font-bold text-brand-700">
+                    {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (
+                    {downgradeTarget.billingInterval === 'annual' ? 'Annual' : 'Monthly'}
+                    {downgradeTarget.extraSeats > 0
+                      ? ` + ${downgradeTarget.extraSeats} seats`
+                      : ''}
+                    )
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                You can cancel this scheduled change anytime before your renewal date from Billing &amp; Plans.
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={schedulingDowngrade}
+                onClick={() => setDowngradeModalOpen(false)}
+                className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+              >
+                Keep Current Plan
+              </button>
+              <button
+                type="button"
+                disabled={schedulingDowngrade}
+                onClick={() => void handleConfirmScheduleDowngrade()}
+                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {schedulingDowngrade && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {downgradeTarget.isSeatReductionOnly
+                    ? 'Confirm Scheduled Reduction'
+                    : 'Schedule Downgrade'}
+                </span>
+              </button>
+            </div>
+          </div>
+          </div>
+        </ModalPortal>
       )}
     </section>
   );

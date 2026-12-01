@@ -36,6 +36,10 @@ interface BillingConfigData {
     selfServeEnabled: boolean;
     clientToken?: string;
     extraSeatMonthlyCents?: number;
+    catalogLabelsByExternalId?: Record<
+      string,
+      { title: string; subtitle: string; kind: 'plan' | 'extra_seat' | 'credits' }
+    >;
   };
   plans: BillingConfigPlan[];
   creditPacks: BillingConfigPack[];
@@ -296,9 +300,17 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   Order Summary
                 </span>
                 <h1 className="text-base font-bold text-slate-900">
-                  {liveItems[0]?.product?.name ||
-                    fallbackSelection?.title ||
-                    'SquadPipe Subscription'}
+                  {(() => {
+                    const firstItem = liveItems[0];
+                    const mapped = firstItem?.price_id
+                      ? config?.payment?.catalogLabelsByExternalId?.[firstItem.price_id]
+                      : undefined;
+                    if (mapped?.title) return mapped.title;
+                    if (fallbackSelection?.title) return fallbackSelection.title;
+                    const rawProd = String(firstItem?.product?.name || '').trim();
+                    if (rawProd && rawProd.toLowerCase() !== 'squadpipe') return rawProd;
+                    return 'SquadPipe Subscription';
+                  })()}
                 </h1>
                 {!liveItems.length && fallbackSelection?.subtitle && (
                   <p className="text-xs text-slate-500">{fallbackSelection.subtitle}</p>
@@ -307,33 +319,48 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
               {liveItems.length > 0 ? (
                 <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                  {liveItems.map((item, idx) => (
-                    <div
-                      key={`${item.price_id || idx}`}
-                      className="flex items-start justify-between gap-3 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-semibold text-slate-800 truncate">
-                          {item.product?.name || item.price_name || 'Plan Item'}
+                  {liveItems.map((item, idx) => {
+                    const mapped = item.price_id
+                      ? config?.payment?.catalogLabelsByExternalId?.[item.price_id]
+                      : undefined;
+                    const rawName = String(item.price_name || '').trim();
+                    const looksInternalPriceName =
+                      !rawName || /^PRICE_/i.test(rawName) || /^\d+$/.test(rawName);
+                    const rawProd = String(item.product?.name || '').trim();
+                    const itemTitle =
+                      mapped?.title ||
+                      (!looksInternalPriceName
+                        ? rawName
+                        : rawProd && rawProd.toLowerCase() !== 'squadpipe'
+                          ? rawProd
+                          : idx === 0 && fallbackSelection?.title
+                            ? fallbackSelection.title
+                            : 'Subscription Item');
+                    return (
+                      <div
+                        key={`${item.price_id || idx}`}
+                        className="flex items-start justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800 truncate">{itemTitle}</div>
+                          <div className="text-[11px] text-slate-500">
+                            Qty {item.quantity ?? 1}
+                            {item.billing_cycle?.interval
+                              ? ` · Billed every ${
+                                  item.billing_cycle.frequency && item.billing_cycle.frequency > 1
+                                    ? `${item.billing_cycle.frequency} `
+                                    : ''
+                                }${item.billing_cycle.interval}`
+                              : ' · One-time'}
+                          </div>
                         </div>
-                        <div className="text-[11px] text-slate-500">
-                          Qty {item.quantity ?? 1}
-                          {item.price_name ? ` · ${item.price_name}` : ''}
-                          {item.billing_cycle?.interval
-                            ? ` · Billed every ${
-                                item.billing_cycle.frequency && item.billing_cycle.frequency > 1
-                                  ? `${item.billing_cycle.frequency} `
-                                  : ''
-                              }${item.billing_cycle.interval}`
-                            : ' · One-time'}
-                        </div>
+                        <span className="font-mono font-semibold text-slate-900 shrink-0">
+                          {item.formatted_totals?.subtotal ||
+                            formatCurrencyAmount(item.totals?.subtotal, currencyCode)}
+                        </span>
                       </div>
-                      <span className="font-mono font-semibold text-slate-900 shrink-0">
-                        {item.formatted_totals?.subtotal ||
-                          formatCurrencyAmount(item.totals?.subtotal, currencyCode)}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : fallbackSelection ? (
                 <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
