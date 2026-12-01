@@ -17,6 +17,8 @@ import { runSignupVerificationTests } from './unit/signupVerification.test';
 import { runSkillMatchingTests } from './unit/skillMatching.test';
 import { runComplianceTests } from './unit/compliance.test';
 import { runDatabaseUrlTests } from './unit/databaseUrl.test';
+import { runPlanLimitsTests } from './unit/planLimits.test';
+import { runPaymentBillingTests } from './unit/paymentBilling.test';
 
 async function runAllBackendTests() {
   console.log('========================================================');
@@ -43,6 +45,8 @@ async function runAllBackendTests() {
     runSkillMatchingTests();
     await runComplianceTests();
     runDatabaseUrlTests();
+    await runPlanLimitsTests();
+    await runPaymentBillingTests();
 
     console.log('\n========================================================');
     console.log('🎉 ALL BACKEND TESTS PASSED (100% Success)');

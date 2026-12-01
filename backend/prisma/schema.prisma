@@ -619,6 +619,27 @@ model SubscriptionPlan {
   name                     String
   description              String?
   monthlyAiCredits         Int                  @default(100)
+  priceMonthlyCents        Int                  @default(0)
+  priceAnnualCents         Int                  @default(0)
+  includedUsers            Int?
+  maxUsers                 Int?
+  extraUserMonthlyCents    Int                  @default(0)
+  maxCandidates            Int?
+  maxCvFiles               Int?
+  maxStorageMb             Int?
+  maxActiveRequirements    Int?
+  maxPublicIntakeLinks     Int?
+  maxAutomationRules       Int?
+  maxCustomFields          Int?
+  auditLogRetentionDays    Int?
+  aiCreditsOneTime         Boolean              @default(false)
+  bulkUploadEnabled        Boolean              @default(false)
+  csvImportEnabled         Boolean              @default(false)
+  customFormsEnabled       Boolean              @default(false)
+  rateMaskingEnabled       Boolean              @default(false)
+  roleBasedRateClearance   Boolean              @default(false)
+  complianceExportsEnabled Boolean              @default(false)
+  topUpsEnabled            Boolean              @default(false)
   aiEnabled                Boolean              @default(true)
   allowByoKey              Boolean              @default(false)
   actionCenterAgentEnabled Boolean              @default(false)
@@ -634,23 +655,44 @@ model SubscriptionPlan {
 }
 
 model TenantSubscription {
-  id                      String             @id @default(uuid())
-  tenantId                String             @unique
-  planId                  String
-  plan                    SubscriptionPlan   @relation(fields: [planId], references: [id])
-  aiEnabled               Boolean            @default(true)
-  customPlanName          String?
-  customMonthlyCredits    Int?
-  customAllowByoKey       Boolean?
-  customActionCenterAgent Boolean?
-  purchasedCreditsBalance Int                @default(0)
-  purchasedCreditsTotal   Int                @default(0)
-  createdAt               DateTime           @default(now())
-  updatedAt               DateTime           @updatedAt
+  id                        String             @id @default(uuid())
+  tenantId                  String             @unique
+  planId                    String
+  plan                      SubscriptionPlan   @relation(fields: [planId], references: [id])
+  aiEnabled                 Boolean            @default(true)
+  customPlanName            String?
+  customMonthlyCredits      Int?
+  customMaxUsers            Int?
+  customMaxCandidates       Int?
+  customMaxStorageMb        Int?
+  customAllowByoKey         Boolean?
+  customActionCenterAgent   Boolean?
+  customComplianceExports   Boolean?
+  companyDomain             String?
+  trialStartedAt            DateTime?
+  trialEndsAt               DateTime?
+  trialReadOnlyEndsAt       DateTime?
+  trialWarningStage         Int                @default(0)
+  purchasedExtraSeats       Int                @default(0)
+  purchasedCreditsBalance   Int                @default(0)
+  purchasedCreditsTotal     Int                @default(0)
+  billingProvider           String?
+  billingEnvironment        String?
+  billingCustomerId         String?
+  billingSubscriptionId     String?
+  billingStatus             String?
+  billingInterval           String?
+  billingCurrentPeriodEnd   DateTime?
+  billingCancelAtPeriodEnd  Boolean            @default(false)
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
 
-  purchases               AiCreditPurchase[]
+  purchases                 AiCreditPurchase[]
 
   @@index([planId])
+  @@index([companyDomain])
+  @@index([billingCustomerId])
+  @@index([billingSubscriptionId])
 }
 
 model AiCreditPurchase {
@@ -667,6 +709,19 @@ model AiCreditPurchase {
 
   @@index([tenantId, createdAt])
   @@index([subscriptionId])
+}
+
+model PaymentWebhookEvent {
+  id          String   @id @default(uuid())
+  provider    String
+  eventId     String
+  eventType   String
+  tenantId    String?
+  payloadHash String?
+  processedAt DateTime @default(now())
+
+  @@unique([provider, eventId])
+  @@index([tenantId, processedAt])
 }
 
 model EmailLog {

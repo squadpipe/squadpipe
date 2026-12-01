@@ -7,6 +7,11 @@ interface CliOptions {
   target: string;
   planCode?: string;
   credits?: number;
+  maxUsers?: number;
+  maxCandidates?: number;
+  maxStorageMb?: number;
+  extraSeats?: number;
+  extendTrialDays?: number;
   name?: string;
   byo?: boolean;
   agent?: boolean;
@@ -43,14 +48,19 @@ Examples:
   node dist/scripts/setTenantPlan.js founder@agency.com --add-credits 1000 --notes "Promo pack"
 
 Options:
-  --list               List all workspaces with admin email, tenantId, and active plan
-  --credits <n>        Monthly plan credits (for custom plans; 0 = unlimited)
-  --name <label>       Display name for custom plan
-  --byo <true|false>   Override Bring-Your-Own-Key permission
-  --agent <true|false> Override Action Center AI permission
-  --add-credits <n>    Grant extra add-on credits to workspace wallet
-  --notes <text>       Notes recorded on add-on credit grant
-  --force              Create/update subscription even if no users exist yet for tenantId`);
+  --list                     List all workspaces with admin email, tenantId, seats, and active plan
+  --credits <n>              Monthly plan credits (for custom plans; 0 = unlimited)
+  --max-users <n>            Custom user cap (for custom plans; 0 = unlimited)
+  --max-candidates <n>       Custom candidate cap (for custom plans; 0 = unlimited)
+  --max-storage-mb <n>       Custom CV storage cap in MB (for custom plans; 0 = unlimited)
+  --extra-seats <n>          Set purchased add-on seats count (Starter/Growth)
+  --extend-trial-days <n>    Extend/reset trial window by N days from now (1-90)
+  --name <label>             Display name for custom plan
+  --byo <true|false>         Override Bring-Your-Own-Key permission
+  --agent <true|false>       Override Action Center AI permission
+  --add-credits <n>          Grant extra add-on credits to workspace wallet
+  --notes <text>             Notes recorded on add-on credit grant
+  --force                    Create/update subscription even if no users exist yet for tenantId`);
 }
 
 function parseArgs(argv: string[]): CliOptions {
@@ -82,6 +92,21 @@ function parseArgs(argv: string[]): CliOptions {
         break;
       case '--credits':
         opts.credits = parseNonNegativeInt(next(), '--credits');
+        break;
+      case '--max-users':
+        opts.maxUsers = parseNonNegativeInt(next(), '--max-users');
+        break;
+      case '--max-candidates':
+        opts.maxCandidates = parseNonNegativeInt(next(), '--max-candidates');
+        break;
+      case '--max-storage-mb':
+        opts.maxStorageMb = parseNonNegativeInt(next(), '--max-storage-mb');
+        break;
+      case '--extra-seats':
+        opts.extraSeats = parseNonNegativeInt(next(), '--extra-seats');
+        break;
+      case '--extend-trial-days':
+        opts.extendTrialDays = parseNonNegativeInt(next(), '--extend-trial-days');
         break;
       case '--name':
         opts.name = next().trim();
@@ -116,6 +141,11 @@ function parseArgs(argv: string[]): CliOptions {
     target,
     planCode: positional[1]?.trim().toLowerCase() || undefined,
     credits: opts.credits,
+    maxUsers: opts.maxUsers,
+    maxCandidates: opts.maxCandidates,
+    maxStorageMb: opts.maxStorageMb,
+    extraSeats: opts.extraSeats,
+    extendTrialDays: opts.extendTrialDays,
     name: opts.name,
     byo: opts.byo,
     agent: opts.agent,
@@ -154,11 +184,15 @@ async function listAllWorkspaces(): Promise<void> {
     const sub = subByTenant.get(tenantId);
     const meta = byTenant.get(tenantId);
     const planCode = sub?.plan?.code || 'free';
-    const planName = sub?.customPlanName || sub?.plan?.name || 'Free Trial';
+    const planName = sub?.customPlanName || sub?.plan?.name || '14-Day Starter Trial';
     const monthlyCredits =
       sub?.customMonthlyCredits !== null && sub?.customMonthlyCredits !== undefined
         ? sub.customMonthlyCredits
         : sub?.plan?.monthlyAiCredits ?? 100;
+    const maxUsers =
+      sub?.customMaxUsers !== null && sub?.customMaxUsers !== undefined
+        ? sub.customMaxUsers
+        : sub?.plan?.maxUsers ?? null;
     return {
       tenantId,
       agencyName: meta?.agencyName || null,
@@ -166,7 +200,12 @@ async function listAllWorkspaces(): Promise<void> {
       planCode,
       planName,
       monthlyCredits,
+      maxUsers,
+      purchasedExtraSeats: sub?.purchasedExtraSeats ?? 0,
       purchasedCreditsBalance: sub?.purchasedCreditsBalance ?? 0,
+      billingStatus: sub?.billingStatus ?? (planCode === 'free' ? 'trialing' : null),
+      billingProvider: sub?.billingProvider ?? null,
+      trialEndsAt: sub?.trialEndsAt ? sub.trialEndsAt.toISOString() : null,
     };
   });
 
@@ -212,6 +251,11 @@ async function main(): Promise<void> {
   const isInspectOnly =
     !opts.planCode &&
     opts.credits === undefined &&
+    opts.maxUsers === undefined &&
+    opts.maxCandidates === undefined &&
+    opts.maxStorageMb === undefined &&
+    opts.extraSeats === undefined &&
+    opts.extendTrialDays === undefined &&
     opts.name === undefined &&
     opts.byo === undefined &&
     opts.agent === undefined &&
@@ -221,18 +265,28 @@ async function main(): Promise<void> {
     const hasPlanChange =
       Boolean(opts.planCode) ||
       opts.credits !== undefined ||
+      opts.maxUsers !== undefined ||
+      opts.maxCandidates !== undefined ||
+      opts.maxStorageMb !== undefined ||
+      opts.extraSeats !== undefined ||
+      opts.extendTrialDays !== undefined ||
       opts.name !== undefined ||
       opts.byo !== undefined ||
       opts.agent !== undefined;
 
     if (hasPlanChange) {
       const isPresetSwitch =
-        Boolean(opts.planCode) && opts.planCode !== 'custom' && opts.planCode !== 'enterprise';
+        Boolean(opts.planCode) && opts.planCode !== 'custom';
 
       await aiUsageService.savePlatformAiEntitlement(tenantId, {
         ...(opts.planCode ? { planCode: opts.planCode } : {}),
         ...(opts.name !== undefined ? { customPlanName: opts.name } : {}),
         ...(opts.credits !== undefined ? { customMonthlyCredits: opts.credits } : {}),
+        ...(opts.maxUsers !== undefined ? { customMaxUsers: opts.maxUsers } : {}),
+        ...(opts.maxCandidates !== undefined ? { customMaxCandidates: opts.maxCandidates } : {}),
+        ...(opts.maxStorageMb !== undefined ? { customMaxStorageMb: opts.maxStorageMb } : {}),
+        ...(opts.extraSeats !== undefined ? { purchasedExtraSeats: opts.extraSeats } : {}),
+        ...(opts.extendTrialDays !== undefined ? { extendTrialDays: opts.extendTrialDays } : {}),
         ...(opts.byo !== undefined
           ? { allowByoKey: opts.byo }
           : isPresetSwitch
@@ -263,12 +317,24 @@ async function main(): Promise<void> {
         planCode: summary.plan.code,
         planName: summary.plan.name,
         isCustom: summary.plan.isCustom,
+        aiCreditsOneTime: summary.plan.aiCreditsOneTime ?? false,
         monthlyPlanCredits: summary.planCreditLimit,
         creditsUsedThisMonth: summary.creditsUsed,
         planCreditsRemaining: summary.planCreditsRemaining,
         purchasedCreditsRemaining: summary.purchasedCreditsRemaining,
         totalCreditsRemaining: summary.totalCreditsRemaining,
         allowByoKey: summary.allowByoKey,
+        trial: summary.trial,
+        billing: summary.billing,
+        limits: summary.limits
+          ? {
+              maxUsers: summary.limits.maxUsers,
+              includedUsers: summary.limits.includedUsers,
+              maxCandidates: summary.limits.maxCandidates,
+              maxStorageMb: summary.limits.maxStorageMb,
+              usage: summary.limits.usage,
+            }
+          : null,
         availablePublicPlans: summary.availablePlans.map((p) => p.code),
       },
       null,

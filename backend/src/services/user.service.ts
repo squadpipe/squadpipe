@@ -6,6 +6,7 @@ import { smtpService } from './smtp.service';
 import { getTenantSettings } from '../config/smtp.config';
 import { renderInviteEmail } from './emailTemplate.service';
 import { analyticsService, formatLiveWorkloadText } from './analytics.service';
+import { planEnforcementService } from './billing/planLimits';
 import {
   SortDirection,
   buildPrismaOrderBy,
@@ -306,6 +307,7 @@ export class UserService {
   }
 
   async toggleRateMask(id: string, tenantId: string) {
+    await planEnforcementService.assertFeatureEnabled(tenantId, 'rateMaskingEnabled');
     const user = await prisma.user.findFirst({ where: { id, tenantId } });
     if (!user) throw new Error('User not found');
 
@@ -330,6 +332,8 @@ export class UserService {
     if (existing) {
       throw new Error('A user with this email address already exists.');
     }
+
+    await planEnforcementService.assertSeatAvailable(tenantId, 1);
 
     // Cryptographically random temporary credential (never static default password)
     const temporaryRandomSecret = crypto.randomBytes(24).toString('base64url');
@@ -412,6 +416,7 @@ export class UserService {
       inviteUrl?: string;
       emailDelivered?: boolean;
       error?: string;
+      planError?: any;
     }> = [];
 
     for (let index = 0; index < cleanMembers.length; index++) {
@@ -433,6 +438,7 @@ export class UserService {
           email: normalizedEmail,
           ok: false,
           error: err?.message || 'Failed to invite user',
+          ...(err?.name === 'PlanUpgradeError' ? { planError: err } : {}),
         });
       }
     }
@@ -441,8 +447,9 @@ export class UserService {
     const failed = results
       .filter((r) => !r.ok)
       .map((r) => ({ index: r.index, email: r.email, error: r.error || 'Failed to invite user' }));
+    const firstPlanError = results.find((r) => r.planError)?.planError || null;
 
-    return { results, created, failed };
+    return { results, created, failed, firstPlanError };
   }
 
   async resendInvite(

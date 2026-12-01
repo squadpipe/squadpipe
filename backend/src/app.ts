@@ -1,9 +1,10 @@
-import express from 'express';
+import express, { Request, Response } from 'express';
 import cors from 'cors';
 import routes from './routes';
 import { errorHandler } from './middlewares/errorHandler.middleware';
 import { createCorsOriginChecker, securityHeadersMiddleware } from './middlewares/security.middleware';
 import { sanitizeErrorMessage } from './utils/errorSanitizer';
+import { paymentGatewayService } from './services/billing/paymentGateway.service';
 
 const app = express();
 
@@ -15,10 +16,57 @@ app.use(
     origin: createCorsOriginChecker(),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Platform-Admin-Key'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'X-Platform-Admin-Key',
+      'X-Upload-Mode',
+    ],
     exposedHeaders: ['X-User-Role', 'X-Rate-Masked'],
   })
 );
+
+// Payment gateway webhooks require unparsed raw JSON bytes BEFORE express.json() for HMAC signature checks.
+const paymentWebhookHandler =
+  (explicitProvider?: string) => async (req: Request, res: Response) => {
+    const providerParam = explicitProvider || String(req.params.provider || '').trim();
+    try {
+      const result = await paymentGatewayService.handleWebhook({
+        providerParam,
+        rawBody: Buffer.isBuffer(req.body) ? req.body : String(req.body || ''),
+        headers: req.headers,
+      });
+      res.status(200).json({ success: true, received: true, ...result });
+    } catch (error: any) {
+      const status = typeof error?.statusCode === 'number' ? error.statusCode : 500;
+      res.status(status).json({
+        success: false,
+        message: sanitizeErrorMessage(
+          error?.message,
+          status >= 500 ? 'Webhook processing failed.' : 'Invalid webhook request.',
+          status >= 500
+        ),
+      });
+    }
+  };
+
+app.post(
+  '/api/v1/webhooks/paddle',
+  express.raw({ type: 'application/json', limit: '1mb' }),
+  paymentWebhookHandler('paddle')
+);
+app.post(
+  '/api/v1/webhooks/dodopayments',
+  express.raw({ type: 'application/json', limit: '1mb' }),
+  paymentWebhookHandler('dodopayments')
+);
+app.post(
+  '/api/v1/webhooks/payments/:provider',
+  express.raw({ type: 'application/json', limit: '1mb' }),
+  paymentWebhookHandler()
+);
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 

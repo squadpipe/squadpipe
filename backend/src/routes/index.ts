@@ -27,7 +27,9 @@ import {
   saveApplicationForms,
   saveGeneralSettings,
 } from '../config/smtp.config';
-import { aiUsageService } from '../services/ai/aiUsage.service';
+import { aiUsageService, CREDIT_TOPUP_PACKS } from '../services/ai/aiUsage.service';
+import { getPublicPaymentConfig } from '../config/payment.config';
+import { paymentGatewayService } from '../services/billing/paymentGateway.service';
 import {
   buildEnhancedEmailParseResponse,
   buildEnhancedResumeParseResponse,
@@ -59,6 +61,12 @@ import { publicIntakeService } from '../services/publicIntake.service';
 import { searchService } from '../services/search.service';
 import { slaEngineService } from '../services/slaEngine.service';
 import { automationEngineService } from '../services/automationEngine.service';
+import {
+  createPlanUpgradeError,
+  planEnforcementService,
+  sendControllerError,
+  trialReadOnlyWriteGuard,
+} from '../services/billing/planLimits';
 import { AutomationCategory, PlacementStatus, Prisma, SlaCategory, UserRole } from '@prisma/client';
 
 import * as authController from '../controllers/auth.controller';
@@ -331,9 +339,10 @@ router.post(
   }
 );
 
-// Protected routes (JWT authentication & Rate Masking)
+// Protected routes (JWT authentication, Rate Masking & Read-Only Trial Guard)
 router.use(authenticateJwt);
 router.use(rateMaskMiddleware);
+router.use(trialReadOnlyWriteGuard);
 
 // Authenticated session routes
 router.get('/auth/me', authController.me);
@@ -576,6 +585,16 @@ router.patch('/candidates/:id/consent', requireRole(LEADERSHIP_ROLES), async (re
 router.get('/candidates/:id/export', requireRole(LEADERSHIP_ROLES), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const policy = await planEnforcementService.getPolicySnapshot(tenantId);
+    if (!policy.complianceExportsEnabled) {
+      throw createPlanUpgradeError({
+        code: 'PLAN_FEATURE_LOCKED',
+        statusCode: 403,
+        limitType: 'compliance_exports',
+        requiredPlan: 'growth',
+        message: 'Candidate DSAR & compliance exports require Growth ($399/mo) or higher.',
+      });
+    }
     const netMeta = extractRequestNetworkMeta(req);
     const exportBundle = await complianceService.exportCandidateDsar(req.params.id, tenantId, {
       rateMasked: Boolean(req.user?.rateMasked),
@@ -597,11 +616,7 @@ router.get('/candidates/:id/export', requireRole(LEADERSHIP_ROLES), async (req: 
 
     res.json({ success: true, data: exportBundle });
   } catch (error: any) {
-    const status = error?.statusCode || 500;
-    res.status(status).json({
-      success: false,
-      message: error?.message || 'Failed to export candidate DSAR bundle',
-    });
+    sendControllerError(res, error, 500, 'Failed to export candidate DSAR bundle');
   }
 });
 router.delete('/candidates/:id/erasure', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
@@ -672,14 +687,17 @@ router.post('/candidates/csv-import', requireRole(LEADERSHIP_ROLES), async (req:
 
     res.json({ success: true, count: results.length, data: results });
   } catch (error: any) {
-    const status = error?.statusCode || 500;
-    res.status(status).json({ success: false, message: error.message || 'CSV Import failed' });
+    sendControllerError(res, error, 500, 'CSV Import failed');
   }
 });
 
 // NLP & AI Endpoints (FastAPI Bridge + Optional LLM Enhancement)
 router.post('/parse-resume', uploadRateLimiter, upload.single('file'), async (req: Request, res: Response) => {
   try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    if (req.headers['x-upload-mode'] === 'bulk' || req.query?.bulk === 'true') {
+      await planEnforcementService.assertFeatureEnabled(tenantId, 'bulkUploadEnabled');
+    }
     const file = req.file;
     if (!file) {
       return res.status(400).json({ success: false, message: 'No resume file uploaded.' });
@@ -714,11 +732,12 @@ router.post('/parse-resume', uploadRateLimiter, upload.single('file'), async (re
 
     return res.json(responsePayload);
   } catch (error: any) {
-    const status = typeof error?.statusCode === 'number' ? error.statusCode : 500;
-    res.status(status).json({
-      success: false,
-      message: error?.message || 'We could not read the uploaded resume automatically right now.',
-    });
+    sendControllerError(
+      res,
+      error,
+      500,
+      'We could not read the uploaded resume automatically right now.'
+    );
   }
 });
 
@@ -925,11 +944,7 @@ router.post('/requirements/:id/public-form', async (req: Request, res: Response)
     });
     res.json({ success: true, data: updated });
   } catch (error: any) {
-    const status = error?.statusCode || 500;
-    res.status(status).json({
-      success: false,
-      message: error?.message || 'Failed to update public form settings',
-    });
+    sendControllerError(res, error, 500, 'Failed to update public form settings');
   }
 });
 router.post('/requirements/:id/public-form-preview', async (req: Request, res: Response) => {
@@ -1416,6 +1431,17 @@ router.put('/users/:id', requireRole([UserRole.ADMINISTRATOR]), async (req: Requ
     }
 
     const isSuspending = resolvedNextStatus === 'SUSPENDED' && user.status !== 'SUSPENDED';
+    const isReactivating =
+      user.status === 'SUSPENDED' &&
+      (resolvedNextStatus === 'ACTIVE' || resolvedNextStatus === 'INVITED');
+
+    if (isReactivating) {
+      await planEnforcementService.assertSeatAvailable(tenantId, 1);
+    }
+
+    if (rateMasked !== undefined && Boolean(rateMasked) !== user.rateMasked) {
+      await planEnforcementService.assertFeatureEnabled(tenantId, 'rateMaskingEnabled');
+    }
 
     await prisma.user.update({
       where: { id: user.id },
@@ -1479,7 +1505,7 @@ router.put('/users/:id', requireRole([UserRole.ADMINISTRATOR]), async (req: Requ
     if (error?.code === 'P2002') {
       return res.status(409).json({ success: false, message: 'A user with this email address already exists.' });
     }
-    res.status(500).json({ success: false, message: error.message || 'Failed to update user' });
+    sendControllerError(res, error, 500, 'Failed to update user');
   }
 });
 router.patch('/users/:id/rate-mask', requireRole([UserRole.ADMINISTRATOR]), userController.toggleUserRateMask);
@@ -1495,6 +1521,9 @@ router.patch('/users/:id/status', requireRole([UserRole.ADMINISTRATOR]), async (
       return res.status(400).json({ success: false, message: 'Cannot suspend your own active administrator account.' });
     }
     const nextStatus = user.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    if (nextStatus === 'ACTIVE' && user.status === 'SUSPENDED') {
+      await planEnforcementService.assertSeatAvailable(tenantId, 1);
+    }
     const updated = await prisma.user.update({
       where: { id: req.params.id },
       data: {
@@ -1519,7 +1548,7 @@ router.patch('/users/:id/status', requireRole([UserRole.ADMINISTRATOR]), async (
     });
     res.json({ success: true, data: updated });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: 'Failed to update user status' });
+    sendControllerError(res, error, 500, 'Failed to update user status');
   }
 });
 router.delete('/users/:id', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
@@ -1571,6 +1600,7 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       const tenantId = req.user?.tenantId || 'squadpipe-agency';
+      await planEnforcementService.assertFeatureEnabled(tenantId, 'customFormsEnabled');
       const existing = await getApplicationForms(tenantId);
       const body = req.body || {};
       const name = String(body.name || '').trim();
@@ -1610,10 +1640,7 @@ router.post(
       const saved = await saveApplicationForms(tenantId, nextList);
       res.status(201).json({ success: true, data: saved });
     } catch (error: any) {
-      res.status(500).json({
-        success: false,
-        message: error?.message || 'Failed to create application form',
-      });
+      sendControllerError(res, error, 500, 'Failed to create application form');
     }
   }
 );
@@ -1624,6 +1651,7 @@ router.put(
   async (req: Request, res: Response) => {
     try {
       const tenantId = req.user?.tenantId || 'squadpipe-agency';
+      await planEnforcementService.assertFeatureEnabled(tenantId, 'customFormsEnabled');
       const existing = await getApplicationForms(tenantId);
       const targetIdx = existing.findIndex((f) => f.id === req.params.id);
       if (targetIdx === -1) {
@@ -1727,10 +1755,7 @@ router.put(
       const saved = await saveApplicationForms(tenantId, nextList);
       res.json({ success: true, data: saved });
     } catch (error: any) {
-      res.status(500).json({
-        success: false,
-        message: error?.message || 'Failed to update application form',
-      });
+      sendControllerError(res, error, 500, 'Failed to update application form');
     }
   }
 );
@@ -1741,6 +1766,7 @@ router.patch(
   async (req: Request, res: Response) => {
     try {
       const tenantId = req.user?.tenantId || 'squadpipe-agency';
+      await planEnforcementService.assertFeatureEnabled(tenantId, 'customFormsEnabled');
       const existing = await getApplicationForms(tenantId);
       if (!existing.some((f) => f.id === req.params.id)) {
         return res.status(404).json({ success: false, message: 'Application form not found.' });
@@ -1753,10 +1779,7 @@ router.patch(
       const saved = await saveApplicationForms(tenantId, nextList);
       res.json({ success: true, data: saved });
     } catch (error: any) {
-      res.status(500).json({
-        success: false,
-        message: error?.message || 'Failed to set default application form',
-      });
+      sendControllerError(res, error, 500, 'Failed to set default application form');
     }
   }
 );
@@ -1767,6 +1790,7 @@ router.delete(
   async (req: Request, res: Response) => {
     try {
       const tenantId = req.user?.tenantId || 'squadpipe-agency';
+      await planEnforcementService.assertFeatureEnabled(tenantId, 'customFormsEnabled');
       const existing = await getApplicationForms(tenantId);
       if (existing.length <= 1) {
         return res.status(400).json({
@@ -1781,10 +1805,7 @@ router.delete(
       const saved = await saveApplicationForms(tenantId, remaining);
       res.json({ success: true, data: saved });
     } catch (error: any) {
-      res.status(500).json({
-        success: false,
-        message: error?.message || 'Failed to delete application form',
-      });
+      sendControllerError(res, error, 500, 'Failed to delete application form');
     }
   }
 );
@@ -1905,6 +1926,7 @@ function resolveCustomFieldEnumType(rawType?: unknown): any {
 router.post('/custom-fields', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    await planEnforcementService.assertQuotaLimit(tenantId, 'customFields', 1);
     const { name, entity, type, options, required } = req.body;
     const key = name.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' + Date.now();
     const entityUpper = (entity || 'CONSULTANT').toUpperCase();
@@ -1923,7 +1945,7 @@ router.post('/custom-fields', requireRole([UserRole.ADMINISTRATOR]), async (req:
     });
     res.status(201).json({ success: true, data: created });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Failed to create custom field' });
+    sendControllerError(res, error, 500, 'Failed to create custom field');
   }
 });
 router.put('/custom-fields/:id', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
@@ -2090,6 +2112,7 @@ router.post('/automations/rules/seed-defaults', requireRole([UserRole.ADMINISTRA
 router.post('/automations/rules', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    await planEnforcementService.assertQuotaLimit(tenantId, 'automationRules', 1);
     const { name, category, triggerEvent, icon, color, whenText, threshold, thenSummary, actionPills } = req.body;
     const catUpper = String(category || 'CUSTOM').toUpperCase();
     const validCategories = ['FEEDBACK', 'INTERVIEW', 'STALE_REQ', 'CONTRACT', 'COMPLIANCE', 'CUSTOM'];
@@ -2138,7 +2161,7 @@ router.post('/automations/rules', requireRole([UserRole.ADMINISTRATOR]), async (
     });
     res.status(201).json({ success: true, data: rule });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Failed to create rule' });
+    sendControllerError(res, error, 500, 'Failed to create rule');
   }
 });
 router.patch('/automations/rules/:id/toggle', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
@@ -2146,13 +2169,33 @@ router.patch('/automations/rules/:id/toggle', requireRole([UserRole.ADMINISTRATO
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const rule = await prisma.automationRule.findFirst({ where: { id: req.params.id, tenantId } });
     if (!rule) return res.status(404).json({ success: false, message: 'Rule not found' });
+    if (!rule.active) {
+      const policy = await planEnforcementService.getPolicySnapshot(tenantId);
+      if (policy.maxAutomationRules !== null) {
+        const activeCount = await prisma.automationRule.count({ where: { tenantId, active: true } });
+        if (activeCount >= policy.maxAutomationRules) {
+          throw createPlanUpgradeError({
+            code: 'PLAN_LIMIT_REACHED',
+            statusCode: 403,
+            limitType: 'automationRules',
+            current: activeCount,
+            limit: policy.maxAutomationRules,
+            requiredPlan: policy.planCode === 'free' ? 'starter' : 'growth',
+            message:
+              policy.maxAutomationRules === 0
+                ? 'Automation & SLA alert rules are not available on 14-Day Starter Trial. Upgrade to Starter ($199/mo).'
+                : `Active automation rule limit reached (${activeCount}/${policy.maxAutomationRules}). Upgrade to Growth ($399/mo) for unlimited rules.`,
+          });
+        }
+      }
+    }
     const updated = await prisma.automationRule.update({
       where: { id: rule.id },
       data: { active: !rule.active }
     });
     res.json({ success: true, data: updated });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: 'Failed to toggle rule' });
+    sendControllerError(res, error, 500, 'Failed to toggle rule');
   }
 });
 router.patch('/automations/rules/:id', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
@@ -2227,9 +2270,77 @@ router.get('/settings/ai-usage', requireRole([UserRole.ADMINISTRATOR]), async (r
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const summary = await aiUsageService.getMonthlyUsageSummary(tenantId);
-    res.json({ success: true, data: summary });
+    res.json({ success: true, data: summary, payment: getPublicPaymentConfig() });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'Failed to load AI usage metrics' });
+  }
+});
+
+// Self-Serve SaaS Billing, Checkout, Customer Portal & Extra Seat Management (Admin only)
+router.get('/billing/config', requireRole([UserRole.ADMINISTRATOR]), async (_req: Request, res: Response) => {
+  try {
+    const plans = await aiUsageService.listSubscriptionPlans(false);
+    res.json({
+      success: true,
+      data: {
+        payment: getPublicPaymentConfig(),
+        plans,
+        creditPacks: CREDIT_TOPUP_PACKS,
+      },
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to load billing configuration');
+  }
+});
+
+router.post('/billing/checkout', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const body = req.body || {};
+    const kind = body.kind === 'credits' ? 'credits' : 'plan';
+    const result = await paymentGatewayService.createCheckoutForTenant({
+      tenantId,
+      userEmail: req.user?.email || '',
+      userName: req.user?.fullName || req.user?.agencyName || 'Workspace Admin',
+      input: {
+        kind,
+        planCode: body.planCode,
+        billingInterval: body.billingInterval,
+        extraSeats: body.extraSeats,
+        packCode: body.packCode,
+        returnPath: body.returnPath,
+      },
+    });
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to create checkout session');
+  }
+});
+
+router.post('/billing/portal', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const result = await paymentGatewayService.createPortalForTenant(tenantId);
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to open billing portal');
+  }
+});
+
+router.post('/billing/extra-seats', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const result = await paymentGatewayService.updateExtraSeatsForTenant(
+      tenantId,
+      Number(req.body?.extraSeats)
+    );
+    res.json({
+      success: true,
+      data: result,
+      message: 'Workspace extra seat allocation updated.',
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to update extra seats');
   }
 });
 
@@ -2310,21 +2421,33 @@ router.get('/compliance/overview', requireRole([UserRole.ADMINISTRATOR]), async 
 router.get('/compliance/audit-logs', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const policy = await planEnforcementService.getPolicySnapshot(tenantId);
+    if (policy.auditLogRetentionDays === 0) {
+      throw createPlanUpgradeError({
+        code: 'PLAN_FEATURE_LOCKED',
+        statusCode: 403,
+        limitType: 'audit_logs',
+        requiredPlan: 'starter',
+        message: 'Security audit logs require Starter ($199/mo, 30-day history) or Growth ($399/mo, full history).',
+      });
+    }
     const logs = await complianceService.getSecurityAuditLogs(tenantId, {
       action: typeof req.query.action === 'string' ? req.query.action : undefined,
       targetType: typeof req.query.targetType === 'string' ? req.query.targetType : undefined,
       actorUserId: typeof req.query.actorUserId === 'string' ? req.query.actorUserId : undefined,
       from: typeof req.query.from === 'string' ? req.query.from : undefined,
       to: typeof req.query.to === 'string' ? req.query.to : undefined,
+      maxRetentionDays: policy.auditLogRetentionDays,
       page: typeof req.query.page === 'string' ? Number(req.query.page) : undefined,
       limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
     });
-    res.json({ success: true, ...logs });
-  } catch (error: any) {
-    res.status(500).json({
-      success: false,
-      message: error?.message || 'Failed to fetch security audit logs',
+    res.json({
+      success: true,
+      ...logs,
+      retentionDaysLimit: policy.auditLogRetentionDays,
     });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to fetch security audit logs');
   }
 });
 
@@ -2335,6 +2458,16 @@ router.get(
   async (req: Request, res: Response) => {
     try {
       const tenantId = req.user?.tenantId || 'squadpipe-agency';
+      const policy = await planEnforcementService.getPolicySnapshot(tenantId);
+      if (!policy.complianceExportsEnabled) {
+        throw createPlanUpgradeError({
+          code: 'PLAN_FEATURE_LOCKED',
+          statusCode: 403,
+          limitType: 'compliance_exports',
+          requiredPlan: 'growth',
+          message: 'Full database & GDPR compliance exports require Growth ($399/mo) or higher.',
+        });
+      }
       const netMeta = extractRequestNetworkMeta(req);
       const bundle = await complianceService.exportWorkspaceData(tenantId, {
         rateMasked: Boolean(req.user?.rateMasked),
@@ -2358,10 +2491,7 @@ router.get(
 
       res.json({ success: true, data: bundle });
     } catch (error: any) {
-      res.status(500).json({
-        success: false,
-        message: error?.message || 'Failed to export workspace data',
-      });
+      sendControllerError(res, error, 500, 'Failed to export workspace data');
     }
   }
 );

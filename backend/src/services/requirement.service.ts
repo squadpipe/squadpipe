@@ -2,6 +2,7 @@ import { prisma } from '../config/prisma.config';
 import { PlacementStatus, Prisma, WorkModel, AutomationCategory } from '@prisma/client';
 import { slaEngineService } from './slaEngine.service';
 import { automationEngineService } from './automationEngine.service';
+import { planEnforcementService } from './billing/planLimits';
 import { parseCustomFields } from '../utils/customFields';
 import { sanitizePublicSummaryHtml } from '../utils/publicSummary';
 import { parseRateNumber } from '../utils/rateParser';
@@ -187,6 +188,14 @@ export function parseOpenPositions(value: unknown): number {
 
   return parsed;
 }
+
+const CLOSED_REQUIREMENT_STATUSES = new Set([
+  'CLOSED',
+  'FILLED',
+  'REJECTED',
+  'DROPPED',
+  'CANCELLED',
+]);
 
 export class RequirementService {
   private buildWhereClause(params: RequirementFilterParams): Prisma.RequirementWhereInput {
@@ -451,6 +460,16 @@ export class RequirementService {
   }
 
   async createRequirement(raw: any, tenantId: string = 'squadpipe-agency', recruiterId?: string) {
+    const mappedStatus =
+      requirementStatusMap[raw.status] ||
+      (typeof raw.status === 'string' && raw.status.trim()
+        ? raw.status.trim()
+        : RequirementStatus.REQUIREMENT);
+
+    if (!CLOSED_REQUIREMENT_STATUSES.has(String(mappedStatus).toUpperCase())) {
+      await planEnforcementService.assertQuotaLimit(tenantId, 'activeRequirements', 1);
+    }
+
     const openPositions = parseOpenPositions(raw.openPositions);
     const code = await this.generateNextReqCode(tenantId, raw.code);
 
@@ -460,8 +479,6 @@ export class RequirementService {
     const payRateNum = typeof raw.targetPayRate === 'number' && raw.targetPayRate > 0
       ? raw.targetPayRate
       : Math.round(billRateNum * 0.75);
-
-    const mappedStatus = requirementStatusMap[raw.status] || (typeof raw.status === 'string' && raw.status.trim() ? raw.status.trim() : RequirementStatus.REQUIREMENT);
 
     // Handle Client relationship or auto-create new client & hiring contact
     let resolvedClientId: string | null = raw.clientId || null;
@@ -606,7 +623,14 @@ export class RequirementService {
     }
     if (raw.customFields !== undefined) data.customFields = parseCustomFields(raw.customFields) ?? {};
     if (raw.status !== undefined) {
-      data.status = requirementStatusMap[raw.status] || String(raw.status).trim();
+      const nextStatus = requirementStatusMap[raw.status] || String(raw.status).trim();
+      if (
+        CLOSED_REQUIREMENT_STATUSES.has(String(existing.status).toUpperCase()) &&
+        !CLOSED_REQUIREMENT_STATUSES.has(String(nextStatus).toUpperCase())
+      ) {
+        await planEnforcementService.assertQuotaLimit(existing.tenantId, 'activeRequirements', 1);
+      }
+      data.status = nextStatus;
     }
     if (raw.workModel !== undefined) {
       const wm = String(raw.workModel).toUpperCase();
@@ -662,6 +686,12 @@ export class RequirementService {
 
     const effectiveTenantId = tenantId || existingReq.tenantId;
     const status = requirementStatusMap[statusInput] || String(statusInput).trim();
+    if (
+      CLOSED_REQUIREMENT_STATUSES.has(String(existingReq.status).toUpperCase()) &&
+      !CLOSED_REQUIREMENT_STATUSES.has(String(status).toUpperCase())
+    ) {
+      await planEnforcementService.assertQuotaLimit(effectiveTenantId, 'activeRequirements', 1);
+    }
     const updated = await prisma.requirement.update({
       where: { id },
       data: { status },
