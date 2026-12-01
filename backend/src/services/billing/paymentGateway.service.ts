@@ -2271,6 +2271,27 @@ export class PaymentGatewayService {
       effectiveAt = new Date(Date.now() + cycleDays * 24 * 60 * 60 * 1000);
     }
 
+    const previousScheduleState = {
+      scheduledPlanCode: sub.scheduledPlanCode ?? null,
+      scheduledBillingInterval: sub.scheduledBillingInterval ?? null,
+      scheduledExtraSeats: sub.scheduledExtraSeats ?? null,
+      scheduledChangeEffectiveAt: sub.scheduledChangeEffectiveAt ?? null,
+      billingCurrentPeriodEnd: sub.billingCurrentPeriodEnd ?? null,
+    };
+
+    // Persist scheduled downgrade intent BEFORE calling Paddle so an immediate webhook
+    // during the request cannot beat the DB write and apply the downgrade mid-cycle.
+    await prisma.tenantSubscription.update({
+      where: { tenantId },
+      data: {
+        scheduledPlanCode: targetPlanCode,
+        scheduledBillingInterval: targetInterval,
+        scheduledExtraSeats: targetExtraSeats,
+        scheduledChangeEffectiveAt: effectiveAt,
+        billingCurrentPeriodEnd: sub.billingCurrentPeriodEnd || effectiveAt,
+      },
+    });
+
     // For Paddle, queue the lower items on next renewal with do_not_bill ($0 immediate charge/credit)
     // while keeping DB on the current higher tier until effectiveAt.
     if (
@@ -2286,6 +2307,9 @@ export class PaymentGatewayService {
         config.catalogIds[seatCatalogKey] || config.catalogIds.extra_seat_monthly;
 
       if (!planExternalId || (targetExtraSeats > 0 && !extraSeatExternalId)) {
+        await prisma.tenantSubscription
+          .update({ where: { tenantId }, data: previousScheduleState })
+          .catch(() => {});
         const err: any = new Error(
           `Billing catalog ID missing for ${planCatalogKey} (${config.paymentEnvironment}).`
         );
@@ -2294,26 +2318,22 @@ export class PaymentGatewayService {
       }
 
       const adapter = this.buildAdapter(config);
-      await adapter.updateExtraSeats({
-        subscriptionId: sub.billingSubscriptionId!,
-        planExternalId,
-        extraSeatExternalId,
-        extraSeats: targetExtraSeats,
-        prorationMode: 'do_not_bill',
-        nextBilledAt: targetInterval !== ctx.currentInterval ? effectiveAt : undefined,
-      });
+      try {
+        await adapter.updateExtraSeats({
+          subscriptionId: sub.billingSubscriptionId!,
+          planExternalId,
+          extraSeatExternalId,
+          extraSeats: targetExtraSeats,
+          prorationMode: 'do_not_bill',
+          nextBilledAt: targetInterval !== ctx.currentInterval ? effectiveAt : undefined,
+        });
+      } catch (err) {
+        await prisma.tenantSubscription
+          .update({ where: { tenantId }, data: previousScheduleState })
+          .catch(() => {});
+        throw err;
+      }
     }
-
-    await prisma.tenantSubscription.update({
-      where: { tenantId },
-      data: {
-        scheduledPlanCode: targetPlanCode,
-        scheduledBillingInterval: targetInterval,
-        scheduledExtraSeats: targetExtraSeats,
-        scheduledChangeEffectiveAt: effectiveAt,
-        billingCurrentPeriodEnd: sub.billingCurrentPeriodEnd || effectiveAt,
-      },
-    });
 
     return {
       scheduled: true,
@@ -2637,21 +2657,20 @@ export class PaymentGatewayService {
             targetSub.scheduledBillingInterval ||
             (targetSub.scheduledExtraSeats !== null && targetSub.scheduledExtraSeats !== undefined)
         );
+      const currentRank =
+        PLAN_TIER_RANK[String(targetSub.plan?.code || 'free').trim().toLowerCase()] ?? 0;
+      const normalizedRank = normalized.planCode
+        ? PLAN_TIER_RANK[normalized.planCode] ?? 0
+        : currentRank;
+      const isExplicitUpgradeEvent =
+        Boolean(normalized.replaceSubscriptionId) ||
+        (Boolean(normalized.subscriptionId) &&
+          Boolean(priorSubId) &&
+          normalized.subscriptionId !== priorSubId) ||
+        normalizedRank > currentRank;
+
       const isMidCycleScheduledDowngradeWebhook =
-        hasFutureScheduledChange &&
-        !normalized.replaceSubscriptionId &&
-        (!normalized.subscriptionId || normalized.subscriptionId === priorSubId) &&
-        normalized.eventType === 'subscription.updated' &&
-        (!normalized.planCode ||
-          !targetSub.scheduledPlanCode ||
-          normalized.planCode === targetSub.scheduledPlanCode) &&
-        (!normalized.billingInterval ||
-          !targetSub.scheduledBillingInterval ||
-          normalized.billingInterval === targetSub.scheduledBillingInterval) &&
-        (normalized.extraSeats === null ||
-          targetSub.scheduledExtraSeats === null ||
-          targetSub.scheduledExtraSeats === undefined ||
-          normalized.extraSeats === targetSub.scheduledExtraSeats);
+        hasFutureScheduledChange && !isExplicitUpgradeEvent;
 
       if (isMidCycleScheduledDowngradeWebhook) {
         await tx.tenantSubscription.update({
