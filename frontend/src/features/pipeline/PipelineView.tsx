@@ -26,7 +26,6 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { motion } from 'framer-motion';
 import {
   Briefcase,
   Building2,
@@ -87,12 +86,12 @@ type KanbanColumnState = {
 };
 
 const kanbanDropAnimation: DropAnimation = {
-  duration: 220,
+  duration: 200,
   easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
   sideEffects: defaultDropAnimationSideEffects({
     styles: {
       active: {
-        opacity: '0.35',
+        opacity: '0',
       },
     },
   }),
@@ -177,7 +176,7 @@ const DroppableKanbanColumn: React.FC<DroppableKanbanColumnProps> = ({
     <div
       ref={setNodeRef}
       data-kanban-stage={stage}
-      className={`p-3 rounded-xl border flex flex-col min-h-[560px] max-h-[calc(100vh-195px)] transition-all duration-200 ${isMovingIntoStage
+      className={`p-3 rounded-xl border flex flex-col min-h-[560px] max-h-[calc(100vh-195px)] transition-colors duration-200 ${isMovingIntoStage
         ? 'bg-brand-50/45 border-brand-300 ring-2 ring-brand-500/15'
         : isDropTarget
           ? 'border-slate-300 bg-slate-100/80'
@@ -202,7 +201,7 @@ const DroppableKanbanColumn: React.FC<DroppableKanbanColumnProps> = ({
         )}
       </div>
 
-      <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
+      <SortableContext id={stage} items={itemIds} strategy={verticalListSortingStrategy}>
         <div className="space-y-2.5 overflow-y-auto overflow-x-hidden min-h-0 flex-1 flex flex-col pr-0.5 custom-scrollbar">
           {children}
         </div>
@@ -228,7 +227,7 @@ const SortableKanbanCard: React.FC<SortableKanbanCardProps> = ({ req, children }
     id: req.id,
     data: { req, stage: req.status },
     transition: {
-      duration: 210,
+      duration: 200,
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
     },
   });
@@ -244,9 +243,9 @@ const SortableKanbanCard: React.FC<SortableKanbanCardProps> = ({ req, children }
       style={style}
       {...attributes}
       {...listeners}
-      className={`group/card flex-shrink-0 rounded-xl border overflow-hidden select-none touch-none transition-all duration-150 ${isDragging
+      className={`group/card flex-shrink-0 rounded-xl border overflow-hidden select-none touch-none transition-[border-color,background-color,box-shadow,opacity] duration-150 ${isDragging
         ? 'opacity-35 border-dashed border-brand-400 bg-brand-50/40 shadow-none ring-1 ring-brand-300/60'
-        : 'bg-white border-slate-200/90 card-shadow card-hover cursor-grab active:cursor-grabbing'
+        : 'bg-white border-slate-200/90 card-shadow hover:border-slate-300 hover:shadow-[0_4px_12px_-2px_rgba(16,24,40,0.06),0_2px_4px_-2px_rgba(16,24,40,0.02)] cursor-grab active:cursor-grabbing'
         }`}
     >
       {children}
@@ -258,7 +257,7 @@ interface PipelineViewProps {
   requirements: Requirement[];
   candidates: Candidate[];
   rateMasked?: boolean;
-  onStatusChange: (req: Requirement, newStatus: any) => void;
+  onStatusChange: (req: Requirement, newStatus: any) => void | Promise<boolean | void>;
   onOpenEmailParser: () => void;
   onOpenMatcher: (req: Requirement) => void;
   onOpenPlacementWizard: (req: Requirement) => void;
@@ -323,13 +322,20 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
 
   const suppressClickRef = useRef(false);
   const lastOverIdRef = useRef<string | null>(null);
+  const recentlyMovedToNewContainerRef = useRef(false);
   const dragOriginRef = useRef<{
     req: Requirement;
     originStage: string;
+    originIndex: number;
     snapshotColumns: Record<string, KanbanColumnState>;
     snapshotReqs: Requirement[];
+    snapshotOrderMap: Record<string, string[]>;
   } | null>(null);
+  const inFlightStageMovesRef = useRef<Set<string>>(new Set());
   const pendingStageMapRef = useRef<Map<string, { stage: Requirement['status']; until: number }>>(new Map());
+  const prevRequirementsMapRef = useRef<Map<string, Requirement>>(
+    new Map(requirements.map((r) => [r.id, r]))
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -343,6 +349,15 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
   );
 
   const debouncedSearch = useDebounce(search, 300);
+  const debouncedSearchRef = useRef(debouncedSearch);
+  debouncedSearchRef.current = debouncedSearch;
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      recentlyMovedToNewContainerRef.current = false;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [kanbanColumns, serverReqs]);
 
   const applyPendingStages = useCallback((list: Requirement[]): Requirement[] => {
     const now = Date.now();
@@ -362,76 +377,125 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
   }, [debouncedSearch, displayMode, tableSort.sort.sortBy, tableSort.sort.sortDir]);
 
   const taxonomies = useMasterTaxonomies(true);
+  const requirementsRef = useRef(requirements);
+  requirementsRef.current = requirements;
 
+  // Fetch Kanban columns ONLY when query parameters, stages, or display mode change
+  // (never refetch on parent `requirements` updates triggered by drag-and-drop).
   useEffect(() => {
+    if (displayMode !== 'kanban') return;
     let active = true;
 
-    if (displayMode === 'kanban') {
-      const stagesParam = (
-        Array.isArray(taxonomies.stages) && taxonomies.stages.length > 0
-          ? taxonomies.stages
-          : ['Requirement', 'Submitted', 'Interview', 'Selected', 'Onboarding']
-      ).join(',');
+    const stagesParam = (
+      Array.isArray(taxonomies.stages) && taxonomies.stages.length > 0
+        ? taxonomies.stages
+        : ['Requirement', 'Submitted', 'Interview', 'Selected', 'Onboarding']
+    ).join(',');
 
-      apiClient
-        .get('/requirements/kanban', {
-          params: {
-            stages: stagesParam,
-            search: debouncedSearch.trim() || undefined,
-            limit: KANBAN_PAGE_SIZE,
-          },
-        })
-        .then((res) => {
-          if (!active || dragOriginRef.current) return;
-          if (res.data?.success && res.data.data?.columns) {
-            const nextCols: Record<
-              string,
-              { items: Requirement[]; total: number; page: number; hasMore: boolean; loadingMore: boolean }
-            > = {};
-            const flatItems: Requirement[] = [];
-            for (const col of res.data.data.columns) {
-              const mappedItems = applyStageOrderToItems(
-                col.stage,
-                applyPendingStages((col.items || []).map(mapRequirementFromApi)),
-                stageOrderMapRef.current
-              );
-              nextCols[col.stage] = {
-                items: mappedItems,
-                total: Number(col.total || 0),
-                page: 1,
-                hasMore: Boolean(col.hasMore),
-                loadingMore: false,
-              };
-              flatItems.push(...mappedItems);
-            }
-            setKanbanColumns(nextCols);
-            setUseServerKanban(true);
-            setServerReqs(flatItems);
-            setTotalReqs(Number(res.data.data.total ?? flatItems.length));
+    apiClient
+      .get('/requirements/kanban', {
+        params: {
+          stages: stagesParam,
+          search: debouncedSearch.trim() || undefined,
+          limit: KANBAN_PAGE_SIZE,
+        },
+      })
+      .then((res) => {
+        if (!active || dragOriginRef.current) return;
+        if (res.data?.success && res.data.data?.columns) {
+          const now = Date.now();
+          for (const [id, entry] of pendingStageMapRef.current.entries()) {
+            if (entry.until <= now) pendingStageMapRef.current.delete(id);
           }
-        })
-        .catch(() => {
-          if (!active) return;
-          setUseServerKanban(false);
-          const q = debouncedSearch.toLowerCase();
-          const fallback = applyPendingStages(requirements).filter(
-            (r) =>
-              !q ||
-              r.opportunityTitle.toLowerCase().includes(q) ||
-              r.companyName.toLowerCase().includes(q) ||
-              r.skillsRequired.toLowerCase().includes(q)
-          );
-          setServerReqs(fallback);
-          setTotalReqs(fallback.length);
-        })
-        .finally(() => {
-          if (active) setIsLoadingReqs(false);
-        });
 
-      return () => {
-        active = false;
-      };
-    }
+          const rawCols = res.data.data.columns as Array<{
+            stage: string;
+            items: any[];
+            total?: number;
+            hasMore?: boolean;
+          }>;
+          const nextCols: Record<string, KanbanColumnState> = {};
+          const movedToPending = new Map<string, Requirement[]>();
+
+          for (const col of rawCols) {
+            const mapped = (col.items || []).map(mapRequirementFromApi);
+            const kept: Requirement[] = [];
+            let deducted = 0;
+
+            for (const item of mapped) {
+              const pending = pendingStageMapRef.current.get(item.id);
+              if (pending && pending.stage !== col.stage) {
+                deducted += 1;
+                const bucket = movedToPending.get(pending.stage) || [];
+                bucket.push({ ...item, status: pending.stage });
+                movedToPending.set(pending.stage, bucket);
+              } else {
+                kept.push(item);
+              }
+            }
+
+            nextCols[col.stage] = {
+              items: kept,
+              total: Math.max(0, Number(col.total || 0) - deducted),
+              page: 1,
+              hasMore: Boolean(col.hasMore),
+              loadingMore: false,
+            };
+          }
+
+          const flatItems: Requirement[] = [];
+          for (const col of rawCols) {
+            const targetCol = nextCols[col.stage];
+            const additions = movedToPending.get(col.stage) || [];
+            const seenIds = new Set(targetCol.items.map((r) => r.id));
+            const uniqueAdditions = additions.filter((r) => !seenIds.has(r.id));
+            const combined = [...uniqueAdditions, ...targetCol.items];
+            const ordered = applyStageOrderToItems(
+              col.stage,
+              combined,
+              stageOrderMapRef.current
+            );
+            nextCols[col.stage] = {
+              ...targetCol,
+              items: ordered,
+              total: targetCol.total + uniqueAdditions.length,
+            };
+            flatItems.push(...ordered);
+          }
+
+          setKanbanColumns(nextCols);
+          setUseServerKanban(true);
+          setServerReqs(flatItems);
+          setTotalReqs(Number(res.data.data.total ?? flatItems.length));
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setUseServerKanban(false);
+        const q = debouncedSearch.toLowerCase();
+        const fallback = applyPendingStages(requirementsRef.current).filter(
+          (r) =>
+            !q ||
+            r.opportunityTitle.toLowerCase().includes(q) ||
+            r.companyName.toLowerCase().includes(q) ||
+            r.skillsRequired.toLowerCase().includes(q)
+        );
+        setServerReqs(fallback);
+        setTotalReqs(fallback.length);
+      })
+      .finally(() => {
+        if (active) setIsLoadingReqs(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [debouncedSearch, displayMode, taxonomies.stages, applyPendingStages]);
+
+  // Fetch paginated table rows ONLY when List mode query params change.
+  useEffect(() => {
+    if (displayMode !== 'list') return;
+    let active = true;
 
     setIsLoadingReqs(true);
     const params: Record<string, any> = {
@@ -454,7 +518,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
       .catch(() => {
         if (!active) return;
         const q = debouncedSearch.toLowerCase();
-        const fallbackFiltered = applyPendingStages(requirements).filter(
+        const fallbackFiltered = applyPendingStages(requirementsRef.current).filter(
           (r) =>
             !q ||
             r.opportunityTitle.toLowerCase().includes(q) ||
@@ -482,13 +546,172 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
     displayMode,
     page,
     limit,
-    requirements,
-    taxonomies.stages,
     applyPendingStages,
     tableSort.sort.sortBy,
     tableSort.sort.sortDir,
     tableSort.sortParams,
   ]);
+
+  // Reconcile parent `requirements` updates (edits, creates, deletes, external stage moves)
+  // smoothly in-place without triggering a board refetch or jumping dragged cards.
+  useEffect(() => {
+    const prevMap = prevRequirementsMapRef.current;
+    const nextMap = new Map(requirements.map((r) => [r.id, r]));
+
+    // Initial hydration after mount while server kanban already handles the board:
+    if (prevMap.size === 0 && requirements.length > 0 && useServerKanban) {
+      prevRequirementsMapRef.current = nextMap;
+      return;
+    }
+
+    const removedIds = new Set<string>();
+    for (const id of prevMap.keys()) {
+      if (!nextMap.has(id)) removedIds.add(id);
+    }
+
+    const addedReqs: Requirement[] = [];
+    const updatedReqs: Requirement[] = [];
+    for (const req of requirements) {
+      const prev = prevMap.get(req.id);
+      if (!prev) {
+        addedReqs.push(req);
+      } else if (prev !== req) {
+        updatedReqs.push(req);
+      }
+    }
+
+    prevRequirementsMapRef.current = nextMap;
+    if (removedIds.size === 0 && addedReqs.length === 0 && updatedReqs.length === 0) {
+      return;
+    }
+
+    const q = debouncedSearchRef.current.trim().toLowerCase();
+    const matchesSearch = (r: Requirement) =>
+      !q ||
+      (r.opportunityTitle || '').toLowerCase().includes(q) ||
+      (r.companyName || '').toLowerCase().includes(q) ||
+      (r.skillsRequired || '').toLowerCase().includes(q) ||
+      (r.code || '').toLowerCase().includes(q);
+
+    const updatedById = new Map(updatedReqs.map((r) => [r.id, r]));
+
+    if (useServerKanban) {
+      setKanbanColumns((prevCols) => {
+        let changedAny = false;
+        const nextCols: Record<string, KanbanColumnState> = { ...prevCols };
+        const ensureColCopy = (stage: string) => {
+          if (nextCols[stage] === prevCols[stage]) {
+            nextCols[stage] = { ...prevCols[stage], items: [...prevCols[stage].items] };
+          }
+          return nextCols[stage];
+        };
+
+        // 1. Removed requirements
+        if (removedIds.size > 0) {
+          for (const stage of Object.keys(nextCols)) {
+            const current = nextCols[stage];
+            const filtered = current.items.filter((item) => !removedIds.has(item.id));
+            if (filtered.length !== current.items.length) {
+              const removedCount = current.items.length - filtered.length;
+              nextCols[stage] = {
+                ...current,
+                items: filtered,
+                total: Math.max(0, current.total - removedCount),
+              };
+              changedAny = true;
+            }
+          }
+        }
+
+        // 2. Updated requirements (patch in-place for local drags, move only external stage changes)
+        for (const nextReq of updatedReqs) {
+          let currentColStage: string | null = null;
+          for (const stage of Object.keys(nextCols)) {
+            if (nextCols[stage].items.some((item) => item.id === nextReq.id)) {
+              currentColStage = stage;
+              break;
+            }
+          }
+          if (!currentColStage) continue;
+
+          const pendingEntry = pendingStageMapRef.current.get(nextReq.id);
+          const isLocalPendingMove =
+            inFlightStageMovesRef.current.has(nextReq.id) ||
+            dragOriginRef.current?.req.id === nextReq.id ||
+            Boolean(
+              pendingEntry &&
+                pendingEntry.stage === nextReq.status &&
+                pendingEntry.stage === currentColStage
+            );
+
+          if (isLocalPendingMove || currentColStage === nextReq.status) {
+            const col = ensureColCopy(currentColStage);
+            col.items = col.items.map((item) =>
+              item.id === nextReq.id ? { ...nextReq, status: currentColStage as Requirement['status'] } : item
+            );
+            changedAny = true;
+          } else {
+            // External stage change (e.g., from detail drawer/dashboard)
+            const sourceCol = ensureColCopy(currentColStage);
+            sourceCol.items = sourceCol.items.filter((item) => item.id !== nextReq.id);
+            sourceCol.total = Math.max(0, sourceCol.total - 1);
+
+            if (nextCols[nextReq.status] && matchesSearch(nextReq)) {
+              const targetCol = ensureColCopy(nextReq.status);
+              if (!targetCol.items.some((item) => item.id === nextReq.id)) {
+                targetCol.items = [nextReq, ...targetCol.items];
+                targetCol.total = targetCol.total + 1;
+              }
+            }
+            changedAny = true;
+          }
+        }
+
+        // 3. Newly created requirements
+        for (const newReq of addedReqs) {
+          if (!matchesSearch(newReq) || !nextCols[newReq.status]) continue;
+          const targetCol = ensureColCopy(newReq.status);
+          if (!targetCol.items.some((item) => item.id === newReq.id)) {
+            targetCol.items = [newReq, ...targetCol.items];
+            targetCol.total = targetCol.total + 1;
+            changedAny = true;
+          }
+        }
+
+        return changedAny ? nextCols : prevCols;
+      });
+    }
+
+    setServerReqs((prev) => {
+      if (!useServerKanban && displayMode === 'kanban') {
+        return applyPendingStages(requirements).filter(matchesSearch);
+      }
+
+      let next = prev.filter((r) => !removedIds.has(r.id));
+      next = next.map((r) => {
+        const updated = updatedById.get(r.id);
+        if (!updated) return r;
+        const pendingEntry = pendingStageMapRef.current.get(r.id);
+        const keepCurrentStage =
+          inFlightStageMovesRef.current.has(r.id) ||
+          dragOriginRef.current?.req.id === r.id ||
+          Boolean(pendingEntry && pendingEntry.stage === r.status);
+        return keepCurrentStage ? { ...updated, status: r.status } : updated;
+      });
+
+      if (displayMode === 'kanban' && addedReqs.length > 0) {
+        const existingIds = new Set(next.map((r) => r.id));
+        const toPrepend = addedReqs.filter((r) => !existingIds.has(r.id) && matchesSearch(r));
+        if (toPrepend.length > 0) next = [...toPrepend, ...next];
+      }
+
+      return next;
+    });
+
+    if (addedReqs.length > 0 || removedIds.size > 0) {
+      setTotalReqs((prev) => Math.max(0, prev + addedReqs.length - removedIds.size));
+    }
+  }, [requirements, useServerKanban, displayMode, applyPendingStages]);
 
   const handleLoadMoreStage = useCallback(
     async (stage: string) => {
@@ -631,6 +854,10 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
 
   const collisionDetectionStrategy: CollisionDetection = useCallback(
     (args) => {
+      if (recentlyMovedToNewContainerRef.current && lastOverIdRef.current) {
+        return [{ id: lastOverIdRef.current }];
+      }
+
       const pointerIntersections = pointerWithin(args);
       const intersections =
         pointerIntersections.length > 0 ? pointerIntersections : rectIntersection(args);
@@ -660,6 +887,73 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
     [stageOrder, getItemsForStage]
   );
 
+  const rollbackSingleCardStage = useCallback(
+    (
+      reqId: string,
+      originStage: string,
+      originIndex: number,
+      snapshotOrderMap: Record<string, string[]>
+    ) => {
+      setKanbanColumns((prev) => {
+        let movingCard: Requirement | null = null;
+        let currentStage: string | null = null;
+
+        for (const [st, col] of Object.entries(prev)) {
+          const found = col.items.find((r) => r.id === reqId);
+          if (found) {
+            movingCard = found;
+            currentStage = st;
+            break;
+          }
+        }
+        if (!movingCard || !currentStage || currentStage === originStage) return prev;
+
+        const restoredCard: Requirement = {
+          ...movingCard,
+          status: originStage as Requirement['status'],
+        };
+        const next = { ...prev };
+
+        if (next[currentStage]) {
+          next[currentStage] = {
+            ...next[currentStage],
+            items: next[currentStage].items.filter((r) => r.id !== reqId),
+            total: Math.max(0, next[currentStage].total - 1),
+          };
+        }
+        if (next[originStage]) {
+          const withoutDup = next[originStage].items.filter((r) => r.id !== reqId);
+          const insertIdx = Math.max(0, Math.min(withoutDup.length, originIndex));
+          next[originStage] = {
+            ...next[originStage],
+            items: [
+              ...withoutDup.slice(0, insertIdx),
+              restoredCard,
+              ...withoutDup.slice(insertIdx),
+            ],
+            total: next[originStage].total + 1,
+          };
+        }
+        return next;
+      });
+
+      setServerReqs((prev) =>
+        prev.map((r) =>
+          r.id === reqId ? { ...r, status: originStage as Requirement['status'] } : r
+        )
+      );
+
+      const mergedOrderMap = {
+        ...stageOrderMapRef.current,
+        [originStage]: snapshotOrderMap[originStage] ?? stageOrderMapRef.current[originStage] ?? [],
+      };
+      stageOrderMapRef.current = mergedOrderMap;
+      setStageOrderMap(mergedOrderMap);
+      saveStageOrder(orderStorageKey, mergedOrderMap);
+    },
+    [orderStorageKey]
+  );
+
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
       const activeId = String(event.active.id);
@@ -668,19 +962,28 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
         serverReqs.find((r) => r.id === activeId);
       if (!req) return;
 
+      const originItems = getItemsForStage(req.status);
+      const originIndex = Math.max(
+        0,
+        originItems.findIndex((r) => r.id === activeId)
+      );
+
       suppressClickRef.current = true;
       lastOverIdRef.current = activeId;
+      recentlyMovedToNewContainerRef.current = false;
       dragOriginRef.current = {
         req,
         originStage: req.status,
+        originIndex,
         snapshotColumns: kanbanColumns,
         snapshotReqs: serverReqs,
+        snapshotOrderMap: stageOrderMapRef.current,
       };
       setActiveDragReq(req);
       setActiveDragWidth(event.active.rect.current.initial?.width ?? null);
       setDragOverStage(req.status);
     },
-    [kanbanColumns, serverReqs]
+    [getItemsForStage, kanbanColumns, serverReqs]
   );
 
   const handleDragOver = useCallback(
@@ -703,7 +1006,10 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
       const movingCard = fromItems.find((r) => r.id === activeId);
       if (!movingCard) return;
 
-      const updatedCard: Requirement = { ...movingCard, status: overContainer };
+      const updatedCard: Requirement = {
+        ...movingCard,
+        status: overContainer as Requirement['status'],
+      };
       const overIndex = overItems.findIndex((r) => r.id === overId);
 
       let newIndex: number;
@@ -711,8 +1017,11 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
         newIndex = overItems.length;
       } else {
         const activeTranslated = active.rect.current.translated;
+        const activeCenterY = activeTranslated
+          ? activeTranslated.top + activeTranslated.height / 2
+          : null;
         const isBelowOverItem = Boolean(
-          activeTranslated && activeTranslated.top > over.rect.top + over.rect.height / 2
+          activeCenterY !== null && activeCenterY > over.rect.top + over.rect.height / 2
         );
         const modifier = isBelowOverItem ? 1 : 0;
         newIndex = overIndex >= 0 ? overIndex + modifier : overItems.length;
@@ -725,6 +1034,13 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
         updatedCard,
         ...overItems.slice(newIndex),
       ];
+
+      recentlyMovedToNewContainerRef.current = true;
+      stageOrderMapRef.current = {
+        ...stageOrderMapRef.current,
+        [activeContainer]: nextFromItems.map((r) => r.id),
+        [overContainer]: nextOverItems.map((r) => r.id),
+      };
 
       setKanbanColumns((prev) => {
         if (!prev[activeContainer] && !prev[overContainer]) return prev;
@@ -748,8 +1064,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
 
       setServerReqs((prev) => {
         const without = prev.filter((r) => r.id !== activeId);
-        const stageSubset = nextOverItems;
-        const nextAnchorId = stageSubset[newIndex + 1]?.id;
+        const nextAnchorId = nextOverItems[newIndex + 1]?.id;
         if (nextAnchorId) {
           const anchorIdx = without.findIndex((r) => r.id === nextAnchorId);
           if (anchorIdx !== -1) {
@@ -767,9 +1082,12 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
     if (origin) {
       setKanbanColumns(origin.snapshotColumns);
       setServerReqs(origin.snapshotReqs);
+      stageOrderMapRef.current = origin.snapshotOrderMap;
+      setStageOrderMap(origin.snapshotOrderMap);
     }
     dragOriginRef.current = null;
     lastOverIdRef.current = null;
+    recentlyMovedToNewContainerRef.current = false;
     setActiveDragReq(null);
     setActiveDragWidth(null);
     setDragOverStage(null);
@@ -783,6 +1101,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
       const origin = dragOriginRef.current;
       dragOriginRef.current = null;
       lastOverIdRef.current = null;
+      recentlyMovedToNewContainerRef.current = false;
       setActiveDragReq(null);
       setActiveDragWidth(null);
       setDragOverStage(null);
@@ -796,6 +1115,8 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
       if (!over) {
         setKanbanColumns(origin.snapshotColumns);
         setServerReqs(origin.snapshotReqs);
+        stageOrderMapRef.current = origin.snapshotOrderMap;
+        setStageOrderMap(origin.snapshotOrderMap);
         return;
       }
 
@@ -807,6 +1128,8 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
       if (!currentContainer || !overContainer) {
         setKanbanColumns(origin.snapshotColumns);
         setServerReqs(origin.snapshotReqs);
+        stageOrderMapRef.current = origin.snapshotOrderMap;
+        setStageOrderMap(origin.snapshotOrderMap);
         return;
       }
 
@@ -820,12 +1143,12 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
         setKanbanColumns((prev) =>
           prev[overContainer]
             ? {
-              ...prev,
-              [overContainer]: {
-                ...prev[overContainer],
-                items: finalTargetItems,
-              },
-            }
+                ...prev,
+                [overContainer]: {
+                  ...prev[overContainer],
+                  items: finalTargetItems,
+                },
+              }
             : prev
         );
         setServerReqs((prev) => {
@@ -849,14 +1172,36 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
       saveStageOrder(orderStorageKey, nextOrderMap);
 
       if (overContainer !== origin.originStage) {
+        inFlightStageMovesRef.current.add(origin.req.id);
         pendingStageMapRef.current.set(origin.req.id, {
           stage: overContainer as Requirement['status'],
-          until: Date.now() + 3000,
+          until: Date.now() + 5000,
         });
-        onStatusChange(origin.req, overContainer as Requirement['status']);
+
+        Promise.resolve(onStatusChange(origin.req, overContainer as Requirement['status']))
+          .then((result) => {
+            if (result === false) {
+              pendingStageMapRef.current.delete(origin.req.id);
+              rollbackSingleCardStage(
+                origin.req.id,
+                origin.originStage,
+                origin.originIndex,
+                origin.snapshotOrderMap
+              );
+            }
+          })
+          .finally(() => {
+            inFlightStageMovesRef.current.delete(origin.req.id);
+          });
       }
     },
-    [findStageContainer, getItemsForStage, onStatusChange, orderStorageKey]
+    [
+      findStageContainer,
+      getItemsForStage,
+      onStatusChange,
+      orderStorageKey,
+      rollbackSingleCardStage,
+    ]
   );
 
   const handleCardTitleClick = (req: Requirement) => {
@@ -1320,15 +1665,12 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
           <ModalPortal>
             <DragOverlay dropAnimation={kanbanDropAnimation} zIndex={9990}>
               {activeDragReq ? (
-                <motion.div
-                  initial={{ scale: 1, rotate: 0 }}
-                  animate={{ scale: 1.025, rotate: 1.25 }}
-                  transition={{ type: 'spring', stiffness: 460, damping: 30 }}
+                <div
                   style={{ width: activeDragWidth ?? undefined }}
                   className="pointer-events-none select-none bg-white rounded-xl border border-brand-300/80 ring-2 ring-brand-500/20 shadow-2xl overflow-hidden"
                 >
                   {renderCardBody(activeDragReq)}
-                </motion.div>
+                </div>
               ) : null}
             </DragOverlay>
           </ModalPortal>

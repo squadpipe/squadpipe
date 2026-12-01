@@ -2599,7 +2599,7 @@ export const App: React.FC = () => {
   };
 
   // Handlers
-  const handleStatusChange = async (req: Requirement, newStatus: any) => {
+  const handleStatusChange = async (req: Requirement, newStatus: any): Promise<boolean> => {
     if (newStatus === 'Onboarding') {
       const hasActivePlacement = placements.some(
         (p) =>
@@ -2624,7 +2624,7 @@ export const App: React.FC = () => {
           ) ||
           null;
         handleOpenPlacementPage(req, targetCandidate, currentView);
-        return;
+        return false;
       }
     }
 
@@ -2646,12 +2646,14 @@ export const App: React.FC = () => {
       fetchSidebarCounts();
       fetchSlaTasks();
       fetchAutomations();
+      return true;
     } catch (e: any) {
       if (previousReqSnapshot) {
         syncUpdatedRequirement(previousReqSnapshot);
       }
       console.warn('API status change failed:', e);
       showApiErrorToast(e, 'Stage Update Failed', `Could not move ${req.code} to ${newStatus}.`);
+      return false;
     }
   };
 
