@@ -111,7 +111,7 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     bulkUploadEnabled: false,
     csvImportEnabled: false,
     customFormsEnabled: false,
-    rateMaskingEnabled: false,
+    rateMaskingEnabled: true,
     roleBasedRateClearance: false,
     complianceExportsEnabled: false,
     topUpsEnabled: false,
@@ -326,6 +326,10 @@ export interface TenantSubscriptionSnapshot {
   billingInterval?: string | null;
   billingCurrentPeriodEnd?: Date | string | null;
   billingCancelAtPeriodEnd?: boolean;
+  scheduledPlanCode?: string | null;
+  scheduledBillingInterval?: string | null;
+  scheduledExtraSeats?: number | null;
+  scheduledChangeEffectiveAt?: Date | string | null;
   createdAt?: Date | string | null;
   plan: {
     id?: string;
@@ -385,6 +389,13 @@ export interface ResolvedPlanEntitlement {
   billingInterval: string | null;
   billingCurrentPeriodEnd: string | null;
   billingCancelAtPeriodEnd: boolean;
+  scheduledChange: {
+    planCode: string;
+    planName: string;
+    billingInterval: string;
+    extraSeats: number;
+    effectiveAt: string;
+  } | null;
 }
 
 export interface StoredTenantAiConfig {
@@ -488,6 +499,7 @@ export interface TenantAiUsageSummary {
     cancelAtPeriodEnd: boolean;
     purchasedExtraSeats: number;
     topUpsEnabled: boolean;
+    scheduledChange?: ResolvedPlanEntitlement['scheduledChange'];
   };
 }
 
@@ -572,6 +584,10 @@ function defaultFreeSubscriptionSnapshot(): TenantSubscriptionSnapshot {
     billingInterval: null,
     billingCurrentPeriodEnd: null,
     billingCancelAtPeriodEnd: false,
+    scheduledPlanCode: null,
+    scheduledBillingInterval: null,
+    scheduledExtraSeats: null,
+    scheduledChangeEffectiveAt: null,
     plan: {
       id: free.id,
       code: free.code,
@@ -784,6 +800,26 @@ export function resolveTenantPlanEntitlementPure(
       ? new Date(snap.billingCurrentPeriodEnd).toISOString()
       : null,
     billingCancelAtPeriodEnd: Boolean(snap.billingCancelAtPeriodEnd),
+    scheduledChange:
+      snap.scheduledChangeEffectiveAt &&
+      (snap.scheduledPlanCode ||
+        snap.scheduledBillingInterval ||
+        (snap.scheduledExtraSeats !== null && snap.scheduledExtraSeats !== undefined))
+        ? (() => {
+            const targetCode = String(snap.scheduledPlanCode || planCode).trim().toLowerCase();
+            const targetDef = DEFAULT_SAAS_PLANS.find((p) => p.code === targetCode);
+            return {
+              planCode: targetCode,
+              planName: targetDef?.name || targetCode,
+              billingInterval: String(snap.scheduledBillingInterval || snap.billingInterval || 'monthly'),
+              extraSeats:
+                snap.scheduledExtraSeats !== null && snap.scheduledExtraSeats !== undefined
+                  ? Math.max(0, Math.floor(snap.scheduledExtraSeats))
+                  : Math.max(0, Math.floor(snap.purchasedExtraSeats || 0)),
+              effectiveAt: new Date(snap.scheduledChangeEffectiveAt).toISOString(),
+            };
+          })()
+        : null,
   };
 }
 
@@ -1219,6 +1255,8 @@ export class AiUsageService {
         return defaultFreeSubscriptionSnapshot();
       }
 
+      row = await planEnforcementService.materializeDueScheduledDowngrade(key, row);
+
       return {
         tenantId: row.tenantId,
         aiEnabled: row.aiEnabled,
@@ -1246,6 +1284,10 @@ export class AiUsageService {
         billingInterval: row.billingInterval,
         billingCurrentPeriodEnd: row.billingCurrentPeriodEnd,
         billingCancelAtPeriodEnd: row.billingCancelAtPeriodEnd,
+        scheduledPlanCode: row.scheduledPlanCode,
+        scheduledBillingInterval: row.scheduledBillingInterval,
+        scheduledExtraSeats: row.scheduledExtraSeats,
+        scheduledChangeEffectiveAt: row.scheduledChangeEffectiveAt,
         createdAt: row.createdAt,
         plan: {
           id: row.plan.id,
@@ -2119,6 +2161,7 @@ export class AiUsageService {
         cancelAtPeriodEnd: entitlement.billingCancelAtPeriodEnd,
         purchasedExtraSeats: entitlement.purchasedExtraSeats,
         topUpsEnabled: entitlement.topUpsEnabled,
+        scheduledChange: entitlement.scheduledChange,
       },
     };
   }

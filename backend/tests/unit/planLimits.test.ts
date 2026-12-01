@@ -286,9 +286,13 @@ export const runPlanLimitsTests = async () => {
     assert.equal('createdAt' in seenPlanCountFilters[0], false);
 
     // Enforcement errors carry code, limitType, and upgrade target cleanly
+    assert.equal(DEFAULT_SAAS_PLANS.find((p) => p.code === 'free')?.rateMaskingEnabled, true);
     const enforcement = new PlanEnforcementService();
     (prisma.user as any).count = async () => 2;
     (prisma.candidate as any).count = async () => 50;
+
+    // Rate Access (mask/unmask toggle) is permitted on an active Free Trial
+    await enforcement.assertFeatureEnabled('tenant-trial', 'rateMaskingEnabled');
 
     await assert.rejects(
       () => enforcement.assertFeatureEnabled('tenant-trial', 'bulkUploadEnabled'),
@@ -518,14 +522,17 @@ export const runPlanLimitsTests = async () => {
 
   const upgradeErr = new PlanUpgradeError({
     code: 'PLAN_FEATURE_LOCKED',
-    message: 'Role-Based Rate Masking requires the Starter plan or higher.',
-    featureKey: 'rateMaskingEnabled',
-    recommendedPlan: 'starter',
+    limitType: 'bulk_upload',
+    requiredPlan: 'starter',
+    message: 'Bulk Resume Upload is not available on 14-Day Starter Trial. Upgrade to Starter ($199/mo) to unlock this feature.',
   });
   sendControllerError(mockRes as any, upgradeErr, 400, 'Fallback message');
   assert.equal(capturedStatus, 403);
   assert.equal(capturedBody?.code, 'PLAN_FEATURE_LOCKED');
-  assert.equal(capturedBody?.message, 'Role-Based Rate Masking requires the Starter plan or higher.');
+  assert.equal(
+    capturedBody?.message,
+    'Bulk Resume Upload is not available on 14-Day Starter Trial. Upgrade to Starter ($199/mo) to unlock this feature.'
+  );
 
   console.log('✅ SaaS Plan Limits, One-Time Trial Credits & Seat Policy Tests: PASSED');
 };

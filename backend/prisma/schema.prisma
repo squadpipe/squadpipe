@@ -682,9 +682,13 @@ model TenantSubscription {
   billingSubscriptionId     String?
   billingStatus             String?
   billingInterval           String?
-  billingCurrentPeriodEnd   DateTime?
-  billingCancelAtPeriodEnd  Boolean            @default(false)
-  createdAt                 DateTime           @default(now())
+  billingCurrentPeriodEnd    DateTime?
+  billingCancelAtPeriodEnd   Boolean            @default(false)
+  scheduledPlanCode          String?
+  scheduledBillingInterval   String?
+  scheduledExtraSeats        Int?
+  scheduledChangeEffectiveAt DateTime?
+  createdAt                  DateTime           @default(now())
   updatedAt                 DateTime           @updatedAt
 
   purchases                 AiCreditPurchase[]
