@@ -78,7 +78,7 @@ export class PlanUpgradeError extends Error {
     this.current = details.current ?? null;
     this.limit = details.limit ?? null;
     this.requiredPlan = details.requiredPlan ?? null;
-    this.upgradeUrl = '/usage';
+    this.upgradeUrl = '/billing';
     this.canAddExtraSeat = Boolean(details.canAddExtraSeat);
     this.extraSeatMonthlyCents = details.extraSeatMonthlyCents ?? 0;
   }
@@ -828,7 +828,7 @@ export function serializePlanUpgradeError(error: any): Record<string, any> | nul
     current: error.current ?? null,
     limit: error.limit ?? null,
     requiredPlan: error.requiredPlan ?? null,
-    upgradeUrl: error.upgradeUrl || '/usage',
+    upgradeUrl: error.upgradeUrl || '/billing',
     canAddExtraSeat: Boolean(error.canAddExtraSeat),
     extraSeatMonthlyCents: error.extraSeatMonthlyCents ?? 0,
     message: error.message || 'Plan limit reached. Upgrade your plan to continue.',

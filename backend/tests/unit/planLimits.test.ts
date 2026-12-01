@@ -349,7 +349,7 @@ export const runPlanLimitsTests = async () => {
         message: 'Limit reached',
       })
     );
-    assert.equal(serialized?.upgradeUrl, '/usage');
+    assert.equal(serialized?.upgradeUrl, '/billing');
     assert.equal(serialized?.requiredPlan, 'starter');
 
     let nextCalledOnGet = false;

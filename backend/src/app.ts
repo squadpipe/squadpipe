@@ -37,9 +37,16 @@ const paymentWebhookHandler =
         rawBody: Buffer.isBuffer(req.body) ? req.body : String(req.body || ''),
         headers: req.headers,
       });
+      console.log('[PaymentWebhook] Processed:', {
+        provider: providerParam || 'dynamic',
+        action: result.action,
+        tenantId: result.tenantId,
+        deduplicated: Boolean(result.deduplicated),
+      });
       res.status(200).json({ success: true, received: true, ...result });
     } catch (error: any) {
       const status = typeof error?.statusCode === 'number' ? error.statusCode : 500;
+      console.error(`[PaymentWebhook] Rejected (${status}):`, error?.message || error);
       res.status(status).json({
         success: false,
         message: sanitizeErrorMessage(

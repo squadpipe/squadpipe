@@ -2327,6 +2327,17 @@ router.post('/billing/portal', requireRole([UserRole.ADMINISTRATOR]), async (req
   }
 });
 
+router.post('/billing/sync-transaction', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const transactionId = String(req.body?.transactionId || '').trim();
+    const result = await paymentGatewayService.syncTransactionForTenant(tenantId, transactionId);
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to verify payment transaction');
+  }
+});
+
 router.post('/billing/extra-seats', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';

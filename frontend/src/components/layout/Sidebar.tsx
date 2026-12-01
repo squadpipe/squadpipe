@@ -7,6 +7,7 @@ import {
   ChartBar,
   ChartPieSlice,
   Columns,
+  CreditCard,
   DotsThreeVertical,
   FileText,
   FileXls,
@@ -321,6 +322,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: HardDrive,
           restricted: !isAdmin,
           tooltip: !isAdmin ? 'Restricted to Administrators' : 'Storage Usage & AI Quota Details',
+          badge: !isAdmin ? <RestrictedBadge /> : undefined,
+        },
+        {
+          view: 'billing',
+          label: 'Billing & Plans',
+          icon: CreditCard,
+          restricted: !isAdmin,
+          tooltip: !isAdmin ? 'Restricted to Administrators' : 'Manage Subscription Plans, Seats & AI Credits',
           badge: !isAdmin ? <RestrictedBadge /> : undefined,
         },
         {

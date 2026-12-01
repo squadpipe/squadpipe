@@ -119,7 +119,7 @@ export class TrialLifecycleService {
         ? Boolean(options.allowPurge)
         : process.env.TRIAL_AUTO_PURGE !== 'false';
     const baseFrontend = (options?.frontendUrl || process.env.FRONTEND_URL || 'https://app.squadpipe.com').replace(/\/+$/, '');
-    const upgradeUrl = `${baseFrontend}/usage`;
+    const upgradeUrl = `${baseFrontend}/billing`;
 
     const trialSubs = await prisma.tenantSubscription.findMany({
       where: {
