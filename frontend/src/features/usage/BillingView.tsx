@@ -126,6 +126,9 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
 
   const portalOpenedAtRef = useRef<number>(0);
   const extraSeatsRef = useRef<HTMLDivElement | null>(null);
+  const intervalInitializedRef = useRef<boolean>(false);
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
 
   const loadBillingData = useCallback(
     async (options?: { manualRefresh?: boolean; syncSubscriptionFirst?: boolean }) => {
@@ -147,9 +150,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
           setAiUsage(usagePayload);
           setPendingExtraSeats(usagePayload.limits?.purchasedExtraSeats ?? 0);
           if (
-            usagePayload.billing?.interval === 'annual' ||
-            usagePayload.billing?.interval === 'monthly'
+            !intervalInitializedRef.current &&
+            (usagePayload.billing?.interval === 'annual' ||
+              usagePayload.billing?.interval === 'monthly')
           ) {
+            intervalInitializedRef.current = true;
             setBillingInterval(usagePayload.billing.interval);
           }
           if (aiRes.value.data?.payment) {
@@ -165,7 +170,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
           }
         }
         if (manualRefresh) {
-          showToast(
+          showToastRef.current(
             'Billing Synced',
             'Plan status, payment state, seats, and AI credit wallet are up to date.',
             'refresh'
@@ -176,7 +181,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         setRefreshing(false);
       }
     },
-    [showToast]
+    []
   );
 
   useEffect(() => {
@@ -201,7 +206,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         txnToSync = String(params.get('txn') || '').trim();
         if (checkoutStatus === 'success') {
           postCheckoutReturn = true;
-          showToast(
+          showToastRef.current(
             'Payment Completed',
             'Confirming payment and applying your updated plan, balance, or AI credits...',
             'success'
@@ -212,7 +217,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
           window.history.replaceState({}, '', nextUrl);
         } else if (checkoutStatus === 'cancelled') {
           postCheckoutCancelled = true;
-          showToast(
+          showToastRef.current(
             'Payment Cancelled',
             'No charges were made. Your existing plan and billing remain unchanged.',
             'info'
@@ -260,7 +265,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       if (followupTimer1) window.clearTimeout(followupTimer1);
       if (followupTimer2) window.clearTimeout(followupTimer2);
     };
-  }, [loadBillingData, showToast]);
+  }, [loadBillingData]);
 
   // Automatically re-sync with Paddle when the user switches back after opening Customer Portal
   useEffect(() => {
@@ -1084,13 +1089,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   billingInfo?.interval === 'annual' &&
                   billingInterval === 'monthly';
                 const isDowngradeSelection = isDowngradeTier || isIntervalDowngrade;
-                const isAlreadyScheduledTarget = Boolean(
+                const isScheduledTargetCard = Boolean(
                   scheduledChange &&
                     scheduledChange.planCode === tierCode &&
-                    scheduledChange.billingInterval === billingInterval &&
-                    (tierCode === currentPlanCode
-                      ? scheduledChange.extraSeats === currentExtraSeats
-                      : true)
+                    (tierCode !== currentPlanCode || isIntervalDowngrade)
                 );
 
                 const monthlyUsd =
@@ -1101,11 +1103,6 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 let buttonLabel = `Upgrade to ${p.name}`;
                 if (isExactActiveSelection) {
                   buttonLabel = 'Current Active Plan';
-                } else if (isAlreadyScheduledTarget) {
-                  buttonLabel = `Scheduled for ${new Date(scheduledChange!.effectiveAt).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                  })}`;
                 } else if (isCurrentPlan && isSubscriptionActive) {
                   buttonLabel =
                     billingInterval === 'annual'
@@ -1201,39 +1198,67 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={isExactActiveSelection || isAlreadyScheduledTarget}
-                      onClick={() => {
-                        if (isDowngradeSelection) {
-                          openDowngradeModal({
+                    {isScheduledTargetCard && scheduledChange ? (
+                      <div className="w-full rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-center space-y-1">
+                        <div className="text-[11px] font-bold text-amber-900">
+                          {isIntervalDowngrade
+                            ? `Switch scheduled to Monthly`
+                            : `Downgrade scheduled to ${p.name}`}{' '}
+                          ({scheduledChange.billingInterval === 'annual' ? 'Annual' : 'Monthly'})
+                        </div>
+                        <div className="text-[10px] text-amber-800">
+                          Takes effect{' '}
+                          {new Date(scheduledChange.effectiveAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}{' '}
+                          ·{' '}
+                          <button
+                            type="button"
+                            disabled={busyAction === 'cancel_scheduled_downgrade'}
+                            onClick={() => void handleCancelScheduledDowngrade()}
+                            className="font-semibold underline hover:text-amber-950 cursor-pointer disabled:opacity-50"
+                          >
+                            Keep {currentPlanName}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isExactActiveSelection}
+                        onClick={() => {
+                          if (isDowngradeSelection) {
+                            openDowngradeModal({
+                              planCode: tierCode,
+                              billingInterval,
+                              extraSeats: isCurrentPlan ? currentExtraSeats : 0,
+                            });
+                            return;
+                          }
+                          void openCheckoutPreviewModal({
                             planCode: tierCode,
                             billingInterval,
-                            extraSeats: isCurrentPlan ? currentExtraSeats : 0,
+                            extraSeats: checkoutSeatsForCard,
                           });
-                          return;
-                        }
-                        void openCheckoutPreviewModal({
-                          planCode: tierCode,
-                          billingInterval,
-                          extraSeats: checkoutSeatsForCard,
-                        });
-                      }}
-                      className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-default ${
-                        isExactActiveSelection || isAlreadyScheduledTarget
-                          ? 'bg-slate-100 text-slate-500 border border-slate-200'
-                          : isDowngradeSelection
-                            ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
-                            : isRecommended
-                              ? 'bg-brand-600 hover:bg-brand-700 text-white'
-                              : 'bg-slate-900 hover:bg-slate-800 text-white'
-                      }`}
-                    >
-                      {!isExactActiveSelection && !isAlreadyScheduledTarget && !isDowngradeSelection && (
-                        <CreditCard className="w-3.5 h-3.5" />
-                      )}
-                      <span>{buttonLabel}</span>
-                    </button>
+                        }}
+                        className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-default ${
+                          isExactActiveSelection
+                            ? 'bg-slate-100 text-slate-500 border border-slate-200'
+                            : isDowngradeSelection
+                              ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
+                              : isRecommended
+                                ? 'bg-brand-600 hover:bg-brand-700 text-white'
+                                : 'bg-slate-900 hover:bg-slate-800 text-white'
+                        }`}
+                      >
+                        {!isExactActiveSelection && !isDowngradeSelection && (
+                          <CreditCard className="w-3.5 h-3.5" />
+                        )}
+                        <span>{buttonLabel}</span>
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -1368,25 +1393,39 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 )}
               </div>
 
-              <button
-                type="button"
-                disabled={seatDelta === 0 || busyAction === 'extra_seats'}
-                onClick={() => void handleSeatAdjustmentSubmit()}
-                className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
-              >
-                {busyAction === 'extra_seats' ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : seatDelta > 0 ? (
-                  <PlusCircle className="w-3.5 h-3.5" />
-                ) : null}
-                <span>
-                  {seatDelta > 0
-                    ? `Add +${seatDelta} Seat${seatDelta === 1 ? '' : 's'}`
-                    : seatDelta < 0
-                      ? 'Schedule Seat Reduction'
-                      : 'No Seat Change'}
-                </span>
-              </button>
+              {scheduledChange &&
+              scheduledChange.planCode === currentPlanCode &&
+              scheduledChange.extraSeats < currentExtraSeats &&
+              seatDelta === 0 ? (
+                <div className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold">
+                  Scheduled drop to {scheduledChange.extraSeats} extra seat
+                  {scheduledChange.extraSeats === 1 ? '' : 's'} on{' '}
+                  {new Date(scheduledChange.effectiveAt).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={seatDelta === 0 || busyAction === 'extra_seats'}
+                  onClick={() => void handleSeatAdjustmentSubmit()}
+                  className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                >
+                  {busyAction === 'extra_seats' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : seatDelta > 0 ? (
+                    <PlusCircle className="w-3.5 h-3.5" />
+                  ) : null}
+                  <span>
+                    {seatDelta > 0
+                      ? `Add +${seatDelta} Seat${seatDelta === 1 ? '' : 's'}`
+                      : seatDelta < 0
+                        ? 'Schedule Seat Reduction'
+                        : 'No Seat Change'}
+                  </span>
+                </button>
+              )}
             </div>
           )}
         </div>

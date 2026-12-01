@@ -795,15 +795,18 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     let creditsFromItems: number | null = null;
 
     const items = Array.isArray(data?.items) ? data.items : [];
+    let matchedPlanInItems = false;
+    let matchedExtraSeatQty: number | null = null;
     for (const item of items) {
       const priceId = String(item?.price?.id || item?.price_id || '').trim();
       const catalog = resolveCatalogItemByExternalId(this.config, priceId);
       if (!catalog) continue;
       if (catalog.kind === 'plan') {
+        matchedPlanInItems = true;
         planCode = catalog.planCode || planCode;
         billingInterval = catalog.billingInterval || billingInterval;
       } else if (catalog.kind === 'extra_seat') {
-        extraSeats = parseOptionalInt(item?.quantity) ?? extraSeats;
+        matchedExtraSeatQty = parseOptionalInt(item?.quantity);
       } else if (catalog.kind === 'credits' && catalog.credits) {
         const qty = Math.max(1, parseOptionalInt(item?.quantity) ?? 1);
         packFromMeta = {
@@ -812,6 +815,11 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         };
         creditsFromItems = (creditsFromItems ?? 0) + catalog.credits * qty;
       }
+    }
+    if (matchedExtraSeatQty !== null) {
+      extraSeats = matchedExtraSeatQty;
+    } else if (matchedPlanInItems) {
+      extraSeats = 0;
     }
 
     const rawStatus = String(data?.status || '').trim().toLowerCase();

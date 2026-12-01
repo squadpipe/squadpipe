@@ -1193,6 +1193,7 @@ export const runPaymentBillingTests = async () => {
         id: 'sub_pdl_addon_1',
         customer_id: 'ctm_addon_1',
         status: 'active',
+        custom_data: { tenantId: 'tenant_addon_1', extraSeats: '5', planCode: 'growth' },
         items: [{ price: { id: 'pri_starter_mo' }, quantity: 1 }],
         current_billing_period: { ends_at: futureCycleEnd.toISOString() },
       },
