@@ -29,6 +29,7 @@ import {
 } from '@phosphor-icons/react';
 import { User } from '../../types';
 import { formatUserRole } from '../../utils/entityMappers';
+import type { WorkspacePlanPolicy } from '../../features/usage/billingTypes';
 import { BrandLogo, BrandMark } from '../shared/BrandMark';
 import { AnimatedPopover, APPLE_EASE } from '../shared/MotionPrimitives';
 
@@ -48,6 +49,7 @@ interface SidebarProps {
   currentUser: User | null;
   isAdmin?: boolean;
   canImportData?: boolean;
+  planPolicy?: WorkspacePlanPolicy | null;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   onOpenSearch?: () => void;
@@ -137,6 +139,13 @@ const RestrictedBadge: React.FC = () => (
   </span>
 );
 
+const PlanLockBadge: React.FC<{ tier: string }> = ({ tier }) => (
+  <span className="inline-flex items-center gap-1 text-[10px] text-sky-300 font-semibold bg-sky-500/10 border border-sky-400/20 px-1.5 py-0.5 rounded-md">
+    <Lock className="w-2.5 h-2.5" weight="regular" />
+    <span>{tier}</span>
+  </span>
+);
+
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   onNavigate,
@@ -144,6 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentUser,
   isAdmin: isAdminProp,
   canImportData: canImportDataProp,
+  planPolicy,
   isCollapsed = false,
   onToggleCollapse,
   onOpenSearch,
@@ -249,12 +259,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
           label: 'Smart Reminders',
           icon: Lightning,
           activeIconClass: 'text-amber-400',
-          badge: (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 bg-white/[0.06] px-1.5 py-0.5 rounded-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>{counts.activeRules} Active</span>
-            </span>
-          ),
+          tooltip:
+            planPolicy?.maxAutomationRules === 0
+              ? 'Requires Starter Plan ($199/mo)+ to activate reminders'
+              : undefined,
+          badge:
+            planPolicy?.maxAutomationRules === 0 ? (
+              <PlanLockBadge tier="Starter+" />
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 bg-white/[0.06] px-1.5 py-0.5 rounded-md">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span>{counts.activeRules} Active</span>
+              </span>
+            ),
         },
         {
           view: 'forms_and_fields',
@@ -269,14 +286,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
               label: 'Application Forms',
               icon: FileText,
               restricted: !isAdmin,
-              tooltip: !isAdmin ? 'Restricted to Administrators' : 'Public Job Application Form Templates',
+              tooltip: !isAdmin
+                ? 'Restricted to Administrators'
+                : planPolicy && !planPolicy.customFormsEnabled
+                  ? 'Custom Application Form Builder requires Growth ($399/mo)'
+                  : 'Public Job Application Form Templates',
+              badge:
+                isAdmin && planPolicy && !planPolicy.customFormsEnabled ? (
+                  <PlanLockBadge tier="Growth+" />
+                ) : undefined,
             },
             {
               view: 'custom_fields',
               label: 'Custom Form Fields',
               icon: Columns,
               restricted: !isAdmin,
-              tooltip: !isAdmin ? 'Restricted to Administrators' : 'Manage Custom Entity Form Attributes',
+              tooltip: !isAdmin
+                ? 'Restricted to Administrators'
+                : planPolicy?.maxCustomFields === 0
+                  ? 'Custom Form Fields require Starter ($199/mo)+'
+                  : 'Manage Custom Entity Form Attributes',
+              badge:
+                isAdmin && planPolicy?.maxCustomFields === 0 ? (
+                  <PlanLockBadge tier="Starter+" />
+                ) : undefined,
             },
             {
               view: 'dropdown_lists',
@@ -294,13 +327,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           restricted: !canImportData,
           tooltip: !canImportData
             ? 'Restricted to Administrators, Senior Recruiters, Account Executives, and Bench Sales Leads'
-            : 'Import Candidates & Resumes',
-          badge: canImportData ? (
+            : planPolicy && !planPolicy.csvImportEnabled && !planPolicy.bulkUploadEnabled
+              ? 'CSV & Bulk Resume Import require Starter ($199/mo)+'
+              : 'Import Candidates & Resumes',
+          badge: !canImportData ? (
+            <RestrictedBadge />
+          ) : planPolicy && !planPolicy.csvImportEnabled && !planPolicy.bulkUploadEnabled ? (
+            <PlanLockBadge tier="Starter+" />
+          ) : (
             <span className="text-[11px] text-slate-400 font-medium bg-white/[0.04] px-1.5 py-0.5 rounded-md">
               CSV/Excel
             </span>
-          ) : (
-            <RestrictedBadge />
           ),
         },
       ],

@@ -1,5 +1,6 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import { prisma } from '../../config/prisma.config';
+import { sanitizeThrownError } from '../../utils/errorSanitizer';
 import { analyticsService } from '../analytics.service';
 
 export type PlanCode = 'free' | 'starter' | 'growth' | 'enterprise' | 'custom' | string;
@@ -851,7 +852,7 @@ export function sendControllerError(
   }
   return res.status(status).json({
     success: false,
-    message: error?.message || fallbackMessage,
+    message: sanitizeThrownError(error, fallbackMessage, status >= 500),
   });
 }
 

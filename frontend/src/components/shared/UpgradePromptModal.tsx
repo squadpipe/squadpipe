@@ -150,7 +150,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
                 <span className="font-bold">
                   ${Math.round((detail.extraSeatMonthlyCents || 3500) / 100)}/mo each
                 </span>{' '}
-                in Billing &amp; Usage.
+                in Billing &amp; Plans.
               </div>
             )}
 

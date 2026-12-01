@@ -47,6 +47,9 @@ import { StatusBadge } from '../../components/shared/StatusBadge';
 import { useDebounce } from '../../utils/useDebounce';
 import { sortArrayByColumn, useTableSort } from '../../utils/tableSort';
 import { INVALID_FIELD_CLASSES } from '../../utils/formValidation';
+import { PlanLimitBanner, PlanRestrictedView } from '../../components/shared/PlanRestrictedView';
+import type { WorkspacePlanPolicy } from '../usage/billingTypes';
+import type { PlanUpgradePromptDetail } from '../../config/api.config';
 
 interface CustomFieldsViewProps {
   pageMode?: 'forms' | 'form_create' | 'form_edit' | 'fields' | 'dropdowns';
@@ -56,6 +59,11 @@ interface CustomFieldsViewProps {
   ) => void;
   customFields?: CustomField[];
   onAddCustomField?: (field: CustomField) => void;
+  planPolicy?: WorkspacePlanPolicy | null;
+  isAdmin?: boolean;
+  onUpgradePlan?: () => void;
+  onBackToDashboard?: () => void;
+  onRequestUpgrade?: (detail: PlanUpgradePromptDetail) => void;
   showToast: (title: string, message: string, icon?: string) => void;
 }
 
@@ -111,6 +119,11 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
   onNavigateForms,
   customFields: propCustomFields,
   onAddCustomField,
+  planPolicy,
+  isAdmin = false,
+  onUpgradePlan,
+  onBackToDashboard,
+  onRequestUpgrade,
   showToast,
 }) => {
   const { symbol: currencySymbol } = useCurrency();
@@ -463,91 +476,154 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
   return (
     <section className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 space-y-5 pb-8 animate-fade-in select-none">
       {/* Bare Canvas Page Headers per Menu View */}
-      {activeSection === 'fields' && (
-        <PageHeader
-          title="Custom Form Fields"
-          subtitle="Add custom attributes (Text, Long Text, Rich Text, Dropdown, Multi-Select, Date, Number, Yes/No, Email, Phone, URL) across CRM records."
-          badges={
-            <span className="text-xs font-medium text-slate-500 tabular-nums">
-              {fieldsList.length} {fieldsList.length === 1 ? 'field' : 'fields'}
-            </span>
-          }
-          actions={
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="h-8 px-3.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Custom Field</span>
-            </button>
-          }
+      {activeSection === 'fields' && planPolicy?.maxCustomFields === 0 ? (
+        <PlanRestrictedView
+          moduleName="Custom Form Fields"
+          description="Adding custom fields to Consultant, Requirement, Client, Vendor, or Placement records unlocks on the Starter Plan ($199/mo for up to 5 fields) and Growth Plan ($399/mo for unlimited fields)."
+          currentPlanName={planPolicy.planName}
+          requiredPlan="starter"
+          isAdmin={isAdmin}
+          onUpgradePlan={onUpgradePlan}
+          onBackToDashboard={onBackToDashboard || (() => setActiveSection('dropdowns'))}
         />
-      )}
+      ) : (
+        <>
+          {activeSection === 'fields' && (
+            <PageHeader
+              title="Custom Form Fields"
+              subtitle="Add custom attributes (Text, Long Text, Rich Text, Dropdown, Multi-Select, Date, Number, Yes/No, Email, Phone, URL) across CRM records."
+              badges={
+                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                  {fieldsList.length}
+                  {planPolicy?.maxCustomFields
+                    ? ` / ${planPolicy.maxCustomFields} fields`
+                    : ` ${fieldsList.length === 1 ? 'field' : 'fields'}`}
+                </span>
+              }
+              actions={
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      planPolicy?.maxCustomFields &&
+                      fieldsList.length >= planPolicy.maxCustomFields &&
+                      onRequestUpgrade
+                    ) {
+                      onRequestUpgrade({
+                        code: 'PLAN_LIMIT_REACHED',
+                        limitType: 'custom_fields',
+                        current: fieldsList.length,
+                        limit: planPolicy.maxCustomFields,
+                        requiredPlan: 'growth',
+                        message: `${planPolicy.planName} includes up to ${planPolicy.maxCustomFields} custom fields. Upgrade to Growth ($399/mo) for unlimited custom fields.`,
+                      });
+                      return;
+                    }
+                    setShowAddModal(true);
+                  }}
+                  className="h-8 px-3.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Custom Field</span>
+                </button>
+              }
+            />
+          )}
 
-      {activeSection === 'dropdowns' && (
-        <PageHeader
-          title="Master Dropdown Lists"
-          subtitle="Customize workspace-wide dropdown choices for Work Authorizations, Payment Terms, Education Degrees, and Pipeline Stages."
-          badges={
-            <span className="text-xs font-medium text-slate-500 tabular-nums">
-              {TAXONOMY_META.length} lists
-            </span>
-          }
-        />
-      )}
+          {activeSection === 'dropdowns' && (
+            <PageHeader
+              title="Master Dropdown Lists"
+              subtitle="Customize workspace-wide dropdown choices for Work Authorizations, Payment Terms, Education Degrees, and Pipeline Stages."
+              badges={
+                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                  {TAXONOMY_META.length} lists
+                </span>
+              }
+            />
+          )}
 
-      {/* Page 1: Public Application Form Templates */}
-      {activeSection === 'forms' && (
-        <ApplicationFormsSection
-          customFields={fieldsList}
-          initialForms={cachedAppForms}
-          onFormsChanged={setCachedAppForms}
-          onCreateForm={() => {
-            if (onNavigateForms) {
-              onNavigateForms({ mode: 'new' });
-            } else {
-              setActiveSection('form_create');
-            }
-          }}
-          onEditForm={(form) => {
-            if (onNavigateForms) {
-              onNavigateForms({ mode: 'edit', formId: form.id });
-            } else {
-              setLocalEditFormId(form.id);
-              setActiveSection('form_edit');
-            }
-          }}
-          showToast={showToast}
-        />
-      )}
+          {/* Page 1: Public Application Form Templates */}
+          {activeSection === 'forms' && (
+            <ApplicationFormsSection
+              customFields={fieldsList}
+              initialForms={cachedAppForms}
+              onFormsChanged={setCachedAppForms}
+              customFormsLocked={Boolean(planPolicy && !planPolicy.customFormsEnabled)}
+              planName={planPolicy?.planName}
+              isAdmin={isAdmin}
+              onUpgradePlan={onUpgradePlan}
+              onRequestUpgrade={onRequestUpgrade}
+              onCreateForm={() => {
+                if (onNavigateForms) {
+                  onNavigateForms({ mode: 'new' });
+                } else {
+                  setActiveSection('form_create');
+                }
+              }}
+              onEditForm={(form) => {
+                if (onNavigateForms) {
+                  onNavigateForms({ mode: 'edit', formId: form.id });
+                } else {
+                  setLocalEditFormId(form.id);
+                  setActiveSection('form_edit');
+                }
+              }}
+              showToast={showToast}
+            />
+          )}
 
-      {(activeSection === 'form_create' || activeSection === 'form_edit') && (
-        <ApplicationFormBuilderPage
-          formId={activeSection === 'form_edit' ? editingFormId ?? localEditFormId : null}
-          initialForms={cachedAppForms}
-          customFields={fieldsList}
-          onSaved={(nextForms) => {
-            if (nextForms.length > 0) setCachedAppForms(nextForms);
-            if (onNavigateForms) {
-              onNavigateForms({ mode: 'list' });
-            } else {
-              setActiveSection('forms');
-            }
-          }}
-          onBack={() => {
-            if (onNavigateForms) {
-              onNavigateForms({ mode: 'list' });
-            } else {
-              setActiveSection('forms');
-            }
-          }}
-          showToast={showToast}
-        />
+          {(activeSection === 'form_create' || activeSection === 'form_edit') &&
+            (planPolicy && !planPolicy.customFormsEnabled ? (
+              <PlanRestrictedView
+                moduleName="Custom Application Form Builder"
+                description="Creating and customizing branded job intake forms unlocks on the Growth Plan ($399/mo). You can still preview and use the 3 built-in standard form templates."
+                currentPlanName={planPolicy.planName}
+                requiredPlan="growth"
+                isAdmin={isAdmin}
+                onUpgradePlan={onUpgradePlan}
+                onBackToDashboard={
+                  onBackToDashboard ||
+                  (() => {
+                    if (onNavigateForms) onNavigateForms({ mode: 'list' });
+                    else setActiveSection('forms');
+                  })
+                }
+                secondaryAction={{
+                  label: 'View Built-In Templates',
+                  onClick: () => {
+                    if (onNavigateForms) onNavigateForms({ mode: 'list' });
+                    else setActiveSection('forms');
+                  },
+                }}
+              />
+            ) : (
+              <ApplicationFormBuilderPage
+                formId={activeSection === 'form_edit' ? editingFormId ?? localEditFormId : null}
+                initialForms={cachedAppForms}
+                customFields={fieldsList}
+                onSaved={(nextForms) => {
+                  if (nextForms.length > 0) setCachedAppForms(nextForms);
+                  if (onNavigateForms) {
+                    onNavigateForms({ mode: 'list' });
+                  } else {
+                    setActiveSection('forms');
+                  }
+                }}
+                onBack={() => {
+                  if (onNavigateForms) {
+                    onNavigateForms({ mode: 'list' });
+                  } else {
+                    setActiveSection('forms');
+                  }
+                }}
+                showToast={showToast}
+              />
+            ))}
+        </>
       )}
 
       {/* Tab 1: Custom Form Fields */}
-      {activeSection === 'fields' && (
+      {activeSection === 'fields' && planPolicy?.maxCustomFields !== 0 && (
         <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
           <div className="px-5 py-3 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
             <div className="flex flex-wrap items-center gap-1 text-xs bg-slate-50/90 border border-slate-200 p-0.5 rounded-lg">

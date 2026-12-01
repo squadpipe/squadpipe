@@ -4,6 +4,8 @@ import { Requirement } from '../../types';
 import { useWorkspaceBrand } from '../../utils/workspaceBrand';
 import { DetailBreadcrumb } from '../../components/shared/DetailPageShell';
 import { PageHeader } from '../../components/shared/PageHeader';
+import { PlanRestrictedView } from '../../components/shared/PlanRestrictedView';
+import type { WorkspacePlanPolicy } from '../usage/billingTypes';
 import { CsvImportResult, CsvImportWorkspace } from './CsvImportWorkspace';
 
 export type { CsvImportResult };
@@ -15,6 +17,9 @@ interface CsvImportPageProps {
   onImportComplete?: (result: CsvImportResult) => Promise<void> | void;
   onSwitchToResumeParser?: () => void;
   onNavigate?: (view: string) => void;
+  planPolicy?: WorkspacePlanPolicy | null;
+  isAdmin?: boolean;
+  onUpgradePlan?: () => void;
   showToast: (title: string, message: string, icon?: string) => void;
 }
 
@@ -28,12 +33,34 @@ export const CsvImportPage: React.FC<CsvImportPageProps> = ({
   onImportComplete,
   onSwitchToResumeParser,
   onNavigate,
+  planPolicy,
+  isAdmin = false,
+  onUpgradePlan,
   showToast,
 }) => {
   const brand = useWorkspaceBrand();
   const brandName = (brand.agencyName || brand.legalEntityName || 'Workspace').trim();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isImporting, setIsImporting] = useState(false);
+
+  if (planPolicy && !planPolicy.csvImportEnabled) {
+    return (
+      <PlanRestrictedView
+        moduleName="Bulk CSV / Excel Import"
+        description="Importing candidate spreadsheets (CSV / Excel) is unlocked starting on the Starter Plan. You can continue adding candidates one at a time via the Single Resume Parser."
+        currentPlanName={planPolicy.planName}
+        requiredPlan="starter"
+        isAdmin={isAdmin}
+        onUpgradePlan={onUpgradePlan}
+        onBackToDashboard={onBack}
+        secondaryAction={
+          onSwitchToResumeParser
+            ? { label: 'Use Single Resume Parser', onClick: onSwitchToResumeParser }
+            : undefined
+        }
+      />
+    );
+  }
 
   const stepLabels = [
     { num: 1 as const, label: 'Choose File' },

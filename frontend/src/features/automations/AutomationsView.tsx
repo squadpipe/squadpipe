@@ -29,6 +29,8 @@ import {
 import { TablePagination } from '../../components/shared/TablePagination';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import { CustomSelect } from '../../components/shared/CustomSelect';
+import { PlanLimitBanner, PlanRestrictedView } from '../../components/shared/PlanRestrictedView';
+import type { WorkspacePlanPolicy } from '../usage/billingTypes';
 import { useDebounce } from '../../utils/useDebounce';
 import { sortArrayByColumn, useTableSort } from '../../utils/tableSort';
 
@@ -37,6 +39,9 @@ interface AutomationsViewProps {
   auditLogs: AutomationAuditLog[];
   tenantId?: string;
   canManageRules?: boolean;
+  planPolicy?: WorkspacePlanPolicy | null;
+  onUpgradePlan?: () => void;
+  onBackToDashboard?: () => void;
   onTestTrigger?: (rule: AutomationRule) => void;
   onToggleRule?: (ruleId: string) => void;
   onRefreshAutomations?: () => void;
@@ -154,6 +159,9 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
   rules,
   auditLogs,
   canManageRules = true,
+  planPolicy,
+  onUpgradePlan,
+  onBackToDashboard,
   onToggleRule,
   onRefreshAutomations,
   showToast = () => {},
@@ -285,7 +293,10 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
         showToast('Reminder On', `${preset.title} is now turned on.`);
       }
     } catch (err: any) {
-      showToast('Update Failed', err?.response?.data?.message || 'Could not update reminder.');
+      const planCode = err?.response?.data?.code;
+      if (planCode !== 'TRIAL_EXPIRED' && planCode !== 'PLAN_LIMIT_REACHED' && planCode !== 'PLAN_FEATURE_LOCKED') {
+        showToast('Update Failed', err?.response?.data?.message || 'Could not update reminder.', 'error');
+      }
     } finally {
       setBusyKey(null);
     }
@@ -304,7 +315,10 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
       setActiveRules((prev) =>
         prev.map((r) => (r.id === rule.id ? { ...r, threshold: prevThreshold } : r))
       );
-      showToast('Update Failed', err?.response?.data?.message || 'Could not update timing.');
+      const planCode = err?.response?.data?.code;
+      if (planCode !== 'TRIAL_EXPIRED' && planCode !== 'PLAN_LIMIT_REACHED' && planCode !== 'PLAN_FEATURE_LOCKED') {
+        showToast('Update Failed', err?.response?.data?.message || 'Could not update timing.', 'error');
+      }
     }
   };
 
@@ -339,6 +353,20 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
 
   const activeCount = REMINDER_PRESETS.filter((p) => findRuleForPreset(p)?.active).length;
 
+  if (planPolicy?.maxAutomationRules === 0) {
+    return (
+      <PlanRestrictedView
+        moduleName="Smart Reminders & Workflow Automations"
+        description="Automated follow-up reminders for client feedback delays, unsourced job orders, interview prep, and expiring SOW contracts unlock on Starter ($199/mo, up to 3 rules) and Growth ($399/mo, unlimited rules)."
+        currentPlanName={planPolicy.planName}
+        requiredPlan="starter"
+        isAdmin={canManageRules}
+        onUpgradePlan={onUpgradePlan}
+        onBackToDashboard={onBackToDashboard || (() => {})}
+      />
+    );
+  }
+
   return (
     <section className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 space-y-5 pb-8 animate-fade-in">
       {/* Header */}
@@ -347,7 +375,11 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
           <div className="flex items-center gap-2.5">
             <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">Smart Reminders</h1>
             <StatusBadge
-              label={`${activeCount} of ${REMINDER_PRESETS.length} On`}
+              label={
+                planPolicy?.maxAutomationRules
+                  ? `${activeRules.length} / ${planPolicy.maxAutomationRules} Rules`
+                  : `${activeCount} of ${REMINDER_PRESETS.length} On`
+              }
               tone="emerald"
               size="xs"
             />
@@ -370,6 +402,18 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
           <span>{isEvaluating ? 'Checking...' : 'Check Now'}</span>
         </button>
       </div>
+
+      {planPolicy?.maxAutomationRules &&
+        planPolicy.maxAutomationRules > 0 &&
+        activeRules.length >= planPolicy.maxAutomationRules && (
+          <PlanLimitBanner
+            title={`${planPolicy.maxAutomationRules}-Rule Starter Plan Limit`}
+            description={`Your ${planPolicy.planName} supports up to ${planPolicy.maxAutomationRules} automation rules. Upgrade to Growth ($399/mo) for unlimited workflow rules.`}
+            requiredPlan="growth"
+            isAdmin={canManageRules}
+            onUpgradePlan={onUpgradePlan}
+          />
+        )}
 
       {!canManageRules && (
         <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-amber-900">

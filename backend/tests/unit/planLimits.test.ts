@@ -15,10 +15,12 @@ import {
   evaluateTrialLifecyclePure,
   extractWorkEmailDomainPure,
   isFreeConsumerEmailDomain,
+  sendControllerError,
   serializePlanUpgradeError,
   trialReadOnlyWriteGuard,
   validateTrialSignupEmailPure,
 } from '../../src/services/billing/planLimits';
+import { sanitizeThrownError } from '../../src/utils/errorSanitizer';
 import { TrialLifecycleService } from '../../src/services/billing/trialLifecycle.service';
 import { smtpService } from '../../src/services/smtp.service';
 
@@ -490,6 +492,40 @@ export const runPlanLimitsTests = async () => {
       else process.env[k] = v;
     }
   }
+
+  // Error sanitization & controller response guards against leaking JS/Prisma internals
+  const rawTypeError = new TypeError("Cannot read properties of undefined (reading 'findUnique')");
+  assert.equal(
+    sanitizeThrownError(rawTypeError, 'Unable to update team member settings.', false),
+    'Unable to update team member settings.'
+  );
+
+  let capturedStatus = 0;
+  let capturedBody: any = null;
+  const mockRes = {
+    status(code: number) {
+      capturedStatus = code;
+      return this;
+    },
+    json(payload: any) {
+      capturedBody = payload;
+      return this;
+    },
+  };
+  sendControllerError(mockRes as any, rawTypeError, 500, 'Unable to update team member settings.');
+  assert.equal(capturedStatus, 500);
+  assert.equal(capturedBody?.message, 'Unable to update team member settings.');
+
+  const upgradeErr = new PlanUpgradeError({
+    code: 'PLAN_FEATURE_LOCKED',
+    message: 'Role-Based Rate Masking requires the Starter plan or higher.',
+    featureKey: 'rateMaskingEnabled',
+    recommendedPlan: 'starter',
+  });
+  sendControllerError(mockRes as any, upgradeErr, 400, 'Fallback message');
+  assert.equal(capturedStatus, 403);
+  assert.equal(capturedBody?.code, 'PLAN_FEATURE_LOCKED');
+  assert.equal(capturedBody?.message, 'Role-Based Rate Masking requires the Starter plan or higher.');
 
   console.log('✅ SaaS Plan Limits, One-Time Trial Credits & Seat Policy Tests: PASSED');
 };

@@ -132,6 +132,35 @@ export interface WorkspaceLimitsOverview {
   };
 }
 
+export interface WorkspacePlanPolicy {
+  planCode: string;
+  planName: string;
+  isCustom: boolean;
+  includedUsers: number | null;
+  maxUsers: number | null;
+  extraUserMonthlyCents: number;
+  purchasedExtraSeats: number;
+  maxCandidates: number | null;
+  maxCvFiles: number | null;
+  maxStorageMb: number | null;
+  maxActiveRequirements: number | null;
+  maxPublicIntakeLinks: number | null;
+  maxAutomationRules: number | null;
+  maxCustomFields: number | null;
+  auditLogRetentionDays: number | null;
+  aiCreditsOneTime: boolean;
+  bulkUploadEnabled: boolean;
+  csvImportEnabled: boolean;
+  customFormsEnabled: boolean;
+  rateMaskingEnabled: boolean;
+  roleBasedRateClearance: boolean;
+  complianceExportsEnabled: boolean;
+  topUpsEnabled: boolean;
+  actionCenterAgentEnabled: boolean;
+  trial: TrialLifecycleInfo;
+  usage: WorkspaceLimitsOverview['usage'];
+}
+
 export interface AiUsageSummaryResponse {
   tenantId: string;
   monthStart: string;

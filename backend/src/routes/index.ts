@@ -2276,6 +2276,26 @@ router.get('/settings/ai-usage', requireRole([UserRole.ADMINISTRATOR]), async (r
   }
 });
 
+// Non-financial workspace plan capabilities, quotas & trial status for UI gating (all workspace roles)
+router.get('/billing/policy', async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const [policy, usage] = await Promise.all([
+      planEnforcementService.getPolicySnapshot(tenantId),
+      planEnforcementService.getUsageCounters(tenantId),
+    ]);
+    res.json({
+      success: true,
+      data: {
+        ...policy,
+        usage,
+      },
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to load workspace plan policy');
+  }
+});
+
 // Self-Serve SaaS Billing, Checkout, Customer Portal & Extra Seat Management (Admin only)
 router.get('/billing/config', requireRole([UserRole.ADMINISTRATOR]), async (_req: Request, res: Response) => {
   try {

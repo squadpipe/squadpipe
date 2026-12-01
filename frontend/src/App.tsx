@@ -47,6 +47,7 @@ import { CommandPaletteModal } from './components/layout/CommandPaletteModal';
 import { PageSkeleton } from './components/shared/PageSkeleton';
 import { AccessRestrictedView } from './components/shared/AccessRestrictedView';
 import { UpgradePromptModal } from './components/shared/UpgradePromptModal';
+import type { WorkspacePlanPolicy } from './features/usage/billingTypes';
 
 // Feature Views
 import { DashboardView } from './features/dashboard/DashboardView';
@@ -478,6 +479,7 @@ export const App: React.FC = () => {
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [upgradePrompt, setUpgradePrompt] = useState<PlanUpgradePromptDetail | null>(null);
+  const [planPolicy, setPlanPolicy] = useState<WorkspacePlanPolicy | null>(null);
   const [trialBanner, setTrialBanner] = useState<{
     status: string;
     daysRemaining: number | null;
@@ -1120,6 +1122,15 @@ export const App: React.FC = () => {
   };
 
   const showApiErrorToast = (e: any, title: string, fallback: string) => {
+    const planCode = e?.response?.data?.code;
+    if (
+      planCode === 'TRIAL_EXPIRED' ||
+      planCode === 'PLAN_LIMIT_REACHED' ||
+      planCode === 'PLAN_FEATURE_LOCKED'
+    ) {
+      // UpgradePromptModal already opens automatically for structured plan restriction responses
+      return;
+    }
     const msg =
       e?.response?.data?.message || e?.response?.data?.error || e?.message || fallback;
     showToast(title, msg, 'error');
@@ -1155,6 +1166,7 @@ export const App: React.FC = () => {
   const resetWorkspaceState = () => {
     resetBulkResumeRef.current();
     loadedEntities.current.clear();
+    setPlanPolicy(null);
     setAiCapabilities(DEFAULT_AI_CAPABILITIES);
     setCandidates([]);
     setRequirements([]);
@@ -1514,36 +1526,40 @@ export const App: React.FC = () => {
   const isAdmin = normalizedUserRole === 'Administrator';
 
   useEffect(() => {
-    if ((!authToken && !currentUser) || !isAdmin) {
+    if (!authToken && !currentUser) {
+      setPlanPolicy(null);
       setTrialBanner(null);
       return;
     }
     let cancelled = false;
-    const syncTrialStatus = async () => {
+    const syncPlanPolicy = async () => {
       try {
-        const res = await apiClient.get('/settings/ai-usage');
-        const trial = res.data?.data?.trial;
-        if (!cancelled && trial && trial.isTrial) {
-          setTrialBanner({
-            status: trial.status,
-            daysRemaining: trial.daysRemaining ?? null,
-            readOnlyDaysRemaining: trial.readOnlyDaysRemaining ?? null,
-          });
-        } else if (!cancelled) {
-          setTrialBanner(null);
+        const res = await apiClient.get('/billing/policy');
+        const nextPolicy = res.data?.data as WorkspacePlanPolicy | undefined;
+        if (!cancelled && nextPolicy) {
+          setPlanPolicy(nextPolicy);
+          if (nextPolicy.trial?.isTrial) {
+            setTrialBanner({
+              status: nextPolicy.trial.status,
+              daysRemaining: nextPolicy.trial.daysRemaining ?? null,
+              readOnlyDaysRemaining: nextPolicy.trial.readOnlyDaysRemaining ?? null,
+            });
+          } else {
+            setTrialBanner(null);
+          }
         }
       } catch {
         // Non-blocking background check
       }
     };
-    void syncTrialStatus();
-    const handleBillingUpdated = () => void syncTrialStatus();
+    void syncPlanPolicy();
+    const handleBillingUpdated = () => void syncPlanPolicy();
     window.addEventListener('squadpipe:billing-updated', handleBillingUpdated);
     return () => {
       cancelled = true;
       window.removeEventListener('squadpipe:billing-updated', handleBillingUpdated);
     };
-  }, [authToken, isAdmin]);
+  }, [authToken, currentUser]);
   const needsTenantOnboarding = Boolean(
     currentUser && isAdmin && currentUser.onboardingCompleted === false
   );
@@ -3216,7 +3232,12 @@ export const App: React.FC = () => {
       );
     } catch (e: any) {
       console.warn('API toggle rate-mask:', e);
-      showApiErrorToast(e, 'Action Not Allowed', `Could not update rate visibility for ${user.name}.`);
+      const status = e?.response?.status;
+      showApiErrorToast(
+        e,
+        status === 403 ? 'Action Not Allowed' : 'Update Failed',
+        `Could not update rate visibility for ${user.name}.`
+      );
     }
   };
 
@@ -3966,6 +3987,7 @@ export const App: React.FC = () => {
         currentUser={currentUser}
         isAdmin={isAdmin}
         canImportData={canManageDataOperations}
+        planPolicy={planPolicy}
         onOpenProfile={() => setShowProfileModal(true)}
         onOpenSignOut={() => setShowSignOutModal(true)}
         isCollapsed={sidebarCollapsed}
@@ -4868,6 +4890,8 @@ export const App: React.FC = () => {
               (isAdmin ? (
                 <UserManagementView
                   users={users}
+                  planPolicy={planPolicy}
+                  onRequestUpgrade={setUpgradePrompt}
                   onOpenInvitePage={() => handleNavigateView('user_invite')}
                   onSelectUser={(user, startEditing) =>
                     handleOpenUserDetail(user, Boolean(startEditing), 'user_management')
@@ -5022,6 +5046,11 @@ export const App: React.FC = () => {
                   onNavigateForms={(target) => handleOpenApplicationFormPage(target)}
                   customFields={customFields}
                   onAddCustomField={(f) => setCustomFields((prev) => [...prev, f])}
+                  planPolicy={planPolicy}
+                  isAdmin={isAdmin}
+                  onUpgradePlan={() => handleNavigateView('billing')}
+                  onBackToDashboard={() => handleNavigateView('dashboard')}
+                  onRequestUpgrade={setUpgradePrompt}
                   showToast={showToast}
                 />
               ) : (
@@ -5048,6 +5077,9 @@ export const App: React.FC = () => {
                 auditLogs={auditLogs}
                 tenantId={currentUser?.tenantId || 'squadpipe-agency'}
                 canManageRules={isAdmin}
+                planPolicy={planPolicy}
+                onUpgradePlan={() => handleNavigateView('billing')}
+                onBackToDashboard={() => handleNavigateView('dashboard')}
                 onToggleRule={(id) => {
                   setRules((prev) =>
                     prev.map((r) => (r.id === id ? { ...r, active: !r.active } : r))
@@ -5065,6 +5097,8 @@ export const App: React.FC = () => {
             {currentView === 'import_data' &&
               (canManageDataOperations ? (
                 <ImportDataView
+                  planPolicy={planPolicy}
+                  onRequestUpgrade={setUpgradePrompt}
                   onOpenResumeParser={() =>
                     handleOpenWorkflowPage('import_resume', { fromView: 'import_data' })
                   }
@@ -5121,6 +5155,10 @@ export const App: React.FC = () => {
                     users={users}
                     bulkQueue={bulkResumeQueue}
                     backLabel={resumeBackLabel}
+                    planPolicy={planPolicy}
+                    isAdmin={isAdmin}
+                    onUpgradePlan={() => handleNavigateView('billing')}
+                    onRequestUpgrade={setUpgradePrompt}
                     onBack={() => handleReturnFromWorkflowPage('import_data')}
                     onApprove={async (savedCand, opts) => {
                       const updatedReq = await handleResumeCandidateApproved(savedCand, opts);
@@ -5206,6 +5244,9 @@ export const App: React.FC = () => {
                     <CsvImportPage
                       lockedRequirement={lockedReq}
                       backLabel={csvBackLabel}
+                      planPolicy={planPolicy}
+                      isAdmin={isAdmin}
+                      onUpgradePlan={() => handleNavigateView('billing')}
                       onBack={() => handleReturnFromWorkflowPage('import_data')}
                       onImportComplete={async (result) => {
                         await handleCsvImportCompleted(result);
