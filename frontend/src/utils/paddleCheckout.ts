@@ -89,6 +89,8 @@ let activeEventHandlers: {
   onLoaded?: (data?: PaddleCheckoutEventData) => void;
   onUpdated?: (data?: PaddleCheckoutEventData) => void;
   onCompleted?: (data?: PaddleCheckoutEventData) => void;
+  onClosed?: () => void;
+  onPaymentFailed?: (message: string) => void;
   onError?: (message: string) => void;
 } = {};
 
@@ -155,6 +157,8 @@ export async function openPaddleInlineCheckout(params: {
   onLoaded?: (data?: PaddleCheckoutEventData) => void;
   onUpdated?: (data?: PaddleCheckoutEventData) => void;
   onCompleted?: (data?: PaddleCheckoutEventData) => void;
+  onClosed?: () => void;
+  onPaymentFailed?: (message: string) => void;
   onError?: (message: string) => void;
 }): Promise<void> {
   const cleanToken = String(params.clientToken || '').trim();
@@ -166,6 +170,8 @@ export async function openPaddleInlineCheckout(params: {
     onLoaded: params.onLoaded,
     onUpdated: params.onUpdated,
     onCompleted: params.onCompleted,
+    onClosed: params.onClosed,
+    onPaymentFailed: params.onPaymentFailed,
     onError: params.onError,
   };
 
@@ -184,12 +190,19 @@ export async function openPaddleInlineCheckout(params: {
       activeEventHandlers.onLoaded?.(event.data);
     } else if (name === 'checkout.completed') {
       activeEventHandlers.onCompleted?.(event.data);
+    } else if (name === 'checkout.closed') {
+      activeEventHandlers.onClosed?.();
+    } else if (name === 'checkout.payment.failed') {
+      const msg =
+        String(event?.error?.detail || event?.error?.message || event?.data?.error?.detail || '').trim() ||
+        'Payment attempt failed or was declined. Please check your card details or try another method.';
+      activeEventHandlers.onPaymentFailed?.(msg);
     } else if (name === 'checkout.error') {
       const msg =
         String(event?.error?.detail || event?.error?.message || '').trim() ||
         'Unable to render Paddle payment form.';
       activeEventHandlers.onError?.(msg);
-    } else if (name.startsWith('checkout.') && event?.data && name !== 'checkout.closed') {
+    } else if (name.startsWith('checkout.') && event?.data) {
       activeEventHandlers.onUpdated?.(event.data);
     }
   };

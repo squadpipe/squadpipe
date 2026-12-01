@@ -2338,6 +2338,51 @@ router.post('/billing/sync-transaction', requireRole([UserRole.ADMINISTRATOR]), 
   }
 });
 
+router.post('/billing/preview-checkout', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const body = req.body || {};
+    const result = await paymentGatewayService.previewCheckoutForTenant({
+      tenantId,
+      input: {
+        planCode: body.planCode,
+        billingInterval: body.billingInterval,
+        extraSeats: body.extraSeats,
+      },
+    });
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to calculate upgrade balance adjustment');
+  }
+});
+
+router.post('/billing/sync-subscription', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const result = await paymentGatewayService.syncSubscriptionStatusForTenant(tenantId);
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to sync subscription status');
+  }
+});
+
+router.post('/billing/cancel-subscription', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const immediately = Boolean(req.body?.immediately);
+    const result = await paymentGatewayService.cancelSubscriptionForTenant(tenantId, { immediately });
+    res.json({
+      success: true,
+      data: result,
+      message: immediately
+        ? 'Subscription cancelled immediately.'
+        : 'Subscription scheduled to cancel at the end of your current billing period.',
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to cancel subscription');
+  }
+});
+
 router.post('/billing/extra-seats', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';

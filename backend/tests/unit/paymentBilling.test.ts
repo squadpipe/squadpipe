@@ -287,20 +287,16 @@ export const runPaymentBillingTests = async () => {
           findUnique: async () => ({ ...dbSubState }),
           findFirst: async () => ({ ...dbSubState }),
           update: async ({ data }: any) => {
-            if (data.planId) dbSubState.planId = data.planId;
-            if (data.purchasedExtraSeats !== undefined) {
-              dbSubState.purchasedExtraSeats = data.purchasedExtraSeats;
+            for (const [k, v] of Object.entries(data || {})) {
+              if (v && typeof v === 'object' && 'increment' in v) {
+                dbSubState[k] = (Number(dbSubState[k]) || 0) + Number((v as any).increment);
+              } else if (v !== undefined) {
+                dbSubState[k] = v;
+              }
             }
-            if (data.billingStatus) dbSubState.billingStatus = data.billingStatus;
-            if (data.billingSubscriptionId !== undefined) {
-              dbSubState.billingSubscriptionId = data.billingSubscriptionId;
-            }
-            if (data.billingCustomerId) dbSubState.billingCustomerId = data.billingCustomerId;
-            if (data.purchasedCreditsBalance?.increment) {
-              dbSubState.purchasedCreditsBalance += data.purchasedCreditsBalance.increment;
-            }
-            if (data.purchasedCreditsTotal?.increment) {
-              dbSubState.purchasedCreditsTotal += data.purchasedCreditsTotal.increment;
+            if (data?.planId) {
+              const matchedPlan = DEFAULT_SAAS_PLANS.find((p) => p.id === data.planId);
+              if (matchedPlan) dbSubState.plan = matchedPlan;
             }
             return dbSubState;
           },
@@ -362,11 +358,14 @@ export const runPaymentBillingTests = async () => {
     assert.equal(replayRes.deduplicated, true);
 
     // 4c. Dodo Checkout + Portal + payment.succeeded credit pack + subscription.cancelled downgrade
-    (prisma.tenantSubscription as any).findUnique = async () => ({
-      ...dbSubState,
+    Object.assign(dbSubState, {
       billingProvider: 'dodopayments',
       billingEnvironment: 'sandbox',
       billingCustomerId: 'cus_dodo_1',
+      billingSubscriptionId: 'sub_dodo_1',
+    });
+    (prisma.tenantSubscription as any).findUnique = async () => ({
+      ...dbSubState,
       plan: DEFAULT_SAAS_PLANS[1],
     });
     const dodoSvc = new PaymentGatewayService({
@@ -465,8 +464,9 @@ export const runPaymentBillingTests = async () => {
     assert.equal(dbSubState.billingStatus, 'canceled');
     assert.equal(dbSubState.purchasedExtraSeats, 0);
 
-    // 4d. Active subscription upgrades in-place without opening duplicate checkout
+    // 4d. Active subscription upgrades ALWAYS ask for checkout + balance adjustment (never silent in-place)
     let changePlanCalledUrl = '';
+    let changePlanBody: any = null;
     (prisma.tenantSubscription as any).findUnique = async () => ({
       id: 'sub_active_1',
       tenantId: 'tenant_active_1',
@@ -478,13 +478,9 @@ export const runPaymentBillingTests = async () => {
       billingStatus: 'active',
       billingInterval: 'monthly',
       purchasedExtraSeats: 0,
+      billingCurrentPeriodEnd: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
       plan: DEFAULT_SAAS_PLANS[1],
     });
-    let inPlaceUpdated: Record<string, any> | null = null;
-    (prisma.tenantSubscription as any).update = async ({ data }: any) => {
-      inPlaceUpdated = data;
-      return data;
-    };
     const dodoUpgradeSvc = new PaymentGatewayService({
       getEnv: () => ({
         PAYMENT_PROVIDER: 'dodopayments',
@@ -493,24 +489,178 @@ export const runPaymentBillingTests = async () => {
         DODO_SANDBOX_WEBHOOK_SECRET: dodoWhsec,
         DODO_SANDBOX_PRODUCT_GROWTH_MONTHLY: 'pdt_growth_mo',
       }),
-      fetchImpl: async (url) => {
+      fetchImpl: async (url, init) => {
+        if (url.endsWith('/change-plan/preview')) {
+          return jsonResponse({ immediate_charge: { credit: 9950, currency: 'USD' } });
+        }
         changePlanCalledUrl = url;
-        return jsonResponse({ ok: true });
+        changePlanBody = JSON.parse(String(init?.body || '{}'));
+        return jsonResponse({
+          payment_id: 'pay_dodo_chg_1',
+          payment_link: 'https://test.checkout.dodopayments.com/pay_dodo_chg_1',
+        });
       },
     });
-    const inPlaceRes = await dodoUpgradeSvc.createCheckoutForTenant({
+    const dodoCheckoutRes = await dodoUpgradeSvc.createCheckoutForTenant({
       tenantId: 'tenant_active_1',
       userEmail: 'admin@agency.com',
       userName: 'Admin',
       input: { kind: 'plan', planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
     });
-    assert.equal(inPlaceRes.upgradedInPlace, true);
-    assert.equal(inPlaceRes.checkoutUrl, null);
+    assert.equal(dodoCheckoutRes.isPlanSwitch, true);
+    assert.equal(dodoCheckoutRes.balanceAdjustmentCents, 9950);
+    assert.equal(
+      dodoCheckoutRes.checkoutUrl,
+      'https://test.checkout.dodopayments.com/pay_dodo_chg_1'
+    );
     assert.equal(
       changePlanCalledUrl,
       'https://test.dodopayments.com/subscriptions/sub_dodo_active/change-plan'
     );
-    assert.equal((inPlaceUpdated as any)?.planId, 'plan_growth');
+    assert.equal(changePlanBody?.collect_via_payment_link, true);
+    assert.equal(changePlanBody?.on_payment_failure, 'prevent_change');
+
+    // Paddle active upgrade: previews proration credit, applies flat discount on new checkout txn,
+    // keeps old sub until payment completes, then cancels old sub & ignores stale cancel webhook.
+    let paddleCreateTxnBody: any = null;
+    let paddleCancelledOldSubUrl = '';
+    Object.assign(dbSubState, {
+      id: 'sub_pdl_active_row',
+      tenantId: 'tenant_pdl_upg',
+      planId: 'plan_starter',
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_pdl_upg',
+      billingSubscriptionId: 'sub_pdl_old',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 0,
+      billingCancelAtPeriodEnd: false,
+      billingCurrentPeriodEnd: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000),
+      plan: DEFAULT_SAAS_PLANS[1],
+    });
+    (prisma.tenantSubscription as any).findUnique = async ({ where }: any) =>
+      where?.tenantId === 'tenant_pdl_upg' ? { ...dbSubState } : null;
+    (prisma.tenantSubscription as any).findFirst = async ({ where }: any) =>
+      where?.billingSubscriptionId === dbSubState.billingSubscriptionId
+        ? { ...dbSubState }
+        : null;
+
+    const paddleUpgradeSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_upg_key',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_CLIENT_TOKEN: 'test_tok_upg',
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
+      }),
+      fetchImpl: async (url, init) => {
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_old/preview') {
+          return jsonResponse({
+            data: {
+              update_summary: {
+                credit: { amount: '15000', currency_code: 'USD' },
+                charge: { amount: '30000', currency_code: 'USD' },
+                result: { action: 'charge', amount: '15000', currency_code: 'USD' },
+              },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions') {
+          paddleCreateTxnBody = JSON.parse(String(init?.body || '{}'));
+          return jsonResponse({
+            data: { id: 'txn_upg_new', checkout: { url: 'https://checkout.paddle.com/txn_upg_new' } },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_upg_new') {
+          return jsonResponse({
+            data: {
+              id: 'txn_upg_new',
+              status: 'completed',
+              customer_id: 'ctm_pdl_upg',
+              subscription_id: 'sub_pdl_new',
+              custom_data: {
+                tenantId: 'tenant_pdl_upg',
+                itemKind: 'plan',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                extraSeats: '0',
+                replaceSubscriptionId: 'sub_pdl_old',
+                balanceAdjustmentCents: '15000',
+              },
+              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+              billing_period: { ends_at: '2027-02-01T00:00:00.000Z' },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_old/cancel') {
+          paddleCancelledOldSubUrl = url;
+          return jsonResponse({ data: { id: 'sub_pdl_old', status: 'canceled' } });
+        }
+        throw new Error(`Unexpected Paddle upgrade URL: ${url}`);
+      },
+    });
+
+    const previewRes = await paddleUpgradeSvc.previewCheckoutForTenant({
+      tenantId: 'tenant_pdl_upg',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(previewRes.isUpgradeFromActive, true);
+    assert.equal(previewRes.appliedCreditCents, 15000);
+    assert.equal(previewRes.estimatedDueTodayCents, 24900); // $399 - $150 = $249
+
+    const pdlUpgCheckout = await paddleUpgradeSvc.createCheckoutForTenant({
+      tenantId: 'tenant_pdl_upg',
+      userEmail: 'admin@agency.com',
+      userName: 'Admin',
+      input: { kind: 'plan', planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(pdlUpgCheckout.sessionId, 'txn_upg_new');
+    assert.equal(pdlUpgCheckout.isPlanSwitch, true);
+    assert.equal(pdlUpgCheckout.balanceAdjustmentCents, 15000);
+    assert.equal(paddleCreateTxnBody.currency_code, 'USD');
+    assert.equal(paddleCreateTxnBody.discount.type, 'flat');
+    assert.equal(paddleCreateTxnBody.discount.amount, '15000');
+    assert.equal(paddleCreateTxnBody.discount.recur, false);
+    assert.equal(paddleCreateTxnBody.custom_data.replaceSubscriptionId, 'sub_pdl_old');
+    // Old subscription stays untouched BEFORE checkout completes!
+    assert.equal(dbSubState.planId, 'plan_starter');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_old');
+
+    // Completing upgrade checkout updates plan, replaces sub ID, and cancels old subscription immediately
+    const syncUpgRes = await paddleUpgradeSvc.syncTransactionForTenant('tenant_pdl_upg', 'txn_upg_new');
+    assert.equal(syncUpgRes.synced, true);
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_new');
+    assert.equal(paddleCancelledOldSubUrl, 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_old/cancel');
+
+    // Stale subscription.canceled webhook from old replaced subscription MUST NOT downgrade new Growth sub
+    const staleOldCancelBody = JSON.stringify({
+      event_id: 'evt_stale_old_cancel',
+      event_type: 'subscription.canceled',
+      data: {
+        id: 'sub_pdl_old',
+        customer_id: 'ctm_pdl_upg',
+        status: 'canceled',
+        custom_data: { tenantId: 'tenant_pdl_upg' },
+      },
+    });
+    const fixedTsUpg = 1_700_000_500;
+    const staleSig = `ts=${fixedTsUpg};h1=${crypto
+      .createHmac('sha256', paddleSecret)
+      .update(`${fixedTsUpg}:${staleOldCancelBody}`)
+      .digest('hex')}`;
+    const staleRes = await paddleUpgradeSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: staleOldCancelBody,
+      headers: { 'paddle-signature': staleSig },
+      nowSeconds: fixedTsUpg + 5,
+    });
+    assert.equal(staleRes.action, 'ignore');
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_new');
 
     // 4e. Enterprise ($699/mo) self-serve checkout & extra seat cap (max 50 = 30 + 20 extra)
     let enterprisePayload: any = null;
@@ -716,6 +866,121 @@ export const runPaymentBillingTests = async () => {
       () => syncSvc.syncTransactionForTenant('tenant_other', 'txn_sync_1'),
       (err: any) => err?.statusCode === 403
     );
+
+    // 4h. Live subscription pull-sync & in-app cancel keep DB synchronized even when webhooks miss
+    Object.assign(dbSubState, {
+      id: 'sub_live_cancel_1',
+      tenantId: 'tenant_live_cancel',
+      planId: 'plan_growth',
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_live_1',
+      billingSubscriptionId: 'sub_pdl_live_1',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 2,
+      billingCancelAtPeriodEnd: false,
+      billingCurrentPeriodEnd: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000),
+      plan: DEFAULT_SAAS_PLANS[2],
+    });
+    let portalMode: 'scheduled_cancel' | 'canceled_now' = 'scheduled_cancel';
+    (prisma.tenantSubscription as any).findUnique = async ({ where }: any) =>
+      where?.tenantId === 'tenant_live_cancel' ? { ...dbSubState } : null;
+    (prisma.tenantSubscription as any).findFirst = async ({ where }: any) =>
+      where?.billingSubscriptionId === 'sub_pdl_live_1' ? { ...dbSubState } : null;
+
+    const liveSyncSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_live_key',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+      }),
+      fetchImpl: async (url, init) => {
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_live_1') {
+          if (portalMode === 'scheduled_cancel') {
+            return jsonResponse({
+              data: {
+                id: 'sub_pdl_live_1',
+                status: 'active',
+                customer_id: 'ctm_live_1',
+                scheduled_change: { action: 'cancel', effective_at: '2027-03-01T00:00:00.000Z' },
+                custom_data: { tenantId: 'tenant_live_cancel' },
+              },
+            });
+          }
+          return jsonResponse({
+            data: {
+              id: 'sub_pdl_live_1',
+              status: 'canceled',
+              customer_id: 'ctm_live_1',
+              custom_data: { tenantId: 'tenant_live_cancel' },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_live_1/cancel') {
+          const parsedBody = JSON.parse(String(init?.body || '{}'));
+          const immediate = parsedBody?.effective_from === 'immediately';
+          return jsonResponse({
+            data: {
+              id: 'sub_pdl_live_1',
+              status: immediate ? 'canceled' : 'active',
+              customer_id: 'ctm_live_1',
+              ...(immediate
+                ? {}
+                : { scheduled_change: { action: 'cancel', effective_at: '2027-03-01T00:00:00.000Z' } }),
+              custom_data: { tenantId: 'tenant_live_cancel' },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_abandoned_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_abandoned_1',
+              status: 'canceled',
+              customer_id: 'ctm_live_1',
+              custom_data: { tenantId: 'tenant_live_cancel' },
+            },
+          });
+        }
+        throw new Error(`Unexpected live-sync URL: ${url}`);
+      },
+    });
+
+    // Abandoned / canceled checkout transaction reports cancelled=true without modifying active plan
+    const abandonedRes = await liveSyncSvc.syncTransactionForTenant(
+      'tenant_live_cancel',
+      'txn_abandoned_1'
+    );
+    assert.equal(abandonedRes.synced, false);
+    assert.equal(abandonedRes.cancelled, true);
+    assert.equal(dbSubState.billingStatus, 'active');
+
+    // Syncing from Paddle detects scheduled cancel made inside Customer Portal
+    const portalScheduled = await liveSyncSvc.syncSubscriptionStatusForTenant('tenant_live_cancel');
+    assert.equal(portalScheduled.synced, true);
+    assert.equal(portalScheduled.cancelAtPeriodEnd, true);
+    assert.equal(dbSubState.billingCancelAtPeriodEnd, true);
+
+    // Syncing from Paddle when Portal canceled immediately reverts to canceled + free read-only state
+    portalMode = 'canceled_now';
+    const portalCanceledNow = await liveSyncSvc.syncSubscriptionStatusForTenant('tenant_live_cancel');
+    assert.equal(portalCanceledNow.synced, true);
+    assert.equal(dbSubState.billingStatus, 'canceled');
+    assert.equal(dbSubState.planId, 'plan_free');
+    assert.equal(dbSubState.billingSubscriptionId, null);
+
+    // Direct in-app cancel updates state synchronously too
+    dbSubState.planId = 'plan_growth';
+    dbSubState.billingStatus = 'active';
+    dbSubState.billingSubscriptionId = 'sub_pdl_live_1';
+    dbSubState.billingCancelAtPeriodEnd = false;
+    const directCancel = await liveSyncSvc.cancelSubscriptionForTenant('tenant_live_cancel', {
+      immediately: true,
+    });
+    assert.equal(directCancel.cancelled, true);
+    assert.equal(dbSubState.billingStatus, 'canceled');
+    assert.equal(dbSubState.planId, 'plan_free');
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

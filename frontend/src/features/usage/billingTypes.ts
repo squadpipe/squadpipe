@@ -78,6 +78,29 @@ export interface CreditPackOption {
   priceCents: number;
 }
 
+export interface CheckoutPreviewSummary {
+  provider: 'paddle' | 'dodopayments';
+  paymentEnvironment: 'sandbox' | 'production';
+  isUpgradeFromActive: boolean;
+  requiresCheckout: boolean;
+  currentPlanCode: string;
+  currentPlanName: string;
+  currentBillingInterval: 'monthly' | 'annual';
+  currentExtraSeats: number;
+  currentRecurringCents: number;
+  targetPlanCode: 'starter' | 'growth' | 'enterprise';
+  targetPlanName: string;
+  targetBillingInterval: 'monthly' | 'annual';
+  targetExtraSeats: number;
+  targetSubtotalCents: number;
+  unusedCreditCents: number;
+  appliedCreditCents: number;
+  estimatedDueTodayCents: number;
+  currencyCode: string;
+  creditSource: 'gateway_preview' | 'period_estimate' | 'none';
+  currentPeriodEnd: string | null;
+}
+
 export interface WorkspaceLimitsOverview {
   planCode: string;
   planName: string;

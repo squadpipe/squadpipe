@@ -66,19 +66,22 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 }) => {
   const queryParams = useMemo(() => {
     if (typeof window === 'undefined') {
-      return { transactionId: '', catalog: '', extraSeats: 0 };
+      return { transactionId: '', catalog: '', extraSeats: 0, balanceCreditCents: 0, prevPlan: '' };
     }
     const params = new URLSearchParams(window.location.search);
     const transactionId = String(params.get('txn') || params.get('_ptxn') || '').trim();
     const catalog = String(params.get('catalog') || '').trim();
     const extraSeats = Math.max(0, Number.parseInt(params.get('seats') || '0', 10) || 0);
-    return { transactionId, catalog, extraSeats };
+    const balanceCreditCents = Math.max(0, Number.parseInt(params.get('credit') || '0', 10) || 0);
+    const prevPlan = String(params.get('prevPlan') || '').trim();
+    return { transactionId, catalog, extraSeats, balanceCreditCents, prevPlan };
   }, []);
 
   const [config, setConfig] = useState<BillingConfigData | null>(null);
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [frameReady, setFrameReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [paymentWarning, setPaymentWarning] = useState<string | null>(null);
   const [checkoutData, setCheckoutData] = useState<PaddleCheckoutEventData | null>(null);
   const [completed, setCompleted] = useState(false);
   const openedTxnRef = useRef<string | null>(null);
@@ -156,6 +159,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       },
       onCompleted: async (data) => {
         setCheckoutData(data || null);
+        setPaymentWarning(null);
         setCompleted(true);
         const completedTxnId = String(data?.transaction_id || txnId).trim();
         await apiClient
@@ -164,6 +168,12 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         completionTimerRef.current = window.setTimeout(() => {
           onBackToUsage('success', completedTxnId);
         }, 900);
+      },
+      onClosed: () => {
+        onBackToUsage('cancelled', txnId);
+      },
+      onPaymentFailed: (msg) => {
+        setPaymentWarning(msg);
       },
       onError: (msg) => {
         setErrorMessage(msg);
@@ -216,6 +226,13 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   const formattedTotals = checkoutData?.formatted_totals;
   const liveItems = Array.isArray(checkoutData?.items) ? checkoutData.items : [];
   const isSandbox = config?.payment?.paymentEnvironment === 'sandbox';
+  const balanceAdjustmentUsd = queryParams.balanceCreditCents / 100;
+  const fallbackDueTodayUsd = fallbackSelection
+    ? Math.max(0, fallbackSelection.amountUsd - balanceAdjustmentUsd)
+    : 0;
+  const hasBalanceAdjustment =
+    queryParams.balanceCreditCents > 0 ||
+    (liveTotals?.discount !== undefined && liveTotals.discount > 0);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
@@ -225,11 +242,11 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => onBackToUsage()}
+              onClick={() => onBackToUsage(completed ? 'success' : 'cancelled', queryParams.transactionId)}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Billing &amp; Plans</span>
+              <span>{completed ? 'Back to Billing & Plans' : 'Cancel & Return to Billing'}</span>
             </button>
             <span className="h-4 w-px bg-slate-200" />
             <span className="text-xs font-bold tracking-tight text-slate-900">
@@ -339,11 +356,18 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                           : 'Calculating...')}
                   </span>
                 </div>
-                {liveTotals?.discount !== undefined && liveTotals.discount > 0 && (
-                  <div className="flex items-center justify-between text-emerald-700">
-                    <span>Discount</span>
+                {hasBalanceAdjustment && (
+                  <div className="flex items-center justify-between text-emerald-700 font-medium">
+                    <span>
+                      {queryParams.balanceCreditCents > 0
+                        ? `Balance Adjustment${queryParams.prevPlan ? ` (${queryParams.prevPlan} credit)` : ''}`
+                        : 'Discount'}
+                    </span>
                     <span className="font-mono tabular-nums">
-                      -{formattedTotals?.discount || formatCurrencyAmount(liveTotals.discount, currencyCode)}
+                      -
+                      {liveTotals?.discount !== undefined && liveTotals.discount > 0
+                        ? formattedTotals?.discount || formatCurrencyAmount(liveTotals.discount, currencyCode)
+                        : formatCurrencyAmount(balanceAdjustmentUsd, currencyCode)}
                     </span>
                   </div>
                 )}
@@ -363,11 +387,18 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                       (liveTotals
                         ? formatCurrencyAmount(liveTotals.total, currencyCode)
                         : fallbackSelection
-                          ? formatCurrencyAmount(fallbackSelection.amountUsd, currencyCode)
+                          ? formatCurrencyAmount(fallbackDueTodayUsd, currencyCode)
                           : '—')}
                   </span>
                 </div>
               </div>
+
+              {queryParams.balanceCreditCents > 0 && (
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3 text-[11px] text-emerald-800 leading-relaxed">
+                  <strong>Prorated upgrade:</strong> Your unused balance from{' '}
+                  {queryParams.prevPlan || 'your current plan'} is deducted automatically. Your previous subscription will be replaced once payment succeeds so you are never double-charged.
+                </div>
+              )}
 
               <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3.5 text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
                 <div className="flex items-center gap-1.5 font-semibold text-slate-800">
@@ -391,6 +422,25 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   {queryParams.transactionId ? `${queryParams.transactionId.slice(0, 14)}…` : ''}
                 </span>
               </div>
+
+              {paymentWarning && !errorMessage && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                    <div>
+                      <div className="font-bold">Payment Not Completed</div>
+                      <p className="mt-0.5 leading-relaxed">{paymentWarning}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onBackToUsage('cancelled', queryParams.transactionId)}
+                    className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 text-[11px] font-semibold shrink-0 cursor-pointer"
+                  >
+                    Cancel &amp; Go Back
+                  </button>
+                </div>
+              )}
 
               {errorMessage ? (
                 <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 space-y-3">
