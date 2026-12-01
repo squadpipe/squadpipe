@@ -1,20 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowRight,
   Calendar,
   CheckCircle2,
   CreditCard,
   ExternalLink,
   FileText,
   HardDrive,
+  Info,
   Loader2,
   Lock,
   Minus,
   Plus,
   PlusCircle,
   RefreshCw,
+  ShieldCheck,
+  Sparkles,
   Tag,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
 import { apiClient } from '../../config/api.config';
 import { PageHeader } from '../../components/shared/PageHeader';
@@ -35,6 +41,7 @@ import {
   PLAN_DISPLAY_LABELS,
   getMaxExtraSeatsForPlan,
   type AiUsageSummaryResponse,
+  type CheckoutPreviewSummary,
   type CreditPackOption,
   type PublicPaymentConfig,
 } from './billingTypes';
@@ -44,6 +51,34 @@ interface BillingViewProps {
   onOpenUsage?: () => void;
 }
 
+const PLAN_ORDER: Record<string, number> = {
+  free: 0,
+  starter: 1,
+  growth: 2,
+  enterprise: 3,
+  custom: 4,
+};
+
+const PLAN_AUDIENCE_HINT: Record<'starter' | 'growth' | 'enterprise', string> = {
+  starter: 'For solo recruiters & boutique staffing desks',
+  growth: 'For growing multi-desk staffing teams',
+  enterprise: 'For multi-office & high-volume operations',
+};
+
+function formatUsdFromCents(cents: number | null | undefined, currencyCode = 'USD'): string {
+  const value = (Number(cents) || 0) / 100;
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currencyCode || 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+  } catch {
+    return `$${value.toFixed(2)}`;
+  }
+}
+
 export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -51,50 +86,79 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
   const [paymentConfig, setPaymentConfig] = useState<PublicPaymentConfig | null>(null);
   const [creditPacks, setCreditPacks] = useState<readonly CreditPackOption[]>(DEFAULT_CREDIT_PACKS);
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>('monthly');
-  const [checkoutExtraSeats, setCheckoutExtraSeats] = useState<Record<string, number>>({
-    starter: 0,
-    growth: 0,
-    enterprise: 0,
-  });
   const [pendingExtraSeats, setPendingExtraSeats] = useState<number>(0);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
-  const loadBillingData = async (manualRefresh = false) => {
-    if (manualRefresh) setRefreshing(true);
-    try {
-      const [aiRes, billingRes] = await Promise.allSettled([
-        apiClient.get('/settings/ai-usage'),
-        apiClient.get('/billing/config'),
-      ]);
+  // Upgrade & Balance Adjustment Preview Modal State
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewSummary, setPreviewSummary] = useState<CheckoutPreviewSummary | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<{
+    planCode: 'starter' | 'growth' | 'enterprise';
+    billingInterval: 'monthly' | 'annual';
+    extraSeats: number;
+  } | null>(null);
 
-      if (aiRes.status === 'fulfilled' && aiRes.value.data?.data) {
-        const usagePayload = aiRes.value.data.data as AiUsageSummaryResponse;
-        setAiUsage(usagePayload);
-        setPendingExtraSeats(usagePayload.limits?.purchasedExtraSeats ?? 0);
-        if (aiRes.value.data?.payment) {
-          setPaymentConfig(aiRes.value.data.payment);
+  // In-app Cancel Subscription Modal State
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelImmediately, setCancelImmediately] = useState(false);
+  const [cancellingPlan, setCancellingPlan] = useState(false);
+
+  const portalOpenedAtRef = useRef<number>(0);
+  const extraSeatsRef = useRef<HTMLDivElement | null>(null);
+
+  const loadBillingData = useCallback(
+    async (options?: { manualRefresh?: boolean; syncSubscriptionFirst?: boolean }) => {
+      const manualRefresh = Boolean(options?.manualRefresh);
+      if (manualRefresh) setRefreshing(true);
+
+      try {
+        if (options?.syncSubscriptionFirst) {
+          await apiClient.post('/billing/sync-subscription', {}).catch(() => null);
         }
-        window.dispatchEvent(new Event('squadpipe:billing-updated'));
-      }
-      if (billingRes.status === 'fulfilled' && billingRes.value.data?.data) {
-        const bData = billingRes.value.data.data;
-        if (bData.payment) setPaymentConfig(bData.payment);
-        if (Array.isArray(bData.creditPacks) && bData.creditPacks.length > 0) {
-          setCreditPacks(bData.creditPacks);
+
+        const [aiRes, billingRes] = await Promise.allSettled([
+          apiClient.get('/settings/ai-usage'),
+          apiClient.get('/billing/config'),
+        ]);
+
+        if (aiRes.status === 'fulfilled' && aiRes.value.data?.data) {
+          const usagePayload = aiRes.value.data.data as AiUsageSummaryResponse;
+          setAiUsage(usagePayload);
+          setPendingExtraSeats(usagePayload.limits?.purchasedExtraSeats ?? 0);
+          if (
+            usagePayload.billing?.interval === 'annual' ||
+            usagePayload.billing?.interval === 'monthly'
+          ) {
+            setBillingInterval(usagePayload.billing.interval);
+          }
+          if (aiRes.value.data?.payment) {
+            setPaymentConfig(aiRes.value.data.payment);
+          }
+          window.dispatchEvent(new Event('squadpipe:billing-updated'));
         }
+        if (billingRes.status === 'fulfilled' && billingRes.value.data?.data) {
+          const bData = billingRes.value.data.data;
+          if (bData.payment) setPaymentConfig(bData.payment);
+          if (Array.isArray(bData.creditPacks) && bData.creditPacks.length > 0) {
+            setCreditPacks(bData.creditPacks);
+          }
+        }
+        if (manualRefresh) {
+          showToast(
+            'Billing Synced',
+            'Plan status, payment state, seats, and AI credit wallet are up to date.',
+            'refresh'
+          );
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-      if (manualRefresh) {
-        showToast(
-          'Billing Refreshed',
-          'Subscription status, seats, and AI credit wallet updated.',
-          'refresh'
-        );
-      }
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+    },
+    [showToast]
+  );
 
   useEffect(() => {
     let followupTimer1: number | null = null;
@@ -103,6 +167,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
 
     const init = async () => {
       let postCheckoutReturn = false;
+      let postCheckoutCancelled = false;
       let txnToSync = '';
 
       if (typeof window !== 'undefined') {
@@ -118,8 +183,8 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         if (checkoutStatus === 'success') {
           postCheckoutReturn = true;
           showToast(
-            'Payment Received',
-            'Verifying your transaction and updating your plan & SquadAI credit wallet...',
+            'Payment Completed',
+            'Confirming payment and applying your updated plan, balance, or AI credits...',
             'success'
           );
           params.delete('checkout');
@@ -127,9 +192,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
           const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
           window.history.replaceState({}, '', nextUrl);
         } else if (checkoutStatus === 'cancelled') {
+          postCheckoutCancelled = true;
           showToast(
-            'Checkout Cancelled',
-            'No charges were made to your workspace.',
+            'Payment Cancelled',
+            'No charges were made. Your existing plan and billing remain unchanged.',
             'info'
           );
           params.delete('checkout');
@@ -148,18 +214,22 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             await apiClient
               .post('/billing/sync-transaction', { transactionId: txnToSync })
               .catch(() => null);
-            if (active) void loadBillingData(false);
+            if (active) void loadBillingData({ syncSubscriptionFirst: true });
           }, 1800);
         }
+      } else if (postCheckoutCancelled && txnToSync) {
+        await apiClient
+          .post('/billing/sync-transaction', { transactionId: txnToSync })
+          .catch(() => null);
       }
 
       if (active) {
-        await loadBillingData(false);
+        await loadBillingData({ syncSubscriptionFirst: true });
       }
 
       if (active && postCheckoutReturn) {
         followupTimer2 = window.setTimeout(() => {
-          if (active) void loadBillingData(false);
+          if (active) void loadBillingData({ syncSubscriptionFirst: true });
         }, 4000);
       }
     };
@@ -171,7 +241,21 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       if (followupTimer1) window.clearTimeout(followupTimer1);
       if (followupTimer2) window.clearTimeout(followupTimer2);
     };
-  }, []);
+  }, [loadBillingData, showToast]);
+
+  // Automatically re-sync with Paddle when the user switches back after opening Customer Portal
+  useEffect(() => {
+    const handleReturnFromPortal = () => {
+      if (!portalOpenedAtRef.current) return;
+      const elapsed = Date.now() - portalOpenedAtRef.current;
+      if (elapsed > 1500 && elapsed < 10 * 60 * 1000) {
+        portalOpenedAtRef.current = 0;
+        void loadBillingData({ syncSubscriptionFirst: true });
+      }
+    };
+    window.addEventListener('focus', handleReturnFromPortal);
+    return () => window.removeEventListener('focus', handleReturnFromPortal);
+  }, [loadBillingData]);
 
   const launchGatewayCheckout = async (
     checkoutData: {
@@ -179,24 +263,14 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       paymentEnvironment?: 'sandbox' | 'production';
       checkoutUrl?: string | null;
       sessionId?: string | null;
-      upgradedInPlace?: boolean;
+      balanceAdjustmentCents?: number;
     },
     options?: {
-      inPlaceToastMessage?: string;
       catalogKey?: string;
       extraSeats?: number;
+      prevPlanName?: string;
     }
   ) => {
-    if (checkoutData?.upgradedInPlace) {
-      showToast(
-        'Plan Updated',
-        options?.inPlaceToastMessage || 'Workspace subscription updated with immediate proration.',
-        'success'
-      );
-      await loadBillingData(false);
-      return;
-    }
-
     const activeProvider = checkoutData?.provider || paymentConfig?.provider;
     if (activeProvider === 'paddle' && checkoutData?.sessionId) {
       const clientToken = paymentConfig?.clientToken?.trim() || '';
@@ -218,6 +292,12 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       if (options?.extraSeats && options.extraSeats > 0) {
         nextParams.set('seats', String(options.extraSeats));
       }
+      if (checkoutData.balanceAdjustmentCents && checkoutData.balanceAdjustmentCents > 0) {
+        nextParams.set('credit', String(checkoutData.balanceAdjustmentCents));
+      }
+      if (options?.prevPlanName) {
+        nextParams.set('prevPlan', options.prevPlanName);
+      }
       window.location.assign(`/checkout?${nextParams.toString()}`);
       return;
     }
@@ -230,7 +310,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     showToast('Checkout Unavailable', 'No checkout session returned by payment gateway.', 'error');
   };
 
-  const handlePlanCheckout = async (planCode: 'starter' | 'growth' | 'enterprise') => {
+  const openCheckoutPreviewModal = async (target: {
+    planCode: 'starter' | 'growth' | 'enterprise';
+    billingInterval: 'monthly' | 'annual';
+    extraSeats: number;
+  }) => {
     if (!paymentConfig?.selfServeEnabled) {
       showToast(
         'Self-Serve Billing Not Active',
@@ -240,20 +324,39 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       return;
     }
 
-    setBusyAction(`plan_${planCode}`);
+    setPreviewTarget(target);
+    setPreviewSummary(null);
+    setPreviewError(null);
+    setPreviewModalOpen(true);
+    setPreviewLoading(true);
+
     try {
-      const extraSeats = checkoutExtraSeats[planCode] || 0;
+      const res = await apiClient.post('/billing/preview-checkout', target);
+      setPreviewSummary(res.data?.data || null);
+    } catch (err: any) {
+      setPreviewError(
+        err?.response?.data?.message || err?.message || 'Unable to calculate upgrade summary.'
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleConfirmPreviewCheckout = async () => {
+    if (!previewTarget) return;
+    setBusyAction('confirm_checkout');
+    try {
       const res = await apiClient.post('/billing/checkout', {
         kind: 'plan',
-        planCode,
-        billingInterval,
-        extraSeats,
+        planCode: previewTarget.planCode,
+        billingInterval: previewTarget.billingInterval,
+        extraSeats: previewTarget.extraSeats,
         returnPath: '/billing',
       });
       await launchGatewayCheckout(res.data?.data || {}, {
-        inPlaceToastMessage: `Workspace subscription switched to ${PLAN_DISPLAY_LABELS[planCode]} (${billingInterval}) with immediate proration.`,
-        catalogKey: `${planCode}_${billingInterval}`,
-        extraSeats,
+        catalogKey: `${previewTarget.planCode}_${previewTarget.billingInterval}`,
+        extraSeats: previewTarget.extraSeats,
+        prevPlanName: previewSummary?.isUpgradeFromActive ? previewSummary.currentPlanName : undefined,
       });
     } catch (err: any) {
       showToast(
@@ -311,6 +414,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       const res = await apiClient.post('/billing/portal', {});
       const portalUrl = res.data?.data?.portalUrl;
       if (portalUrl) {
+        portalOpenedAtRef.current = Date.now();
         window.open(portalUrl, '_blank', 'noopener,noreferrer');
       }
     } catch (err: any) {
@@ -324,7 +428,27 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     }
   };
 
-  const handleSaveExtraSeats = async () => {
+  const handleSeatAdjustmentSubmit = async () => {
+    const planCode = aiUsage?.limits?.planCode;
+    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
+      return;
+    }
+
+    const currentSeats = aiUsage?.limits?.purchasedExtraSeats ?? 0;
+    const currentInterval: 'monthly' | 'annual' =
+      aiUsage?.billing?.interval === 'annual' ? 'annual' : billingInterval;
+
+    // Increasing seats requires explicit Checkout + balance adjustment (never silent charge)
+    if (pendingExtraSeats > currentSeats && paymentConfig?.selfServeEnabled) {
+      await openCheckoutPreviewModal({
+        planCode,
+        billingInterval: currentInterval,
+        extraSeats: pendingExtraSeats,
+      });
+      return;
+    }
+
+    // Reducing seats updates next billing allocation directly
     setBusyAction('extra_seats');
     try {
       const res = await apiClient.post('/billing/extra-seats', {
@@ -333,10 +457,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       if (res.data?.success) {
         showToast(
           'Seats Updated',
-          res.data?.message || 'Workspace extra seats updated.',
+          res.data?.message || 'Workspace extra seat allocation updated.',
           'success'
         );
-        await loadBillingData(false);
+        await loadBillingData({ syncSubscriptionFirst: true });
       }
     } catch (err: any) {
       showToast(
@@ -349,20 +473,95 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     }
   };
 
+  const handleConfirmCancelSubscription = async () => {
+    setCancellingPlan(true);
+    try {
+      const res = await apiClient.post('/billing/cancel-subscription', {
+        immediately: cancelImmediately,
+      });
+      showToast(
+        'Subscription Updated',
+        res.data?.message ||
+          (cancelImmediately
+            ? 'Your subscription has been cancelled immediately.'
+            : 'Your subscription will cancel at the end of the billing period.'),
+        'info'
+      );
+      setCancelModalOpen(false);
+      await loadBillingData({ syncSubscriptionFirst: true });
+    } catch (err: any) {
+      showToast(
+        'Cancellation Failed',
+        err?.response?.data?.message || err?.message || 'Unable to cancel subscription.',
+        'error'
+      );
+    } finally {
+      setCancellingPlan(false);
+    }
+  };
+
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+      <div className="max-w-6xl mx-auto py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
         <Loader2 className="w-4 h-4 animate-spin text-brand-600" />
-        <span>Loading workspace billing and subscription plans...</span>
+        <span>Loading your billing details and plans...</span>
       </div>
     );
   }
 
+  const currentPlanCode = aiUsage?.plan?.code || 'free';
+  const currentPlanName = aiUsage?.limits?.planName || aiUsage?.plan?.name || '14-Day Trial';
+  const billingInfo = aiUsage?.billing;
+  const trialInfo = aiUsage?.trial;
+  const lim = aiUsage?.limits;
+  const isPaidSelfServePlan =
+    currentPlanCode === 'starter' || currentPlanCode === 'growth' || currentPlanCode === 'enterprise';
+  const isSubscriptionActive = billingInfo?.status === 'active';
+  const isCancelScheduled = Boolean(isSubscriptionActive && billingInfo?.cancelAtPeriodEnd);
+  const isSubscriptionPastDue = billingInfo?.status === 'past_due';
+  const isSubscriptionCanceled = billingInfo?.status === 'canceled';
+  const canOpenPortal =
+    Boolean(paymentConfig?.configured) &&
+    Boolean(billingInfo?.provider) &&
+    billingInfo?.provider !== 'none';
+  const canCancelInApp = Boolean(
+    isSubscriptionActive &&
+      !isCancelScheduled &&
+      isPaidSelfServePlan &&
+      paymentConfig?.selfServeEnabled
+  );
+
+  const currentPlanRank = PLAN_ORDER[currentPlanCode] ?? 0;
+  const currentExtraSeats = lim?.purchasedExtraSeats ?? 0;
+  const maxExtraAllowed = getMaxExtraSeatsForPlan(currentPlanCode);
+  const effectiveSeatCap =
+    lim?.includedUsers !== null && lim?.includedUsers !== undefined
+      ? lim.maxUsers !== null && lim.maxUsers !== undefined
+        ? Math.min(lim.includedUsers + currentExtraSeats, lim.maxUsers)
+        : lim.includedUsers + currentExtraSeats
+      : lim?.maxUsers ?? null;
+
+  const activeSeatUnitCents =
+    billingInfo?.interval === 'annual' ? 2900 : 3500;
+  const currentPlanRow = aiUsage?.availablePlans?.find((p) => p.code === currentPlanCode);
+  const activePlanPriceLabel =
+    currentPlanCode === 'free'
+      ? 'Free 14-day evaluation'
+      : aiUsage?.plan?.isCustom
+        ? 'Custom agreement'
+        : currentPlanRow
+          ? billingInfo?.interval === 'annual' && currentPlanRow.priceAnnualCents
+            ? `$${Math.round(currentPlanRow.priceAnnualCents / 1200).toLocaleString()}/mo (billed $${(currentPlanRow.priceAnnualCents / 100).toLocaleString()}/yr)`
+            : `$${Math.round((currentPlanRow.priceMonthlyCents || 0) / 100).toLocaleString()}/mo`
+          : '';
+
+  const seatDelta = pendingExtraSeats - currentExtraSeats;
+
   return (
-    <section className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 space-y-5 pb-8 animate-fade-in">
+    <section className="max-w-6xl mx-auto px-1 sm:px-2 lg:px-4 space-y-6 pb-10 animate-fade-in">
       <PageHeader
         title="Billing & Plans"
-        subtitle="Manage your SquadPipe subscription tier, extra team seats, invoices, and add-on SquadAI credits."
+        subtitle="Understand your current plan, adjust seats or AI credits, and upgrade cleanly with automatic balance adjustments."
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             {onOpenUsage && (
@@ -378,52 +577,144 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             <button
               type="button"
               disabled={refreshing}
-              onClick={() => void loadBillingData(true)}
+              onClick={() => void loadBillingData({ manualRefresh: true, syncSubscriptionFirst: true })}
               className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-brand-600 hover:bg-slate-50 disabled:opacity-60 inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
+              <span>Sync Billing</span>
             </button>
           </div>
         }
       />
 
-      {/* Active Subscription Status, Seat Allocation & Tier Quotas */}
-      {aiUsage?.limits && (
-        <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-3.5 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-3">
+      {/* Contextual Status Banners */}
+      {isCancelScheduled && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">Subscription Cancellation Scheduled</div>
+              <p className="text-[11px] text-amber-800 mt-0.5">
+                Your {currentPlanName} plan remains active until{' '}
+                <strong>
+                  {billingInfo?.currentPeriodEnd
+                    ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })
+                    : 'the end of this billing period'}
+                </strong>
+                . You will not be billed again unless you choose a new plan below.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isSubscriptionPastDue && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-900">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">Payment Past Due — Action Required</div>
+              <p className="text-[11px] text-rose-800 mt-0.5">
+                Your recent renewal payment did not go through. Update your payment method to keep your plan active.
+              </p>
+            </div>
+          </div>
+          {canOpenPortal && (
+            <button
+              type="button"
+              onClick={() => void handleOpenBillingPortal()}
+              disabled={busyAction === 'portal'}
+              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Update Payment Method</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {isSubscriptionCanceled && !isSubscriptionActive && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-900">
+          <div className="flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">Paid Subscription Cancelled</div>
+              <p className="text-[11px] text-rose-800 mt-0.5">
+                Your paid subscription has ended and no recurring charges are active. Select any plan below whenever you&apos;re ready to reactivate full access.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {trialInfo?.isTrial && !isSubscriptionCanceled && (
+        <div
+          className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+            trialInfo.status === 'trial_active'
+              ? 'border-brand-200 bg-brand-50/60 text-slate-800'
+              : 'border-rose-200 bg-rose-50 text-rose-900'
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            <Sparkles
+              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                trialInfo.status === 'trial_active' ? 'text-brand-600' : 'text-rose-600'
+              }`}
+            />
+            <div>
+              <div className="font-bold">
+                {trialInfo.status === 'trial_active'
+                  ? `14-Day Free Trial · ${trialInfo.daysRemaining ?? 0} day${trialInfo.daysRemaining === 1 ? '' : 's'} remaining`
+                  : `Trial Ended · Read-Only Mode (${trialInfo.readOnlyDaysRemaining ?? 0} days left before archival)`}
+              </div>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                {trialInfo.status === 'trial_active'
+                  ? 'Upgrade to Starter, Growth, or Enterprise anytime below to unlock more seats, bulk CV uploads, and monthly SquadAI credits.'
+                  : 'Your workspace is currently read-only. Choose a plan below to immediately restore creating and editing.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SECTION 1: Current Plan Overview (Strictly clean, easy-to-scan status — no cluttered buttons inside number tiles) */}
+      {lim && (
+        <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-brand-50 text-brand-600 border border-brand-100">
+              <div className="p-2.5 rounded-xl bg-brand-50 text-brand-600 border border-brand-100">
                 <CreditCard className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Active Subscription &amp; Seat Allocation
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Manage team seat add-ons, track tier capacity, and access invoices or payment methods.
-                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm font-bold text-slate-900">{currentPlanName}</h2>
+                  {isCancelScheduled ? (
+                    <StatusBadge label="Cancels at Period End" tone="amber" size="xs" />
+                  ) : isSubscriptionActive ? (
+                    <StatusBadge label="Active" tone="emerald" size="xs" />
+                  ) : isSubscriptionPastDue ? (
+                    <StatusBadge label="Past Due" tone="rose" size="xs" />
+                  ) : isSubscriptionCanceled ? (
+                    <StatusBadge label="Cancelled" tone="rose" size="xs" />
+                  ) : (
+                    <StatusBadge label="Free Trial" tone="brand" size="xs" />
+                  )}
+                  {paymentConfig &&
+                    paymentConfig.provider !== 'none' &&
+                    paymentConfig.paymentEnvironment === 'sandbox' && (
+                      <StatusBadge label="Sandbox Test Mode" tone="amber" size="xs" />
+                    )}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">{activePlanPriceLabel}</p>
               </div>
             </div>
+
             <div className="flex items-center gap-2 flex-wrap">
-              <StatusBadge label={`Tier: ${aiUsage.limits.planName}`} tone="brand" size="xs" />
-              {aiUsage.trial?.isTrial && (
-                <StatusBadge
-                  label={
-                    aiUsage.trial.status === 'trial_active'
-                      ? `Trial · ${aiUsage.trial.daysRemaining ?? 0}d left`
-                      : `Read-Only · ${aiUsage.trial.readOnlyDaysRemaining ?? 0}d left`
-                  }
-                  tone={aiUsage.trial.status === 'trial_active' ? 'amber' : 'rose'}
-                  size="xs"
-                />
-              )}
-              {paymentConfig &&
-                paymentConfig.provider !== 'none' &&
-                paymentConfig.paymentEnvironment === 'sandbox' && (
-                  <StatusBadge label="Sandbox Billing Mode" tone="amber" size="xs" />
-                )}
-              {aiUsage.billing?.status === 'active' && paymentConfig?.configured && (
+              {canOpenPortal && (
                 <button
                   type="button"
                   disabled={busyAction === 'portal'}
@@ -435,166 +726,150 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   ) : (
                     <ExternalLink className="w-3 h-3" />
                   )}
-                  <span>Manage Billing &amp; Invoices</span>
+                  <span>Invoices &amp; Payment Method</span>
+                </button>
+              )}
+              {canCancelInApp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelImmediately(false);
+                    setCancelModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <span>Cancel Plan</span>
                 </button>
               )}
             </div>
           </div>
 
-          <div className="p-6 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-              {(() => {
-                const lim = aiUsage.limits!;
-                const effectiveSeatCap =
-                  lim.includedUsers !== null
-                    ? lim.maxUsers !== null
-                      ? Math.min(lim.includedUsers + lim.purchasedExtraSeats, lim.maxUsers)
-                      : lim.includedUsers + lim.purchasedExtraSeats
-                    : lim.maxUsers;
-                const maxExtraAllowed = getMaxExtraSeatsForPlan(lim.planCode);
-                const canManageExtraSeats = maxExtraAllowed > 0;
-
-                return (
-                  <div className="p-4 rounded-xl bg-slate-50/60 border border-slate-200/90 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      <span>Team Users</span>
-                      <Users className="w-3.5 h-3.5 text-slate-400" />
-                    </div>
-                    <div className="text-lg font-bold font-mono text-slate-900 tabular-nums">
-                      {lim.usage.users.toLocaleString()}
-                      {effectiveSeatCap !== null && (
-                        <span className="text-xs font-semibold text-slate-400">
-                          {' '}
-                          / {effectiveSeatCap.toLocaleString()}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {effectiveSeatCap === null
-                        ? 'Unlimited workspace seats'
-                        : lim.purchasedExtraSeats > 0
-                          ? `${lim.includedUsers} included + ${lim.purchasedExtraSeats} extra ($35/mo ea)`
-                          : `Up to ${effectiveSeatCap} active/invited users`}
-                    </div>
-                    {canManageExtraSeats && (
-                      <div className="pt-1.5 flex items-center justify-between gap-2 border-t border-slate-200/70">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setPendingExtraSeats((v) => Math.max(0, v - 1))}
-                            disabled={pendingExtraSeats <= 0 || busyAction === 'extra_seats'}
-                            className="p-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-                            title="Remove extra seat"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <span className="px-1.5 font-mono text-[11px] font-semibold text-slate-800">
-                            +{pendingExtraSeats} seat{pendingExtraSeats === 1 ? '' : 's'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPendingExtraSeats((v) => Math.min(maxExtraAllowed, v + 1))
-                            }
-                            disabled={
-                              pendingExtraSeats >= maxExtraAllowed || busyAction === 'extra_seats'
-                            }
-                            className="p-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-                            title="Add extra seat ($35/mo)"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-                        </div>
-                        {pendingExtraSeats !== lim.purchasedExtraSeats && (
-                          <button
-                            type="button"
-                            disabled={busyAction === 'extra_seats'}
-                            onClick={() => void handleSaveExtraSeats()}
-                            className="px-2 py-1 rounded bg-brand-600 hover:bg-brand-700 text-white text-[10px] font-semibold cursor-pointer disabled:opacity-60"
-                          >
-                            {busyAction === 'extra_seats' ? 'Saving...' : 'Apply'}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              <div className="p-4 rounded-xl bg-slate-50/60 border border-slate-200/90 space-y-1.5">
+          <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Tile 1: Clean Team Seats Summary */}
+            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 flex flex-col justify-between gap-2">
+              <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  <span>Add-on Credits Wallet</span>
-                  <Wallet className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Team Seats</span>
+                  <Users className="w-3.5 h-3.5 text-slate-400" />
                 </div>
-                <div className="text-lg font-bold font-mono text-slate-900 tabular-nums">
-                  {aiUsage.purchasedCreditsRemaining.toLocaleString()}
-                </div>
-                <div className="text-[11px] text-slate-500 tabular-nums">
-                  {aiUsage.purchasedCreditsTotal.toLocaleString()} purchased total &bull; Never resets
-                </div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-50/60 border border-slate-200/90 space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  {aiUsage.plan?.code === 'free' ? 'Trial AI Credits Left' : 'Monthly Plan Credits Left'}
-                </div>
-                <div className="text-lg font-bold font-mono text-slate-900 tabular-nums">
-                  {aiUsage.planCreditsRemaining !== null
-                    ? aiUsage.planCreditsRemaining.toLocaleString()
-                    : 'Unlimited'}
-                  {aiUsage.creditLimit > 0 && (
-                    <span className="text-xs font-semibold text-slate-400">
+                <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+                  {lim.usage.users.toLocaleString()}
+                  {effectiveSeatCap !== null ? (
+                    <span className="text-xs font-semibold text-slate-500 font-sans">
                       {' '}
-                      / {aiUsage.creditLimit.toLocaleString()}
+                      of {effectiveSeatCap.toLocaleString()} seats used
                     </span>
+                  ) : (
+                    <span className="text-xs font-semibold text-slate-500 font-sans"> · Unlimited</span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500">
-                  {aiUsage.plan?.code === 'free'
-                    ? 'One-time trial allowance'
-                    : `Resets ${new Date(aiUsage.resetsAt).toLocaleDateString('en-US', {
+                <div className="text-[11px] text-slate-600">
+                  {effectiveSeatCap === null
+                    ? 'Custom unlimited team seats enabled'
+                    : currentExtraSeats > 0
+                      ? `${lim.includedUsers} included + ${currentExtraSeats} extra seat${currentExtraSeats === 1 ? '' : 's'}`
+                      : `Includes ${lim.includedUsers} team member seats`}
+                </div>
+              </div>
+              {maxExtraAllowed > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    extraSeatsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }
+                  className="text-left text-[11px] font-semibold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1 cursor-pointer pt-1"
+                >
+                  <span>Need more seats? Manage extra seats</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            {/* Tile 2: Combined Plain-English AI Credits */}
+            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span>AI Credits Left</span>
+                <Wallet className="w-3.5 h-3.5 text-slate-400" />
+              </div>
+              <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+                {aiUsage?.totalCreditsRemaining !== null && aiUsage?.totalCreditsRemaining !== undefined
+                  ? aiUsage.totalCreditsRemaining.toLocaleString()
+                  : 'Unlimited'}
+                <span className="text-xs font-semibold text-slate-500 font-sans"> available</span>
+              </div>
+              <div className="text-[11px] text-slate-600 space-y-0.5">
+                <div>
+                  Plan allowance:{' '}
+                  <strong className="font-mono">
+                    {aiUsage?.planCreditsRemaining !== null &&
+                    aiUsage?.planCreditsRemaining !== undefined
+                      ? `${aiUsage.planCreditsRemaining.toLocaleString()} / ${aiUsage.creditLimit.toLocaleString()}`
+                      : 'Unlimited'}
+                  </strong>
+                  {currentPlanCode === 'free'
+                    ? ' (one-time)'
+                    : ` · resets ${new Date(aiUsage!.resetsAt).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
                         timeZone: 'UTC',
-                      })} (UTC)`}
+                      })}`}
+                </div>
+                <div>
+                  Top-up wallet:{' '}
+                  <strong className="font-mono">
+                    {(aiUsage?.purchasedCreditsRemaining ?? 0).toLocaleString()}
+                  </strong>{' '}
+                  (never expires)
                 </div>
               </div>
+            </div>
 
-              <div className="p-4 rounded-xl bg-slate-50/60 border border-slate-200/90 space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Plan Quotas &amp; Renewal
+            {/* Tile 3: Capacity & Renewal Date */}
+            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span>Workspace Limits &amp; Cycle</span>
+                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              </div>
+              <div className="space-y-1.5 pt-0.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Candidates:</span>
+                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                    {lim.usage.candidates.toLocaleString()}
+                    {lim.maxCandidates !== null ? ` / ${lim.maxCandidates.toLocaleString()}` : ' / ∞'}
+                  </span>
                 </div>
-                <div className="text-xs font-semibold text-slate-800 space-y-1 pt-0.5">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500 font-normal">Candidates:</span>
-                    <span className="font-mono tabular-nums">
-                      {aiUsage.limits.usage.candidates.toLocaleString()}
-                      {aiUsage.limits.maxCandidates !== null
-                        ? ` / ${aiUsage.limits.maxCandidates.toLocaleString()}`
-                        : ' / ∞'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500 font-normal">Storage:</span>
-                    <span className="font-mono tabular-nums">
-                      {aiUsage.limits.usage.storageMb} MB
-                      {aiUsage.limits.maxStorageMb !== null
-                        ? ` / ${
-                            aiUsage.limits.maxStorageMb >= 1024
-                              ? `${Math.round(aiUsage.limits.maxStorageMb / 1024)} GB`
-                              : `${aiUsage.limits.maxStorageMb} MB`
-                          }`
-                        : ' / ∞'}
-                    </span>
-                  </div>
-                  {aiUsage.billing?.currentPeriodEnd && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500 font-normal">Renews:</span>
-                      <span className="font-mono tabular-nums">
-                        {new Date(aiUsage.billing.currentPeriodEnd).toLocaleDateString()}
-                      </span>
-                    </div>
-                  )}
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Storage Used:</span>
+                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                    {lim.usage.storageMb} MB
+                    {lim.maxStorageMb !== null
+                      ? ` / ${
+                          lim.maxStorageMb >= 1024
+                            ? `${Math.round(lim.maxStorageMb / 1024)} GB`
+                            : `${lim.maxStorageMb} MB`
+                        }`
+                      : ' / ∞'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">
+                    {isCancelScheduled ? 'Ends On:' : 'Next Renewal:'}
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                    {billingInfo?.currentPeriodEnd
+                      ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : currentPlanCode === 'free' && trialInfo?.trialEndsAt
+                        ? new Date(trialInfo.trialEndsAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })
+                        : '—'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -602,19 +877,21 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         </div>
       )}
 
-      {/* Subscription Plans + Non-Expiring Add-On Credit Packs */}
-      {aiUsage && aiUsage.availablePlans && aiUsage.availablePlans.length > 0 && (
-        <div className="bg-white rounded-xl border border-slate-200/90 card-shadow p-6 text-xs space-y-5">
+      {/* SECTION 2: Simple, Crystal-Clear 3-Plan Comparison */}
+      {aiUsage?.availablePlans && aiUsage.availablePlans.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 text-xs space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Tag className="w-4 h-4 text-brand-600" />
-              <span>SquadPipe Plans &amp; Add-On AI Credit Top-Ups</span>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Choose or Upgrade Your Plan</h2>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Every upgrade goes through secure checkout and automatically subtracts your unused active balance so you only pay the difference.
+              </p>
             </div>
-            <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+            <div className="inline-flex items-center rounded-lg bg-slate-100 p-1 text-[11px] font-semibold">
               <button
                 type="button"
                 onClick={() => setBillingInterval('monthly')}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
                   billingInterval === 'monthly'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -625,7 +902,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               <button
                 type="button"
                 onClick={() => setBillingInterval('annual')}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
                   billingInterval === 'annual'
                     ? 'bg-white text-brand-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -636,216 +913,175 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {aiUsage.availablePlans
-              .filter((p) => !p.isCustom)
+              .filter(
+                (p) =>
+                  p.code === 'starter' || p.code === 'growth' || p.code === 'enterprise'
+              )
               .map((p) => {
-                const isCurrent = p.code === aiUsage.plan?.code;
-                const isRecommended = p.code === 'growth';
-                const isPaidTier =
-                  p.code === 'starter' || p.code === 'growth' || p.code === 'enterprise';
+                const tierCode = p.code as 'starter' | 'growth' | 'enterprise';
+                const isCurrentPlan = tierCode === currentPlanCode;
+                const isExactActiveSelection =
+                  isCurrentPlan &&
+                  isSubscriptionActive &&
+                  billingInfo?.interval === billingInterval;
+                const isRecommended = tierCode === 'growth';
+                const targetRank = PLAN_ORDER[tierCode] ?? 0;
+
                 const monthlyUsd =
                   billingInterval === 'annual' && p.priceAnnualCents
                     ? Math.round(p.priceAnnualCents / 1200)
                     : Math.round((p.priceMonthlyCents || 0) / 100);
-                const extraCount = checkoutExtraSeats[p.code] || 0;
-                const maxExtraForCard = getMaxExtraSeatsForPlan(p.code);
+
+                let buttonLabel = `Upgrade to ${p.name}`;
+                if (isExactActiveSelection) {
+                  buttonLabel = 'Current Active Plan';
+                } else if (isCurrentPlan && isSubscriptionActive) {
+                  buttonLabel =
+                    billingInterval === 'annual'
+                      ? 'Switch to Annual & Save ~17%'
+                      : 'Switch to Monthly Billing';
+                } else if (currentPlanRank > targetRank && isSubscriptionActive) {
+                  buttonLabel = `Switch to ${p.name}`;
+                }
+
+                // When switching interval on same plan keep existing extra seats; when upgrading tiers start clean
+                const checkoutSeatsForCard = isCurrentPlan ? currentExtraSeats : 0;
 
                 return (
                   <div
                     key={p.code}
-                    className={`p-4 rounded-xl border bg-white flex flex-col justify-between gap-3 ${
-                      isCurrent
-                        ? 'border-brand-400 ring-1 ring-brand-200'
+                    className={`p-5 rounded-xl border bg-white flex flex-col justify-between gap-4 transition-shadow ${
+                      isCurrentPlan && isSubscriptionActive
+                        ? 'border-brand-500 ring-1 ring-brand-200'
                         : isRecommended
-                          ? 'border-brand-200 shadow-xs'
+                          ? 'border-brand-200 shadow-sm'
                           : 'border-slate-200/90'
                     }`}
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 text-xs">
-                          {isCurrent ? aiUsage.plan.name : p.name}
-                        </span>
-                        {isCurrent ? (
-                          <span className="px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px] font-semibold">
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-slate-900 text-sm">{p.name}</div>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {PLAN_AUDIENCE_HINT[tierCode]}
+                          </p>
+                        </div>
+                        {isCurrentPlan && isSubscriptionActive ? (
+                          <span className="px-2 py-0.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-[10px] font-semibold shrink-0">
                             Current
                           </span>
                         ) : isRecommended ? (
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold">
-                            Recommended
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold shrink-0">
+                            Most Popular
                           </span>
                         ) : null}
                       </div>
 
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-lg font-extrabold font-mono text-slate-900 tabular-nums">
-                          ${monthlyUsd.toLocaleString()}
-                        </span>
-                        <span className="text-[11px] text-slate-500">
-                          {p.code === 'free' ? ' · 14 days' : '/mo'}
-                        </span>
-                      </div>
-                      {billingInterval === 'annual' && isPaidTier && p.priceAnnualCents ? (
-                        <div className="text-[10px] font-medium text-emerald-700">
-                          Billed ${(p.priceAnnualCents / 100).toLocaleString()}/year (2 months free)
+                      <div>
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-2xl font-extrabold font-mono text-slate-900 tabular-nums">
+                            ${monthlyUsd.toLocaleString()}
+                          </span>
+                          <span className="text-xs text-slate-500">/month</span>
                         </div>
-                      ) : null}
-
-                      <div className="text-[11px] font-semibold text-slate-800 pt-1 border-t border-slate-100">
-                        {p.monthlyAiCredits > 0
-                          ? p.code === 'free' || p.aiCreditsOneTime
-                            ? `${p.monthlyAiCredits.toLocaleString()} one-time AI credits`
-                            : `${p.monthlyAiCredits.toLocaleString()} AI credits/mo`
-                          : 'Custom / Unlimited AI credits'}
+                        <div className="text-[11px] text-slate-500 mt-0.5 min-h-[16px]">
+                          {billingInterval === 'annual' && p.priceAnnualCents
+                            ? `Billed $${(p.priceAnnualCents / 100).toLocaleString()}/year (2 months free)`
+                            : 'Billed monthly · cancel anytime'}
+                        </div>
                       </div>
 
-                      <ul className="space-y-1 text-[11px] text-slate-600 pt-1">
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                      <div className="pt-3 border-t border-slate-100 space-y-2 text-[11px] text-slate-700">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           <span>
-                            {p.includedUsers
-                              ? `${p.includedUsers} users${p.maxUsers && p.maxUsers > p.includedUsers ? ` (max ${p.maxUsers} at +$35/seat)` : ''}`
-                              : 'Custom team seats'}
+                            <strong>{p.includedUsers} seats included</strong>
+                            {p.maxUsers && p.maxUsers > (p.includedUsers || 0)
+                              ? ` (expandable up to ${p.maxUsers})`
+                              : ''}
                           </span>
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           <span>
-                            {p.maxCandidates
-                              ? `${p.maxCandidates.toLocaleString()} candidates · ${
-                                  p.maxStorageMb && p.maxStorageMb >= 1024
-                                    ? `${Math.round(p.maxStorageMb / 1024)} GB`
-                                    : `${p.maxStorageMb} MB`
-                                }`
-                              : 'Custom database & storage'}
+                            <strong>{p.monthlyAiCredits.toLocaleString()} AI credits</strong> / month
                           </span>
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          {p.bulkUploadEnabled ? (
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                          ) : (
-                            <Lock className="w-3 h-3 text-slate-400 shrink-0" />
-                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           <span>
-                            {p.bulkUploadEnabled
-                              ? 'Bulk upload, CSV import & Action Center AI'
-                              : 'Single CV upload & 5 open jobs max'}
+                            <strong>{p.maxCandidates?.toLocaleString()} candidates</strong> ·{' '}
+                            {p.maxStorageMb && p.maxStorageMb >= 1024
+                              ? `${Math.round(p.maxStorageMb / 1024)} GB`
+                              : `${p.maxStorageMb} MB`}{' '}
+                            storage
                           </span>
-                        </li>
-                      </ul>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>
+                            {tierCode === 'starter'
+                              ? 'Bulk CV upload, CSV import & AI Action Center'
+                              : tierCode === 'growth'
+                                ? 'Rate masking, role clearance & compliance exports'
+                                : 'All features + priority capacity & multi-desk scale'}
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
-                    {isPaidTier && (
-                      <div className="space-y-2 pt-2 border-t border-slate-100">
-                        {!isCurrent && maxExtraForCard > 0 && (
-                          <div className="flex items-center justify-between text-[11px] text-slate-600">
-                            <span>Extra seats ($35/mo):</span>
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCheckoutExtraSeats((prev) => ({
-                                    ...prev,
-                                    [p.code]: Math.max(0, (prev[p.code] || 0) - 1),
-                                  }))
-                                }
-                                disabled={extraCount <= 0}
-                                className="p-0.5 rounded border border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-                              >
-                                <Minus className="w-3 h-3" />
-                              </button>
-                              <span className="font-mono font-semibold w-5 text-center">
-                                {extraCount}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCheckoutExtraSeats((prev) => ({
-                                    ...prev,
-                                    [p.code]: Math.min(maxExtraForCard, (prev[p.code] || 0) + 1),
-                                  }))
-                                }
-                                disabled={extraCount >= maxExtraForCard}
-                                className="p-0.5 rounded border border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-                              >
-                                <Plus className="w-3 h-3" />
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          disabled={
-                            (isCurrent &&
-                              aiUsage.billing?.status === 'active' &&
-                              aiUsage.billing?.interval === billingInterval) ||
-                            busyAction === `plan_${p.code}`
-                          }
-                          onClick={() =>
-                            void handlePlanCheckout(
-                              p.code as 'starter' | 'growth' | 'enterprise'
-                            )
-                          }
-                          className={`w-full py-2 px-3 rounded-lg font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
-                            isCurrent &&
-                            aiUsage.billing?.status === 'active' &&
-                            aiUsage.billing?.interval === billingInterval
-                              ? 'bg-slate-100 text-slate-500 cursor-default'
-                              : isRecommended
-                                ? 'bg-brand-600 hover:bg-brand-700 text-white'
-                                : 'bg-slate-900 hover:bg-slate-800 text-white'
-                          }`}
-                        >
-                          {busyAction === `plan_${p.code}` ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <CreditCard className="w-3.5 h-3.5" />
-                          )}
-                          <span>
-                            {isCurrent && aiUsage.billing?.status === 'active'
-                              ? aiUsage.billing?.interval === billingInterval
-                                ? 'Active Plan'
-                                : `Switch to ${billingInterval === 'annual' ? 'Annual' : 'Monthly'}`
-                              : `Upgrade to ${p.name}`}
-                          </span>
-                        </button>
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      disabled={isExactActiveSelection}
+                      onClick={() =>
+                        void openCheckoutPreviewModal({
+                          planCode: tierCode,
+                          billingInterval,
+                          extraSeats: checkoutSeatsForCard,
+                        })
+                      }
+                      className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-default ${
+                        isExactActiveSelection
+                          ? 'bg-slate-100 text-slate-500 border border-slate-200'
+                          : isRecommended
+                            ? 'bg-brand-600 hover:bg-brand-700 text-white'
+                            : 'bg-slate-900 hover:bg-slate-800 text-white'
+                      }`}
+                    >
+                      {!isExactActiveSelection && <CreditCard className="w-3.5 h-3.5" />}
+                      <span>{buttonLabel}</span>
+                    </button>
                   </div>
                 );
               })}
           </div>
 
-          {/* Custom Plan — Manually Provisioned for 51+ Users / Bespoke Requirements */}
+          {/* Custom Plan Row (51+ Users) */}
           <div
-            className={`p-4 rounded-xl border bg-slate-50/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ${
+            className={`p-4 rounded-xl border bg-slate-50/80 flex flex-col md:flex-row md:items-center md:justify-between gap-4 ${
               aiUsage.plan?.isCustom
                 ? 'border-brand-400 ring-1 ring-brand-200'
                 : 'border-slate-200/90'
             }`}
           >
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold text-slate-900 text-xs">
-                  {aiUsage.plan?.isCustom ? aiUsage.plan.name : 'Custom Plan'}
+                  {aiUsage.plan?.isCustom ? aiUsage.plan.name : 'Custom Enterprise Plan'}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 text-[10px] font-semibold">
-                  51+ Users · Tailored Quote
+                <span className="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 text-[10px] font-semibold">
+                  51+ Users · Tailored Pricing
                 </span>
-                {aiUsage.plan?.isCustom ? (
-                  <span className="px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px] font-semibold">
-                    Current (Manual Activation)
-                  </span>
-                ) : (
-                  <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 text-[10px] font-medium">
-                    Activated Manually via Sales
+                {aiUsage.plan?.isCustom && (
+                  <span className="px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[10px] font-semibold">
+                    Current Plan
                   </span>
                 )}
               </div>
               <p className="text-[11px] text-slate-600">
-                Custom seats, candidate &amp; storage quotas, unlimited or custom AI credits, optional Bring-Your-Own AI Key (OpenAI / Claude / Gemini), custom data retention, SLA, and white-glove migration.
+                Need 51+ team seats, custom candidate/storage quotas, unlimited AI credits, or Bring-Your-Own AI Key (OpenAI / Claude / Gemini)? Activated directly with your account team.
               </p>
             </div>
             <a
@@ -856,40 +1092,162 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
+        </div>
+      )}
 
-          {/* Add-on AI Credit Packs */}
-          <div className="pt-3 border-t border-slate-200/70 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-slate-700">
-                Non-Expiring Add-On SquadAI Credit Packs (Paid Plans)
+      {/* SECTION 3: Extra Team Seats & One-Time AI Credit Top-Ups (Clean 2-Column Add-Ons) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
+        {/* Extra Seats Add-On Card (Properly separated from KPI stat box!) */}
+        <div
+          ref={extraSeatsRef}
+          id="extra-seats-section"
+          className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 flex flex-col justify-between gap-4"
+        >
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-slate-100 text-slate-700">
+                  <Users className="w-4 h-4" />
+                </div>
+                <h3 className="text-sm font-bold text-slate-900">Extra Team Seats</h3>
+              </div>
+              <span className="text-[11px] font-mono font-semibold text-slate-600">
+                +${billingInfo?.interval === 'annual' ? '29' : '35'}/mo per seat
               </span>
-              {aiUsage.plan?.code === 'free' && (
-                <span className="text-[11px] font-medium text-amber-700">
-                  Available once subscribed to a paid plan (Starter, Growth, or Enterprise)
-                </span>
-              )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+            {isPaidSelfServePlan && maxExtraAllowed > 0 ? (
+              <>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  Your <strong>{currentPlanName}</strong> plan includes{' '}
+                  <strong>{lim?.includedUsers ?? 0} seats</strong> and supports up to{' '}
+                  <strong>{maxExtraAllowed} extra seat{maxExtraAllowed === 1 ? '' : 's'}</strong>{' '}
+                  ({(lim?.includedUsers ?? 0) + maxExtraAllowed} total). Adding seats opens checkout with prorated balance adjustment.
+                </p>
+
+                <div className="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] text-slate-500">Extra seats on your plan</div>
+                    <div className="text-sm font-bold text-slate-900 mt-0.5">
+                      {pendingExtraSeats} extra seat{pendingExtraSeats === 1 ? '' : 's'}{' '}
+                      <span className="text-xs font-normal text-slate-500">
+                        ({(lim?.includedUsers ?? 0) + pendingExtraSeats} total team seats)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPendingExtraSeats((v) => Math.max(0, v - 1))}
+                      disabled={pendingExtraSeats <= 0 || busyAction === 'extra_seats'}
+                      className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
+                      title="Decrease extra seats"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="w-8 text-center font-mono font-bold text-sm text-slate-900">
+                      {pendingExtraSeats}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPendingExtraSeats((v) => Math.min(maxExtraAllowed, v + 1))}
+                      disabled={pendingExtraSeats >= maxExtraAllowed || busyAction === 'extra_seats'}
+                      className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
+                      title="Add extra seat"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
+                {currentPlanCode === 'free'
+                  ? 'Extra seat add-ons become available as soon as you upgrade to Starter, Growth, or Enterprise.'
+                  : 'Custom Plan seat limits are managed directly with your account team.'}
+              </p>
+            )}
+          </div>
+
+          {isPaidSelfServePlan && maxExtraAllowed > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+              <div className="text-[11px] text-slate-600">
+                {seatDelta > 0 ? (
+                  <span className="font-semibold text-brand-700">
+                    +{seatDelta} seat{seatDelta === 1 ? '' : 's'} (+
+                    {formatUsdFromCents(seatDelta * activeSeatUnitCents)}/mo)
+                  </span>
+                ) : seatDelta < 0 ? (
+                  <span className="font-semibold text-slate-700">
+                    {seatDelta} seat{Math.abs(seatDelta) === 1 ? '' : 's'} (reduces next renewal)
+                  </span>
+                ) : (
+                  <span>Currently {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} active</span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={seatDelta === 0 || busyAction === 'extra_seats'}
+                onClick={() => void handleSeatAdjustmentSubmit()}
+                className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
+              >
+                {busyAction === 'extra_seats' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : seatDelta > 0 ? (
+                  <CreditCard className="w-3.5 h-3.5" />
+                ) : null}
+                <span>
+                  {seatDelta > 0
+                    ? `Checkout +${seatDelta} Seat${seatDelta === 1 ? '' : 's'}`
+                    : seatDelta < 0
+                      ? 'Apply Seat Reduction'
+                      : 'No Seat Change'}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Non-Expiring AI Credit Top-Ups Card */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <h3 className="text-sm font-bold text-slate-900">AI Credit Top-Up Packs</h3>
+              </div>
+              <span className="text-[11px] text-slate-500">One-time · Never expires</span>
+            </div>
+
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              Top-up credits sit in your add-on wallet forever and are used automatically whenever your monthly plan credits run out.
+            </p>
+
+            <div className="space-y-2.5 pt-1">
               {creditPacks.map((pack) => {
-                const disabledOnTrial = aiUsage.plan?.code === 'free';
+                const disabledOnTrial = currentPlanCode === 'free';
                 return (
                   <div
                     key={pack.code}
-                    className="p-3.5 rounded-lg border border-slate-200 bg-white flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between gap-3"
                   >
                     <div>
-                      <div className="font-semibold text-slate-900">
+                      <div className="font-bold text-slate-900">
                         +{pack.credits.toLocaleString()} SquadAI Credits
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        One-time purchase · ${(pack.priceCents / 100).toLocaleString()} USD · Never expires
+                        ${(pack.priceCents / 100).toLocaleString()} USD one-time · Instant wallet credit
                       </div>
                     </div>
                     <button
                       type="button"
                       disabled={disabledOnTrial || busyAction === `pack_${pack.code}`}
                       onClick={() => void handleCreditPackCheckout(pack.code)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                      className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
                     >
                       {busyAction === `pack_${pack.code}` ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
@@ -906,13 +1264,15 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             </div>
           </div>
 
-          <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-200/70">
-            Monthly paid plan credits reset on the 1st of each month (UTC). Starter Trial AI credits (100) are granted one-time only. Purchased add-on credit packs activate automatically whenever plan credits reach 0 and stay in your wallet until consumed.
-          </div>
+          {currentPlanCode === 'free' && (
+            <div className="text-[11px] text-amber-700 pt-2 border-t border-slate-100">
+              Subscribe to any paid plan above first to unlock one-time AI credit top-ups.
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* Top-Up & Granted Add-On Credits Ledger */}
+      {/* SECTION 4: Top-Up & Granted Add-On Credits Ledger */}
       {aiUsage?.purchaseHistory && aiUsage.purchaseHistory.length > 0 && (
         <div className={`${STAFFING_GRID_FRAME_CLASS} text-xs`}>
           <div className="px-4 py-2.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600">
@@ -968,6 +1328,277 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 1: Checkout & Balance Adjustment Confirmation Modal */}
+      {previewModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => !busyAction && setPreviewModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-brand-600" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  Review Checkout &amp; Balance Adjustment
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={busyAction === 'confirm_checkout'}
+                onClick={() => setPreviewModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {previewLoading ? (
+                <div className="py-10 flex flex-col items-center justify-center gap-2 text-slate-500">
+                  <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
+                  <span>Calculating unused plan balance and checkout total...</span>
+                </div>
+              ) : previewError ? (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-rose-800 space-y-2">
+                  <div className="font-bold">Unable to Prepare Checkout Preview</div>
+                  <p className="text-[11px] leading-relaxed">{previewError}</p>
+                </div>
+              ) : previewSummary ? (
+                <>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                    <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
+                      Plan Change Summary
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+                      <span>Current:</span>
+                      <span>
+                        {previewSummary.currentPlanName} (
+                        {previewSummary.currentBillingInterval === 'annual' ? 'Annual' : 'Monthly'}
+                        {previewSummary.currentExtraSeats > 0
+                          ? ` + ${previewSummary.currentExtraSeats} seats`
+                          : ''}
+                        )
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-bold text-brand-700">
+                      <span>New Selection:</span>
+                      <span>
+                        {PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} (
+                        {previewSummary.targetBillingInterval === 'annual' ? 'Annual' : 'Monthly'}
+                        {previewSummary.targetExtraSeats > 0
+                          ? ` + ${previewSummary.targetExtraSeats} seats`
+                          : ''}
+                        )
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>
+                        New Plan Subtotal (
+                        {previewSummary.targetBillingInterval === 'annual' ? '1 year' : '1 month'})
+                      </span>
+                      <span className="font-mono font-semibold text-slate-900">
+                        {formatUsdFromCents(
+                          previewSummary.targetSubtotalCents,
+                          previewSummary.currencyCode
+                        )}
+                      </span>
+                    </div>
+
+                    {previewSummary.isUpgradeFromActive && (
+                      <div className="flex items-center justify-between text-emerald-700 font-semibold">
+                        <span>
+                          Unused {previewSummary.currentPlanName} Balance Credit
+                        </span>
+                        <span className="font-mono">
+                          -
+                          {formatUsdFromCents(
+                            previewSummary.appliedCreditCents,
+                            previewSummary.currencyCode
+                          )}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
+                      <span>Estimated Due at Checkout</span>
+                      <span className="font-mono text-base">
+                        {formatUsdFromCents(
+                          previewSummary.estimatedDueTodayCents,
+                          previewSummary.currencyCode
+                        )}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      Plus applicable tax/GST based on your billing address on the checkout page.
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3 flex items-start gap-2 text-[11px] text-emerald-900 leading-relaxed">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>
+                      {previewSummary.isUpgradeFromActive
+                        ? 'Your current plan stays active until payment finishes. Once completed, your old subscription is automatically closed so you are never billed twice.'
+                        : 'You will review your final total including tax on the secure checkout page before paying.'}
+                    </span>
+                  </div>
+                </>
+              ) : null}
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={busyAction === 'confirm_checkout'}
+                onClick={() => setPreviewModalOpen(false)}
+                className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              {previewSummary && !previewError && (
+                <button
+                  type="button"
+                  disabled={busyAction === 'confirm_checkout' || previewLoading}
+                  onClick={() => void handleConfirmPreviewCheckout()}
+                  className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {busyAction === 'confirm_checkout' ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Opening Checkout...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Continue to Checkout</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: Cancel Subscription Modal */}
+      {cancelModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => !cancellingPlan && setCancelModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600" />
+                <h3 className="text-sm font-bold text-slate-900">Cancel {currentPlanName} Plan</h3>
+              </div>
+              <button
+                type="button"
+                disabled={cancellingPlan}
+                onClick={() => setCancelModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <p className="text-slate-600 leading-relaxed">
+                Choose how you want to cancel your subscription. Your top-up credit wallet and workspace data will stay preserved.
+              </p>
+
+              <label
+                className={`block p-3.5 rounded-xl border cursor-pointer transition-colors ${
+                  !cancelImmediately
+                    ? 'border-brand-500 bg-brand-50/40'
+                    : 'border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  <input
+                    type="radio"
+                    name="cancelTiming"
+                    checked={!cancelImmediately}
+                    onChange={() => setCancelImmediately(false)}
+                    className="mt-0.5"
+                  />
+                  <div>
+                    <div className="font-bold text-slate-900">
+                      Cancel at end of billing period (Recommended)
+                    </div>
+                    <div className="text-[11px] text-slate-600 mt-0.5">
+                      Keep full access until{' '}
+                      {billingInfo?.currentPeriodEnd
+                        ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })
+                        : 'your renewal date'}{' '}
+                      and stop future renewals.
+                    </div>
+                  </div>
+                </div>
+              </label>
+
+              <label
+                className={`block p-3.5 rounded-xl border cursor-pointer transition-colors ${
+                  cancelImmediately
+                    ? 'border-rose-500 bg-rose-50/50'
+                    : 'border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  <input
+                    type="radio"
+                    name="cancelTiming"
+                    checked={cancelImmediately}
+                    onChange={() => setCancelImmediately(true)}
+                    className="mt-0.5"
+                  />
+                  <div>
+                    <div className="font-bold text-rose-900">Cancel immediately</div>
+                    <div className="text-[11px] text-rose-700 mt-0.5">
+                      End paid billing right away and switch workspace to read-only grace mode.
+                    </div>
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={cancellingPlan}
+                onClick={() => setCancelModalOpen(false)}
+                className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+              >
+                Keep Subscription
+              </button>
+              <button
+                type="button"
+                disabled={cancellingPlan}
+                onClick={() => void handleConfirmCancelSubscription()}
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {cancellingPlan && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {cancelImmediately ? 'Cancel Immediately' : 'Confirm Cancellation'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       )}

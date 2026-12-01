@@ -43,6 +43,29 @@ export interface CreateCheckoutInput {
   returnPath?: string;
 }
 
+export interface CheckoutPreviewSummary {
+  provider: Exclude<PaymentProviderName, 'none'>;
+  paymentEnvironment: PaymentEnvironmentName;
+  isUpgradeFromActive: boolean;
+  requiresCheckout: boolean;
+  currentPlanCode: string;
+  currentPlanName: string;
+  currentBillingInterval: 'monthly' | 'annual';
+  currentExtraSeats: number;
+  currentRecurringCents: number;
+  targetPlanCode: SelfServePlanCode;
+  targetPlanName: string;
+  targetBillingInterval: 'monthly' | 'annual';
+  targetExtraSeats: number;
+  targetSubtotalCents: number;
+  unusedCreditCents: number;
+  appliedCreditCents: number;
+  estimatedDueTodayCents: number;
+  currencyCode: string;
+  creditSource: 'gateway_preview' | 'period_estimate' | 'none';
+  currentPeriodEnd: string | null;
+}
+
 export interface NormalizedWebhookEvent {
   provider: Exclude<PaymentProviderName, 'none'>;
   eventId: string;
@@ -60,6 +83,8 @@ export interface NormalizedWebhookEvent {
   paymentReferenceId: string | null;
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
+  replaceSubscriptionId?: string | null;
+  balanceAdjustmentCents?: number | null;
 }
 
 interface ProviderCheckoutParams {
@@ -72,6 +97,8 @@ interface ProviderCheckoutParams {
   customerEmail: string;
   customerName: string;
   returnUrl: string;
+  currencyCode?: string;
+  discount?: { amountCents: number; description: string } | null;
   metadata: Record<string, string>;
 }
 
@@ -87,12 +114,36 @@ interface ProviderUpdateSeatsParams {
   extraSeats: number;
 }
 
+interface ProviderPreviewCreditParams {
+  subscriptionId: string;
+  planExternalId: string;
+  extraSeatExternalId?: string;
+  extraSeats: number;
+}
+
+interface ProviderCancelParams {
+  subscriptionId: string;
+  immediately?: boolean;
+}
+
 interface PaymentGatewayAdapter {
   createCheckoutSession(params: ProviderCheckoutParams): Promise<{ checkoutUrl: string; sessionId: string }>;
   createPortalSession(params: ProviderPortalParams): Promise<{ portalUrl: string }>;
   updateExtraSeats(params: ProviderUpdateSeatsParams): Promise<void>;
+  previewSubscriptionCredit?(
+    params: ProviderPreviewCreditParams
+  ): Promise<{ unusedCreditCents: number; currencyCode: string } | null>;
+  changePlanCheckoutSession?(params: {
+    subscriptionId: string;
+    planExternalId: string;
+    extraSeatExternalId?: string;
+    extraSeats: number;
+  }): Promise<{ checkoutUrl: string; sessionId: string }>;
+  fetchSubscriptionStatus?(subscriptionId: string): Promise<NormalizedWebhookEvent | null>;
+  cancelSubscription?(params: ProviderCancelParams): Promise<NormalizedWebhookEvent | null>;
   fetchAndNormalizeTransaction?(transactionId: string): Promise<{
     completed: boolean;
+    cancelled?: boolean;
     status: string;
     event: NormalizedWebhookEvent | null;
   }>;
@@ -346,6 +397,36 @@ function parseOptionalDate(val: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+function resolveSelfServeRecurringCents(params: {
+  planCode: string | null | undefined;
+  billingInterval: 'monthly' | 'annual';
+  extraSeats: number;
+}): number {
+  const cleanPlan = resolveMetadataPlanCode(params.planCode);
+  if (!cleanPlan) return 0;
+  const planKey: BillingCatalogKey = `${cleanPlan}_${params.billingInterval}`;
+  const seatKey: BillingCatalogKey =
+    params.billingInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+  const baseCents = BILLING_CATALOG_META[planKey]?.priceCents ?? 0;
+  const seatCents = BILLING_CATALOG_META[seatKey]?.priceCents ?? 3500;
+  return baseCents + Math.max(0, params.extraSeats) * seatCents;
+}
+
+function computeRemainingPeriodCreditCents(params: {
+  recurringCents: number;
+  currentPeriodEnd: Date | null | undefined;
+  billingInterval: 'monthly' | 'annual';
+  nowMs?: number;
+}): number {
+  if (params.recurringCents <= 0 || !params.currentPeriodEnd) return 0;
+  const now = params.nowMs ?? Date.now();
+  const remainingMs = params.currentPeriodEnd.getTime() - now;
+  if (remainingMs <= 0) return 0;
+  const cycleMs = (params.billingInterval === 'annual' ? 365 : 30) * 24 * 60 * 60 * 1000;
+  const fraction = Math.min(1, Math.max(0, remainingMs / cycleMs));
+  return Math.round(params.recurringCents * fraction);
+}
+
 function resolveMetadataPlanCode(raw?: string | null): SelfServePlanCode | null {
   const clean = String(raw || '').trim().toLowerCase();
   if (clean === 'starter') return 'starter';
@@ -395,6 +476,17 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         items,
         collection_mode: 'automatic',
         ...(params.customerId ? { customer_id: params.customerId } : {}),
+        ...(params.discount && params.discount.amountCents > 0
+          ? {
+              currency_code: params.currencyCode || 'USD',
+              discount: {
+                description: params.discount.description.slice(0, 500),
+                type: 'flat',
+                amount: String(params.discount.amountCents),
+                recur: false,
+              },
+            }
+          : {}),
         custom_data: params.metadata,
       },
     });
@@ -464,6 +556,92 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     });
   }
 
+  async previewSubscriptionCredit(params: ProviderPreviewCreditParams) {
+    const items: Array<{ price_id: string; quantity: number }> = [
+      { price_id: params.planExternalId, quantity: 1 },
+    ];
+    if (params.extraSeats > 0 && params.extraSeatExternalId) {
+      items.push({ price_id: params.extraSeatExternalId, quantity: params.extraSeats });
+    }
+
+    const res = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}/preview`,
+      method: 'PATCH',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+      body: {
+        items,
+        proration_billing_mode: 'prorated_immediately',
+      },
+    });
+
+    const creditObj = res?.data?.update_summary?.credit;
+    const unusedCreditCents = Math.max(0, parseOptionalInt(creditObj?.amount) ?? 0);
+    const currencyCode = String(
+      creditObj?.currency_code ||
+        res?.data?.currency_code ||
+        res?.data?.immediate_transaction?.currency_code ||
+        'USD'
+    )
+      .trim()
+      .toUpperCase();
+    return { unusedCreditCents, currencyCode: currencyCode || 'USD' };
+  }
+
+  async fetchSubscriptionStatus(subscriptionId: string): Promise<NormalizedWebhookEvent | null> {
+    const res = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(subscriptionId)}`,
+      method: 'GET',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+    });
+
+    const data = res?.data;
+    if (!data?.id) return null;
+    const status = String(data.status || '').trim().toLowerCase();
+    const eventType =
+      status === 'canceled'
+        ? 'subscription.canceled'
+        : status === 'paused'
+          ? 'subscription.paused'
+          : status === 'past_due'
+            ? 'subscription.past_due'
+            : 'subscription.updated';
+    return this.normalizePaddleTransactionData({
+      eventType,
+      eventId: `sync_sub_${data.id}`,
+      data,
+    });
+  }
+
+  async cancelSubscription(params: ProviderCancelParams): Promise<NormalizedWebhookEvent | null> {
+    const res = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}/cancel`,
+      method: 'POST',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+      body: {
+        effective_from: params.immediately ? 'immediately' : 'next_billing_period',
+      },
+    });
+
+    const data = res?.data;
+    if (!data?.id) return null;
+    const status = String(data.status || '').trim().toLowerCase();
+    const eventType = status === 'canceled' ? 'subscription.canceled' : 'subscription.updated';
+    return this.normalizePaddleTransactionData({
+      eventType,
+      eventId: `cancel_sub_${data.id}`,
+      data,
+    });
+  }
+
   private normalizePaddleTransactionData(params: {
     eventType: string;
     eventId: string;
@@ -499,8 +677,13 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       }
     }
 
-    const scheduledCancel = data?.scheduled_change?.action === 'cancel';
     const rawStatus = String(data?.status || '').trim().toLowerCase();
+    const isTerminated =
+      rawStatus === 'canceled' ||
+      rawStatus === 'paused' ||
+      eventType === 'subscription.canceled' ||
+      eventType === 'subscription.paused';
+    const scheduledCancel = !isTerminated && data?.scheduled_change?.action === 'cancel';
 
     let action: NormalizedWebhookEvent['action'] = 'ignore';
     if (
@@ -508,13 +691,22 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       eventType === 'subscription.activated' ||
       eventType === 'subscription.updated'
     ) {
-      action = rawStatus === 'past_due' ? 'past_due' : rawStatus === 'canceled' ? 'cancel_subscription' : 'sync_subscription';
-    } else if (eventType === 'subscription.canceled') {
+      action =
+        rawStatus === 'past_due'
+          ? 'past_due'
+          : rawStatus === 'canceled' || rawStatus === 'paused'
+            ? 'cancel_subscription'
+            : 'sync_subscription';
+    } else if (eventType === 'subscription.canceled' || eventType === 'subscription.paused') {
       action = 'cancel_subscription';
     } else if (eventType === 'subscription.past_due') {
       action = 'past_due';
     } else if (eventType === 'transaction.completed') {
       action = 'payment_completed';
+    } else if (eventType === 'transaction.payment_failed' && data?.subscription_id) {
+      action = 'past_due';
+    } else if (eventType === 'transaction.canceled') {
+      action = 'ignore';
     }
 
     return {
@@ -539,14 +731,23 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       creditsToAdd: creditsFromItems ?? packFromMeta?.credits ?? parseOptionalInt(customData?.credits),
       paymentReferenceId: data?.id ? String(data.id).trim() : params.eventId,
       currentPeriodEnd: parseOptionalDate(
-        data?.current_billing_period?.ends_at || data?.billing_period?.ends_at
+        scheduledCancel
+          ? data?.scheduled_change?.effective_at ||
+              data?.current_billing_period?.ends_at ||
+              data?.billing_period?.ends_at
+          : data?.current_billing_period?.ends_at || data?.billing_period?.ends_at
       ),
       cancelAtPeriodEnd: scheduledCancel,
+      replaceSubscriptionId: customData?.replaceSubscriptionId
+        ? String(customData.replaceSubscriptionId).trim()
+        : null,
+      balanceAdjustmentCents: parseOptionalInt(customData?.balanceAdjustmentCents),
     };
   }
 
   async fetchAndNormalizeTransaction(transactionId: string): Promise<{
     completed: boolean;
+    cancelled?: boolean;
     status: string;
     event: NormalizedWebhookEvent | null;
   }> {
@@ -562,13 +763,27 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     const data = res?.data || {};
     const status = String(data?.status || '').trim().toLowerCase();
     const isCompleted = status === 'completed' || status === 'paid';
+    const isCancelled = status === 'canceled';
     if (!isCompleted) {
-      return { completed: false, status: status || 'unknown', event: null };
+      return {
+        completed: false,
+        cancelled: isCancelled,
+        status: status || 'unknown',
+        event:
+          status === 'past_due' && data?.subscription_id
+            ? this.normalizePaddleTransactionData({
+                eventType: 'transaction.payment_failed',
+                eventId: `sync_${transactionId}`,
+                data,
+              })
+            : null,
+      };
     }
 
     const txnId = String(data?.id || transactionId).trim();
     return {
       completed: true,
+      cancelled: false,
       status,
       event: this.normalizePaddleTransactionData({
         eventType: 'transaction.completed',
@@ -688,31 +903,132 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
     });
   }
 
-  verifyAndNormalizeWebhook(params: {
-    rawBody: string;
-    headers: Record<string, string | string[] | undefined>;
-    nowSeconds?: number;
-  }): NormalizedWebhookEvent {
-    const sigCheck = verifyDodoSignaturePure({
-      rawBody: params.rawBody,
-      headers: params.headers,
-      webhookSecret: this.config.webhookSecret,
-      nowSeconds: params.nowSeconds,
+  async previewSubscriptionCredit(params: ProviderPreviewCreditParams) {
+    const res = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}/change-plan/preview`,
+      method: 'POST',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Dodo Payments',
+      body: {
+        product_id: params.planExternalId,
+        proration_billing_mode: 'prorated_immediately',
+        quantity: 1,
+        addons:
+          params.extraSeats > 0 && params.extraSeatExternalId
+            ? [{ addon_id: params.extraSeatExternalId, quantity: params.extraSeats }]
+            : [],
+      },
     });
-    if (!sigCheck.valid) {
-      const err: any = new Error(sigCheck.reason || 'Invalid Dodo webhook signature.');
-      err.statusCode = 401;
+
+    const rawCredit =
+      res?.immediate_charge?.credit ??
+      res?.immediate_charge?.proration_credit ??
+      res?.credit ??
+      0;
+    const unusedCreditCents = Math.max(0, parseOptionalInt(rawCredit) ?? 0);
+    const currencyCode = String(res?.immediate_charge?.currency || res?.currency || 'USD')
+      .trim()
+      .toUpperCase();
+    return { unusedCreditCents, currencyCode: currencyCode || 'USD' };
+  }
+
+  async changePlanCheckoutSession(params: {
+    subscriptionId: string;
+    planExternalId: string;
+    extraSeatExternalId?: string;
+    extraSeats: number;
+  }): Promise<{ checkoutUrl: string; sessionId: string }> {
+    const res = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}/change-plan`,
+      method: 'POST',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Dodo Payments',
+      body: {
+        product_id: params.planExternalId,
+        proration_billing_mode: 'prorated_immediately',
+        quantity: 1,
+        effective_at: 'immediately',
+        on_payment_failure: 'prevent_change',
+        collect_via_payment_link: true,
+        addons:
+          params.extraSeats > 0 && params.extraSeatExternalId
+            ? [{ addon_id: params.extraSeatExternalId, quantity: params.extraSeats }]
+            : [],
+      },
+    });
+
+    const paymentLink = String(res?.payment_link || res?.checkout_url || '').trim();
+    const sessionId = String(res?.payment_id || res?.subscription_id || params.subscriptionId).trim();
+    if (!paymentLink) {
+      const err: any = new Error(
+        'Dodo Payments did not return a plan change payment_link. Ensure "Collect Plan Change Payments by Payment Link" is enabled in Dodo Settings -> Subscriptions.'
+      );
+      err.statusCode = 400;
       throw err;
     }
 
-    const payload = JSON.parse(params.rawBody);
-    const eventType = String(payload?.type || '').trim();
-    const data = payload?.data || {};
+    return { checkoutUrl: paymentLink, sessionId };
+  }
+
+  async fetchSubscriptionStatus(subscriptionId: string): Promise<NormalizedWebhookEvent | null> {
+    const data = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(subscriptionId)}`,
+      method: 'GET',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Dodo Payments',
+    });
+
+    if (!data?.subscription_id) return null;
+    const rawStatus = String(data?.status || '').trim().toLowerCase();
+    const eventType =
+      rawStatus === 'cancelled' || rawStatus === 'expired'
+        ? 'subscription.cancelled'
+        : rawStatus === 'on_hold' || rawStatus === 'failed'
+          ? 'subscription.on_hold'
+          : 'subscription.updated';
+    return this.normalizeDodoEventData({
+      eventType,
+      eventId: `sync_sub_${data.subscription_id}`,
+      data,
+    });
+  }
+
+  async cancelSubscription(params: ProviderCancelParams): Promise<NormalizedWebhookEvent | null> {
+    const data = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}`,
+      method: 'PATCH',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Dodo Payments',
+      body: params.immediately ? { status: 'cancelled' } : { cancel_at_next_billing_date: true },
+    });
+
+    const rawStatus = String(data?.status || '').trim().toLowerCase();
+    const eventType =
+      rawStatus === 'cancelled' || params.immediately ? 'subscription.cancelled' : 'subscription.updated';
+    return this.normalizeDodoEventData({
+      eventType,
+      eventId: `cancel_sub_${params.subscriptionId}`,
+      data: { subscription_id: params.subscriptionId, cancel_at_next_billing_date: !params.immediately, ...data },
+    });
+  }
+
+  private normalizeDodoEventData(params: {
+    eventType: string;
+    eventId: string;
+    data: any;
+  }): NormalizedWebhookEvent {
+    const data = params.data || {};
     const metadata = data?.metadata || {};
-    const headerEventId = readHeaderIgnoreCase(params.headers, 'webhook-id').trim();
-    const eventId =
-      headerEventId ||
-      String(data?.payment_id || data?.subscription_id || payload?.timestamp || '').trim();
+    const eventType = params.eventType;
+    const eventId = params.eventId;
 
     let planCode = resolveMetadataPlanCode(metadata?.planCode);
     let billingInterval = resolveMetadataInterval(metadata?.billingInterval);
@@ -763,7 +1079,8 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
     if (
       eventType === 'subscription.active' ||
       eventType === 'subscription.renewed' ||
-      eventType === 'subscription.updated'
+      eventType === 'subscription.updated' ||
+      eventType === 'subscription.plan_changed'
     ) {
       action =
         rawStatus === 'cancelled' || rawStatus === 'expired'
@@ -777,6 +1094,8 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
       action = 'past_due';
     } else if (eventType === 'payment.succeeded') {
       action = 'payment_completed';
+    } else if (eventType === 'payment.failed' && data?.subscription_id) {
+      action = 'past_due';
     }
 
     const customerId = data?.customer?.customer_id
@@ -807,6 +1126,34 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
       currentPeriodEnd: parseOptionalDate(data?.next_billing_date),
       cancelAtPeriodEnd: Boolean(data?.cancel_at_next_billing_date),
     };
+  }
+
+  verifyAndNormalizeWebhook(params: {
+    rawBody: string;
+    headers: Record<string, string | string[] | undefined>;
+    nowSeconds?: number;
+  }): NormalizedWebhookEvent {
+    const sigCheck = verifyDodoSignaturePure({
+      rawBody: params.rawBody,
+      headers: params.headers,
+      webhookSecret: this.config.webhookSecret,
+      nowSeconds: params.nowSeconds,
+    });
+    if (!sigCheck.valid) {
+      const err: any = new Error(sigCheck.reason || 'Invalid Dodo webhook signature.');
+      err.statusCode = 401;
+      throw err;
+    }
+
+    const payload = JSON.parse(params.rawBody);
+    const eventType = String(payload?.type || '').trim();
+    const data = payload?.data || {};
+    const headerEventId = readHeaderIgnoreCase(params.headers, 'webhook-id').trim();
+    const eventId =
+      headerEventId ||
+      String(data?.payment_id || data?.subscription_id || payload?.timestamp || '').trim();
+
+    return this.normalizeDodoEventData({ eventType, eventId, data });
   }
 }
 
@@ -846,6 +1193,266 @@ export class PaymentGatewayService {
     return { config, adapter: this.buildAdapter(config) };
   }
 
+  private async resolveActiveUpgradeCredit(params: {
+    config: ResolvedPaymentConfig;
+    adapter: PaymentGatewayAdapter;
+    sub: any;
+    targetPlanCode: SelfServePlanCode;
+    targetInterval: 'monthly' | 'annual';
+    targetExtraSeats: number;
+    planExternalId: string;
+    extraSeatExternalId?: string;
+    targetSubtotalCents: number;
+  }): Promise<{
+    isUpgradeFromActive: boolean;
+    currentPlanCode: string;
+    currentPlanName: string;
+    currentInterval: 'monthly' | 'annual';
+    currentExtraSeats: number;
+    currentRecurringCents: number;
+    unusedCreditCents: number;
+    appliedCreditCents: number;
+    estimatedDueTodayCents: number;
+    currencyCode: string;
+    creditSource: 'gateway_preview' | 'period_estimate' | 'none';
+  }> {
+    const currentPlanCode = String(params.sub?.plan?.code || 'free');
+    const currentPlanName = String(params.sub?.plan?.name || 'Trial');
+    const currentInterval: 'monthly' | 'annual' =
+      params.sub?.billingInterval === 'annual' ? 'annual' : 'monthly';
+    const currentExtraSeats = Math.max(0, Number(params.sub?.purchasedExtraSeats ?? 0) || 0);
+    const currentRecurringCents = resolveSelfServeRecurringCents({
+      planCode: currentPlanCode,
+      billingInterval: currentInterval,
+      extraSeats: currentExtraSeats,
+    });
+
+    const isUpgradeFromActive = Boolean(
+      params.sub?.billingSubscriptionId &&
+        params.sub.billingStatus === 'active' &&
+        params.sub.billingProvider === params.config.provider &&
+        params.sub.billingEnvironment === params.config.paymentEnvironment
+    );
+
+    if (!isUpgradeFromActive) {
+      return {
+        isUpgradeFromActive: false,
+        currentPlanCode,
+        currentPlanName,
+        currentInterval,
+        currentExtraSeats,
+        currentRecurringCents,
+        unusedCreditCents: 0,
+        appliedCreditCents: 0,
+        estimatedDueTodayCents: params.targetSubtotalCents,
+        currencyCode: 'USD',
+        creditSource: 'none',
+      };
+    }
+
+    let unusedCreditCents = 0;
+    let currencyCode = 'USD';
+    let creditSource: 'gateway_preview' | 'period_estimate' | 'none' = 'none';
+
+    if (typeof params.adapter.previewSubscriptionCredit === 'function') {
+      try {
+        const preview = await params.adapter.previewSubscriptionCredit({
+          subscriptionId: params.sub.billingSubscriptionId,
+          planExternalId: params.planExternalId,
+          extraSeatExternalId: params.extraSeatExternalId,
+          extraSeats: params.targetExtraSeats,
+        });
+        if (preview && preview.unusedCreditCents > 0) {
+          unusedCreditCents = preview.unusedCreditCents;
+          currencyCode = preview.currencyCode || 'USD';
+          creditSource = 'gateway_preview';
+        }
+      } catch (err: any) {
+        console.warn(
+          '[PaymentGateway] Subscription credit preview failed, using cycle estimate fallback:',
+          err?.message || err
+        );
+      }
+    }
+
+    if (unusedCreditCents === 0 && currentRecurringCents > 0) {
+      const estimated = computeRemainingPeriodCreditCents({
+        recurringCents: currentRecurringCents,
+        currentPeriodEnd: params.sub?.billingCurrentPeriodEnd,
+        billingInterval: currentInterval,
+      });
+      if (estimated > 0) {
+        unusedCreditCents = estimated;
+        creditSource = 'period_estimate';
+      }
+    }
+
+    const appliedCreditCents = Math.min(unusedCreditCents, params.targetSubtotalCents);
+    const estimatedDueTodayCents = Math.max(0, params.targetSubtotalCents - appliedCreditCents);
+
+    return {
+      isUpgradeFromActive: true,
+      currentPlanCode,
+      currentPlanName,
+      currentInterval,
+      currentExtraSeats,
+      currentRecurringCents,
+      unusedCreditCents,
+      appliedCreditCents,
+      estimatedDueTodayCents,
+      currencyCode,
+      creditSource,
+    };
+  }
+
+  private async validatePlanTargetAndResolveCatalog(params: {
+    tenantId: string;
+    config: ResolvedPaymentConfig;
+    planCode: SelfServePlanCode;
+    billingInterval?: 'monthly' | 'annual';
+    extraSeats?: number;
+  }) {
+    const planCode = params.planCode;
+    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
+      const err: any = new Error('Self-serve checkout supports starter, growth, or enterprise plans only.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const policy = await planEnforcementService.getPolicySnapshot(params.tenantId);
+    const sub = await prisma.tenantSubscription.findUnique({
+      where: { tenantId: params.tenantId },
+      include: { plan: true },
+    });
+
+    const seatMeta = SELF_SERVE_PLAN_SEATS[planCode];
+    const interval: 'monthly' | 'annual' =
+      params.billingInterval === 'annual' ? 'annual' : 'monthly';
+    const rawExtra = parseOptionalInt(params.extraSeats) ?? 0;
+    const extraSeats = Math.min(seatMeta.maxExtra, Math.max(0, rawExtra));
+
+    const catalogKey: BillingCatalogKey = `${planCode}_${interval}`;
+    const externalId = params.config.catalogIds[catalogKey];
+    if (!externalId) {
+      const err: any = new Error(
+        `Billing catalog ID missing for ${catalogKey} (${params.config.paymentEnvironment}).`
+      );
+      err.statusCode = 503;
+      throw err;
+    }
+
+    const seatCatalogKey: BillingCatalogKey =
+      interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+    const extraSeatExternalId =
+      params.config.catalogIds[seatCatalogKey] || params.config.catalogIds.extra_seat_monthly;
+
+    if (extraSeats > 0 && !extraSeatExternalId) {
+      const err: any = new Error(
+        `Extra seat catalog ID missing for ${seatCatalogKey} (${params.config.paymentEnvironment}).`
+      );
+      err.statusCode = 503;
+      throw err;
+    }
+
+    const currentSeatCap =
+      policy.includedUsers !== null && policy.includedUsers !== undefined
+        ? policy.includedUsers + (policy.purchasedExtraSeats ?? 0)
+        : Number.POSITIVE_INFINITY;
+    const targetSeatCap = seatMeta.included + extraSeats;
+    if (targetSeatCap < currentSeatCap) {
+      const activeUsersCount = await prisma.user.count({
+        where: { tenantId: params.tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
+      });
+      if (activeUsersCount > targetSeatCap) {
+        const err: any = new Error(
+          `Cannot switch to ${planCode} (${targetSeatCap} seats) while ${activeUsersCount} users remain active/invited.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
+    const targetSubtotalCents = resolveSelfServeRecurringCents({
+      planCode,
+      billingInterval: interval,
+      extraSeats,
+    });
+
+    return {
+      policy,
+      sub,
+      planCode,
+      interval,
+      extraSeats,
+      catalogKey,
+      externalId,
+      extraSeatExternalId,
+      targetSubtotalCents,
+    };
+  }
+
+  async previewCheckoutForTenant(params: {
+    tenantId: string;
+    input: {
+      planCode: SelfServePlanCode;
+      billingInterval?: 'monthly' | 'annual';
+      extraSeats?: number;
+    };
+  }): Promise<CheckoutPreviewSummary> {
+    const { config, adapter } = this.resolveConfiguredGateway();
+    const resolved = await this.validatePlanTargetAndResolveCatalog({
+      tenantId: params.tenantId,
+      config,
+      planCode: params.input.planCode,
+      billingInterval: params.input.billingInterval,
+      extraSeats: params.input.extraSeats,
+    });
+
+    const creditSummary = await this.resolveActiveUpgradeCredit({
+      config,
+      adapter,
+      sub: resolved.sub,
+      targetPlanCode: resolved.planCode,
+      targetInterval: resolved.interval,
+      targetExtraSeats: resolved.extraSeats,
+      planExternalId: resolved.externalId,
+      extraSeatExternalId: resolved.extraSeatExternalId,
+      targetSubtotalCents: resolved.targetSubtotalCents,
+    });
+
+    const targetPlanLabel =
+      resolved.planCode === 'starter'
+        ? 'Starter'
+        : resolved.planCode === 'growth'
+          ? 'Growth'
+          : 'Enterprise';
+
+    return {
+      provider: config.provider as Exclude<PaymentProviderName, 'none'>,
+      paymentEnvironment: config.paymentEnvironment,
+      isUpgradeFromActive: creditSummary.isUpgradeFromActive,
+      requiresCheckout: true,
+      currentPlanCode: creditSummary.currentPlanCode,
+      currentPlanName: creditSummary.currentPlanName,
+      currentBillingInterval: creditSummary.currentInterval,
+      currentExtraSeats: creditSummary.currentExtraSeats,
+      currentRecurringCents: creditSummary.currentRecurringCents,
+      targetPlanCode: resolved.planCode,
+      targetPlanName: targetPlanLabel,
+      targetBillingInterval: resolved.interval,
+      targetExtraSeats: resolved.extraSeats,
+      targetSubtotalCents: resolved.targetSubtotalCents,
+      unusedCreditCents: creditSummary.unusedCreditCents,
+      appliedCreditCents: creditSummary.appliedCreditCents,
+      estimatedDueTodayCents: creditSummary.estimatedDueTodayCents,
+      currencyCode: creditSummary.currencyCode,
+      creditSource: creditSummary.creditSource,
+      currentPeriodEnd: resolved.sub?.billingCurrentPeriodEnd
+        ? new Date(resolved.sub.billingCurrentPeriodEnd).toISOString()
+        : null,
+    };
+  }
+
   async createCheckoutForTenant(params: {
     tenantId: string;
     userEmail: string;
@@ -856,13 +1463,17 @@ export class PaymentGatewayService {
     paymentEnvironment: PaymentEnvironmentName;
     checkoutUrl: string | null;
     sessionId: string;
-    upgradedInPlace?: boolean;
+    balanceAdjustmentCents?: number;
+    estimatedDueTodayCents?: number;
+    targetSubtotalCents?: number;
+    isPlanSwitch?: boolean;
   }> {
     const { config, adapter } = this.resolveConfiguredGateway();
     const policy = await planEnforcementService.getPolicySnapshot(params.tenantId);
 
     const sub = await prisma.tenantSubscription.findUnique({
       where: { tenantId: params.tenantId },
+      include: { plan: true },
     });
 
     const reusableCustomerId =
@@ -933,112 +1544,85 @@ export class PaymentGatewayService {
       };
     }
 
-    const planCode = params.input.planCode;
-    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
-      const err: any = new Error('Self-serve checkout supports starter, growth, or enterprise plans only.');
-      err.statusCode = 400;
-      throw err;
-    }
+    const resolved = await this.validatePlanTargetAndResolveCatalog({
+      tenantId: params.tenantId,
+      config,
+      planCode: params.input.planCode as SelfServePlanCode,
+      billingInterval: params.input.billingInterval,
+      extraSeats: params.input.extraSeats,
+    });
 
-    const seatMeta = SELF_SERVE_PLAN_SEATS[planCode];
-    const interval: 'monthly' | 'annual' =
-      params.input.billingInterval === 'annual' ? 'annual' : 'monthly';
-    const rawExtra = parseOptionalInt(params.input.extraSeats) ?? 0;
-    const extraSeats = Math.min(seatMeta.maxExtra, Math.max(0, rawExtra));
+    const creditSummary = await this.resolveActiveUpgradeCredit({
+      config,
+      adapter,
+      sub: resolved.sub,
+      targetPlanCode: resolved.planCode,
+      targetInterval: resolved.interval,
+      targetExtraSeats: resolved.extraSeats,
+      planExternalId: resolved.externalId,
+      extraSeatExternalId: resolved.extraSeatExternalId,
+      targetSubtotalCents: resolved.targetSubtotalCents,
+    });
 
-    const catalogKey: BillingCatalogKey = `${planCode}_${interval}`;
-    const externalId = config.catalogIds[catalogKey];
-    if (!externalId) {
-      const err: any = new Error(
-        `Billing catalog ID missing for ${catalogKey} (${config.paymentEnvironment}).`
-      );
-      err.statusCode = 503;
-      throw err;
-    }
-
-    const seatCatalogKey: BillingCatalogKey =
-      interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
-    const extraSeatExternalId = config.catalogIds[seatCatalogKey] || config.catalogIds.extra_seat_monthly;
-
-    if (extraSeats > 0 && !extraSeatExternalId) {
-      const err: any = new Error(
-        `Extra seat catalog ID missing for ${seatCatalogKey} (${config.paymentEnvironment}).`
-      );
-      err.statusCode = 503;
-      throw err;
-    }
-
-    // Prevent creating a second parallel subscription when an active subscription already exists
-    // on the same gateway + environment; modify the active subscription in place with proration instead.
+    // Every upgrade or plan switch creates an explicit checkout session with balance adjustment.
+    // The existing subscription stays intact until checkout payment succeeds.
     if (
-      sub?.billingSubscriptionId &&
-      sub.billingStatus === 'active' &&
-      sub.billingProvider === config.provider &&
-      sub.billingEnvironment === config.paymentEnvironment
+      creditSummary.isUpgradeFromActive &&
+      config.provider === 'dodopayments' &&
+      typeof adapter.changePlanCheckoutSession === 'function'
     ) {
-      const currentSeatCap =
-        policy.includedUsers !== null && policy.includedUsers !== undefined
-          ? policy.includedUsers + (policy.purchasedExtraSeats ?? 0)
-          : Number.POSITIVE_INFINITY;
-      const targetSeatCap = seatMeta.included + extraSeats;
-      if (targetSeatCap < currentSeatCap) {
-        const activeUsersCount = await prisma.user.count({
-          where: { tenantId: params.tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
-        });
-        if (activeUsersCount > targetSeatCap) {
-          const err: any = new Error(
-            `Cannot switch to ${planCode} (${targetSeatCap} seats) while ${activeUsersCount} users remain active/invited.`
-          );
-          err.statusCode = 400;
-          throw err;
-        }
-      }
-
-      await adapter.updateExtraSeats({
-        subscriptionId: sub.billingSubscriptionId,
-        planExternalId: externalId,
-        extraSeatExternalId: extraSeatExternalId || '',
-        extraSeats,
-      });
-
-      const targetPlanRow = await prisma.subscriptionPlan.findUnique({ where: { code: planCode } });
-      await prisma.tenantSubscription.update({
-        where: { tenantId: params.tenantId },
-        data: {
-          ...(targetPlanRow ? { planId: targetPlanRow.id } : {}),
-          ...CLEAR_CUSTOM_PLAN_OVERRIDES,
-          billingInterval: interval,
-          purchasedExtraSeats: extraSeats,
-          billingCancelAtPeriodEnd: false,
-        },
+      const createdDodo = await adapter.changePlanCheckoutSession({
+        subscriptionId: resolved.sub!.billingSubscriptionId!,
+        planExternalId: resolved.externalId,
+        extraSeatExternalId: resolved.extraSeats > 0 ? resolved.extraSeatExternalId : undefined,
+        extraSeats: resolved.extraSeats,
       });
 
       return {
         provider: config.provider as Exclude<PaymentProviderName, 'none'>,
         paymentEnvironment: config.paymentEnvironment,
-        checkoutUrl: null,
-        sessionId: sub.billingSubscriptionId,
-        upgradedInPlace: true,
+        checkoutUrl: createdDodo.checkoutUrl,
+        sessionId: createdDodo.sessionId,
+        balanceAdjustmentCents: creditSummary.appliedCreditCents,
+        estimatedDueTodayCents: creditSummary.estimatedDueTodayCents,
+        targetSubtotalCents: resolved.targetSubtotalCents,
+        isPlanSwitch: true,
       };
     }
 
+    const discount =
+      creditSummary.isUpgradeFromActive && creditSummary.appliedCreditCents > 0
+        ? {
+            amountCents: creditSummary.appliedCreditCents,
+            description: `Balance adjustment credit from ${creditSummary.currentPlanName}`,
+          }
+        : null;
+
     const created = await adapter.createCheckoutSession({
-      catalogKey,
-      externalId,
-      extraSeatExternalId: extraSeats > 0 ? extraSeatExternalId : undefined,
-      extraSeats,
+      catalogKey: resolved.catalogKey,
+      externalId: resolved.externalId,
+      extraSeatExternalId: resolved.extraSeats > 0 ? resolved.extraSeatExternalId : undefined,
+      extraSeats: resolved.extraSeats,
       tenantId: params.tenantId,
       customerId: reusableCustomerId,
       customerEmail: params.userEmail,
       customerName: params.userName,
       returnUrl,
+      currencyCode: creditSummary.currencyCode || 'USD',
+      discount,
       metadata: {
         tenantId: params.tenantId,
         itemKind: 'plan',
-        catalogKey,
-        planCode,
-        billingInterval: interval,
-        extraSeats: String(extraSeats),
+        catalogKey: resolved.catalogKey,
+        planCode: resolved.planCode,
+        billingInterval: resolved.interval,
+        extraSeats: String(resolved.extraSeats),
+        ...(creditSummary.isUpgradeFromActive && resolved.sub?.billingSubscriptionId
+          ? {
+              replaceSubscriptionId: resolved.sub.billingSubscriptionId,
+              balanceAdjustmentCents: String(creditSummary.appliedCreditCents),
+            }
+          : {}),
       },
     });
 
@@ -1046,6 +1630,10 @@ export class PaymentGatewayService {
       provider: config.provider as Exclude<PaymentProviderName, 'none'>,
       paymentEnvironment: config.paymentEnvironment,
       ...created,
+      balanceAdjustmentCents: creditSummary.appliedCreditCents,
+      estimatedDueTodayCents: creditSummary.estimatedDueTodayCents,
+      targetSubtotalCents: resolved.targetSubtotalCents,
+      isPlanSwitch: creditSummary.isUpgradeFromActive,
     };
   }
 
@@ -1178,6 +1766,27 @@ export class PaymentGatewayService {
     };
   }
 
+  private async cancelPreviousSubscriptionSafely(
+    adapter: PaymentGatewayAdapter,
+    previousSubscriptionId: string
+  ): Promise<void> {
+    if (!previousSubscriptionId || typeof adapter.cancelSubscription !== 'function') {
+      return;
+    }
+    try {
+      await adapter.cancelSubscription({
+        subscriptionId: previousSubscriptionId,
+        immediately: true,
+      });
+      console.log(`[PaymentGateway] Cancelled replaced subscription ${previousSubscriptionId} immediately.`);
+    } catch (err: any) {
+      console.warn(
+        `[PaymentGateway] Non-fatal error cancelling replaced subscription ${previousSubscriptionId}:`,
+        err?.message || err
+      );
+    }
+  }
+
   private async applyNormalizedBillingEvent(
     tx: any,
     params: {
@@ -1191,6 +1800,7 @@ export class PaymentGatewayService {
     tenantId: string | null;
     creditsAdded?: number;
     planCode?: string | null;
+    previousSubscriptionIdToCancel?: string | null;
   }> {
     const { config, normalized } = params;
 
@@ -1307,17 +1917,43 @@ export class PaymentGatewayService {
         ? await tx.subscriptionPlan.findUnique({ where: { code: normalized.planCode } })
         : null;
 
+      const priorSubId = targetSub.billingSubscriptionId
+        ? String(targetSub.billingSubscriptionId).trim()
+        : null;
+      const priorProvider = targetSub.billingProvider;
+      let previousSubscriptionIdToCancel: string | null = null;
+
+      if (
+        normalized.replaceSubscriptionId &&
+        normalized.replaceSubscriptionId !== normalized.subscriptionId
+      ) {
+        previousSubscriptionIdToCancel = normalized.replaceSubscriptionId;
+      } else if (
+        priorSubId &&
+        normalized.subscriptionId &&
+        priorSubId !== normalized.subscriptionId &&
+        priorProvider === normalized.provider
+      ) {
+        previousSubscriptionIdToCancel = priorSubId;
+      }
+
       await tx.tenantSubscription.update({
         where: { id: targetSub.id },
         data: {
           ...(nextPlan ? { planId: nextPlan.id, ...CLEAR_CUSTOM_PLAN_OVERRIDES } : {}),
           ...(normalized.extraSeats !== null
             ? { purchasedExtraSeats: normalized.extraSeats }
-            : {}),
+            : normalized.planCode && normalized.planCode !== targetSub.plan?.code
+              ? { purchasedExtraSeats: 0 }
+              : {}),
           billingProvider: normalized.provider,
           billingEnvironment: config.paymentEnvironment,
           ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
-          ...(normalized.subscriptionId ? { billingSubscriptionId: normalized.subscriptionId } : {}),
+          ...(normalized.subscriptionId
+            ? { billingSubscriptionId: normalized.subscriptionId }
+            : previousSubscriptionIdToCancel
+              ? { billingSubscriptionId: null }
+              : {}),
           billingStatus: 'active',
           ...(normalized.billingInterval ? { billingInterval: normalized.billingInterval } : {}),
           ...(normalized.currentPeriodEnd
@@ -1332,6 +1968,23 @@ export class PaymentGatewayService {
         action: normalized.action,
         tenantId: resolvedTenantId,
         planCode: normalized.planCode,
+        previousSubscriptionIdToCancel,
+      };
+    }
+
+    // Ignore stale cancellation or past_due events originating from an older replaced subscription
+    const staleReplacedSubEvent =
+      targetSub.billingProvider === normalized.provider &&
+      Boolean(targetSub.billingSubscriptionId) &&
+      Boolean(normalized.subscriptionId) &&
+      targetSub.billingSubscriptionId !== normalized.subscriptionId;
+
+    if (staleReplacedSubEvent) {
+      return {
+        ok: true,
+        applied: false,
+        action: 'ignore',
+        tenantId: resolvedTenantId,
       };
     }
 
@@ -1395,6 +2048,7 @@ export class PaymentGatewayService {
     transactionIdInput: string
   ): Promise<{
     synced: boolean;
+    cancelled?: boolean;
     alreadyApplied?: boolean;
     status: string;
     creditsAdded?: number;
@@ -1414,7 +2068,24 @@ export class PaymentGatewayService {
 
     const fetched = await adapter.fetchAndNormalizeTransaction(cleanTxnId);
     if (!fetched.completed || !fetched.event) {
-      return { synced: false, status: fetched.status };
+      if (fetched.event) {
+        const subCheck = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
+        const owned =
+          (fetched.event.tenantId && fetched.event.tenantId === tenantId) ||
+          (!fetched.event.tenantId &&
+            Boolean(subCheck?.billingCustomerId && fetched.event.customerId === subCheck.billingCustomerId));
+        if (owned) {
+          fetched.event.tenantId = tenantId;
+          await prisma.$transaction((tx) =>
+            this.applyNormalizedBillingEvent(tx, { config, normalized: fetched.event! })
+          );
+        }
+      }
+      return {
+        synced: false,
+        cancelled: Boolean(fetched.cancelled),
+        status: fetched.status,
+      };
     }
 
     const normalized = fetched.event;
@@ -1437,12 +2108,169 @@ export class PaymentGatewayService {
       this.applyNormalizedBillingEvent(tx, { config, normalized })
     );
 
+    if (outcome.previousSubscriptionIdToCancel) {
+      await this.cancelPreviousSubscriptionSafely(adapter, outcome.previousSubscriptionIdToCancel);
+    }
+
     return {
       synced: true,
+      cancelled: false,
       alreadyApplied: !outcome.applied,
       status: fetched.status,
       creditsAdded: outcome.creditsAdded,
       planCode: outcome.planCode,
+    };
+  }
+
+  /**
+   * Pulls live subscription status directly from Paddle / Dodo so cancellations or payment failures
+   * performed in Customer Portal reflect immediately even if webhooks were delayed or missed.
+   */
+  async syncSubscriptionStatusForTenant(tenantId: string): Promise<{
+    synced: boolean;
+    billingStatus: string | null;
+    cancelAtPeriodEnd: boolean;
+  }> {
+    const sub = await prisma.tenantSubscription.findUnique({
+      where: { tenantId },
+      include: { plan: true },
+    });
+    if (!sub) {
+      return { synced: false, billingStatus: null, cancelAtPeriodEnd: false };
+    }
+
+    if (
+      sub.billingCancelAtPeriodEnd &&
+      sub.billingCurrentPeriodEnd &&
+      new Date(sub.billingCurrentPeriodEnd).getTime() <= Date.now()
+    ) {
+      const freePlan = await prisma.subscriptionPlan.findUnique({ where: { code: 'free' } });
+      const now = new Date();
+      const expiredEnd = new Date(now.getTime() - 1000);
+      const graceEnd = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
+      await prisma.tenantSubscription.update({
+        where: { id: sub.id },
+        data: {
+          ...(freePlan ? { planId: freePlan.id } : {}),
+          purchasedExtraSeats: 0,
+          billingStatus: 'canceled',
+          billingSubscriptionId: null,
+          billingCancelAtPeriodEnd: false,
+          trialStartedAt: sub.trialStartedAt || new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000),
+          trialEndsAt: expiredEnd,
+          trialReadOnlyEndsAt: graceEnd,
+          trialWarningStage: 2,
+        },
+      });
+      return { synced: true, billingStatus: 'canceled', cancelAtPeriodEnd: false };
+    }
+
+    const config = resolvePaymentConfig(this.getEnv());
+    if (
+      !config.configured ||
+      config.provider === 'none' ||
+      !sub.billingSubscriptionId ||
+      sub.billingProvider !== config.provider ||
+      sub.billingEnvironment !== config.paymentEnvironment
+    ) {
+      return {
+        synced: false,
+        billingStatus: sub.billingStatus || null,
+        cancelAtPeriodEnd: Boolean(sub.billingCancelAtPeriodEnd),
+      };
+    }
+
+    const adapter = this.buildAdapter(config);
+    if (typeof adapter.fetchSubscriptionStatus !== 'function') {
+      return {
+        synced: false,
+        billingStatus: sub.billingStatus || null,
+        cancelAtPeriodEnd: Boolean(sub.billingCancelAtPeriodEnd),
+      };
+    }
+
+    const liveEvent = await adapter.fetchSubscriptionStatus(sub.billingSubscriptionId);
+    if (!liveEvent) {
+      return {
+        synced: false,
+        billingStatus: sub.billingStatus || null,
+        cancelAtPeriodEnd: Boolean(sub.billingCancelAtPeriodEnd),
+      };
+    }
+
+    liveEvent.tenantId = tenantId;
+    await aiUsageService.ensureDefaultPlansSeeded();
+    await prisma.$transaction((tx) =>
+      this.applyNormalizedBillingEvent(tx, { config, normalized: liveEvent })
+    );
+
+    const refreshed = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
+    return {
+      synced: true,
+      billingStatus: refreshed?.billingStatus || liveEvent.billingStatus || null,
+      cancelAtPeriodEnd: Boolean(refreshed?.billingCancelAtPeriodEnd),
+    };
+  }
+
+  /**
+   * Cancels the active gateway subscription directly from Billing & Plans (immediately or at period end)
+   * and updates the local workspace subscription state synchronously.
+   */
+  async cancelSubscriptionForTenant(
+    tenantId: string,
+    params?: { immediately?: boolean }
+  ): Promise<{
+    cancelled: true;
+    immediately: boolean;
+    billingStatus: string | null;
+    cancelAtPeriodEnd: boolean;
+    currentPeriodEnd: string | null;
+  }> {
+    const { config, adapter } = this.resolveConfiguredGateway();
+    const sub = await prisma.tenantSubscription.findUnique({
+      where: { tenantId },
+      include: { plan: true },
+    });
+
+    if (
+      !sub?.billingSubscriptionId ||
+      sub.billingProvider !== config.provider ||
+      sub.billingEnvironment !== config.paymentEnvironment
+    ) {
+      const err: any = new Error('No active self-serve subscription found to cancel.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (typeof adapter.cancelSubscription !== 'function') {
+      const err: any = new Error('Subscription cancellation is not supported for this provider.');
+      err.statusCode = 501;
+      throw err;
+    }
+
+    const immediately = Boolean(params?.immediately);
+    const canceledEvent = await adapter.cancelSubscription({
+      subscriptionId: sub.billingSubscriptionId,
+      immediately,
+    });
+
+    if (canceledEvent) {
+      canceledEvent.tenantId = tenantId;
+      await aiUsageService.ensureDefaultPlansSeeded();
+      await prisma.$transaction((tx) =>
+        this.applyNormalizedBillingEvent(tx, { config, normalized: canceledEvent })
+      );
+    }
+
+    const updated = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
+    return {
+      cancelled: true,
+      immediately,
+      billingStatus: updated?.billingStatus || (immediately ? 'canceled' : 'active'),
+      cancelAtPeriodEnd: Boolean(updated?.billingCancelAtPeriodEnd),
+      currentPeriodEnd: updated?.billingCurrentPeriodEnd
+        ? new Date(updated.billingCurrentPeriodEnd).toISOString()
+        : null,
     };
   }
 
@@ -1488,7 +2316,7 @@ export class PaymentGatewayService {
 
     await aiUsageService.ensureDefaultPlansSeeded();
 
-    return prisma.$transaction(async (tx) => {
+    const txResult = await prisma.$transaction(async (tx) => {
       try {
         await tx.paymentWebhookEvent.create({
           data: {
@@ -1511,8 +2339,16 @@ export class PaymentGatewayService {
         ok: true as const,
         action: outcome.action,
         tenantId: outcome.tenantId,
+        previousSubscriptionIdToCancel: outcome.previousSubscriptionIdToCancel,
       };
     });
+
+    if ('previousSubscriptionIdToCancel' in txResult && txResult.previousSubscriptionIdToCancel) {
+      await this.cancelPreviousSubscriptionSafely(adapter, txResult.previousSubscriptionIdToCancel);
+    }
+
+    const { previousSubscriptionIdToCancel: _omit, ...publicResult } = txResult as any;
+    return publicResult;
   }
 }
 
