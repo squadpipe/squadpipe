@@ -267,13 +267,52 @@ async function requestProviderJson(params: {
     }
 
     if (!response.ok) {
-      const upstreamMsg =
+      const upstreamCode = String(parsed?.error?.code || parsed?.code || '').trim();
+      const fieldErrors = Array.isArray(parsed?.error?.errors)
+        ? parsed.error.errors
+            .map((e: any) => `${e?.field ? `${e.field}: ` : ''}${e?.message || ''}`.trim())
+            .filter(Boolean)
+            .slice(0, 3)
+            .join('; ')
+        : '';
+      const rawUpstreamMsg =
         parsed?.error?.detail ||
         parsed?.error?.message ||
         parsed?.message ||
         `${params.providerLabel} API request failed (${response.status})`;
-      const err: any = new Error(String(upstreamMsg));
-      err.statusCode = response.status >= 400 && response.status < 500 ? 502 : 502;
+      const safePath = (() => {
+        try {
+          return new URL(params.url).pathname;
+        } catch {
+          return params.url;
+        }
+      })();
+      console.error(
+        `[PaymentGateway] ${params.providerLabel} ${params.method || 'POST'} ${safePath} failed (${response.status}):`,
+        {
+          code: upstreamCode || undefined,
+          detail: String(rawUpstreamMsg),
+          errors: fieldErrors || undefined,
+        }
+      );
+
+      let clientMessage = String(rawUpstreamMsg);
+      if (upstreamCode === 'transaction_default_checkout_url_not_set') {
+        clientMessage =
+          'Paddle Default Payment Link is not set yet. Set an approved Default Payment Link under Paddle Checkout Settings.';
+      } else if (upstreamCode === 'transaction_checkout_url_domain_is_not_approved') {
+        clientMessage =
+          'Your checkout domain is not approved in Paddle yet. Approve it under Paddle Checkout > Website approval.';
+      } else if (response.status === 401 || response.status === 403) {
+        clientMessage =
+          `${params.providerLabel} rejected the API credentials or permissions (${response.status}). Check your server API key and sandbox/production setting.`;
+      } else if (fieldErrors && !clientMessage.includes(fieldErrors)) {
+        clientMessage = `${clientMessage} (${fieldErrors})`;
+      }
+
+      const err: any = new Error(clientMessage);
+      // Avoid raw 502 so reverse proxies/CDNs (e.g. Cloudflare) pass the JSON message cleanly to the browser
+      err.statusCode = response.status === 401 || response.status === 403 || response.status >= 500 ? 503 : 400;
       throw err;
     }
 
@@ -357,15 +396,24 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
 
     const checkoutUrl = String(res?.data?.checkout?.url || '').trim();
     const sessionId = String(res?.data?.id || '').trim();
-    if (!checkoutUrl) {
+    if (!checkoutUrl && !sessionId) {
+      console.error('[PaymentGateway] Paddle transaction response missing both checkout.url and id:', res);
       const err: any = new Error(
-        'Paddle transaction created without a hosted checkout URL. Ensure your Default Payment Link is set in Paddle Checkout Settings.'
+        'Paddle transaction created without a checkout session. Ensure your Default Payment Link is set in Paddle Checkout Settings.'
       );
-      err.statusCode = 502;
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!checkoutUrl && !this.config.clientToken) {
+      console.error('[PaymentGateway] Paddle transaction created without checkout.url or clientToken:', { sessionId });
+      const err: any = new Error(
+        'Paddle transaction created without a hosted checkout URL. Set your Default Payment Link and Client Token in Paddle settings.'
+      );
+      err.statusCode = 400;
       throw err;
     }
 
-    return { checkoutUrl, sessionId };
+    return { checkoutUrl: checkoutUrl || params.returnUrl, sessionId };
   }
 
   async createPortalSession(params: ProviderPortalParams) {
@@ -381,8 +429,9 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
 
     const portalUrl = String(res?.data?.urls?.general?.overview || '').trim();
     if (!portalUrl) {
+      console.error('[PaymentGateway] Paddle portal response missing portalUrl:', res);
       const err: any = new Error('Paddle did not return a customer portal URL.');
-      err.statusCode = 502;
+      err.statusCode = 400;
       throw err;
     }
     return { portalUrl };
@@ -535,8 +584,9 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
     const checkoutUrl = String(res?.checkout_url || '').trim();
     const sessionId = String(res?.session_id || '').trim();
     if (!checkoutUrl) {
+      console.error('[PaymentGateway] Dodo checkouts response missing checkout_url:', res);
       const err: any = new Error('Dodo Payments did not return a checkout_url.');
-      err.statusCode = 502;
+      err.statusCode = 400;
       throw err;
     }
 
@@ -556,8 +606,9 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
 
     const portalUrl = String(res?.link || '').trim();
     if (!portalUrl) {
+      console.error('[PaymentGateway] Dodo portal response missing link:', res);
       const err: any = new Error('Dodo Payments did not return a customer portal link.');
-      err.statusCode = 502;
+      err.statusCode = 400;
       throw err;
     }
     return { portalUrl };

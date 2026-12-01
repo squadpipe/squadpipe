@@ -36,6 +36,7 @@ export const runPaymentBillingTests = async () => {
     PAYMENT_ENVIRONMENT: 'sandbox',
     PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_apikey_123',
     PADDLE_SANDBOX_WEBHOOK_SECRET: 'pdl_ntfset_sdbx_secret',
+    PADDLE_SANDBOX_CLIENT_TOKEN: 'test_client_tok_abc',
     PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_sdbx_starter_mo',
     PADDLE_SANDBOX_PRICE_ENTERPRISE_MONTHLY: 'pri_sdbx_enterprise_mo',
     PADDLE_PRODUCTION_API_KEY: 'pdl_live_apikey_999',
@@ -45,6 +46,7 @@ export const runPaymentBillingTests = async () => {
   assert.equal(paddleSandboxCfg.paymentEnvironment, 'sandbox');
   assert.equal(paddleSandboxCfg.apiBaseUrl, 'https://sandbox-api.paddle.com');
   assert.equal(paddleSandboxCfg.apiKey, 'pdl_sdbx_apikey_123');
+  assert.equal(paddleSandboxCfg.clientToken, 'test_client_tok_abc');
   assert.equal(paddleSandboxCfg.catalogIds.starter_monthly, 'pri_sdbx_starter_mo');
   assert.equal(paddleSandboxCfg.catalogIds.enterprise_monthly, 'pri_sdbx_enterprise_mo');
   assert.equal(paddleSandboxCfg.selfServeEnabled, true);
@@ -562,6 +564,80 @@ export const runPaymentBillingTests = async () => {
     await assert.rejects(
       () => paddleEnterpriseSvc.updateExtraSeatsForTenant('tenant_ent_1', 21),
       (err: any) => err instanceof PlanUpgradeError && err.requiredPlan === 'custom' && err.limit === 50
+    );
+
+    // 4f. Upstream 4xx from Paddle returns 400 (never raw 502) with clear actionable message
+    const paddleMissingLinkSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_ent_key',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: 'pdl_ntfset_ent_secret',
+        PADDLE_SANDBOX_CLIENT_TOKEN: 'test_client_tok_123',
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+      }),
+      fetchImpl: async () =>
+        jsonResponse(
+          {
+            error: {
+              type: 'request_error',
+              code: 'transaction_default_checkout_url_not_set',
+              detail: 'Default checkout url is not set',
+            },
+          },
+          400
+        ),
+    });
+    (prisma.tenantSubscription as any).findUnique = async () => ({
+      id: 'sub_free_err',
+      tenantId: 'tenant_err_1',
+      planId: 'plan_free',
+      billingStatus: 'trialing',
+      purchasedExtraSeats: 0,
+      plan: DEFAULT_SAAS_PLANS[0],
+    });
+    await assert.rejects(
+      () =>
+        paddleMissingLinkSvc.createCheckoutForTenant({
+          tenantId: 'tenant_err_1',
+          userEmail: 'ops@staffing.com',
+          userName: 'Ops Admin',
+          input: { kind: 'plan', planCode: 'starter', billingInterval: 'monthly', extraSeats: 0 },
+        }),
+      (err: any) =>
+        err?.statusCode === 400 &&
+        String(err?.message || '').includes('Default Payment Link is not set')
+    );
+
+    const paddleAuthRejectSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_bad_key',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: 'pdl_ntfset_ent_secret',
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+      }),
+      fetchImpl: async () =>
+        jsonResponse(
+          {
+            error: {
+              type: 'request_error',
+              code: 'authentication_malformed',
+              detail: 'API key malformed',
+            },
+          },
+          401
+        ),
+    });
+    await assert.rejects(
+      () =>
+        paddleAuthRejectSvc.createCheckoutForTenant({
+          tenantId: 'tenant_err_1',
+          userEmail: 'ops@staffing.com',
+          userName: 'Ops Admin',
+          input: { kind: 'plan', planCode: 'starter', billingInterval: 'monthly', extraSeats: 0 },
+        }),
+      (err: any) => err?.statusCode === 503
     );
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;

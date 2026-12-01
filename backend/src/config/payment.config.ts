@@ -32,6 +32,7 @@ export interface ResolvedPaymentConfig {
   apiBaseUrl: string;
   apiKey: string;
   webhookSecret: string;
+  clientToken: string;
   catalogIds: Record<BillingCatalogKey, string>;
 }
 
@@ -40,6 +41,7 @@ export interface PublicPaymentConfig {
   paymentEnvironment: PaymentEnvironmentName;
   configured: boolean;
   selfServeEnabled: boolean;
+  clientToken: string;
   extraSeatMonthlyCents: number;
   catalogAvailability: Record<BillingCatalogKey, boolean>;
 }
@@ -229,6 +231,9 @@ export function resolvePaymentConfig(
     const webhookSecret = isProd
       ? pickEnv(env, 'PADDLE_PRODUCTION_WEBHOOK_SECRET', 'PADDLE_LIVE_WEBHOOK_SECRET')
       : pickEnv(env, 'PADDLE_SANDBOX_WEBHOOK_SECRET');
+    const clientToken = isProd
+      ? pickEnv(env, 'PADDLE_PRODUCTION_CLIENT_TOKEN', 'PADDLE_LIVE_CLIENT_TOKEN')
+      : pickEnv(env, 'PADDLE_SANDBOX_CLIENT_TOKEN');
     const catalogIds = buildPaddleCatalogIds(env, isProd);
     const configured = Boolean(apiKey);
     const selfServeEnabled = configured && hasAnySelfServePlanCatalogId(catalogIds);
@@ -242,6 +247,7 @@ export function resolvePaymentConfig(
       apiBaseUrl,
       apiKey,
       webhookSecret,
+      clientToken,
       catalogIds,
     };
   }
@@ -269,6 +275,7 @@ export function resolvePaymentConfig(
       apiBaseUrl,
       apiKey,
       webhookSecret,
+      clientToken: '',
       catalogIds,
     };
   }
@@ -282,6 +289,7 @@ export function resolvePaymentConfig(
     apiBaseUrl: '',
     apiKey: '',
     webhookSecret: '',
+    clientToken: '',
     catalogIds: {
       starter_monthly: '',
       starter_annual: '',
@@ -323,6 +331,7 @@ export function getPublicPaymentConfig(
     paymentEnvironment: config.paymentEnvironment,
     configured: config.configured,
     selfServeEnabled: config.selfServeEnabled,
+    clientToken: config.clientToken,
     extraSeatMonthlyCents: 3500,
     catalogAvailability,
   };
