@@ -91,6 +91,11 @@ interface PaymentGatewayAdapter {
   createCheckoutSession(params: ProviderCheckoutParams): Promise<{ checkoutUrl: string; sessionId: string }>;
   createPortalSession(params: ProviderPortalParams): Promise<{ portalUrl: string }>;
   updateExtraSeats(params: ProviderUpdateSeatsParams): Promise<void>;
+  fetchAndNormalizeTransaction?(transactionId: string): Promise<{
+    completed: boolean;
+    status: string;
+    event: NormalizedWebhookEvent | null;
+  }>;
   verifyAndNormalizeWebhook(params: {
     rawBody: string;
     headers: Record<string, string | string[] | undefined>;
@@ -459,33 +464,20 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     });
   }
 
-  verifyAndNormalizeWebhook(params: {
-    rawBody: string;
-    headers: Record<string, string | string[] | undefined>;
-    nowSeconds?: number;
+  private normalizePaddleTransactionData(params: {
+    eventType: string;
+    eventId: string;
+    data: any;
   }): NormalizedWebhookEvent {
-    const sigCheck = verifyPaddleSignaturePure({
-      rawBody: params.rawBody,
-      signatureHeader: readHeaderIgnoreCase(params.headers, 'paddle-signature'),
-      webhookSecret: this.config.webhookSecret,
-      nowSeconds: params.nowSeconds,
-    });
-    if (!sigCheck.valid) {
-      const err: any = new Error(sigCheck.reason || 'Invalid webhook signature.');
-      err.statusCode = 401;
-      throw err;
-    }
-
-    const payload = JSON.parse(params.rawBody);
-    const eventType = String(payload?.event_type || '').trim();
-    const data = payload?.data || {};
+    const data = params.data || {};
     const customData = data?.custom_data || {};
-    const eventId = String(payload?.event_id || data?.id || '').trim();
+    const eventType = params.eventType;
 
     let planCode = resolveMetadataPlanCode(customData?.planCode);
     let billingInterval = resolveMetadataInterval(customData?.billingInterval);
     let extraSeats = parseOptionalInt(customData?.extraSeats);
     let packFromMeta = resolveMetadataCreditPack(customData?.packCode);
+    let creditsFromItems: number | null = null;
 
     const items = Array.isArray(data?.items) ? data.items : [];
     for (const item of items) {
@@ -498,10 +490,12 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       } else if (catalog.kind === 'extra_seat') {
         extraSeats = parseOptionalInt(item?.quantity) ?? extraSeats;
       } else if (catalog.kind === 'credits' && catalog.credits) {
+        const qty = Math.max(1, parseOptionalInt(item?.quantity) ?? 1);
         packFromMeta = {
           code: catalog.key as 'credits_1000' | 'credits_5000',
           credits: catalog.credits,
         };
+        creditsFromItems = (creditsFromItems ?? 0) + catalog.credits * qty;
       }
     }
 
@@ -525,7 +519,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
 
     return {
       provider: 'paddle',
-      eventId,
+      eventId: params.eventId,
       eventType,
       action,
       tenantId: customData?.tenantId ? String(customData.tenantId).trim() : null,
@@ -542,11 +536,71 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       billingInterval,
       extraSeats,
       creditsPackCode: packFromMeta?.code || null,
-      creditsToAdd: packFromMeta?.credits || parseOptionalInt(customData?.credits),
-      paymentReferenceId: data?.id ? String(data.id).trim() : eventId,
-      currentPeriodEnd: parseOptionalDate(data?.current_billing_period?.ends_at),
+      creditsToAdd: creditsFromItems ?? packFromMeta?.credits ?? parseOptionalInt(customData?.credits),
+      paymentReferenceId: data?.id ? String(data.id).trim() : params.eventId,
+      currentPeriodEnd: parseOptionalDate(
+        data?.current_billing_period?.ends_at || data?.billing_period?.ends_at
+      ),
       cancelAtPeriodEnd: scheduledCancel,
     };
+  }
+
+  async fetchAndNormalizeTransaction(transactionId: string): Promise<{
+    completed: boolean;
+    status: string;
+    event: NormalizedWebhookEvent | null;
+  }> {
+    const res = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/transactions/${encodeURIComponent(transactionId)}`,
+      method: 'GET',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+    });
+
+    const data = res?.data || {};
+    const status = String(data?.status || '').trim().toLowerCase();
+    const isCompleted = status === 'completed' || status === 'paid';
+    if (!isCompleted) {
+      return { completed: false, status: status || 'unknown', event: null };
+    }
+
+    const txnId = String(data?.id || transactionId).trim();
+    return {
+      completed: true,
+      status,
+      event: this.normalizePaddleTransactionData({
+        eventType: 'transaction.completed',
+        eventId: `sync_${txnId}`,
+        data,
+      }),
+    };
+  }
+
+  verifyAndNormalizeWebhook(params: {
+    rawBody: string;
+    headers: Record<string, string | string[] | undefined>;
+    nowSeconds?: number;
+  }): NormalizedWebhookEvent {
+    const sigCheck = verifyPaddleSignaturePure({
+      rawBody: params.rawBody,
+      signatureHeader: readHeaderIgnoreCase(params.headers, 'paddle-signature'),
+      webhookSecret: this.config.webhookSecret,
+      nowSeconds: params.nowSeconds,
+    });
+    if (!sigCheck.valid) {
+      const err: any = new Error(sigCheck.reason || 'Invalid webhook signature.');
+      err.statusCode = 401;
+      throw err;
+    }
+
+    const payload = JSON.parse(params.rawBody);
+    const eventType = String(payload?.event_type || '').trim();
+    const data = payload?.data || {};
+    const eventId = String(payload?.event_id || data?.id || '').trim();
+
+    return this.normalizePaddleTransactionData({ eventType, eventId, data });
   }
 }
 
@@ -664,17 +718,23 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
     let billingInterval = resolveMetadataInterval(metadata?.billingInterval);
     let extraSeats = parseOptionalInt(metadata?.extraSeats);
     let packFromMeta = resolveMetadataCreditPack(metadata?.packCode);
+    let creditsFromItems: number | null = null;
 
-    const productIdsToCheck: string[] = [];
-    if (data?.product_id) productIdsToCheck.push(String(data.product_id));
+    const productEntries: Array<{ pid: string; qty: number }> = [];
+    if (data?.product_id) productEntries.push({ pid: String(data.product_id), qty: 1 });
     if (Array.isArray(data?.product_cart)) {
       for (const item of data.product_cart) {
-        if (item?.product_id) productIdsToCheck.push(String(item.product_id));
+        if (item?.product_id) {
+          productEntries.push({
+            pid: String(item.product_id),
+            qty: Math.max(1, parseOptionalInt(item?.quantity) ?? 1),
+          });
+        }
       }
     }
 
-    for (const pid of productIdsToCheck) {
-      const catalog = resolveCatalogItemByExternalId(this.config, pid);
+    for (const entry of productEntries) {
+      const catalog = resolveCatalogItemByExternalId(this.config, entry.pid);
       if (!catalog) continue;
       if (catalog.kind === 'plan') {
         planCode = catalog.planCode || planCode;
@@ -684,6 +744,7 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
           code: catalog.key as 'credits_1000' | 'credits_5000',
           credits: catalog.credits,
         };
+        creditsFromItems = (creditsFromItems ?? 0) + catalog.credits * entry.qty;
       }
     }
 
@@ -737,7 +798,7 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
       billingInterval,
       extraSeats,
       creditsPackCode: packFromMeta?.code || null,
-      creditsToAdd: packFromMeta?.credits || parseOptionalInt(metadata?.credits),
+      creditsToAdd: creditsFromItems ?? packFromMeta?.credits ?? parseOptionalInt(metadata?.credits),
       paymentReferenceId: data?.payment_id
         ? String(data.payment_id).trim()
         : data?.subscription_id
@@ -815,7 +876,7 @@ export class PaymentGatewayService {
     const safeReturnPath =
       params.input.returnPath && params.input.returnPath.startsWith('/')
         ? params.input.returnPath
-        : '/usage';
+        : '/billing';
     const returnUrl = `${baseFrontend}${safeReturnPath}?checkout=success`;
 
     if (params.input.kind === 'credits') {
@@ -1117,6 +1178,274 @@ export class PaymentGatewayService {
     };
   }
 
+  private async applyNormalizedBillingEvent(
+    tx: any,
+    params: {
+      config: ResolvedPaymentConfig;
+      normalized: NormalizedWebhookEvent;
+    }
+  ): Promise<{
+    ok: true;
+    applied: boolean;
+    action: NormalizedWebhookEvent['action'];
+    tenantId: string | null;
+    creditsAdded?: number;
+    planCode?: string | null;
+  }> {
+    const { config, normalized } = params;
+
+    let targetSub = normalized.tenantId
+      ? await tx.tenantSubscription.findUnique({
+          where: { tenantId: normalized.tenantId },
+          include: { plan: true },
+        })
+      : null;
+
+    if (!targetSub && normalized.subscriptionId) {
+      targetSub = await tx.tenantSubscription.findFirst({
+        where: {
+          billingProvider: normalized.provider,
+          billingSubscriptionId: normalized.subscriptionId,
+        },
+        include: { plan: true },
+      });
+    }
+
+    if (!targetSub && normalized.customerId) {
+      targetSub = await tx.tenantSubscription.findFirst({
+        where: {
+          billingProvider: normalized.provider,
+          billingCustomerId: normalized.customerId,
+        },
+        include: { plan: true },
+      });
+    }
+
+    const resolvedTenantId = normalized.tenantId || targetSub?.tenantId || null;
+    if (!resolvedTenantId) {
+      return { ok: true, applied: false, action: normalized.action, tenantId: null };
+    }
+
+    if (typeof tx.$executeRaw === 'function') {
+      try {
+        const lockKey = `billing:${resolvedTenantId}`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+      } catch {
+        // Skip advisory lock in mocked non-Postgres unit test transactions
+      }
+    }
+
+    if (!targetSub) {
+      const freePlan = await tx.subscriptionPlan.findUnique({ where: { code: 'free' } });
+      if (freePlan) {
+        targetSub = await tx.tenantSubscription.create({
+          data: {
+            tenantId: resolvedTenantId,
+            planId: freePlan.id,
+            aiEnabled: true,
+          },
+          include: { plan: true },
+        });
+      }
+    }
+
+    if (!targetSub) {
+      return { ok: true, applied: false, action: normalized.action, tenantId: resolvedTenantId };
+    }
+
+    if (normalized.action === 'payment_completed' && normalized.creditsToAdd && normalized.creditsToAdd > 0) {
+      const refId = `${normalized.provider}:${normalized.paymentReferenceId || normalized.eventId}`;
+      const existingPurchase = await tx.aiCreditPurchase.findFirst({
+        where: { tenantId: resolvedTenantId, referenceId: refId },
+        select: { id: true },
+      });
+      if (!existingPurchase) {
+        await tx.tenantSubscription.update({
+          where: { id: targetSub.id },
+          data: {
+            purchasedCreditsBalance: { increment: normalized.creditsToAdd },
+            purchasedCreditsTotal: { increment: normalized.creditsToAdd },
+            ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
+            billingProvider: normalized.provider,
+            billingEnvironment: normalizePaymentEnvironment(
+              this.getEnv().PAYMENT_ENVIRONMENT ?? this.getEnv().PAYMENT_ENV
+            ),
+          },
+        });
+        await tx.aiCreditPurchase.create({
+          data: {
+            tenantId: resolvedTenantId,
+            subscriptionId: targetSub.id,
+            creditsAdded: normalized.creditsToAdd,
+            source: 'PURCHASE',
+            referenceId: refId,
+            notes: `${BILLING_CATALOG_META[normalized.creditsPackCode || 'credits_1000']?.label || `${normalized.creditsToAdd} Credits`} (${normalized.provider})`,
+          },
+        });
+        return {
+          ok: true,
+          applied: true,
+          action: normalized.action,
+          tenantId: resolvedTenantId,
+          creditsAdded: normalized.creditsToAdd,
+        };
+      }
+      return {
+        ok: true,
+        applied: false,
+        action: normalized.action,
+        tenantId: resolvedTenantId,
+        creditsAdded: normalized.creditsToAdd,
+      };
+    }
+
+    if (
+      normalized.action === 'sync_subscription' ||
+      (normalized.action === 'payment_completed' && normalized.planCode)
+    ) {
+      const nextPlan = normalized.planCode
+        ? await tx.subscriptionPlan.findUnique({ where: { code: normalized.planCode } })
+        : null;
+
+      await tx.tenantSubscription.update({
+        where: { id: targetSub.id },
+        data: {
+          ...(nextPlan ? { planId: nextPlan.id, ...CLEAR_CUSTOM_PLAN_OVERRIDES } : {}),
+          ...(normalized.extraSeats !== null
+            ? { purchasedExtraSeats: normalized.extraSeats }
+            : {}),
+          billingProvider: normalized.provider,
+          billingEnvironment: config.paymentEnvironment,
+          ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
+          ...(normalized.subscriptionId ? { billingSubscriptionId: normalized.subscriptionId } : {}),
+          billingStatus: 'active',
+          ...(normalized.billingInterval ? { billingInterval: normalized.billingInterval } : {}),
+          ...(normalized.currentPeriodEnd
+            ? { billingCurrentPeriodEnd: normalized.currentPeriodEnd }
+            : {}),
+          billingCancelAtPeriodEnd: normalized.cancelAtPeriodEnd,
+        },
+      });
+      return {
+        ok: true,
+        applied: true,
+        action: normalized.action,
+        tenantId: resolvedTenantId,
+        planCode: normalized.planCode,
+      };
+    }
+
+    if (normalized.action === 'past_due') {
+      await tx.tenantSubscription.update({
+        where: { id: targetSub.id },
+        data: {
+          billingStatus: 'past_due',
+        },
+      });
+      return { ok: true, applied: true, action: normalized.action, tenantId: resolvedTenantId };
+    }
+
+    if (normalized.action === 'cancel_subscription') {
+      if (
+        normalized.cancelAtPeriodEnd &&
+        normalized.currentPeriodEnd &&
+        normalized.currentPeriodEnd.getTime() > Date.now()
+      ) {
+        await tx.tenantSubscription.update({
+          where: { id: targetSub.id },
+          data: {
+            billingCancelAtPeriodEnd: true,
+            billingCurrentPeriodEnd: normalized.currentPeriodEnd,
+          },
+        });
+      } else {
+        const freePlan = await tx.subscriptionPlan.findUnique({ where: { code: 'free' } });
+        const now = new Date();
+        const expiredEnd = new Date(now.getTime() - 1000);
+        const graceEnd = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
+
+        await tx.tenantSubscription.update({
+          where: { id: targetSub.id },
+          data: {
+            ...(freePlan ? { planId: freePlan.id } : {}),
+            purchasedExtraSeats: 0,
+            billingStatus: 'canceled',
+            billingSubscriptionId: null,
+            billingCancelAtPeriodEnd: false,
+            trialStartedAt: targetSub.trialStartedAt || new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000),
+            trialEndsAt: expiredEnd,
+            trialReadOnlyEndsAt: graceEnd,
+            trialWarningStage: 2,
+          },
+        });
+      }
+      return { ok: true, applied: true, action: normalized.action, tenantId: resolvedTenantId };
+    }
+
+    return { ok: true, applied: false, action: normalized.action, tenantId: resolvedTenantId };
+  }
+
+  /**
+   * Verifies a checkout transaction directly with the payment gateway after browser completion
+   * so top-ups and upgrades reflect immediately without waiting for async webhooks, while staying
+   * strictly idempotent alongside webhooks via `AiCreditPurchase.referenceId` and advisory locks.
+   */
+  async syncTransactionForTenant(
+    tenantId: string,
+    transactionIdInput: string
+  ): Promise<{
+    synced: boolean;
+    alreadyApplied?: boolean;
+    status: string;
+    creditsAdded?: number;
+    planCode?: string | null;
+  }> {
+    const cleanTxnId = String(transactionIdInput || '').trim();
+    if (!cleanTxnId || cleanTxnId.length > 128) {
+      const err: any = new Error('Invalid transaction ID.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const { config, adapter } = this.resolveConfiguredGateway();
+    if (typeof adapter.fetchAndNormalizeTransaction !== 'function') {
+      return { synced: false, status: 'unsupported_sync' };
+    }
+
+    const fetched = await adapter.fetchAndNormalizeTransaction(cleanTxnId);
+    if (!fetched.completed || !fetched.event) {
+      return { synced: false, status: fetched.status };
+    }
+
+    const normalized = fetched.event;
+    const sub = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
+    const ownedByTenant =
+      (normalized.tenantId && normalized.tenantId === tenantId) ||
+      (!normalized.tenantId &&
+        Boolean(sub?.billingCustomerId && normalized.customerId === sub.billingCustomerId));
+
+    if (!ownedByTenant) {
+      const err: any = new Error('Transaction does not belong to the active workspace.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    normalized.tenantId = tenantId;
+    await aiUsageService.ensureDefaultPlansSeeded();
+
+    const outcome = await prisma.$transaction((tx) =>
+      this.applyNormalizedBillingEvent(tx, { config, normalized })
+    );
+
+    return {
+      synced: true,
+      alreadyApplied: !outcome.applied,
+      status: fetched.status,
+      creditsAdded: outcome.creditsAdded,
+      planCode: outcome.planCode,
+    };
+  }
+
   async handleWebhook(params: {
     providerParam: string;
     rawBody: Buffer | string;
@@ -1177,167 +1506,12 @@ export class PaymentGatewayService {
         throw err;
       }
 
-      let targetSub = normalized.tenantId
-        ? await tx.tenantSubscription.findUnique({
-            where: { tenantId: normalized.tenantId },
-            include: { plan: true },
-          })
-        : null;
-
-      if (!targetSub && normalized.subscriptionId) {
-        targetSub = await tx.tenantSubscription.findFirst({
-          where: {
-            billingProvider: normalized.provider,
-            billingSubscriptionId: normalized.subscriptionId,
-          },
-          include: { plan: true },
-        });
-      }
-
-      if (!targetSub && normalized.customerId) {
-        targetSub = await tx.tenantSubscription.findFirst({
-          where: {
-            billingProvider: normalized.provider,
-            billingCustomerId: normalized.customerId,
-          },
-          include: { plan: true },
-        });
-      }
-
-      const resolvedTenantId = normalized.tenantId || targetSub?.tenantId || null;
-      if (!resolvedTenantId) {
-        return { ok: true as const, action: normalized.action, tenantId: null };
-      }
-
-      if (!targetSub) {
-        const freePlan = await tx.subscriptionPlan.findUnique({ where: { code: 'free' } });
-        if (freePlan) {
-          targetSub = await tx.tenantSubscription.create({
-            data: {
-              tenantId: resolvedTenantId,
-              planId: freePlan.id,
-              aiEnabled: true,
-            },
-            include: { plan: true },
-          });
-        }
-      }
-
-      if (!targetSub) {
-        return { ok: true as const, action: normalized.action, tenantId: resolvedTenantId };
-      }
-
-      if (normalized.action === 'payment_completed' && normalized.creditsToAdd && normalized.creditsToAdd > 0) {
-        const refId = `${normalized.provider}:${normalized.paymentReferenceId || normalized.eventId}`;
-        const existingPurchase = await tx.aiCreditPurchase.findFirst({
-          where: { tenantId: resolvedTenantId, referenceId: refId },
-          select: { id: true },
-        });
-        if (!existingPurchase) {
-          await tx.tenantSubscription.update({
-            where: { id: targetSub.id },
-            data: {
-              purchasedCreditsBalance: { increment: normalized.creditsToAdd },
-              purchasedCreditsTotal: { increment: normalized.creditsToAdd },
-              ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
-              billingProvider: normalized.provider,
-              billingEnvironment: normalizePaymentEnvironment(
-                this.getEnv().PAYMENT_ENVIRONMENT ?? this.getEnv().PAYMENT_ENV
-              ),
-            },
-          });
-          await tx.aiCreditPurchase.create({
-            data: {
-              tenantId: resolvedTenantId,
-              subscriptionId: targetSub.id,
-              creditsAdded: normalized.creditsToAdd,
-              source: 'PURCHASE',
-              referenceId: refId,
-              notes: `${BILLING_CATALOG_META[normalized.creditsPackCode || 'credits_1000']?.label || `${normalized.creditsToAdd} Credits`} (${normalized.provider})`,
-            },
-          });
-        }
-        return { ok: true as const, action: normalized.action, tenantId: resolvedTenantId };
-      }
-
-      if (
-        normalized.action === 'sync_subscription' ||
-        (normalized.action === 'payment_completed' && normalized.planCode)
-      ) {
-        const nextPlan = normalized.planCode
-          ? await tx.subscriptionPlan.findUnique({ where: { code: normalized.planCode } })
-          : null;
-
-        await tx.tenantSubscription.update({
-          where: { id: targetSub.id },
-          data: {
-            ...(nextPlan ? { planId: nextPlan.id, ...CLEAR_CUSTOM_PLAN_OVERRIDES } : {}),
-            ...(normalized.extraSeats !== null
-              ? { purchasedExtraSeats: normalized.extraSeats }
-              : {}),
-            billingProvider: normalized.provider,
-            billingEnvironment: config.paymentEnvironment,
-            ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
-            ...(normalized.subscriptionId ? { billingSubscriptionId: normalized.subscriptionId } : {}),
-            billingStatus: 'active',
-            ...(normalized.billingInterval ? { billingInterval: normalized.billingInterval } : {}),
-            ...(normalized.currentPeriodEnd
-              ? { billingCurrentPeriodEnd: normalized.currentPeriodEnd }
-              : {}),
-            billingCancelAtPeriodEnd: normalized.cancelAtPeriodEnd,
-          },
-        });
-        return { ok: true as const, action: normalized.action, tenantId: resolvedTenantId };
-      }
-
-      if (normalized.action === 'past_due') {
-        await tx.tenantSubscription.update({
-          where: { id: targetSub.id },
-          data: {
-            billingStatus: 'past_due',
-          },
-        });
-        return { ok: true as const, action: normalized.action, tenantId: resolvedTenantId };
-      }
-
-      if (normalized.action === 'cancel_subscription') {
-        if (
-          normalized.cancelAtPeriodEnd &&
-          normalized.currentPeriodEnd &&
-          normalized.currentPeriodEnd.getTime() > Date.now()
-        ) {
-          await tx.tenantSubscription.update({
-            where: { id: targetSub.id },
-            data: {
-              billingCancelAtPeriodEnd: true,
-              billingCurrentPeriodEnd: normalized.currentPeriodEnd,
-            },
-          });
-        } else {
-          const freePlan = await tx.subscriptionPlan.findUnique({ where: { code: 'free' } });
-          const now = new Date();
-          const expiredEnd = new Date(now.getTime() - 1000);
-          const graceEnd = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
-
-          await tx.tenantSubscription.update({
-            where: { id: targetSub.id },
-            data: {
-              ...(freePlan ? { planId: freePlan.id } : {}),
-              purchasedExtraSeats: 0,
-              billingStatus: 'canceled',
-              billingSubscriptionId: null,
-              billingCancelAtPeriodEnd: false,
-              trialStartedAt: targetSub.trialStartedAt || new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000),
-              trialEndsAt: expiredEnd,
-              trialReadOnlyEndsAt: graceEnd,
-              trialWarningStage: 2,
-            },
-          });
-        }
-        return { ok: true as const, action: normalized.action, tenantId: resolvedTenantId };
-      }
-
-      return { ok: true as const, action: normalized.action, tenantId: resolvedTenantId };
+      const outcome = await this.applyNormalizedBillingEvent(tx, { config, normalized });
+      return {
+        ok: true as const,
+        action: outcome.action,
+        tenantId: outcome.tenantId,
+      };
     });
   }
 }

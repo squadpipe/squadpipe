@@ -639,6 +639,83 @@ export const runPaymentBillingTests = async () => {
         }),
       (err: any) => err?.statusCode === 503
     );
+
+    // 4g. Direct transaction sync immediately credits top-up packs (including qty > 1) and deduplicates cleanly
+    dbSubState.tenantId = 'tenant_sync_1';
+    dbSubState.billingCustomerId = 'ctm_sync_1';
+    dbSubState.purchasedCreditsBalance = 0;
+    dbSubState.purchasedCreditsTotal = 0;
+    purchaseLogs.length = 0;
+
+    (prisma.tenantSubscription as any).findUnique = async ({ where }: any) =>
+      where?.tenantId === 'tenant_sync_1' ? dbSubState : null;
+
+    const syncSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_key',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_PRICE_CREDITS_1000: 'pri_credits_1k',
+      }),
+      fetchImpl: async (url) => {
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_sync_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_sync_1',
+              status: 'completed',
+              customer_id: 'ctm_sync_1',
+              custom_data: { tenantId: 'tenant_sync_1', itemKind: 'credits', packCode: 'credits_1000' },
+              items: [{ price: { id: 'pri_credits_1k' }, quantity: 2 }],
+            },
+          });
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      },
+    });
+
+    const firstSync = await syncSvc.syncTransactionForTenant('tenant_sync_1', 'txn_sync_1');
+    assert.equal(firstSync.synced, true);
+    assert.equal(firstSync.alreadyApplied, false);
+    assert.equal(firstSync.creditsAdded, 2000);
+    assert.equal(dbSubState.purchasedCreditsBalance, 2000);
+
+    // Repeating sync OR subsequent webhook must not double-credit
+    const repeatSync = await syncSvc.syncTransactionForTenant('tenant_sync_1', 'txn_sync_1');
+    assert.equal(repeatSync.synced, true);
+    assert.equal(repeatSync.alreadyApplied, true);
+    assert.equal(dbSubState.purchasedCreditsBalance, 2000);
+
+    // Webhook arriving after sync-transaction sees existing referenceId -> no double credit
+    const webhookAfterSyncBody = JSON.stringify({
+      event_id: 'evt_paddle_after_sync',
+      event_type: 'transaction.completed',
+      data: {
+        id: 'txn_sync_1',
+        status: 'completed',
+        customer_id: 'ctm_sync_1',
+        custom_data: { tenantId: 'tenant_sync_1', packCode: 'credits_1000' },
+        items: [{ price: { id: 'pri_credits_1k' }, quantity: 2 }],
+      },
+    });
+    const fixedTsSync = 1_700_000_999;
+    const afterSyncSig = `ts=${fixedTsSync};h1=${crypto
+      .createHmac('sha256', paddleSecret)
+      .update(`${fixedTsSync}:${webhookAfterSyncBody}`)
+      .digest('hex')}`;
+    await syncSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: webhookAfterSyncBody,
+      headers: { 'paddle-signature': afterSyncSig },
+      nowSeconds: fixedTsSync + 5,
+    });
+    assert.equal(dbSubState.purchasedCreditsBalance, 2000);
+
+    // Cross-tenant transaction sync is rejected cleanly (403)
+    await assert.rejects(
+      () => syncSvc.syncTransactionForTenant('tenant_other', 'txn_sync_1'),
+      (err: any) => err?.statusCode === 403
+    );
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

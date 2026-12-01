@@ -185,6 +185,11 @@ const UsageView = React.lazy(() =>
     default: m.UsageView,
   }))
 );
+const BillingView = React.lazy(() =>
+  import('./features/usage/BillingView').then((m) => ({
+    default: m.BillingView,
+  }))
+);
 const BillingCheckoutPage = React.lazy(() =>
   import('./features/usage/BillingCheckoutPage').then((m) => ({
     default: m.BillingCheckoutPage,
@@ -3692,11 +3697,16 @@ export const App: React.FC = () => {
         }
       >
         <BillingCheckoutPage
-          onBackToUsage={(checkoutStatus) => {
+          onBackToUsage={(checkoutStatus, transactionId) => {
             if (checkoutStatus) {
-              handleNavigateView('usage', { query: { checkout: checkoutStatus } });
+              handleNavigateView('billing', {
+                query: {
+                  checkout: checkoutStatus,
+                  ...(transactionId ? { txn: transactionId } : {}),
+                },
+              });
             } else {
-              handleNavigateView('usage');
+              handleNavigateView('billing');
             }
           }}
         />
@@ -4018,7 +4028,7 @@ export const App: React.FC = () => {
                 {isAdmin && (
                   <button
                     type="button"
-                    onClick={() => handleNavigateView('usage')}
+                    onClick={() => handleNavigateView('billing')}
                     className={`px-3 py-1.5 rounded-lg font-semibold text-[11px] text-white transition-colors cursor-pointer ${
                       trialBanner.status === 'trial_active'
                         ? 'bg-amber-700 hover:bg-amber-800'
@@ -5248,13 +5258,32 @@ export const App: React.FC = () => {
                 />
               ))}
 
-            {(currentView === 'usage' || currentView === 'billing_checkout') &&
+            {currentView === 'usage' &&
               (isAdmin ? (
-                <UsageView showToast={showToast} />
+                <UsageView
+                  showToast={showToast}
+                  onOpenBilling={() => handleNavigateView('billing')}
+                />
               ) : (
                 <AccessRestrictedView
                   moduleName="Workspace Usage & Storage"
                   description="Document storage metrics, record counts, and active AI usage quotas are restricted to workspace Administrators."
+                  currentRole={normalizedUserRole}
+                  requiredRoles={['Administrator']}
+                  onBackToDashboard={() => handleNavigateView('dashboard')}
+                />
+              ))}
+
+            {(currentView === 'billing' || currentView === 'billing_checkout') &&
+              (isAdmin ? (
+                <BillingView
+                  showToast={showToast}
+                  onOpenUsage={() => handleNavigateView('usage')}
+                />
+              ) : (
+                <AccessRestrictedView
+                  moduleName="Billing & Plans"
+                  description="Subscription upgrades, extra seat billing, invoices, and add-on AI credit packs are restricted to workspace Administrators."
                   currentRole={normalizedUserRole}
                   requiredRoles={['Administrator']}
                   onBackToDashboard={() => handleNavigateView('dashboard')}
@@ -5547,7 +5576,7 @@ export const App: React.FC = () => {
         onClose={() => setUpgradePrompt(null)}
         onGoToBilling={() => {
           setActiveCreateModal(null);
-          handleNavigateView('usage');
+          handleNavigateView('billing');
         }}
       />
     </div>
