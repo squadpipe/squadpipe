@@ -185,6 +185,11 @@ const UsageView = React.lazy(() =>
     default: m.UsageView,
   }))
 );
+const BillingCheckoutPage = React.lazy(() =>
+  import('./features/usage/BillingCheckoutPage').then((m) => ({
+    default: m.BillingCheckoutPage,
+  }))
+);
 const PublicRequirementApplyView = React.lazy(() =>
   import('./features/public/PublicRequirementApplyView').then((m) => ({
     default: m.PublicRequirementApplyView,
@@ -3677,6 +3682,28 @@ export const App: React.FC = () => {
     );
   }
 
+  if (currentView === 'billing_checkout' && currentUser && isAdmin) {
+    return (
+      <React.Suspense
+        fallback={
+          <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 text-xs text-slate-500">
+            Loading checkout page...
+          </div>
+        }
+      >
+        <BillingCheckoutPage
+          onBackToUsage={(checkoutStatus) => {
+            if (checkoutStatus) {
+              handleNavigateView('usage', { query: { checkout: checkoutStatus } });
+            } else {
+              handleNavigateView('usage');
+            }
+          }}
+        />
+      </React.Suspense>
+    );
+  }
+
   const computedSidebarCounts = {
     requirements: requirements.length || sidebarCounts.requirements,
     consultants: sidebarCounts.consultants || candidates.length,
@@ -5221,7 +5248,7 @@ export const App: React.FC = () => {
                 />
               ))}
 
-            {currentView === 'usage' &&
+            {(currentView === 'usage' || currentView === 'billing_checkout') &&
               (isAdmin ? (
                 <UsageView showToast={showToast} />
               ) : (
