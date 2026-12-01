@@ -26,10 +26,6 @@ import {
 } from 'lucide-react';
 import { AiMark } from '../../components/shared/AiBrand';
 import { apiClient } from '../../config/api.config';
-import {
-  ensurePaddleInitialized,
-  openPaddleCheckoutOverlay,
-} from '../../utils/paddleCheckout';
 import { ActionButton } from '../../components/shared/ActionButton';
 import { PageHeader } from '../../components/shared/PageHeader';
 import { StatusBadge } from '../../components/shared/StatusBadge';
@@ -350,9 +346,14 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
   };
 
   useEffect(() => {
-    void loadUsageData(false);
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
+      const ptxn = params.get('_ptxn');
+      if (ptxn) {
+        window.location.replace(`/checkout?_ptxn=${encodeURIComponent(ptxn)}`);
+        return;
+      }
+
       const checkoutStatus = params.get('checkout');
       if (checkoutStatus === 'success') {
         showToast(
@@ -374,32 +375,8 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
         window.history.replaceState({}, '', nextUrl);
       }
     }
+    void loadUsageData(false);
   }, []);
-
-  useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      paymentConfig?.provider !== 'paddle' ||
-      !paymentConfig?.clientToken
-    ) {
-      return;
-    }
-    const params = new URLSearchParams(window.location.search);
-    if (!params.get('_ptxn')) return;
-
-    void ensurePaddleInitialized({
-      environment: paymentConfig.paymentEnvironment,
-      clientToken: paymentConfig.clientToken,
-      onCompleted: () => {
-        showToast(
-          'Checkout Complete',
-          'Payment received. Plan updates and credits sync automatically within a few seconds.',
-          'success'
-        );
-        void loadUsageData(false);
-      },
-    }).catch(() => undefined);
-  }, [paymentConfig?.provider, paymentConfig?.paymentEnvironment, paymentConfig?.clientToken]);
 
   const launchGatewayCheckout = async (
     checkoutData: {
@@ -409,12 +386,16 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
       sessionId?: string | null;
       upgradedInPlace?: boolean;
     },
-    inPlaceToastMessage?: string
+    options?: {
+      inPlaceToastMessage?: string;
+      catalogKey?: string;
+      extraSeats?: number;
+    }
   ) => {
     if (checkoutData?.upgradedInPlace) {
       showToast(
         'Plan Updated',
-        inPlaceToastMessage || 'Workspace subscription updated with immediate proration.',
+        options?.inPlaceToastMessage || 'Workspace subscription updated with immediate proration.',
         'success'
       );
       await loadUsageData(false);
@@ -422,38 +403,27 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
     }
 
     const activeProvider = checkoutData?.provider || paymentConfig?.provider;
-    const activeEnv =
-      checkoutData?.paymentEnvironment || paymentConfig?.paymentEnvironment || 'sandbox';
-
     if (activeProvider === 'paddle' && checkoutData?.sessionId) {
       const clientToken = paymentConfig?.clientToken?.trim() || '';
       if (!clientToken) {
         showToast(
           'Paddle Client Token Missing',
-          'Set PADDLE_SANDBOX_CLIENT_TOKEN (or PADDLE_PRODUCTION_CLIENT_TOKEN) on the server so Paddle Checkout overlay can open.',
+          'Set PADDLE_SANDBOX_CLIENT_TOKEN (or PADDLE_PRODUCTION_CLIENT_TOKEN) on the server to open the payment page.',
           'warning'
         );
         return;
       }
 
-      const successUrl =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/usage?checkout=success`
-          : undefined;
-      await openPaddleCheckoutOverlay({
-        transactionId: checkoutData.sessionId,
-        environment: activeEnv,
-        clientToken,
-        successUrl,
-        onCompleted: () => {
-          showToast(
-            'Checkout Complete',
-            'Your payment was received. Plan updates and credits sync automatically within a few seconds.',
-            'success'
-          );
-          void loadUsageData(false);
-        },
+      const nextParams = new URLSearchParams({
+        txn: checkoutData.sessionId,
       });
+      if (options?.catalogKey) {
+        nextParams.set('catalog', options.catalogKey);
+      }
+      if (options?.extraSeats && options.extraSeats > 0) {
+        nextParams.set('seats', String(options.extraSeats));
+      }
+      window.location.assign(`/checkout?${nextParams.toString()}`);
       return;
     }
 
@@ -477,17 +447,19 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
 
     setBusyAction(`plan_${planCode}`);
     try {
+      const extraSeats = checkoutExtraSeats[planCode] || 0;
       const res = await apiClient.post('/billing/checkout', {
         kind: 'plan',
         planCode,
         billingInterval,
-        extraSeats: checkoutExtraSeats[planCode] || 0,
-        returnPath: '/usage',
+        extraSeats,
+        returnPath: '/checkout',
       });
-      await launchGatewayCheckout(
-        res.data?.data || {},
-        `Workspace subscription switched to ${PLAN_DISPLAY_LABELS[planCode]} (${billingInterval}) with immediate proration.`
-      );
+      await launchGatewayCheckout(res.data?.data || {}, {
+        inPlaceToastMessage: `Workspace subscription switched to ${PLAN_DISPLAY_LABELS[planCode]} (${billingInterval}) with immediate proration.`,
+        catalogKey: `${planCode}_${billingInterval}`,
+        extraSeats,
+      });
     } catch (err: any) {
       showToast(
         'Checkout Error',
@@ -522,9 +494,11 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast }) => {
       const res = await apiClient.post('/billing/checkout', {
         kind: 'credits',
         packCode,
-        returnPath: '/usage',
+        returnPath: '/checkout',
       });
-      await launchGatewayCheckout(res.data?.data || {});
+      await launchGatewayCheckout(res.data?.data || {}, {
+        catalogKey: packCode,
+      });
     } catch (err: any) {
       showToast(
         'Checkout Error',

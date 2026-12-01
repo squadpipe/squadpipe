@@ -1,20 +1,74 @@
+export interface PaddleCheckoutTotals {
+  subtotal?: number;
+  discount?: number;
+  tax?: number;
+  total?: number;
+  balance?: number;
+}
+
+export interface PaddleCheckoutItemSummary {
+  price_id?: string;
+  price_name?: string;
+  quantity?: number;
+  product?: {
+    name?: string;
+    description?: string;
+  };
+  totals?: PaddleCheckoutTotals;
+  formatted_totals?: {
+    subtotal?: string;
+    discount?: string;
+    tax?: string;
+    total?: string;
+  };
+  billing_cycle?: {
+    interval?: string;
+    frequency?: number;
+  } | null;
+}
+
+export interface PaddleCheckoutEventData {
+  id?: string;
+  transaction_id?: string;
+  status?: string;
+  currency_code?: string;
+  items?: PaddleCheckoutItemSummary[];
+  totals?: PaddleCheckoutTotals;
+  recurring_totals?: PaddleCheckoutTotals | null;
+  formatted_totals?: {
+    subtotal?: string;
+    discount?: string;
+    tax?: string;
+    total?: string;
+  };
+}
+
 interface PaddleGlobal {
   Environment?: {
     set: (env: 'sandbox' | 'production') => void;
   };
   Initialize?: (options: {
     token: string;
-    eventCallback?: (event: { name?: string; data?: any }) => void;
+    checkout?: {
+      settings?: Record<string, any>;
+    };
+    eventCallback?: (event: { name?: string; data?: any; error?: any }) => void;
   }) => void;
   Update?: (options: {
     token?: string;
-    eventCallback?: (event: { name?: string; data?: any }) => void;
+    checkout?: {
+      settings?: Record<string, any>;
+    };
+    eventCallback?: (event: { name?: string; data?: any; error?: any }) => void;
   }) => void;
   Checkout?: {
     open: (options: {
       transactionId: string;
       settings?: {
         displayMode?: 'overlay' | 'inline';
+        frameTarget?: string;
+        frameInitialHeight?: string | number;
+        frameStyle?: string;
         successUrl?: string;
       };
     }) => void;
@@ -32,8 +86,10 @@ const PADDLE_SCRIPT_URL = 'https://cdn.paddle.com/paddle/v2/paddle.js';
 let paddleScriptPromise: Promise<PaddleGlobal> | null = null;
 let initializedKey: string | null = null;
 let activeEventHandlers: {
-  onCompleted?: () => void;
-  onClosed?: () => void;
+  onLoaded?: (data?: PaddleCheckoutEventData) => void;
+  onUpdated?: (data?: PaddleCheckoutEventData) => void;
+  onCompleted?: (data?: PaddleCheckoutEventData) => void;
+  onError?: (message: string) => void;
 } = {};
 
 function loadPaddleScript(): Promise<PaddleGlobal> {
@@ -87,64 +143,76 @@ function loadPaddleScript(): Promise<PaddleGlobal> {
 }
 
 /**
- * Loads Paddle.js once and initializes it for the active sandbox/production client token.
+ * Loads Paddle.js once and renders an inline checkout iframe inside a dedicated payment page container.
  */
-export async function ensurePaddleInitialized(params: {
+export async function openPaddleInlineCheckout(params: {
+  transactionId: string;
   environment: 'sandbox' | 'production';
   clientToken: string;
-  onCompleted?: () => void;
-  onClosed?: () => void;
-}): Promise<PaddleGlobal> {
+  frameTarget: string;
+  frameInitialHeight?: string | number;
+  successUrl?: string;
+  onLoaded?: (data?: PaddleCheckoutEventData) => void;
+  onUpdated?: (data?: PaddleCheckoutEventData) => void;
+  onCompleted?: (data?: PaddleCheckoutEventData) => void;
+  onError?: (message: string) => void;
+}): Promise<void> {
   const cleanToken = String(params.clientToken || '').trim();
   if (!cleanToken) {
     throw new Error('Paddle Client Token is not configured on the server yet.');
   }
 
   activeEventHandlers = {
+    onLoaded: params.onLoaded,
+    onUpdated: params.onUpdated,
     onCompleted: params.onCompleted,
-    onClosed: params.onClosed,
+    onError: params.onError,
   };
 
   const paddle = await loadPaddleScript();
-  const nextKey = `${params.environment}:${cleanToken}`;
+  const inlineSettings = {
+    displayMode: 'inline' as const,
+    frameTarget: params.frameTarget,
+    frameInitialHeight: String(params.frameInitialHeight ?? 480),
+    frameStyle: 'width: 100%; min-width: 312px; background-color: transparent; border: none;',
+    ...(params.successUrl ? { successUrl: params.successUrl } : {}),
+  };
 
-  if (initializedKey !== nextKey) {
+  const handleEvent = (event: { name?: string; data?: any; error?: any }) => {
+    const name = event?.name || '';
+    if (name === 'checkout.loaded') {
+      activeEventHandlers.onLoaded?.(event.data);
+    } else if (name === 'checkout.completed') {
+      activeEventHandlers.onCompleted?.(event.data);
+    } else if (name === 'checkout.error') {
+      const msg =
+        String(event?.error?.detail || event?.error?.message || '').trim() ||
+        'Unable to render Paddle payment form.';
+      activeEventHandlers.onError?.(msg);
+    } else if (name.startsWith('checkout.') && event?.data && name !== 'checkout.closed') {
+      activeEventHandlers.onUpdated?.(event.data);
+    }
+  };
+
+  const nextKey = `${params.environment}:${cleanToken}:${params.frameTarget}`;
+  if (!initializedKey) {
     if (params.environment === 'sandbox' && paddle.Environment?.set) {
       paddle.Environment.set('sandbox');
     }
     paddle.Initialize?.({
       token: cleanToken,
-      eventCallback: (event) => {
-        if (event?.name === 'checkout.completed') {
-          activeEventHandlers.onCompleted?.();
-        } else if (event?.name === 'checkout.closed') {
-          activeEventHandlers.onClosed?.();
-        }
-      },
+      checkout: { settings: inlineSettings },
+      eventCallback: handleEvent,
+    });
+    initializedKey = nextKey;
+  } else if (initializedKey !== nextKey && paddle.Update) {
+    paddle.Update({
+      token: cleanToken,
+      checkout: { settings: inlineSettings },
+      eventCallback: handleEvent,
     });
     initializedKey = nextKey;
   }
-
-  return paddle;
-}
-
-/**
- * Opens the Paddle.js overlay checkout modal for a server-generated transaction ID (`txn_...`).
- */
-export async function openPaddleCheckoutOverlay(params: {
-  transactionId: string;
-  environment: 'sandbox' | 'production';
-  clientToken: string;
-  successUrl?: string;
-  onCompleted?: () => void;
-  onClosed?: () => void;
-}): Promise<void> {
-  const paddle = await ensurePaddleInitialized({
-    environment: params.environment,
-    clientToken: params.clientToken,
-    onCompleted: params.onCompleted,
-    onClosed: params.onClosed,
-  });
 
   if (!paddle.Checkout?.open) {
     throw new Error('Paddle Checkout failed to initialize in the browser.');
@@ -152,9 +220,6 @@ export async function openPaddleCheckoutOverlay(params: {
 
   paddle.Checkout.open({
     transactionId: params.transactionId,
-    settings: {
-      displayMode: 'overlay',
-      ...(params.successUrl ? { successUrl: params.successUrl } : {}),
-    },
+    settings: inlineSettings,
   });
 }
