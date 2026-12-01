@@ -1212,6 +1212,33 @@ export const runPaymentBillingTests = async () => {
     assert.equal(dbSubState.planId, 'plan_growth');
     assert.equal(dbSubState.scheduledPlanCode, 'starter');
 
+    // Even a $0 do_not_bill transaction.completed webhook mid-cycle must preserve Growth + scheduled Starter
+    const midCycleTxnBody = JSON.stringify({
+      event_id: 'evt_mid_cycle_txn_1',
+      event_type: 'transaction.completed',
+      data: {
+        id: 'txn_mid_cycle_0',
+        subscription_id: 'sub_pdl_addon_1',
+        customer_id: 'ctm_addon_1',
+        status: 'completed',
+        custom_data: { tenantId: 'tenant_addon_1' },
+        items: [{ price: { id: 'pri_starter_mo' }, quantity: 1 }],
+        billing_period: { ends_at: futureCycleEnd.toISOString() },
+      },
+    });
+    const midTxnSig = `ts=${tsMid};h1=${crypto
+      .createHmac('sha256', paddleSecret)
+      .update(`${tsMid}:${midCycleTxnBody}`)
+      .digest('hex')}`;
+    await addOnDowngradeSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: midCycleTxnBody,
+      headers: { 'paddle-signature': midTxnSig },
+      nowSeconds: tsMid + 5,
+    });
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.scheduledPlanCode, 'starter');
+
     // Canceling scheduled downgrade restores Paddle items to Growth + 5 seats & clears scheduled flags
     await addOnDowngradeSvc.cancelScheduledDowngradeForTenant('tenant_addon_1');
     assert.equal(dbSubState.scheduledPlanCode, null);

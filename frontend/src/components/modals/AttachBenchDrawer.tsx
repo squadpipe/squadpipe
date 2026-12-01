@@ -307,6 +307,10 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
   const [searchCorrections, setSearchCorrections] = useState<SkillTypoCorrection[]>([]);
   const [fitSummaryByCandId, setFitSummaryByCandId] = useState<Record<string, CapabilitySummary>>({});
   const [checkingFitCandIds, setCheckingFitCandIds] = useState<Record<string, boolean>>({});
+  const fitCheckInFlightRef = useRef<boolean>(false);
+  const activeFitCheckCandId =
+    Object.keys(checkingFitCandIds).find((id) => checkingFitCandIds[id]) || null;
+  const isAnyFitChecking = Boolean(activeFitCheckCandId);
   const [expandedFitCandIds, setExpandedFitCandIds] = useState<Record<string, boolean>>({});
   const [clientDuplicateMap, setClientDuplicateMap] = useState<
     Record<string, ClientDuplicateWarning[]>
@@ -391,6 +395,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
     setClientDuplicateMap({});
     setFitSummaryByCandId({});
     setCheckingFitCandIds({});
+    fitCheckInFlightRef.current = false;
     setExpandedFitCandIds({});
     setTotalPoolCount(candidates.length);
     setExactAllCount(0);
@@ -1065,8 +1070,9 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
   handleInstantKeywordRankRef.current = handleInstantKeywordRank;
 
   const handleCheckCandidateFit = async (cand: Candidate, forceRefresh = false) => {
-    if (!currentReq?.id || checkingFitCandIds[cand.id]) return;
-    setCheckingFitCandIds((prev) => ({ ...prev, [cand.id]: true }));
+    if (!currentReq?.id || fitCheckInFlightRef.current || isAnyFitChecking) return;
+    fitCheckInFlightRef.current = true;
+    setCheckingFitCandIds({ [cand.id]: true });
     try {
       const res = await apiClient.post(
         `/requirements/${currentReq.id}/candidates/${cand.id}/evaluate`,
@@ -1087,11 +1093,8 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
             'Could not evaluate candidate fit right now.';
       notifyToast('Check Fit Failed', errMsg, 'error');
     } finally {
-      setCheckingFitCandIds((prev) => {
-        const next = { ...prev };
-        delete next[cand.id];
-        return next;
-      });
+      fitCheckInFlightRef.current = false;
+      setCheckingFitCandIds({});
     }
   };
 
@@ -1159,18 +1162,49 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
   const selectedDupCount = selectedCandidateIds.filter(
     (id) => (clientDuplicateMap[id]?.length || 0) > 0
   ).length;
+  const activeFitCheckCandidate = activeFitCheckCandId
+    ? pagedCandidates.find((c) => c.id === activeFitCheckCandId) ||
+      candidates.find((c) => c.id === activeFitCheckCandId) ||
+      knownCandidatesRef.current.get(activeFitCheckCandId) ||
+      null
+    : null;
 
   return (
     <AnimatedDrawer
       isOpen={Boolean(isOpen && currentReq)}
-      onBackdropClick={() => !isAttaching && onClose()}
+      onBackdropClick={() => !isAttaching && !isAnyFitChecking && onClose()}
       zIndexClass="z-50"
       backdropClassName="bg-slate-900/40 backdrop-blur-[1px] flex justify-end"
-      panelClassName="w-full max-w-4xl bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+      panelClassName="relative w-full max-w-4xl bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col overflow-hidden"
       ariaLabel="Attach Bench Candidates"
     >
       {currentReq && (
         <>
+          {isAnyFitChecking && (
+            <div
+              role="status"
+              aria-live="polite"
+              onClick={(e) => e.stopPropagation()}
+              className="absolute inset-0 z-40 bg-white/80 backdrop-blur-[2px] flex items-center justify-center p-6"
+            >
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-xl px-6 py-5 max-w-sm w-full text-center space-y-3">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center mx-auto">
+                  <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-slate-900">
+                    {aiModeEnabled ? 'Running SquadAI Fit Check...' : 'Running Skill Fit Check...'}
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    {activeFitCheckCandidate
+                      ? `Evaluating ${activeFitCheckCandidate.fullName} against ${currentReq.code}. Please wait until this check finishes.`
+                      : 'Evaluating candidate fit against this requirement. Please wait until this check finishes.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Header */}
           <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -1199,7 +1233,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                   {onOpenResumeParser && (
                     <button
                       type="button"
-                      disabled={isAttaching}
+                      disabled={isAttaching || isAnyFitChecking}
                       onClick={() => {
                         onOpenResumeParser(currentReq);
                       }}
@@ -1215,7 +1249,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                   {onOpenCsvImport && (
                     <button
                       type="button"
-                      disabled={isAttaching}
+                      disabled={isAttaching || isAnyFitChecking}
                       onClick={() => {
                         onOpenCsvImport(currentReq);
                       }}
@@ -1230,9 +1264,9 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
               )}
               <button
                 type="button"
-                disabled={isAttaching}
+                disabled={isAttaching || isAnyFitChecking}
                 onClick={onClose}
-                className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
                 aria-label="Close candidate picker"
               >
                 <X className="w-4 h-4" />
@@ -1393,7 +1427,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                   )}
                   <button
                     type="button"
-                    disabled={isQuickRanking || isLoadingBench || isAttaching}
+                    disabled={isQuickRanking || isLoadingBench || isAttaching || isAnyFitChecking}
                     onClick={() => void handleInstantKeywordRank()}
                     title="Instant keyword & skill rank across all matching consultants"
                     className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 disabled:opacity-60 ${justRankedPulse
@@ -1695,7 +1729,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                             ) : (
                               <button
                                 type="button"
-                                disabled={isCheckingFit || isAttaching}
+                                disabled={isAnyFitChecking || isAttaching}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   void handleCheckCandidateFit(con);
@@ -1720,7 +1754,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                               type="button"
                               loading={attachingCandId === con.id}
                               loadingText="Attaching..."
-                              disabled={isAttaching}
+                              disabled={isAttaching || isAnyFitChecking}
                               spinnerClassName="w-3 h-3 animate-spin shrink-0"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1846,7 +1880,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                               </span>
                               <button
                                 type="button"
-                                disabled={isCheckingFit || isAttaching}
+                                disabled={isAnyFitChecking || isAttaching}
                                 onClick={() => void handleCheckCandidateFit(con, true)}
                                 className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:text-teal-900 cursor-pointer disabled:opacity-50"
                               >
@@ -1973,18 +2007,18 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                     {selectedCandidateIds.length > 0 && (
                       <button
                         type="button"
-                        disabled={isAttaching}
+                        disabled={isAttaching || isAnyFitChecking}
                         onClick={() => setSelectedCandidateIds([])}
-                        className="h-8 px-2.5 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                        className="h-8 px-2.5 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         Clear
                       </button>
                     )}
                     <button
                       type="button"
-                      disabled={isAttaching}
+                      disabled={isAttaching || isAnyFitChecking}
                       onClick={onClose}
-                      className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                      className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -1992,7 +2026,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                       type="button"
                       loading={isBatchAttaching}
                       loadingText="Attaching..."
-                      disabled={isAttaching || selectedCandidateIds.length === 0}
+                      disabled={isAttaching || isAnyFitChecking || selectedCandidateIds.length === 0}
                       onClick={handleBatchAttach}
                       className={`h-8 px-4 rounded-lg disabled:opacity-50 text-white text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center ${selectedDupCount > 0
                         ? 'bg-amber-600 hover:bg-amber-700'

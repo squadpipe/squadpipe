@@ -553,6 +553,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         err?.response?.data?.message || err?.message || 'Unable to cancel scheduled downgrade.',
         'error'
       );
+      await loadBillingData({ syncSubscriptionFirst: false });
     } finally {
       setBusyAction(null);
     }
