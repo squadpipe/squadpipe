@@ -5,6 +5,7 @@ import {
   Check,
   Clock,
   Coins,
+  CreditCard,
   FileCheck2,
   Globe,
   KeyRound,
@@ -59,6 +60,7 @@ interface GeneralSettings {
 interface SettingsViewProps {
   activeTab?: 'general';
   onTabChange?: (tab: 'general') => void;
+  onOpenBilling?: () => void;
   showToast: (title: string, message: string, icon?: string) => void;
 }
 
@@ -211,6 +213,7 @@ const SettingToggleRow: React.FC<SettingToggleRowProps> = ({
 );
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
+  onOpenBilling,
   showToast,
 }) => {
   const [general, setGeneral] = useState<GeneralSettings>(DEFAULT_GENERAL);
@@ -438,6 +441,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         actions={
           !loading && (
             <div className="flex items-center gap-2">
+              {onOpenBilling && (
+                <button
+                  type="button"
+                  onClick={onOpenBilling}
+                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-brand-600 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Manage Billing &amp; Invoices</span>
+                </button>
+              )}
               {isDirty && (
                 <button
                   type="button"

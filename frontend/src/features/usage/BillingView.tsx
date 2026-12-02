@@ -192,6 +192,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     const init = async () => {
       let postCheckoutReturn = false;
       let postCheckoutCancelled = false;
+      let postCheckoutPending = false;
       let txnToSync = '';
 
       if (typeof window !== 'undefined') {
@@ -203,33 +204,63 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         }
 
         const checkoutStatus = params.get('checkout');
-        txnToSync = String(params.get('txn') || '').trim();
-        if (checkoutStatus === 'success') {
+        const dodoStatus = String(params.get('status') || '').trim().toLowerCase();
+        const dodoPaymentId = String(params.get('payment_id') || '').trim();
+        const dodoSessionId = String(params.get('session_id') || '').trim();
+        const dodoSubscriptionId = String(params.get('subscription_id') || '').trim();
+        txnToSync = String(
+          dodoPaymentId || dodoSessionId || params.get('txn') || dodoSubscriptionId || ''
+        ).trim();
+
+        const isDodoSuccess =
+          dodoStatus === 'succeeded' || dodoStatus === 'active' || dodoStatus === 'completed';
+        const isDodoFailure = dodoStatus === 'failed' || dodoStatus === 'cancelled';
+        const isDodoPending =
+          dodoStatus === 'processing' ||
+          dodoStatus === 'pending' ||
+          dodoStatus === 'requires_customer_action';
+
+        const clearReturnParams = () => {
+          params.delete('checkout');
+          params.delete('txn');
+          params.delete('status');
+          params.delete('payment_id');
+          params.delete('subscription_id');
+          params.delete('session_id');
+          params.delete('email');
+          params.delete('license_key');
+          const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+          window.history.replaceState({}, '', nextUrl);
+        };
+
+        if (isDodoSuccess || (!dodoStatus && checkoutStatus === 'success')) {
           postCheckoutReturn = true;
           showToastRef.current(
             'Payment Completed',
-            'Confirming payment and applying your updated plan, balance, or AI credits...',
+            'Confirming payment with Dodo Payments and applying your updated plan, seats, or AI credits...',
             'success'
           );
-          params.delete('checkout');
-          params.delete('txn');
-          const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
-          window.history.replaceState({}, '', nextUrl);
-        } else if (checkoutStatus === 'cancelled') {
+          clearReturnParams();
+        } else if (isDodoFailure || checkoutStatus === 'cancelled') {
           postCheckoutCancelled = true;
           showToastRef.current(
-            'Payment Cancelled',
-            'No charges were made. Your existing plan and billing remain unchanged.',
+            dodoStatus === 'failed' ? 'Payment Failed' : 'Payment Cancelled',
+            'No charges were completed. Your existing plan and billing remain unchanged.',
+            dodoStatus === 'failed' ? 'error' : 'info'
+          );
+          clearReturnParams();
+        } else if (isDodoPending) {
+          postCheckoutPending = true;
+          showToastRef.current(
+            'Payment Processing',
+            'Your payment is processing with Dodo Payments. Your workspace will update automatically once confirmed.',
             'info'
           );
-          params.delete('checkout');
-          params.delete('txn');
-          const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
-          window.history.replaceState({}, '', nextUrl);
+          clearReturnParams();
         }
       }
 
-      if (postCheckoutReturn && txnToSync) {
+      if ((postCheckoutReturn || postCheckoutPending) && txnToSync) {
         const syncRes = await apiClient
           .post('/billing/sync-transaction', { transactionId: txnToSync })
           .catch(() => null);
@@ -251,7 +282,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         await loadBillingData({ syncSubscriptionFirst: true });
       }
 
-      if (active && postCheckoutReturn) {
+      if (active && (postCheckoutReturn || postCheckoutPending)) {
         followupTimer2 = window.setTimeout(() => {
           if (active) void loadBillingData({ syncSubscriptionFirst: true });
         }, 4000);
@@ -267,7 +298,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     };
   }, [loadBillingData]);
 
-  // Automatically re-sync with Paddle when the user switches back after opening Customer Portal
+  // Automatically re-sync with Dodo Payments / gateway when returning from Customer Portal
   useEffect(() => {
     const handleReturnFromPortal = () => {
       if (!portalOpenedAtRef.current) return;
@@ -288,6 +319,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       checkoutUrl?: string | null;
       sessionId?: string | null;
       balanceAdjustmentCents?: number;
+      completedDirectly?: boolean;
     },
     options?: {
       catalogKey?: string;
@@ -295,13 +327,20 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       prevPlanName?: string;
     }
   ) => {
+    if (checkoutData?.completedDirectly) {
+      setPreviewModalOpen(false);
+      showToast('Plan Updated', 'Your workspace subscription has been upgraded.', 'success');
+      await loadBillingData({ syncSubscriptionFirst: true });
+      return;
+    }
+
     const activeProvider = checkoutData?.provider || paymentConfig?.provider;
     if (activeProvider === 'paddle' && checkoutData?.sessionId) {
       const clientToken = paymentConfig?.clientToken?.trim() || '';
       if (!clientToken) {
         showToast(
-          'Paddle Client Token Missing',
-          'Set PADDLE_SANDBOX_CLIENT_TOKEN (or PADDLE_PRODUCTION_CLIENT_TOKEN) on the server to open the payment page.',
+          'Checkout Configuration Incomplete',
+          'Payment provider client token is missing on the server.',
           'warning'
         );
         return;
@@ -479,6 +518,12 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       const res = await apiClient.post('/billing/extra-seats', {
         extraSeats: seatAddOnTarget,
       });
+      const resData = res.data?.data;
+      if (resData?.requiresCheckout && resData?.checkoutUrl) {
+        setSeatAddOnModalOpen(false);
+        window.location.assign(resData.checkoutUrl);
+        return;
+      }
       if (res.data?.success) {
         showToast(
           'Extra Seats Added',
@@ -633,6 +678,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
   const isCancelScheduled = Boolean(isSubscriptionActive && billingInfo?.cancelAtPeriodEnd);
   const scheduledChange = billingInfo?.scheduledChange || null;
   const isSubscriptionPastDue = billingInfo?.status === 'past_due';
+  const isSubscriptionOnHold = billingInfo?.status === 'on_hold';
+  const isSubscriptionPaused = billingInfo?.status === 'paused';
+  const isSubscriptionSuspended =
+    isSubscriptionPaused || isSubscriptionOnHold || isSubscriptionPastDue;
   const isSubscriptionCanceled = billingInfo?.status === 'canceled';
   const canOpenPortal =
     Boolean(paymentConfig?.configured) &&
@@ -792,6 +841,56 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         </div>
       )}
 
+      {isSubscriptionOnHold && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50/95 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-900">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">Subscription On Hold — Workspace Read-Only</div>
+              <p className="text-[11px] text-rose-800 mt-0.5">
+                Your subscription is temporarily on hold after a failed renewal charge. Update your payment method in Manage Billing &amp; Invoices to restore full editing access.
+              </p>
+            </div>
+          </div>
+          {canOpenPortal && (
+            <button
+              type="button"
+              onClick={() => void handleOpenBillingPortal()}
+              disabled={busyAction === 'portal'}
+              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Manage Billing &amp; Invoices</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {isSubscriptionPaused && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
+          <div className="flex items-start gap-2.5">
+            <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">Subscription Paused — Workspace Read-Only</div>
+              <p className="text-[11px] text-amber-800 mt-0.5">
+                Billing is paused and workspace edits are temporarily locked. Resume your subscription in Manage Billing &amp; Invoices whenever you&apos;re ready.
+              </p>
+            </div>
+          </div>
+          {canOpenPortal && (
+            <button
+              type="button"
+              onClick={() => void handleOpenBillingPortal()}
+              disabled={busyAction === 'portal'}
+              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Manage Billing &amp; Invoices</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {isSubscriptionCanceled && !isSubscriptionActive && (
         <div className="rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-900">
           <div className="flex items-start gap-2.5">
@@ -853,6 +952,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     <StatusBadge label="Active" tone="emerald" size="xs" />
                   ) : isSubscriptionPastDue ? (
                     <StatusBadge label="Past Due" tone="rose" size="xs" />
+                  ) : isSubscriptionOnHold ? (
+                    <StatusBadge label="On Hold" tone="rose" size="xs" />
+                  ) : isSubscriptionPaused ? (
+                    <StatusBadge label="Paused" tone="amber" size="xs" />
                   ) : isSubscriptionCanceled ? (
                     <StatusBadge label="Cancelled" tone="rose" size="xs" />
                   ) : (
@@ -861,7 +964,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   {paymentConfig &&
                     paymentConfig.provider !== 'none' &&
                     paymentConfig.paymentEnvironment === 'sandbox' && (
-                      <StatusBadge label="Sandbox Test Mode" tone="amber" size="xs" />
+                      <StatusBadge label="Test Mode" tone="amber" size="xs" />
                     )}
                 </div>
                 <p className="text-[11px] text-slate-500 mt-0.5">{activePlanPriceLabel}</p>
@@ -881,7 +984,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   ) : (
                     <ExternalLink className="w-3 h-3" />
                   )}
-                  <span>Invoices &amp; Payment Method</span>
+                  <span>Manage Billing &amp; Invoices</span>
                 </button>
               )}
               {canCancelInApp && (
@@ -1102,7 +1205,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     : Math.round((p.priceMonthlyCents || 0) / 100);
 
                 let buttonLabel = `Upgrade to ${p.name}`;
-                if (isExactActiveSelection) {
+                if (isSubscriptionSuspended) {
+                  buttonLabel = isSubscriptionPaused
+                    ? 'Unpause in Billing Portal'
+                    : 'Update Payment in Portal';
+                } else if (isExactActiveSelection) {
                   buttonLabel = 'Current Active Plan';
                 } else if (isCurrentPlan && isSubscriptionActive) {
                   buttonLabel =
@@ -1228,8 +1335,9 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     ) : (
                       <button
                         type="button"
-                        disabled={isExactActiveSelection}
+                        disabled={isExactActiveSelection || isSubscriptionSuspended}
                         onClick={() => {
+                          if (isSubscriptionSuspended) return;
                           if (isDowngradeSelection) {
                             openDowngradeModal({
                               planCode: tierCode,
@@ -1245,7 +1353,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                           });
                         }}
                         className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-default ${
-                          isExactActiveSelection
+                          isExactActiveSelection || isSubscriptionSuspended
                             ? 'bg-slate-100 text-slate-500 border border-slate-200'
                             : isDowngradeSelection
                               ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
@@ -1254,7 +1362,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                                 : 'bg-slate-900 hover:bg-slate-800 text-white'
                         }`}
                       >
-                        {!isExactActiveSelection && !isDowngradeSelection && (
+                        {!isExactActiveSelection && !isDowngradeSelection && !isSubscriptionSuspended && (
                           <CreditCard className="w-3.5 h-3.5" />
                         )}
                         <span>{buttonLabel}</span>
@@ -1319,7 +1427,9 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 <h3 className="text-sm font-bold text-slate-900">Extra Team Seats</h3>
               </div>
               <span className="text-[11px] font-mono font-semibold text-slate-600">
-                +${billingInfo?.interval === 'annual' ? '29' : '35'}/mo per seat
+                {billingInfo?.interval === 'annual'
+                  ? '+$29/mo per seat ($348/yr)'
+                  : '+$35/mo per seat'}
               </span>
             </div>
 
@@ -1329,7 +1439,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   Your <strong>{currentPlanName}</strong> plan includes{' '}
                   <strong>{lim?.includedUsers ?? 0} seats</strong> and supports up to{' '}
                   <strong>{maxExtraAllowed} extra seat{maxExtraAllowed === 1 ? '' : 's'}</strong>{' '}
-                  ({(lim?.includedUsers ?? 0) + maxExtraAllowed} total). Adding seats charges only the new add-on seats for the rest of this cycle; reducing seats applies after the current month finishes.
+                  ({(lim?.includedUsers ?? 0) + maxExtraAllowed} total). Adding seats charges only the new add-on seats for the rest of this cycle; reducing seats applies after the current billing cycle finishes.
                 </p>
 
                 <div className="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
@@ -1347,7 +1457,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     <button
                       type="button"
                       onClick={() => setPendingExtraSeats((v) => Math.max(0, v - 1))}
-                      disabled={pendingExtraSeats <= 0 || busyAction === 'extra_seats'}
+                      disabled={pendingExtraSeats <= 0 || busyAction === 'extra_seats' || isSubscriptionSuspended}
                       className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
                       title="Decrease extra seats"
                     >
@@ -1359,7 +1469,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     <button
                       type="button"
                       onClick={() => setPendingExtraSeats((v) => Math.min(maxExtraAllowed, v + 1))}
-                      disabled={pendingExtraSeats >= maxExtraAllowed || busyAction === 'extra_seats'}
+                      disabled={pendingExtraSeats >= maxExtraAllowed || busyAction === 'extra_seats' || isSubscriptionSuspended}
                       className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
                       title="Add extra seat"
                     >
@@ -1383,7 +1493,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 {seatDelta > 0 ? (
                   <span className="font-semibold text-brand-700">
                     +{seatDelta} seat{seatDelta === 1 ? '' : 's'} (+
-                    {formatUsdFromCents(seatDelta * activeSeatUnitCents)}/mo)
+                    {formatUsdFromCents(seatDelta * activeSeatUnitCents)}/mo
+                    {billingInfo?.interval === 'annual'
+                      ? `, billed +${formatUsdFromCents(seatDelta * 34800)}/yr`
+                      : ''}
+                    )
                   </span>
                 ) : seatDelta < 0 ? (
                   <span className="font-semibold text-slate-700">
@@ -1409,7 +1523,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               ) : (
                 <button
                   type="button"
-                  disabled={seatDelta === 0 || busyAction === 'extra_seats'}
+                  disabled={seatDelta === 0 || busyAction === 'extra_seats' || isSubscriptionSuspended}
                   onClick={() => void handleSeatAdjustmentSubmit()}
                   className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
                 >
@@ -1515,8 +1629,8 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     label="Credits Added"
                     className={`${STAFFING_GRID_TH_CLASS} ${STAFFING_GRID_STICKY_TH_CLASS}`}
                   />
-                  <GridColumnHeader icon={<Tag className="w-3 h-3" />} label="Source" />
-                  <GridColumnHeader icon={<FileText className="w-3 h-3" />} label="Reference / Notes" />
+                  <GridColumnHeader icon={<Tag className="w-3 h-3" />} label="Status &amp; Usage" />
+                  <GridColumnHeader icon={<FileText className="w-3 h-3" />} label="Payment ID / Notes" />
                   <GridColumnHeader
                     icon={<Calendar className="w-3 h-3" />}
                     label="Added On"
@@ -1533,12 +1647,31 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                       +{p.creditsAdded.toLocaleString()} credits
                     </td>
                     <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
-                      <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-medium text-[11px]">
-                        {p.source}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-medium text-[11px]">
+                          {p.source}
+                        </span>
+                        {p.refundStatus === 'refunded' ? (
+                          <span className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">
+                            Refunded
+                          </span>
+                        ) : p.source === 'PURCHASE' ? (
+                          <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium text-[10px]">
+                            {typeof p.creditsRemaining === 'number'
+                              ? `${p.creditsRemaining.toLocaleString()} left`
+                              : 'Active'}
+                            {p.refundEligible ? ' · Unused' : ''}
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
                     <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-600`}>
-                      {p.notes || p.referenceId || '—'}
+                      <div>{p.notes || '—'}</div>
+                      {(p.paymentId || p.referenceId) && (
+                        <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                          {p.paymentId || p.referenceId}
+                        </div>
+                      )}
                     </td>
                     <td
                       className={`${STAFFING_GRID_CELL_CLASS} text-right text-slate-500 tabular-nums whitespace-nowrap`}
@@ -1552,6 +1685,52 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
           </div>
         </div>
       )}
+
+      {/* Merchant of Record & Billing Policy Alignment Footer */}
+      <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-600">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>
+            Payments &amp; tax invoices handled by{' '}
+            <strong>
+              {paymentConfig?.provider === 'paddle' ? 'Paddle.com' : 'Dodo Payments'}
+            </strong>{' '}
+            (Merchant of Record) · All prices in USD exclusive of applicable VAT, GST, or sales tax.
+          </span>
+        </div>
+        <div className="flex items-center gap-3 flex-wrap text-[11px] font-medium">
+          <a
+            href="https://squadpipe.com/pricing"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-slate-600 hover:text-brand-600 underline"
+          >
+            Pricing
+          </a>
+          <a
+            href="https://squadpipe.com/refund-policy"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-slate-600 hover:text-brand-600 underline"
+          >
+            Refund Policy
+          </a>
+          <a
+            href="https://squadpipe.com/legal"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-slate-600 hover:text-brand-600 underline"
+          >
+            Terms &amp; Privacy
+          </a>
+          <a
+            href="mailto:sales@squadpipe.com"
+            className="text-slate-600 hover:text-brand-600 underline"
+          >
+            sales@squadpipe.com
+          </a>
+        </div>
+      </div>
 
       {/* MODAL 1: Checkout & Balance Adjustment Confirmation Modal */}
       {previewModalOpen && (

@@ -2350,7 +2350,9 @@ router.post('/billing/portal', requireRole([UserRole.ADMINISTRATOR]), async (req
 router.post('/billing/sync-transaction', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
-    const transactionId = String(req.body?.transactionId || '').trim();
+    const transactionId = String(
+      req.body?.transactionId || req.body?.paymentId || req.body?.sessionId || ''
+    ).trim();
     const result = await paymentGatewayService.syncTransactionForTenant(tenantId, transactionId);
     res.json({ success: true, data: result });
   } catch (error: any) {
@@ -2426,9 +2428,11 @@ router.post('/billing/extra-seats', requireRole([UserRole.ADMINISTRATOR]), async
     res.json({
       success: true,
       data: result,
-      message: result.scheduled
-        ? `Seat reduction scheduled to take effect at the end of your current billing period (${result.effectiveAt ? new Date(result.effectiveAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'period end'}).`
-        : 'Extra team seats added to your active plan.',
+      message: result.requiresCheckout
+        ? 'Complete checkout to activate your extra team seats.'
+        : result.scheduled
+          ? `Seat reduction scheduled to take effect at the end of your current billing period (${result.effectiveAt ? new Date(result.effectiveAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'period end'}).`
+          : 'Extra team seats added to your active plan.',
     });
   } catch (error: any) {
     sendControllerError(res, error, 500, 'Failed to update extra seats');

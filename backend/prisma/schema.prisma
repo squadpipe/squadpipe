@@ -700,19 +700,27 @@ model TenantSubscription {
 }
 
 model AiCreditPurchase {
-  id             String              @id @default(uuid())
-  tenantId       String
-  subscriptionId String?
-  subscription   TenantSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
-  userId         String?
-  creditsAdded   Int
-  source         String              @default("PURCHASE")
-  referenceId    String?
-  notes          String?
-  createdAt      DateTime            @default(now())
+  id               String              @id @default(uuid())
+  tenantId         String
+  subscriptionId   String?
+  subscription     TenantSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  userId           String?
+  creditsAdded     Int
+  creditsRemaining Int                 @default(0)
+  creditsUsed      Int                 @default(0)
+  source           String              @default("PURCHASE")
+  packCode         String?
+  paymentId        String?
+  referenceId      String?
+  refundStatus     String?
+  refundedAt       DateTime?
+  notes            String?
+  createdAt        DateTime            @default(now())
 
   @@index([tenantId, createdAt])
+  @@index([tenantId, creditsRemaining])
   @@index([subscriptionId])
+  @@index([paymentId])
 }
 
 model PaymentWebhookEvent {

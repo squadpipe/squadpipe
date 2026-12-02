@@ -26,6 +26,7 @@ export type PlanLimitResource =
 
 export type PlanUpgradeErrorCode =
   | 'TRIAL_EXPIRED'
+  | 'SUBSCRIPTION_SUSPENDED'
   | 'PLAN_LIMIT_REACHED'
   | 'PLAN_FEATURE_LOCKED'
   | 'WORK_EMAIL_REQUIRED';
@@ -430,6 +431,7 @@ export interface WorkspacePlanPolicySnapshot {
   complianceExportsEnabled: boolean;
   topUpsEnabled: boolean;
   actionCenterAgentEnabled: boolean;
+  billingStatus?: string | null;
   trial: TrialLifecycleState;
 }
 
@@ -628,6 +630,7 @@ export class PlanEnforcementService {
         typeof sub?.customActionCenterAgent === 'boolean'
           ? sub.customActionCenterAgent
           : plan?.actionCenterAgentEnabled ?? planCode !== 'free',
+      billingStatus: sub?.billingStatus ?? null,
       trial,
     };
   }
@@ -690,6 +693,26 @@ export class PlanEnforcementService {
 
   async assertWorkspaceWriteAllowed(tenantId = 'squadpipe-agency'): Promise<WorkspacePlanPolicySnapshot> {
     const policy = await this.getPolicySnapshot(tenantId);
+    if (policy.billingStatus === 'paused') {
+      throw createPlanUpgradeError({
+        code: 'SUBSCRIPTION_SUSPENDED',
+        statusCode: 403,
+        limitType: 'subscription_paused',
+        requiredPlan: policy.planCode !== 'free' ? policy.planCode : 'starter',
+        message:
+          'Your subscription is currently paused. Unpause your subscription under Manage Billing & Invoices to resume editing.',
+      });
+    }
+    if (policy.billingStatus === 'on_hold') {
+      throw createPlanUpgradeError({
+        code: 'SUBSCRIPTION_SUSPENDED',
+        statusCode: 403,
+        limitType: 'subscription_on_hold',
+        requiredPlan: policy.planCode !== 'free' ? policy.planCode : 'starter',
+        message:
+          'Your subscription is on hold due to a failed renewal payment. Update your payment method under Manage Billing & Invoices to restore full access.',
+      });
+    }
     if (policy.trial.isTrial && policy.trial.status !== 'trial_active') {
       const graceNote =
         policy.trial.readOnlyDaysRemaining && policy.trial.readOnlyDaysRemaining > 0

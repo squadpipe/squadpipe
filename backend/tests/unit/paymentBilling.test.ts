@@ -187,6 +187,7 @@ export const runPaymentBillingTests = async () => {
   const origPlanCreateMany = prisma.subscriptionPlan.createMany;
   const origPurchaseFindFirst = prisma.aiCreditPurchase.findFirst;
   const origPurchaseCreate = prisma.aiCreditPurchase.create;
+  const origPurchaseUpdate = prisma.aiCreditPurchase.update;
   const origUserCount = prisma.user.count;
   const origTransaction = prisma.$transaction;
 
@@ -309,11 +310,32 @@ export const runPaymentBillingTests = async () => {
             DEFAULT_SAAS_PLANS.find((p) => p.code === where?.code) || null,
         },
         aiCreditPurchase: {
-          findFirst: async ({ where }: any) =>
-            purchaseLogs.find((p) => p.referenceId === where?.referenceId) || null,
+          findFirst: async ({ where }: any) => {
+            if (where?.referenceId) {
+              return purchaseLogs.find((p) => p.referenceId === where.referenceId) || null;
+            }
+            if (Array.isArray(where?.OR)) {
+              return (
+                purchaseLogs.find((p) =>
+                  where.OR.some(
+                    (cond: any) =>
+                      (cond.paymentId && p.paymentId === cond.paymentId) ||
+                      (cond.referenceId && p.referenceId === cond.referenceId)
+                  )
+                ) || null
+              );
+            }
+            return null;
+          },
           create: async ({ data }: any) => {
-            purchaseLogs.push(data);
-            return { id: `pur_${purchaseLogs.length}`, ...data };
+            const row = { id: `pur_${purchaseLogs.length + 1}`, ...data };
+            purchaseLogs.push(row);
+            return row;
+          },
+          update: async ({ where, data }: any) => {
+            const target = purchaseLogs.find((p) => p.id === where?.id);
+            if (target) Object.assign(target, data);
+            return target || null;
           },
         },
       };
@@ -1260,6 +1282,432 @@ export const runPaymentBillingTests = async () => {
     assert.equal(materialized?.purchasedExtraSeats, 0);
     assert.equal(materialized?.scheduledPlanCode, null);
     assert.equal(materialized?.scheduledChangeEffectiveAt, null);
+
+    // 5. Full Dodo Payments Switch: DODO_PAYMENTS_* env, checkout addons & trial_period_days=0,
+    // strict monthly/annual addon matching, change-plan preview & payment link, scheduled downgrades,
+    // transaction sync (cks_/pay_), paused/on_hold/past_due/failed/expired webhooks & refunds!
+    const dodoEnvCfg = resolvePaymentConfig({
+      DODO_PAYMENTS_API_KEY: 'dodo_test_primary_key',
+      DODO_PAYMENTS_WEBHOOK_KEY: dodoWhsec,
+      DODO_PAYMENTS_ENVIRONMENT: 'test_mode',
+      DODO_PAYMENTS_PRODUCT_STARTER_MONTHLY: 'pdt_dodo_starter_mo',
+      DODO_PAYMENTS_PRODUCT_STARTER_ANNUAL: 'pdt_dodo_starter_yr',
+      DODO_PAYMENTS_PRODUCT_GROWTH_MONTHLY: 'pdt_dodo_growth_mo',
+      DODO_PAYMENTS_ADDON_EXTRA_SEAT_MONTHLY: 'adn_dodo_seat_mo',
+      DODO_PAYMENTS_ADDON_EXTRA_SEAT_ANNUAL: 'adn_dodo_seat_yr',
+      DODO_PAYMENTS_PRODUCT_CREDITS_1000: 'pdt_dodo_cred_1k',
+    });
+    assert.equal(dodoEnvCfg.provider, 'dodopayments');
+    assert.equal(dodoEnvCfg.paymentEnvironment, 'sandbox');
+    assert.equal(dodoEnvCfg.apiBaseUrl, 'https://test.dodopayments.com');
+    assert.equal(dodoEnvCfg.apiKey, 'dodo_test_primary_key');
+    assert.equal(dodoEnvCfg.webhookSecret, dodoWhsec);
+    assert.equal(dodoEnvCfg.catalogIds.extra_seat_annual, 'adn_dodo_seat_yr');
+    assert.equal(dodoEnvCfg.selfServeEnabled, true);
+
+    const dodoLiveEnvCfg = resolvePaymentConfig({
+      DODO_PAYMENTS_API_KEY: 'dodo_live_primary_key',
+      DODO_PAYMENTS_ENVIRONMENT: 'live_mode',
+      DODO_PAYMENTS_PRODUCT_GROWTH_MONTHLY: 'pdt_live_growth_mo',
+    });
+    assert.equal(dodoLiveEnvCfg.paymentEnvironment, 'production');
+    assert.equal(dodoLiveEnvCfg.apiBaseUrl, 'https://live.dodopayments.com');
+
+    // Cross-cycle guard: annual plan MUST reject if extra_seat_annual is missing (never attach monthly addon!)
+    const crossCycleGuardSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        DODO_PAYMENTS_API_KEY: 'dodo_test_key',
+        DODO_PAYMENTS_WEBHOOK_KEY: dodoWhsec,
+        DODO_PAYMENTS_ENVIRONMENT: 'test_mode',
+        DODO_PAYMENTS_PRODUCT_STARTER_ANNUAL: 'pdt_dodo_starter_yr',
+        DODO_PAYMENTS_ADDON_EXTRA_SEAT_MONTHLY: 'adn_dodo_seat_mo',
+      }),
+      fetchImpl: async () => jsonResponse({}),
+    });
+    Object.assign(dbSubState, {
+      id: 'sub_dodo_trial_1',
+      tenantId: 'tenant_dodo_flow',
+      planId: 'plan_free',
+      purchasedExtraSeats: 0,
+      purchasedCreditsBalance: 0,
+      purchasedCreditsTotal: 0,
+      billingProvider: null,
+      billingEnvironment: null,
+      billingCustomerId: null,
+      billingSubscriptionId: null,
+      billingStatus: 'trialing',
+      billingInterval: null,
+      billingCurrentPeriodEnd: null,
+      billingCancelAtPeriodEnd: false,
+      scheduledPlanCode: null,
+      scheduledBillingInterval: null,
+      scheduledExtraSeats: null,
+      scheduledChangeEffectiveAt: null,
+      plan: DEFAULT_SAAS_PLANS[0],
+    });
+    (prisma.tenantSubscription as any).findUnique = async ({ where }: any) =>
+      where?.tenantId === 'tenant_dodo_flow' ? { ...dbSubState } : null;
+    (prisma.tenantSubscription as any).findFirst = async ({ where }: any) => {
+      if (where?.billingSubscriptionId && dbSubState.billingSubscriptionId === where.billingSubscriptionId) {
+        return { ...dbSubState };
+      }
+      if (where?.billingCustomerId && dbSubState.billingCustomerId === where.billingCustomerId) {
+        return { ...dbSubState };
+      }
+      return null;
+    };
+
+    await assert.rejects(
+      () =>
+        crossCycleGuardSvc.createCheckoutForTenant({
+          tenantId: 'tenant_dodo_flow',
+          userEmail: 'founder@staffing.io',
+          userName: 'Founder',
+          input: { kind: 'plan', planCode: 'starter', billingInterval: 'annual', extraSeats: 1 },
+        }),
+      (err: any) => err?.statusCode === 503 && String(err?.message || '').includes('extra_seat_annual')
+    );
+
+    const dodoApiCalls: Array<{ method: string; url: string; body?: any }> = [];
+    const dodoFlowSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        DODO_PAYMENTS_API_KEY: 'dodo_test_key',
+        DODO_PAYMENTS_WEBHOOK_KEY: dodoWhsec,
+        DODO_PAYMENTS_ENVIRONMENT: 'test_mode',
+        FRONTEND_URL: 'https://app.squadpipe.com',
+        DODO_PAYMENTS_PRODUCT_STARTER_MONTHLY: 'pdt_dodo_starter_mo',
+        DODO_PAYMENTS_PRODUCT_STARTER_ANNUAL: 'pdt_dodo_starter_yr',
+        DODO_PAYMENTS_PRODUCT_GROWTH_MONTHLY: 'pdt_dodo_growth_mo',
+        DODO_PAYMENTS_ADDON_EXTRA_SEAT_MONTHLY: 'adn_dodo_seat_mo',
+        DODO_PAYMENTS_ADDON_EXTRA_SEAT_ANNUAL: 'adn_dodo_seat_yr',
+        DODO_PAYMENTS_PRODUCT_CREDITS_1000: 'pdt_dodo_cred_1k',
+      }),
+      fetchImpl: async (url, init) => {
+        const method = String(init?.method || 'GET').toUpperCase();
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+        dodoApiCalls.push({ method, url, body });
+
+        if (method === 'POST' && url === 'https://test.dodopayments.com/checkouts') {
+          return jsonResponse({
+            checkout_url: 'https://test.checkout.dodopayments.com/session/cks_dodo_1',
+            session_id: 'cks_dodo_1',
+          });
+        }
+        if (method === 'GET' && url === 'https://test.dodopayments.com/checkouts/cks_dodo_1') {
+          return jsonResponse({
+            id: 'cks_dodo_1',
+            payment_id: 'pay_dodo_sub_1',
+            payment_status: 'succeeded',
+          });
+        }
+        if (method === 'GET' && url === 'https://test.dodopayments.com/payments/pay_dodo_sub_1') {
+          return jsonResponse({
+            payment_id: 'pay_dodo_sub_1',
+            status: 'succeeded',
+            subscription_id: 'sub_dodo_live_1',
+            customer: { customer_id: 'cus_dodo_live_1' },
+            metadata: { workspace_id: 'tenant_dodo_flow', purchase_type: 'subscription' },
+          });
+        }
+        if (method === 'GET' && url === 'https://test.dodopayments.com/subscriptions/sub_dodo_live_1') {
+          return jsonResponse({
+            subscription_id: 'sub_dodo_live_1',
+            status: 'active',
+            product_id: 'pdt_dodo_starter_yr',
+            addons: [{ addon_id: 'adn_dodo_seat_yr', quantity: 2 }],
+            customer: { customer_id: 'cus_dodo_live_1' },
+            next_billing_date: futureCycleEnd.toISOString(),
+            cancel_at_next_billing_date: false,
+            metadata: { workspace_id: 'tenant_dodo_flow' },
+          });
+        }
+        if (
+          method === 'POST' &&
+          url === 'https://test.dodopayments.com/subscriptions/sub_dodo_live_1/change-plan/preview'
+        ) {
+          if (body?.proration_billing_mode === 'prorated_immediately_keep_cycle') {
+            return jsonResponse({
+              immediate_charge: {
+                summary: { total_amount: 20592, tax: 3192, currency: 'USD' },
+                line_items: [{ type: 'addon', unit_price: 34800, quantity: 1, proration_factor: 0.5 }],
+              },
+            });
+          }
+          return jsonResponse({
+            immediate_charge: {
+              summary: { total_amount: 31000, currency: 'USD' },
+              line_items: [
+                { type: 'subscription', unit_price: 198000, quantity: 1, proration_factor: -0.5 },
+                { type: 'addon', unit_price: 34800, quantity: 2, proration_factor: -0.5 },
+                { type: 'subscription', unit_price: 39900, quantity: 1, proration_factor: 1 },
+              ],
+            },
+          });
+        }
+        if (
+          method === 'POST' &&
+          url === 'https://test.dodopayments.com/subscriptions/sub_dodo_live_1/change-plan'
+        ) {
+          if (body?.collect_via_payment_link) {
+            return jsonResponse({
+              payment_id: 'pay_dodo_upg_1',
+              payment_link: 'https://test.checkout.dodopayments.com/pay_dodo_upg_1',
+            });
+          }
+          return jsonResponse({ subscription_id: 'sub_dodo_live_1', status: 'active' });
+        }
+        if (
+          method === 'DELETE' &&
+          url === 'https://test.dodopayments.com/subscriptions/sub_dodo_live_1/change-plan/scheduled'
+        ) {
+          return new Response(null, { status: 204 });
+        }
+        if (method === 'GET' && url === 'https://test.dodopayments.com/payments/pay_dodo_pack_1') {
+          return jsonResponse({
+            payment_id: 'pay_dodo_pack_1',
+            status: 'succeeded',
+            product_cart: [{ product_id: 'pdt_dodo_cred_1k', quantity: 1 }],
+            customer: { customer_id: 'cus_dodo_live_1' },
+            metadata: { workspace_id: 'tenant_dodo_flow', purchase_type: 'credit_pack', packCode: 'credits_1000' },
+          });
+        }
+        throw new Error(`Unexpected Dodo call: ${method} ${url}`);
+      },
+    });
+
+    // 5a. Dodo subscription checkout sends nested addons, trial_period_days: 0, allow_editing_addons: true, and brief metadata
+    const subCheckout = await dodoFlowSvc.createCheckoutForTenant({
+      tenantId: 'tenant_dodo_flow',
+      userEmail: 'founder@staffing.io',
+      userName: 'Founder',
+      input: { kind: 'plan', planCode: 'starter', billingInterval: 'annual', extraSeats: 2 },
+    });
+    assert.equal(subCheckout.checkoutUrl, 'https://test.checkout.dodopayments.com/session/cks_dodo_1');
+    const createdSessionPayload = dodoApiCalls[0].body;
+    assert.equal(createdSessionPayload.product_cart.length, 1);
+    assert.equal(createdSessionPayload.product_cart[0].product_id, 'pdt_dodo_starter_yr');
+    assert.deepEqual(createdSessionPayload.product_cart[0].addons, [
+      { addon_id: 'adn_dodo_seat_yr', quantity: 2 },
+    ]);
+    assert.equal(createdSessionPayload.subscription_data?.trial_period_days, 0);
+    assert.equal(createdSessionPayload.feature_flags?.allow_editing_addons, true);
+    assert.equal(createdSessionPayload.return_url, 'https://app.squadpipe.com/billing');
+    assert.equal(createdSessionPayload.metadata?.workspace_id, 'tenant_dodo_flow');
+    assert.equal(createdSessionPayload.metadata?.plan_id, 'starter');
+    assert.equal(createdSessionPayload.metadata?.purchase_type, 'subscription');
+
+    // 5b. Dodo sync-transaction resolves cks_ -> payment -> subscription and activates Starter Annual + 2 seats
+    const dodoSyncRes = await dodoFlowSvc.syncTransactionForTenant('tenant_dodo_flow', 'cks_dodo_1');
+    assert.equal(dodoSyncRes.synced, true);
+    assert.equal(dbSubState.planId, 'plan_starter');
+    assert.equal(dbSubState.billingInterval, 'annual');
+    assert.equal(dbSubState.purchasedExtraSeats, 2);
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_dodo_live_1');
+
+    // 5c. Dodo previewExtraSeatAddOn uses prorated_immediately_keep_cycle & parses summary tax/total
+    const dodoSeatPreview = await dodoFlowSvc.previewExtraSeatAddOnForTenant('tenant_dodo_flow', 3);
+    assert.equal(dodoSeatPreview.previewSource, 'gateway_preview');
+    assert.equal(dodoSeatPreview.immediateSubtotalCents, 17400);
+    assert.equal(dodoSeatPreview.immediateTaxCents, 3192);
+    assert.equal(dodoSeatPreview.immediateTotalCents, 20592);
+
+    // Dodo add extra seats uses prorated_immediately_keep_cycle and annual addon
+    const dodoSeatAddRes = await dodoFlowSvc.updateExtraSeatsForTenant('tenant_dodo_flow', 3);
+    assert.equal(dodoSeatAddRes.purchasedExtraSeats, 3);
+    const seatChangeCall = dodoApiCalls.find(
+      (c) =>
+        c.url.endsWith('/sub_dodo_live_1/change-plan') &&
+        c.body?.proration_billing_mode === 'prorated_immediately_keep_cycle'
+    );
+    assert.ok(seatChangeCall);
+    assert.deepEqual(seatChangeCall.body?.addons, [{ addon_id: 'adn_dodo_seat_yr', quantity: 3 }]);
+
+    // 5d. Dodo previewSubscriptionCredit parses negative line_items & changePlanCheckoutSession includes return_url
+    const dodoUpgPreview = await dodoFlowSvc.previewCheckoutForTenant({
+      tenantId: 'tenant_dodo_flow',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(dodoUpgPreview.creditSource, 'gateway_preview');
+    assert.equal(dodoUpgPreview.unusedCreditCents, 133800); // 198000*0.5 + 34800*2*0.5 = 99000 + 34800
+    const dodoUpgCheckout = await dodoFlowSvc.createCheckoutForTenant({
+      tenantId: 'tenant_dodo_flow',
+      userEmail: 'founder@staffing.io',
+      userName: 'Founder',
+      input: { kind: 'plan', planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(dodoUpgCheckout.checkoutUrl, 'https://test.checkout.dodopayments.com/pay_dodo_upg_1');
+    const dodoUpgCall = dodoApiCalls.find((c) => c.body?.collect_via_payment_link === true);
+    assert.equal(dodoUpgCall?.body?.return_url, 'https://app.squadpipe.com/billing');
+
+    // 5e. Dodo scheduled downgrade uses effective_at=next_billing_date + full_immediately, and cancel uses DELETE /scheduled
+    await dodoFlowSvc.scheduleDowngradeForTenant('tenant_dodo_flow', {
+      planCode: 'starter',
+      billingInterval: 'monthly',
+      extraSeats: 0,
+    });
+    const dodoDowngradeCall = dodoApiCalls.find((c) => c.body?.effective_at === 'next_billing_date');
+    assert.equal(dodoDowngradeCall?.body?.proration_billing_mode, 'full_immediately');
+    assert.equal(dodoDowngradeCall?.body?.product_id, 'pdt_dodo_starter_mo');
+    await dodoFlowSvc.cancelScheduledDowngradeForTenant('tenant_dodo_flow');
+    assert.ok(
+      dodoApiCalls.some(
+        (c) =>
+          c.method === 'DELETE' &&
+          c.url === 'https://test.dodopayments.com/subscriptions/sub_dodo_live_1/change-plan/scheduled'
+      )
+    );
+
+    // 5f. Dodo webhook events: paused -> unpaused -> past_due -> on_hold -> credit pack purchase & refund -> subscription refund
+    const sendSignedDodoWebhook = async (eventId: string, type: string, data: Record<string, any>) => {
+      const rawBody = JSON.stringify({ type, data });
+      const ts = 1_796_000_000;
+      const sig = crypto
+        .createHmac('sha256', dodoSecretBytes)
+        .update(`${eventId}.${ts}.${rawBody}`)
+        .digest('base64');
+      return dodoFlowSvc.handleWebhook({
+        providerParam: 'dodopayments',
+        rawBody,
+        headers: {
+          'webhook-id': eventId,
+          'webhook-timestamp': String(ts),
+          'webhook-signature': `v1,${sig}`,
+        },
+        nowSeconds: ts + 5,
+      });
+    };
+
+    const pausedRes = await sendSignedDodoWebhook('msg_dodo_paused_1', 'subscription.paused', {
+      subscription_id: 'sub_dodo_live_1',
+      status: 'paused',
+      metadata: { workspace_id: 'tenant_dodo_flow' },
+    });
+    assert.equal(pausedRes.action, 'pause_subscription');
+    assert.equal(dbSubState.billingStatus, 'paused');
+
+    // Guard check: paused subscriptions must not accrue free seats or create duplicate checkouts
+    dbSubState.purchasedExtraSeats = 2;
+    await assert.rejects(
+      () => dodoFlowSvc.updateExtraSeatsForTenant('tenant_dodo_flow', 3),
+      (err: any) => err?.code === 'SUBSCRIPTION_SUSPENDED' && err?.limitType === 'subscription_paused'
+    );
+    assert.equal(dbSubState.purchasedExtraSeats, 2);
+    dbSubState.purchasedExtraSeats = 3;
+    await assert.rejects(
+      () =>
+        dodoFlowSvc.createCheckoutForTenant({
+          tenantId: 'tenant_dodo_flow',
+          userEmail: 'founder@staffing.io',
+          userName: 'Founder',
+          input: { kind: 'plan', planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+        }),
+      (err: any) => err?.code === 'SUBSCRIPTION_SUSPENDED' && err?.limitType === 'subscription_paused'
+    );
+
+    const unpausedRes = await sendSignedDodoWebhook('msg_dodo_unpaused_1', 'subscription.unpaused', {
+      subscription_id: 'sub_dodo_live_1',
+      status: 'active',
+      product_id: 'pdt_dodo_starter_yr',
+      addons: [{ addon_id: 'adn_dodo_seat_yr', quantity: 3 }],
+      next_billing_date: futureCycleEnd.toISOString(),
+      metadata: { workspace_id: 'tenant_dodo_flow' },
+    });
+    assert.equal(unpausedRes.action, 'sync_subscription');
+    assert.equal(dbSubState.billingStatus, 'active');
+
+    // Scheduled downgrade cleared via subscription.updated when Dodo explicitly reports scheduled_change: null
+    dbSubState.scheduledPlanCode = 'starter';
+    dbSubState.scheduledBillingInterval = 'monthly';
+    dbSubState.scheduledExtraSeats = 0;
+    dbSubState.scheduledChangeEffectiveAt = futureCycleEnd;
+    const portalCancelScheduledRes = await sendSignedDodoWebhook(
+      'msg_dodo_clear_sched_1',
+      'subscription.updated',
+      {
+        subscription_id: 'sub_dodo_live_1',
+        status: 'active',
+        product_id: 'pdt_dodo_starter_yr',
+        addons: [{ addon_id: 'adn_dodo_seat_yr', quantity: 3 }],
+        scheduled_change: null,
+        next_billing_date: futureCycleEnd.toISOString(),
+        metadata: { workspace_id: 'tenant_dodo_flow' },
+      }
+    );
+    assert.equal(portalCancelScheduledRes.action, 'sync_subscription');
+    assert.equal(dbSubState.scheduledPlanCode, null);
+    assert.equal(dbSubState.scheduledChangeEffectiveAt, null);
+
+    const pastDueRes = await sendSignedDodoWebhook('msg_dodo_past_due_1', 'subscription.past_due', {
+      subscription_id: 'sub_dodo_live_1',
+      status: 'past_due',
+      metadata: { workspace_id: 'tenant_dodo_flow' },
+    });
+    assert.equal(pastDueRes.action, 'past_due');
+    assert.equal(dbSubState.billingStatus, 'past_due');
+
+    const onHoldRes = await sendSignedDodoWebhook('msg_dodo_on_hold_1', 'subscription.on_hold', {
+      subscription_id: 'sub_dodo_live_1',
+      status: 'on_hold',
+      metadata: { workspace_id: 'tenant_dodo_flow' },
+    });
+    assert.equal(onHoldRes.action, 'on_hold');
+    assert.equal(dbSubState.billingStatus, 'on_hold');
+    await assert.rejects(
+      () => dodoFlowSvc.updateExtraSeatsForTenant('tenant_dodo_flow', 2),
+      (err: any) => err?.code === 'SUBSCRIPTION_SUSPENDED' && err?.limitType === 'subscription_on_hold'
+    );
+
+    // Syncing credit pack purchase by payment_id + refunding unused credit pack via refund.succeeded
+    purchaseLogs.length = 0;
+    dbSubState.purchasedCreditsBalance = 0;
+    dbSubState.purchasedCreditsTotal = 0;
+    (prisma.aiCreditPurchase as any).findFirst = async ({ where }: any) => {
+      if (Array.isArray(where?.OR)) {
+        return (
+          purchaseLogs.find((p) =>
+            where.OR.some(
+              (cond: any) =>
+                (cond.paymentId && p.paymentId === cond.paymentId) ||
+                (cond.referenceId && p.referenceId === cond.referenceId)
+            )
+          ) || null
+        );
+      }
+      return null;
+    };
+    const packSync = await dodoFlowSvc.syncTransactionForTenant('tenant_dodo_flow', 'pay_dodo_pack_1');
+    assert.equal(packSync.synced, true);
+    assert.equal(packSync.creditsAdded, 1000);
+    assert.equal(dbSubState.purchasedCreditsBalance, 1000);
+    assert.equal(purchaseLogs[0].paymentId, 'pay_dodo_pack_1');
+    assert.equal(purchaseLogs[0].creditsRemaining, 1000);
+
+    const packRefundRes = await sendSignedDodoWebhook('msg_dodo_pack_refund_1', 'refund.succeeded', {
+      refund_id: 'ref_pack_1',
+      payment_id: 'pay_dodo_pack_1',
+      is_partial: false,
+      status: 'succeeded',
+    });
+    assert.equal(packRefundRes.action, 'refund_completed');
+    assert.equal(dbSubState.purchasedCreditsBalance, 0);
+    assert.equal(purchaseLogs[0].refundStatus, 'refunded');
+    assert.equal(purchaseLogs[0].creditsRemaining, 0);
+
+    // Refunding paid subscription ends paid workspace access immediately
+    dbSubState.billingStatus = 'active';
+    dbSubState.planId = 'plan_starter';
+    const subRefundRes = await sendSignedDodoWebhook('msg_dodo_sub_refund_1', 'refund.succeeded', {
+      refund_id: 'ref_sub_1',
+      payment_id: 'pay_dodo_sub_1',
+      is_partial: false,
+      status: 'succeeded',
+    });
+    assert.equal(subRefundRes.action, 'refund_completed');
+    assert.equal(dbSubState.planId, 'plan_free');
+    assert.equal(dbSubState.billingStatus, 'canceled');
+    assert.equal(dbSubState.billingSubscriptionId, null);
+    assert.equal(dbSubState.billingInterval, null);
+    assert.equal(dbSubState.billingCurrentPeriodEnd, null);
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;
@@ -1268,6 +1716,7 @@ export const runPaymentBillingTests = async () => {
     prisma.subscriptionPlan.createMany = origPlanCreateMany;
     prisma.aiCreditPurchase.findFirst = origPurchaseFindFirst;
     prisma.aiCreditPurchase.create = origPurchaseCreate;
+    prisma.aiCreditPurchase.update = origPurchaseUpdate;
     prisma.user.count = origUserCount;
     prisma.$transaction = origTransaction;
   }

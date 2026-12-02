@@ -399,6 +399,38 @@ export const runPlanLimitsTests = async () => {
     assert.equal(blockedStatus, 403);
     assert.equal(blockedBody?.code, 'TRIAL_EXPIRED');
 
+    // Paused / on-hold Dodo subscription blocks mutations with SUBSCRIPTION_SUSPENDED while keeping reads & /billing/* open
+    (prisma.tenantSubscription as any).findUnique = async ({ where }: any) => ({
+      tenantId: where?.tenantId || 'tenant-paused',
+      billingStatus: where?.tenantId === 'tenant-onhold' ? 'on_hold' : 'paused',
+      billingSubscriptionId: 'sub_dodo_suspended',
+      plan: DEFAULT_SAAS_PLANS[1],
+    });
+    await assert.rejects(
+      () => enforcement.assertWorkspaceWriteAllowed('tenant-paused'),
+      (err: any) =>
+        err instanceof PlanUpgradeError &&
+        err.code === 'SUBSCRIPTION_SUSPENDED' &&
+        err.limitType === 'subscription_paused'
+    );
+    await assert.rejects(
+      () => enforcement.assertWorkspaceWriteAllowed('tenant-onhold'),
+      (err: any) =>
+        err instanceof PlanUpgradeError &&
+        err.code === 'SUBSCRIPTION_SUSPENDED' &&
+        err.limitType === 'subscription_on_hold'
+    );
+    // Restore expired-trial subscription mock for subsequent checks
+    (prisma.tenantSubscription as any).findUnique = async ({ where }: any) => ({
+      tenantId: where?.tenantId || 'tenant-expired',
+      trialStartedAt: new Date(Date.now() - 18 * 24 * 60 * 60 * 1000),
+      trialEndsAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
+      trialReadOnlyEndsAt: new Date(Date.now() + 11 * 24 * 60 * 60 * 1000),
+      purchasedExtraSeats: 0,
+      billingStatus: 'trialing',
+      plan: DEFAULT_SAAS_PLANS[0],
+    });
+
     // 9. TrialLifecycleService transitions expired trials -> read_only & tracks warning stages cleanly
     const origSubFindMany = prisma.tenantSubscription.findMany;
     const origSubUpdate = prisma.tenantSubscription.update;

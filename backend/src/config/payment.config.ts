@@ -43,6 +43,7 @@ export interface PublicPaymentConfig {
   selfServeEnabled: boolean;
   clientToken: string;
   extraSeatMonthlyCents: number;
+  extraSeatAnnualCents: number;
   catalogAvailability: Record<BillingCatalogKey, boolean>;
   catalogLabelsByExternalId: Record<string, { title: string; subtitle: string; kind: 'plan' | 'extra_seat' | 'credits' }>;
 }
@@ -145,7 +146,7 @@ export function normalizePaymentProvider(raw?: string | null): PaymentProviderNa
 
 export function normalizePaymentEnvironment(raw?: string | null): PaymentEnvironmentName {
   const clean = String(raw ?? '').trim().toLowerCase();
-  if (clean === 'production' || clean === 'prod' || clean === 'live') {
+  if (clean === 'production' || clean === 'prod' || clean === 'live' || clean === 'live_mode') {
     return 'production';
   }
   return 'sandbox';
@@ -176,18 +177,86 @@ function buildDodoCatalogIds(
   isProd: boolean
 ): Record<BillingCatalogKey, string> {
   const prefix = isProd ? 'DODO_PRODUCTION' : 'DODO_SANDBOX';
-  const altPrefix = isProd ? 'DODO_LIVE' : 'DODO_SANDBOX';
+  const altPrefix = isProd ? 'DODO_LIVE' : 'DODO_TEST';
   return {
-    starter_monthly: pickEnv(env, `${prefix}_PRODUCT_STARTER_MONTHLY`, `${altPrefix}_PRODUCT_STARTER_MONTHLY`),
-    starter_annual: pickEnv(env, `${prefix}_PRODUCT_STARTER_ANNUAL`, `${altPrefix}_PRODUCT_STARTER_ANNUAL`),
-    growth_monthly: pickEnv(env, `${prefix}_PRODUCT_GROWTH_MONTHLY`, `${altPrefix}_PRODUCT_GROWTH_MONTHLY`),
-    growth_annual: pickEnv(env, `${prefix}_PRODUCT_GROWTH_ANNUAL`, `${altPrefix}_PRODUCT_GROWTH_ANNUAL`),
-    enterprise_monthly: pickEnv(env, `${prefix}_PRODUCT_ENTERPRISE_MONTHLY`, `${altPrefix}_PRODUCT_ENTERPRISE_MONTHLY`),
-    enterprise_annual: pickEnv(env, `${prefix}_PRODUCT_ENTERPRISE_ANNUAL`, `${altPrefix}_PRODUCT_ENTERPRISE_ANNUAL`),
-    extra_seat_monthly: pickEnv(env, `${prefix}_PRODUCT_EXTRA_SEAT_MONTHLY`, `${altPrefix}_PRODUCT_EXTRA_SEAT_MONTHLY`),
-    extra_seat_annual: pickEnv(env, `${prefix}_PRODUCT_EXTRA_SEAT_ANNUAL`, `${altPrefix}_PRODUCT_EXTRA_SEAT_ANNUAL`),
-    credits_1000: pickEnv(env, `${prefix}_PRODUCT_CREDITS_1000`, `${altPrefix}_PRODUCT_CREDITS_1000`),
-    credits_5000: pickEnv(env, `${prefix}_PRODUCT_CREDITS_5000`, `${altPrefix}_PRODUCT_CREDITS_5000`),
+    starter_monthly: pickEnv(
+      env,
+      `${prefix}_PRODUCT_STARTER_MONTHLY`,
+      `${altPrefix}_PRODUCT_STARTER_MONTHLY`,
+      'DODO_PAYMENTS_PRODUCT_STARTER_MONTHLY',
+      'DODO_PRODUCT_STARTER_MONTHLY'
+    ),
+    starter_annual: pickEnv(
+      env,
+      `${prefix}_PRODUCT_STARTER_ANNUAL`,
+      `${altPrefix}_PRODUCT_STARTER_ANNUAL`,
+      'DODO_PAYMENTS_PRODUCT_STARTER_ANNUAL',
+      'DODO_PRODUCT_STARTER_ANNUAL'
+    ),
+    growth_monthly: pickEnv(
+      env,
+      `${prefix}_PRODUCT_GROWTH_MONTHLY`,
+      `${altPrefix}_PRODUCT_GROWTH_MONTHLY`,
+      'DODO_PAYMENTS_PRODUCT_GROWTH_MONTHLY',
+      'DODO_PRODUCT_GROWTH_MONTHLY'
+    ),
+    growth_annual: pickEnv(
+      env,
+      `${prefix}_PRODUCT_GROWTH_ANNUAL`,
+      `${altPrefix}_PRODUCT_GROWTH_ANNUAL`,
+      'DODO_PAYMENTS_PRODUCT_GROWTH_ANNUAL',
+      'DODO_PRODUCT_GROWTH_ANNUAL'
+    ),
+    enterprise_monthly: pickEnv(
+      env,
+      `${prefix}_PRODUCT_ENTERPRISE_MONTHLY`,
+      `${altPrefix}_PRODUCT_ENTERPRISE_MONTHLY`,
+      'DODO_PAYMENTS_PRODUCT_ENTERPRISE_MONTHLY',
+      'DODO_PRODUCT_ENTERPRISE_MONTHLY'
+    ),
+    enterprise_annual: pickEnv(
+      env,
+      `${prefix}_PRODUCT_ENTERPRISE_ANNUAL`,
+      `${altPrefix}_PRODUCT_ENTERPRISE_ANNUAL`,
+      'DODO_PAYMENTS_PRODUCT_ENTERPRISE_ANNUAL',
+      'DODO_PRODUCT_ENTERPRISE_ANNUAL'
+    ),
+    extra_seat_monthly: pickEnv(
+      env,
+      `${prefix}_ADDON_EXTRA_SEAT_MONTHLY`,
+      `${prefix}_PRODUCT_EXTRA_SEAT_MONTHLY`,
+      `${altPrefix}_ADDON_EXTRA_SEAT_MONTHLY`,
+      `${altPrefix}_PRODUCT_EXTRA_SEAT_MONTHLY`,
+      'DODO_PAYMENTS_ADDON_EXTRA_SEAT_MONTHLY',
+      'DODO_PAYMENTS_PRODUCT_EXTRA_SEAT_MONTHLY',
+      'DODO_ADDON_EXTRA_SEAT_MONTHLY',
+      'DODO_PRODUCT_EXTRA_SEAT_MONTHLY'
+    ),
+    extra_seat_annual: pickEnv(
+      env,
+      `${prefix}_ADDON_EXTRA_SEAT_ANNUAL`,
+      `${prefix}_PRODUCT_EXTRA_SEAT_ANNUAL`,
+      `${altPrefix}_ADDON_EXTRA_SEAT_ANNUAL`,
+      `${altPrefix}_PRODUCT_EXTRA_SEAT_ANNUAL`,
+      'DODO_PAYMENTS_ADDON_EXTRA_SEAT_ANNUAL',
+      'DODO_PAYMENTS_PRODUCT_EXTRA_SEAT_ANNUAL',
+      'DODO_ADDON_EXTRA_SEAT_ANNUAL',
+      'DODO_PRODUCT_EXTRA_SEAT_ANNUAL'
+    ),
+    credits_1000: pickEnv(
+      env,
+      `${prefix}_PRODUCT_CREDITS_1000`,
+      `${altPrefix}_PRODUCT_CREDITS_1000`,
+      'DODO_PAYMENTS_PRODUCT_CREDITS_1000',
+      'DODO_PRODUCT_CREDITS_1000'
+    ),
+    credits_5000: pickEnv(
+      env,
+      `${prefix}_PRODUCT_CREDITS_5000`,
+      `${altPrefix}_PRODUCT_CREDITS_5000`,
+      'DODO_PAYMENTS_PRODUCT_CREDITS_5000',
+      'DODO_PRODUCT_CREDITS_5000'
+    ),
   };
 }
 
@@ -203,17 +272,28 @@ function hasAnySelfServePlanCatalogId(catalogIds: Record<BillingCatalogKey, stri
 }
 
 /**
- * Resolves payment gateway credentials, base URLs, and product/price catalog IDs
- * from `PAYMENT_PROVIDER` and `PAYMENT_ENVIRONMENT` (`sandbox` | `production`).
+ * Resolves payment gateway credentials, base URLs, and product/add-on catalog IDs
+ * from `PAYMENT_PROVIDER` / `DODO_PAYMENTS_*` and `PAYMENT_ENVIRONMENT` / `DODO_PAYMENTS_ENVIRONMENT`.
  */
 export function resolvePaymentConfig(
   env: NodeJS.ProcessEnv = process.env,
   providerOverride?: PaymentProviderName
 ): ResolvedPaymentConfig {
-  const provider = providerOverride ?? normalizePaymentProvider(env.PAYMENT_PROVIDER);
-  const paymentEnvironment = normalizePaymentEnvironment(
-    env.PAYMENT_ENVIRONMENT ?? env.PAYMENT_ENV
-  );
+  const rawExplicitProvider = String(env.PAYMENT_PROVIDER ?? '').trim();
+  let provider = providerOverride ?? normalizePaymentProvider(rawExplicitProvider);
+  if (!providerOverride && !rawExplicitProvider) {
+    if (pickEnv(env, 'DODO_PAYMENTS_API_KEY', 'DODO_SANDBOX_API_KEY', 'DODO_PRODUCTION_API_KEY', 'DODO_LIVE_API_KEY')) {
+      provider = 'dodopayments';
+    } else if (pickEnv(env, 'PADDLE_SANDBOX_API_KEY', 'PADDLE_PRODUCTION_API_KEY', 'PADDLE_LIVE_API_KEY')) {
+      provider = 'paddle';
+    }
+  }
+
+  const rawEnv =
+    provider === 'dodopayments'
+      ? pickEnv(env, 'DODO_PAYMENTS_ENVIRONMENT', 'PAYMENT_ENVIRONMENT', 'PAYMENT_ENV')
+      : pickEnv(env, 'PAYMENT_ENVIRONMENT', 'PAYMENT_ENV');
+  const paymentEnvironment = normalizePaymentEnvironment(rawEnv);
   const isProd = paymentEnvironment === 'production';
 
   const parsedTimeout = Number.parseInt(String(env.PAYMENT_TIMEOUT_MS || ''), 10);
@@ -258,11 +338,24 @@ export function resolvePaymentConfig(
       ? 'https://live.dodopayments.com'
       : 'https://test.dodopayments.com';
     const apiKey = isProd
-      ? pickEnv(env, 'DODO_PRODUCTION_API_KEY', 'DODO_LIVE_API_KEY')
-      : pickEnv(env, 'DODO_SANDBOX_API_KEY');
+      ? pickEnv(env, 'DODO_PRODUCTION_API_KEY', 'DODO_LIVE_API_KEY', 'DODO_PAYMENTS_API_KEY')
+      : pickEnv(env, 'DODO_SANDBOX_API_KEY', 'DODO_PAYMENTS_API_KEY');
     const webhookSecret = isProd
-      ? pickEnv(env, 'DODO_PRODUCTION_WEBHOOK_SECRET', 'DODO_LIVE_WEBHOOK_SECRET')
-      : pickEnv(env, 'DODO_SANDBOX_WEBHOOK_SECRET');
+      ? pickEnv(
+          env,
+          'DODO_PRODUCTION_WEBHOOK_SECRET',
+          'DODO_LIVE_WEBHOOK_SECRET',
+          'DODO_PRODUCTION_WEBHOOK_KEY',
+          'DODO_PAYMENTS_WEBHOOK_KEY',
+          'DODO_WEBHOOK_KEY'
+        )
+      : pickEnv(
+          env,
+          'DODO_SANDBOX_WEBHOOK_SECRET',
+          'DODO_SANDBOX_WEBHOOK_KEY',
+          'DODO_PAYMENTS_WEBHOOK_KEY',
+          'DODO_WEBHOOK_KEY'
+        );
     const catalogIds = buildDodoCatalogIds(env, isProd);
     const configured = Boolean(apiKey);
     const selfServeEnabled = configured && hasAnySelfServePlanCatalogId(catalogIds);
@@ -344,6 +437,7 @@ export function getPublicPaymentConfig(
     selfServeEnabled: config.selfServeEnabled,
     clientToken: config.clientToken,
     extraSeatMonthlyCents: 3500,
+    extraSeatAnnualCents: 34800,
     catalogAvailability,
     catalogLabelsByExternalId,
   };

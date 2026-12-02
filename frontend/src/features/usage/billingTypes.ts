@@ -13,8 +13,15 @@ export interface AiCreditHistoryEntry {
 export interface AiCreditPurchaseEntry {
   id: string;
   creditsAdded: number;
+  creditsRemaining?: number;
+  creditsUsed?: number;
   source: string;
+  packCode?: string | null;
+  paymentId?: string | null;
   referenceId: string | null;
+  refundStatus?: string | null;
+  refundedAt?: string | null;
+  refundEligible?: boolean;
   notes: string | null;
   createdAt: string;
 }
@@ -68,6 +75,7 @@ export interface PublicPaymentConfig {
   selfServeEnabled: boolean;
   clientToken?: string;
   extraSeatMonthlyCents: number;
+  extraSeatAnnualCents?: number;
   catalogAvailability?: Record<string, boolean>;
   catalogLabelsByExternalId?: Record<
     string,

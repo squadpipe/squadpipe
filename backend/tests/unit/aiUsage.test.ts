@@ -315,8 +315,10 @@ export const runAiUsageTests = async () => {
     await aiUsageService.attachDefaultFreePlan('new-signup-tenant');
     assert.equal(attachedPlanId, 'plan_free');
 
-    // Test recordUsage debits purchased credits ONLY once monthly plan credits are exhausted
+    // Test recordUsage debits monthly credits first, then FIFO purchased pack credits
     let txPurchasedBalance = 10;
+    let packRemaining = 10;
+    let packUsed = 0;
     const createdLogs: Array<Record<string, any>> = [];
     (prisma.tenantSettings as any).findUnique = async () => null;
     (prisma.tenantSubscription as any).findUnique = async () => ({
@@ -346,6 +348,14 @@ export const runAiUsageTests = async () => {
             return { count: 1 };
           },
         },
+        aiCreditPurchase: {
+          findFirst: async () => (packRemaining > 0 ? { id: 'pur-1' } : null),
+          updateMany: async () => {
+            packRemaining -= 1;
+            packUsed += 1;
+            return { count: 1 };
+          },
+        },
       };
       return fn(txProxy);
     };
@@ -361,6 +371,8 @@ export const runAiUsageTests = async () => {
       latencyMs: 310,
     });
     assert.equal(txPurchasedBalance, 9);
+    assert.equal(packRemaining, 9);
+    assert.equal(packUsed, 1);
     assert.equal(createdLogs.length, 1);
     assert.equal(createdLogs[0].creditSource, 'purchased');
 
