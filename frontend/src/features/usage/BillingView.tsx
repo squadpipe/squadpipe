@@ -62,9 +62,9 @@ const PLAN_ORDER: Record<string, number> = {
 };
 
 const PLAN_AUDIENCE_HINT: Record<'starter' | 'growth' | 'enterprise', string> = {
-  starter: 'For solo recruiters & boutique staffing desks',
+  starter: 'For boutique teams · up to 8 seats',
   growth: 'For growing multi-desk staffing teams',
-  enterprise: 'For multi-office & high-volume operations',
+  enterprise: 'For multi-office & high-volume agencies',
 };
 
 function formatUsdFromCents(cents: number | null | undefined, currencyCode = 'USD'): string {
@@ -1228,35 +1228,37 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
           </div>
 
           {isSubscriptionActive && billingInfo?.interval === 'annual' && billingInterval === 'monthly' && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 flex items-start gap-2.5 text-xs text-amber-950">
-              <Calendar className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <div className="font-bold">
-                  Annual Plan Active Through{' '}
-                  {billingInfo?.currentPeriodEnd
-                    ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })
-                    : 'Current Term End'}
+            <div className="rounded-xl border border-brand-200/80 bg-brand-50/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-800">
+              <div className="flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-semibold text-slate-900">
+                    Monthly switches start after your Annual term ends (
+                    {billingInfo?.currentPeriodEnd
+                      ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : 'term end'}
+                    )
+                  </div>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    You keep full {currentPlanName} Annual access until renewal with zero extra charge today. Need a different tier right away with prorated annual credit?
+                  </p>
                 </div>
-                <p className="text-[11px] text-amber-900 leading-relaxed">
-                  You are currently on an Annual billing cycle ({currentPlanName} Annual). Moving to a Monthly plan takes effect automatically after your annual plan ends on that date. Want to change plans right now with prorated annual credit?{' '}
-                  <button
-                    type="button"
-                    onClick={() => setBillingInterval('annual')}
-                    className="font-bold underline hover:text-amber-950 cursor-pointer"
-                  >
-                    Switch back to Annual view
-                  </button>
-                  .
-                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setBillingInterval('annual')}
+                className="px-3 py-1.5 rounded-lg border border-brand-200 bg-white hover:bg-brand-50 text-brand-700 font-semibold text-[11px] shrink-0 cursor-pointer transition-colors"
+              >
+                View Annual Plans
+              </button>
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
             {aiUsage.availablePlans
               .filter(
                 (p) =>
@@ -1311,36 +1313,57 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   billingInterval === 'annual' && p.priceAnnualCents
                     ? Math.round(p.priceAnnualCents / 1200)
                     : Math.round((p.priceMonthlyCents || 0) / 100);
+                const perSeatUsd = Math.max(1, Math.round(monthlyUsd / Math.max(1, tierIncludedSeats)));
+                const annualSavingsUsd =
+                  p.priceAnnualCents && p.priceMonthlyCents
+                    ? Math.max(0, Math.round((p.priceMonthlyCents * 12 - p.priceAnnualCents) / 100))
+                    : 0;
+                const renewalShortDate = billingInfo?.currentPeriodEnd
+                  ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })
+                  : 'renewal';
 
                 let buttonLabel = isSubscriptionCanceled
                   ? `Reactivate ${p.name}`
                   : `Upgrade to ${p.name}`;
+                let buttonSubtext: string | null = isCancelScheduled
+                  ? 'Also revokes cancellation'
+                  : isSubscriptionActive && !isExactActiveSelection
+                    ? 'Applies today · prorated credit'
+                    : null;
+
                 if (isSubscriptionSuspended) {
                   buttonLabel = isSubscriptionPaused
                     ? 'Unpause in Billing Portal'
                     : 'Update Payment in Portal';
+                  buttonSubtext = 'Resolve via Manage Billing & Invoices';
                 } else if (isExactActiveSelection && isCancelScheduled) {
-                  buttonLabel = `Revoke Cancellation & Keep ${p.name}`;
+                  buttonLabel = 'Revoke Cancellation';
+                  buttonSubtext = `Cancels on ${renewalShortDate}`;
                 } else if (isExactActiveSelection) {
                   buttonLabel = 'Current Active Plan';
+                  buttonSubtext = `Active · renews ${renewalShortDate}`;
                 } else if (isAnnualToMonthlySwitch) {
-                  buttonLabel = isCurrentPlan
-                    ? 'Switch to Monthly After Annual Ends'
-                    : `Switch to ${p.name} Monthly After Annual Ends`;
+                  buttonLabel = isCurrentPlan ? 'Switch to Monthly' : `Schedule ${p.name}`;
+                  buttonSubtext = `Starts ${renewalShortDate} (after annual)`;
                 } else if (isMonthlyToAnnualSwitch && targetRank < currentPlanRank) {
-                  buttonLabel = isCancelScheduled
-                    ? `Switch to ${p.name} Annual (Revokes Cancel)`
-                    : `Switch to ${p.name} Annual`;
+                  buttonLabel = `Switch to ${p.name} Annual`;
+                  buttonSubtext = isCancelScheduled
+                    ? 'Starts today · revokes cancellation'
+                    : '1-yr cycle · prorated today';
                 } else if (isMonthlyToAnnualSwitch && isCurrentPlan) {
-                  buttonLabel = isCancelScheduled
-                    ? 'Switch to Annual (Revokes Cancel)'
-                    : 'Switch to Annual & Save ~17%';
+                  buttonLabel = 'Switch to Annual';
+                  buttonSubtext = isCancelScheduled
+                    ? 'Save ~17% · revokes cancellation'
+                    : `Save $${annualSavingsUsd.toLocaleString()}/yr · prorated`;
                 } else if (isDowngradeTier) {
-                  buttonLabel = isCancelScheduled
-                    ? `Switch to ${p.name} (Revokes Cancel)`
-                    : `Downgrade to ${p.name}`;
-                } else if (isCancelScheduled) {
-                  buttonLabel = `Switch to ${p.name} (Revokes Cancel)`;
+                  buttonLabel = `Schedule ${p.name}`;
+                  buttonSubtext = isCancelScheduled
+                    ? `Starts ${renewalShortDate} · revokes cancel`
+                    : `Starts ${renewalShortDate}`;
                 }
 
                 const checkoutSeatsForCard = smartExtraSeatsForTier;
@@ -1349,64 +1372,82 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   <div
                     key={p.code}
                     className={`p-5 rounded-xl border bg-white flex flex-col justify-between gap-4 transition-shadow ${
-                      isCurrentPlan && isSubscriptionActive
+                      isExactActiveSelection
                         ? 'border-brand-500 ring-1 ring-brand-200'
                         : isRecommended
                           ? 'border-brand-200 shadow-sm'
                           : 'border-slate-200/90'
                     }`}
                   >
-                    <div className="space-y-3">
+                    <div className="space-y-3.5">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="font-bold text-slate-900 text-sm">{p.name}</div>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
+                          <p className="text-[11px] text-slate-500 mt-0.5 min-h-[16px]">
                             {PLAN_AUDIENCE_HINT[tierCode]}
                           </p>
                         </div>
-                        {isCurrentPlan && isSubscriptionActive ? (
-                          <span className="px-2 py-0.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-[10px] font-semibold shrink-0">
+                        {isExactActiveSelection ? (
+                          <span className="px-2 py-0.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-[10px] font-semibold shrink-0 whitespace-nowrap">
                             Current
                           </span>
+                        ) : isCurrentPlan && isSubscriptionActive ? (
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-semibold shrink-0 whitespace-nowrap">
+                            On {currentIntervalValue === 'annual' ? 'Annual' : 'Monthly'}
+                          </span>
                         ) : isRecommended ? (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold shrink-0">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold shrink-0 whitespace-nowrap">
                             Most Popular
                           </span>
                         ) : null}
                       </div>
 
                       <div>
-                        <div className="flex items-baseline gap-1">
+                        <div className="flex items-baseline gap-1.5 flex-wrap">
                           <span className="text-2xl font-extrabold font-mono text-slate-900 tabular-nums">
                             ${monthlyUsd.toLocaleString()}
                           </span>
-                          <span className="text-xs text-slate-500">/month</span>
+                          <span className="text-xs text-slate-500">/mo</span>
+                          <span className="ml-auto px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[10px] font-semibold">
+                            ~${perSeatUsd}/seat
+                          </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 min-h-[16px]">
-                          {billingInterval === 'annual' && p.priceAnnualCents
-                            ? `Billed $${(p.priceAnnualCents / 100).toLocaleString()}/year (2 months free)`
-                            : 'Billed monthly · cancel anytime'}
+                        <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-500 mt-1 min-h-[18px]">
+                          {billingInterval === 'annual' && p.priceAnnualCents ? (
+                            <>
+                              <span>
+                                Billed ${(p.priceAnnualCents / 100).toLocaleString()}/yr
+                              </span>
+                              {annualSavingsUsd > 0 && (
+                                <span className="text-emerald-700 font-semibold">
+                                  · Save ${annualSavingsUsd.toLocaleString()}/yr
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span>Billed monthly · cancel anytime</span>
+                          )}
                         </div>
                       </div>
 
                       <div className="pt-3 border-t border-slate-100 space-y-2 text-[11px] text-slate-700">
-                        <div className="flex items-center gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>
                             <strong>{p.includedUsers} seats included</strong>
                             {p.maxUsers && p.maxUsers > (p.includedUsers || 0)
-                              ? ` (expandable up to ${p.maxUsers})`
+                              ? ` (up to ${p.maxUsers})`
                               : ''}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>
                             <strong>{p.monthlyAiCredits.toLocaleString()} AI credits</strong> / month
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>
                             <strong>{p.maxCandidates?.toLocaleString()} candidates</strong> ·{' '}
                             {p.maxStorageMb && p.maxStorageMb >= 1024
@@ -1415,31 +1456,28 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                             storage
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>
                             {tierCode === 'starter'
                               ? 'Bulk CV upload, CSV import & AI Action Center'
                               : tierCode === 'growth'
-                                ? 'Custom intake forms, unlimited rules & compliance exports'
-                                : 'All features + priority capacity & multi-desk scale'}
+                                ? 'Custom intake forms, unlimited rules & exports'
+                                : 'Priority capacity, rate policies & multi-office scale'}
                           </span>
                         </div>
                       </div>
                     </div>
 
                     {isScheduledTargetCard && scheduledChange ? (
-                      <div className="w-full rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-center space-y-1">
+                      <div className="w-full rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2.5 text-center space-y-1 min-h-[58px] flex flex-col justify-center">
                         <div className="text-[11px] font-bold text-amber-900">
                           {isIntervalDowngrade
-                            ? `Switch scheduled to Monthly`
-                            : currentPlanRank <= targetRank
-                              ? `Switch scheduled to ${p.name}`
-                              : `Downgrade scheduled to ${p.name}`}{' '}
-                          ({scheduledChange.billingInterval === 'annual' ? 'Annual' : 'Monthly'})
+                            ? 'Scheduled: Switch to Monthly'
+                            : `Scheduled: ${p.name} (${scheduledChange.billingInterval === 'annual' ? 'Annual' : 'Monthly'})`}
                         </div>
                         <div className="text-[10px] text-amber-800">
-                          Takes effect{' '}
+                          Starts{' '}
                           {new Date(scheduledChange.effectiveAt).toLocaleDateString('en-US', {
                             month: 'short',
                             day: 'numeric',
@@ -1452,59 +1490,64 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                             onClick={() => void handleCancelScheduledDowngrade()}
                             className="font-semibold underline hover:text-amber-950 cursor-pointer disabled:opacity-50"
                           >
-                            Keep {currentPlanName}
+                            Cancel Switch
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={
-                          (isExactActiveSelection && !isCancelScheduled) ||
-                          isSubscriptionSuspended ||
-                          busyAction === 'revoke_cancel'
-                        }
-                        onClick={() => {
-                          if (isSubscriptionSuspended) return;
-                          if (isExactActiveSelection && isCancelScheduled) {
-                            void handleRevokeCancellation();
-                            return;
+                      <div className="space-y-1.5 min-h-[58px] flex flex-col justify-end">
+                        <button
+                          type="button"
+                          disabled={
+                            (isExactActiveSelection && !isCancelScheduled) ||
+                            isSubscriptionSuspended ||
+                            busyAction === 'revoke_cancel'
                           }
-                          if (isDowngradeSelection) {
-                            openDowngradeModal({
+                          onClick={() => {
+                            if (isSubscriptionSuspended) return;
+                            if (isExactActiveSelection && isCancelScheduled) {
+                              void handleRevokeCancellation();
+                              return;
+                            }
+                            if (isDowngradeSelection) {
+                              openDowngradeModal({
+                                planCode: tierCode,
+                                billingInterval,
+                                extraSeats: smartExtraSeatsForTier,
+                              });
+                              return;
+                            }
+                            void openCheckoutPreviewModal({
                               planCode: tierCode,
                               billingInterval,
-                              extraSeats: smartExtraSeatsForTier,
+                              extraSeats: checkoutSeatsForCard,
                             });
-                            return;
-                          }
-                          void openCheckoutPreviewModal({
-                            planCode: tierCode,
-                            billingInterval,
-                            extraSeats: checkoutSeatsForCard,
-                          });
-                        }}
-                        className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-default ${
-                          isExactActiveSelection && isCancelScheduled
-                            ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                            : isExactActiveSelection || isSubscriptionSuspended
-                              ? 'bg-slate-100 text-slate-500 border border-slate-200'
-                              : isDowngradeSelection
-                                ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
-                                : isRecommended
-                                  ? 'bg-brand-600 hover:bg-brand-700 text-white'
-                                  : 'bg-slate-900 hover:bg-slate-800 text-white'
-                        }`}
-                      >
-                        {isExactActiveSelection && isCancelScheduled && busyAction === 'revoke_cancel' ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          !isExactActiveSelection &&
-                          !isDowngradeSelection &&
-                          !isSubscriptionSuspended && <CreditCard className="w-3.5 h-3.5" />
-                        )}
-                        <span>{buttonLabel}</span>
-                      </button>
+                          }}
+                          className={`w-full h-10 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:cursor-default ${
+                            isExactActiveSelection && isCancelScheduled
+                              ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                              : isExactActiveSelection || isSubscriptionSuspended
+                                ? 'bg-slate-100 text-slate-500 border border-slate-200'
+                                : isDowngradeSelection
+                                  ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
+                                  : isRecommended
+                                    ? 'bg-brand-600 hover:bg-brand-700 text-white'
+                                    : 'bg-slate-900 hover:bg-slate-800 text-white'
+                          }`}
+                        >
+                          {isExactActiveSelection && isCancelScheduled && busyAction === 'revoke_cancel' ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            !isExactActiveSelection &&
+                            !isDowngradeSelection &&
+                            !isSubscriptionSuspended && <CreditCard className="w-3.5 h-3.5" />
+                          )}
+                          <span>{buttonLabel}</span>
+                        </button>
+                        <div className="text-[10px] text-center text-slate-500 min-h-[14px]">
+                          {buttonSubtext || '\u00A0'}
+                        </div>
+                      </div>
                     )}
                   </div>
                 );
@@ -1522,7 +1565,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold text-slate-900 text-xs">
-                  {aiUsage.plan?.isCustom ? aiUsage.plan.name : 'Custom Enterprise Plan'}
+                  {aiUsage.plan?.isCustom ? aiUsage.plan.name : 'Custom Scale Plan'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 text-[10px] font-semibold">
                   51+ Users · Tailored Pricing
