@@ -658,6 +658,28 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     }
   };
 
+  const handleRevokeCancellation = async () => {
+    setBusyAction('revoke_cancel');
+    try {
+      const res = await apiClient.post('/billing/revoke-cancellation', {});
+      showToast(
+        'Cancellation Revoked',
+        res.data?.message ||
+          'Your subscription cancellation has been revoked and will renew normally.',
+        'success'
+      );
+      await loadBillingData({ syncSubscriptionFirst: true });
+    } catch (err: any) {
+      showToast(
+        'Unable to Revoke Cancellation',
+        err?.response?.data?.message || err?.message || 'Unable to revoke cancellation.',
+        'error'
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="max-w-6xl mx-auto py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
@@ -768,7 +790,30 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                       })
                     : 'the end of this billing period'}
                 </strong>
-                . You will not be billed again unless you choose a new plan below.
+                . Revoke cancellation to keep renewing your current plan, or choose any plan below to switch instead.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={busyAction === 'revoke_cancel'}
+            onClick={() => void handleRevokeCancellation()}
+            className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+          >
+            {busyAction === 'revoke_cancel' && <Loader2 className="w-3 h-3 animate-spin" />}
+            <span>Revoke Cancellation</span>
+          </button>
+        </div>
+      )}
+
+      {!isSubscriptionActive && isSubscriptionCanceled && !isCancelScheduled && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-800">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">Previous Subscription Cancelled</div>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                Your previous paid subscription has ended. Select any plan below (Monthly or Annual) to reactivate full workspace access right away.
               </p>
             </div>
           </div>
@@ -780,7 +825,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
           <div className="flex items-start gap-2.5">
             <Calendar className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <div className="font-bold">Scheduled End-of-Month Plan Change</div>
+              <div className="font-bold">Scheduled End-of-Cycle Plan Change</div>
               <p className="text-[11px] text-amber-800 mt-0.5">
                 Your <strong>{currentPlanName}</strong> plan and current seat allocation remain active until{' '}
                 <strong>
@@ -987,6 +1032,17 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   <span>Manage Billing &amp; Invoices</span>
                 </button>
               )}
+              {isCancelScheduled && isPaidSelfServePlan && paymentConfig?.configured && (
+                <button
+                  type="button"
+                  disabled={busyAction === 'revoke_cancel'}
+                  onClick={() => void handleRevokeCancellation()}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  {busyAction === 'revoke_cancel' && <Loader2 className="w-3 h-3 animate-spin" />}
+                  <span>Revoke Cancellation</span>
+                </button>
+              )}
               {canCancelInApp && (
                 <button
                   type="button"
@@ -1171,6 +1227,35 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             </div>
           </div>
 
+          {isSubscriptionActive && billingInfo?.interval === 'annual' && billingInterval === 'monthly' && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 flex items-start gap-2.5 text-xs text-amber-950">
+              <Calendar className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-bold">
+                  Annual Plan Active Through{' '}
+                  {billingInfo?.currentPeriodEnd
+                    ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })
+                    : 'Current Term End'}
+                </div>
+                <p className="text-[11px] text-amber-900 leading-relaxed">
+                  You are currently on an Annual billing cycle ({currentPlanName} Annual). Moving to a Monthly plan takes effect automatically after your annual plan ends on that date. Want to change plans right now with prorated annual credit?{' '}
+                  <button
+                    type="button"
+                    onClick={() => setBillingInterval('annual')}
+                    className="font-bold underline hover:text-amber-950 cursor-pointer"
+                  >
+                    Switch back to Annual view
+                  </button>
+                  .
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {aiUsage.availablePlans
               .filter(
@@ -1179,49 +1264,86 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               )
               .map((p) => {
                 const tierCode = p.code as 'starter' | 'growth' | 'enterprise';
+                const currentIntervalValue: 'monthly' | 'annual' =
+                  billingInfo?.interval === 'annual' ? 'annual' : 'monthly';
                 const isCurrentPlan = tierCode === currentPlanCode;
                 const isExactActiveSelection =
                   isCurrentPlan &&
                   isSubscriptionActive &&
-                  billingInfo?.interval === billingInterval;
+                  currentIntervalValue === billingInterval;
                 const isRecommended = tierCode === 'growth';
                 const targetRank = PLAN_ORDER[tierCode] ?? 0;
-                const isDowngradeTier = isSubscriptionActive && currentPlanRank > targetRank;
-                const isIntervalDowngrade =
+
+                const isMonthlyToAnnualSwitch =
                   isSubscriptionActive &&
-                  isCurrentPlan &&
-                  billingInfo?.interval === 'annual' &&
+                  currentIntervalValue === 'monthly' &&
+                  billingInterval === 'annual';
+                const isAnnualToMonthlySwitch =
+                  isSubscriptionActive &&
+                  currentIntervalValue === 'annual' &&
                   billingInterval === 'monthly';
-                const isDowngradeSelection = isDowngradeTier || isIntervalDowngrade;
+                const isDowngradeTier =
+                  isSubscriptionActive &&
+                  currentIntervalValue === billingInterval &&
+                  currentPlanRank > targetRank;
+                const isIntervalDowngrade = isAnnualToMonthlySwitch && isCurrentPlan;
+                const isDowngradeSelection =
+                  isAnnualToMonthlySwitch || isDowngradeTier;
                 const isScheduledTargetCard = Boolean(
                   scheduledChange &&
                     scheduledChange.planCode === tierCode &&
-                    (tierCode !== currentPlanCode || isIntervalDowngrade)
+                    scheduledChange.billingInterval === billingInterval
                 );
+
+                const activeUsersCount = lim?.usage?.users ?? 0;
+                const tierIncludedSeats =
+                  p.includedUsers ??
+                  (tierCode === 'starter' ? 5 : tierCode === 'growth' ? 15 : 30);
+                const tierMaxExtra = getMaxExtraSeatsForPlan(tierCode);
+                const smartExtraSeatsForTier = isCurrentPlan
+                  ? Math.min(tierMaxExtra, currentExtraSeats)
+                  : Math.min(
+                      tierMaxExtra,
+                      Math.max(0, activeUsersCount - tierIncludedSeats)
+                    );
 
                 const monthlyUsd =
                   billingInterval === 'annual' && p.priceAnnualCents
                     ? Math.round(p.priceAnnualCents / 1200)
                     : Math.round((p.priceMonthlyCents || 0) / 100);
 
-                let buttonLabel = `Upgrade to ${p.name}`;
+                let buttonLabel = isSubscriptionCanceled
+                  ? `Reactivate ${p.name}`
+                  : `Upgrade to ${p.name}`;
                 if (isSubscriptionSuspended) {
                   buttonLabel = isSubscriptionPaused
                     ? 'Unpause in Billing Portal'
                     : 'Update Payment in Portal';
+                } else if (isExactActiveSelection && isCancelScheduled) {
+                  buttonLabel = `Revoke Cancellation & Keep ${p.name}`;
                 } else if (isExactActiveSelection) {
                   buttonLabel = 'Current Active Plan';
-                } else if (isCurrentPlan && isSubscriptionActive) {
-                  buttonLabel =
-                    billingInterval === 'annual'
-                      ? 'Switch to Annual & Save ~17%'
-                      : 'Switch to Monthly at Renewal';
+                } else if (isAnnualToMonthlySwitch) {
+                  buttonLabel = isCurrentPlan
+                    ? 'Switch to Monthly After Annual Ends'
+                    : `Switch to ${p.name} Monthly After Annual Ends`;
+                } else if (isMonthlyToAnnualSwitch && targetRank < currentPlanRank) {
+                  buttonLabel = isCancelScheduled
+                    ? `Switch to ${p.name} Annual (Revokes Cancel)`
+                    : `Switch to ${p.name} Annual`;
+                } else if (isMonthlyToAnnualSwitch && isCurrentPlan) {
+                  buttonLabel = isCancelScheduled
+                    ? 'Switch to Annual (Revokes Cancel)'
+                    : 'Switch to Annual & Save ~17%';
                 } else if (isDowngradeTier) {
-                  buttonLabel = `Downgrade to ${p.name}`;
+                  buttonLabel = isCancelScheduled
+                    ? `Switch to ${p.name} (Revokes Cancel)`
+                    : `Downgrade to ${p.name}`;
+                } else if (isCancelScheduled) {
+                  buttonLabel = `Switch to ${p.name} (Revokes Cancel)`;
                 }
 
-                // When switching interval on same plan keep existing extra seats; when upgrading tiers start clean
-                const checkoutSeatsForCard = isCurrentPlan ? currentExtraSeats : 0;
+                const checkoutSeatsForCard = smartExtraSeatsForTier;
 
                 return (
                   <div
@@ -1311,7 +1433,9 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                         <div className="text-[11px] font-bold text-amber-900">
                           {isIntervalDowngrade
                             ? `Switch scheduled to Monthly`
-                            : `Downgrade scheduled to ${p.name}`}{' '}
+                            : currentPlanRank <= targetRank
+                              ? `Switch scheduled to ${p.name}`
+                              : `Downgrade scheduled to ${p.name}`}{' '}
                           ({scheduledChange.billingInterval === 'annual' ? 'Annual' : 'Monthly'})
                         </div>
                         <div className="text-[10px] text-amber-800">
@@ -1335,14 +1459,22 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     ) : (
                       <button
                         type="button"
-                        disabled={isExactActiveSelection || isSubscriptionSuspended}
+                        disabled={
+                          (isExactActiveSelection && !isCancelScheduled) ||
+                          isSubscriptionSuspended ||
+                          busyAction === 'revoke_cancel'
+                        }
                         onClick={() => {
                           if (isSubscriptionSuspended) return;
+                          if (isExactActiveSelection && isCancelScheduled) {
+                            void handleRevokeCancellation();
+                            return;
+                          }
                           if (isDowngradeSelection) {
                             openDowngradeModal({
                               planCode: tierCode,
                               billingInterval,
-                              extraSeats: isCurrentPlan ? currentExtraSeats : 0,
+                              extraSeats: smartExtraSeatsForTier,
                             });
                             return;
                           }
@@ -1353,17 +1485,23 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                           });
                         }}
                         className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-default ${
-                          isExactActiveSelection || isSubscriptionSuspended
-                            ? 'bg-slate-100 text-slate-500 border border-slate-200'
-                            : isDowngradeSelection
-                              ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
-                              : isRecommended
-                                ? 'bg-brand-600 hover:bg-brand-700 text-white'
-                                : 'bg-slate-900 hover:bg-slate-800 text-white'
+                          isExactActiveSelection && isCancelScheduled
+                            ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                            : isExactActiveSelection || isSubscriptionSuspended
+                              ? 'bg-slate-100 text-slate-500 border border-slate-200'
+                              : isDowngradeSelection
+                                ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
+                                : isRecommended
+                                  ? 'bg-brand-600 hover:bg-brand-700 text-white'
+                                  : 'bg-slate-900 hover:bg-slate-800 text-white'
                         }`}
                       >
-                        {!isExactActiveSelection && !isDowngradeSelection && !isSubscriptionSuspended && (
-                          <CreditCard className="w-3.5 h-3.5" />
+                        {isExactActiveSelection && isCancelScheduled && busyAction === 'revoke_cancel' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          !isExactActiveSelection &&
+                          !isDowngradeSelection &&
+                          !isSubscriptionSuspended && <CreditCard className="w-3.5 h-3.5" />
                         )}
                         <span>{buttonLabel}</span>
                       </button>
@@ -1848,7 +1986,9 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                     <span>
                       {previewSummary.isUpgradeFromActive
-                        ? 'Your current plan stays active until payment finishes. Once completed, your old subscription is automatically closed so you are never billed twice.'
+                        ? currentPlanRank > (PLAN_ORDER[previewSummary.targetPlanCode] ?? 0)
+                          ? `Switching from Monthly to Annual starts a 1-year ${PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} cycle right away with prorated balance credit from your current plan and updates quotas to ${PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} limits.${isCancelScheduled ? ' Completing this switch also revokes your pending cancellation.' : ''}`
+                          : `Your current plan stays active until payment finishes. Once completed, your workspace moves to ${PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} immediately.${isCancelScheduled ? ' This also revokes your pending cancellation.' : ''}`
                         : 'You will review your final total including tax on the secure checkout page before paying.'}
                     </span>
                   </div>
@@ -2173,7 +2313,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 <h3 className="text-sm font-bold text-slate-900">
                   {downgradeTarget.isSeatReductionOnly
                     ? 'Schedule Seat Reduction'
-                    : `Downgrade to ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}`}
+                    : billingInfo?.interval === 'annual' &&
+                        downgradeTarget.billingInterval === 'monthly'
+                      ? `Switch to ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (Monthly) After Annual Ends`
+                      : `Downgrade to ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}`}
                 </h3>
               </div>
               <button
@@ -2188,7 +2331,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
 
             <div className="p-5 space-y-4">
               <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3.5 space-y-1.5 text-amber-950">
-                <div className="font-bold">Applies Once This Billing Period Finishes</div>
+                <div className="font-bold">
+                  {billingInfo?.interval === 'annual' && downgradeTarget.billingInterval === 'monthly'
+                    ? 'Applies After Your Annual Plan Ends'
+                    : 'Applies Once This Billing Period Finishes'}
+                </div>
                 <p className="text-[11px] leading-relaxed text-amber-900">
                   Your current <strong>{currentPlanName}</strong> plan and seats remain fully active through{' '}
                   <strong>
@@ -2201,8 +2348,67 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                       : 'the end of your current cycle'}
                   </strong>
                   . No mid-cycle charges or credits are applied.
+                  {isCancelScheduled
+                    ? ' Confirming this plan switch will also revoke your pending cancellation.'
+                    : ''}
                 </p>
               </div>
+
+              {!downgradeTarget.isSeatReductionOnly &&
+                getMaxExtraSeatsForPlan(downgradeTarget.planCode) > 0 && (
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-slate-800">
+                        Extra Seats for {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        Max +{getMaxExtraSeatsForPlan(downgradeTarget.planCode)} extra seats on{' '}
+                        {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}
+                      </div>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={schedulingDowngrade || downgradeTarget.extraSeats <= 0}
+                        onClick={() =>
+                          setDowngradeTarget((prev) =>
+                            prev ? { ...prev, extraSeats: Math.max(0, prev.extraSeats - 1) } : prev
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="w-6 text-center font-mono font-bold text-slate-900">
+                        {downgradeTarget.extraSeats}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={
+                          schedulingDowngrade ||
+                          downgradeTarget.extraSeats >=
+                            getMaxExtraSeatsForPlan(downgradeTarget.planCode)
+                        }
+                        onClick={() =>
+                          setDowngradeTarget((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  extraSeats: Math.min(
+                                    getMaxExtraSeatsForPlan(prev.planCode),
+                                    prev.extraSeats + 1
+                                  ),
+                                }
+                              : prev
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                )}
 
               <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between text-slate-600">

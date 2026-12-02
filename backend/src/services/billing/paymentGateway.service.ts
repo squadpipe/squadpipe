@@ -214,6 +214,7 @@ interface PaymentGatewayAdapter {
   }): Promise<void>;
   fetchSubscriptionStatus?(subscriptionId: string): Promise<NormalizedWebhookEvent | null>;
   cancelSubscription?(params: ProviderCancelParams): Promise<NormalizedWebhookEvent | null>;
+  revokeCancellation?(params: { subscriptionId: string }): Promise<NormalizedWebhookEvent | null>;
   fetchAndNormalizeTransaction?(transactionId: string): Promise<{
     completed: boolean;
     cancelled?: boolean;
@@ -516,12 +517,18 @@ export function classifyPlanChangePure(params: {
   if (!params.isActivePaid) {
     return 'new_subscription';
   }
+  // Moving Monthly -> Annual commits to a full annual term immediately (never a downgrade, even across tiers)
+  if (params.currentInterval === 'monthly' && params.targetInterval === 'annual') {
+    return 'upgrade';
+  }
+  // Moving Annual -> Monthly is deferred until the current annual term ends
+  if (params.currentInterval === 'annual' && params.targetInterval === 'monthly') {
+    return 'downgrade';
+  }
   const currentRank = PLAN_TIER_RANK[String(params.currentPlanCode || 'free').toLowerCase()] ?? 0;
   const targetRank = PLAN_TIER_RANK[params.targetPlanCode] ?? 0;
   if (targetRank > currentRank) return 'upgrade';
   if (targetRank < currentRank) return 'downgrade';
-  if (params.currentInterval === 'monthly' && params.targetInterval === 'annual') return 'upgrade';
-  if (params.currentInterval === 'annual' && params.targetInterval === 'monthly') return 'downgrade';
   if (params.targetExtraSeats > params.currentExtraSeats) return 'addon_seats';
   if (params.targetExtraSeats < params.currentExtraSeats) return 'downgrade';
   return 'same';
@@ -803,6 +810,26 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     return this.normalizePaddleTransactionData({
       eventType,
       eventId: `cancel_sub_${data.id}`,
+      data,
+    });
+  }
+
+  async revokeCancellation(params: { subscriptionId: string }): Promise<NormalizedWebhookEvent | null> {
+    const res = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}`,
+      method: 'PATCH',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+      body: { scheduled_change: null },
+    });
+
+    const data = res?.data;
+    if (!data?.id) return null;
+    return this.normalizePaddleTransactionData({
+      eventType: 'subscription.updated',
+      eventId: `revoke_cancel_sub_${data.id}`,
       data,
     });
   }
@@ -1377,6 +1404,24 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
       eventType,
       eventId: `cancel_sub_${params.subscriptionId}`,
       data: { subscription_id: params.subscriptionId, cancel_at_next_billing_date: !params.immediately, ...data },
+    });
+  }
+
+  async revokeCancellation(params: { subscriptionId: string }): Promise<NormalizedWebhookEvent | null> {
+    const data = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}`,
+      method: 'PATCH',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Dodo Payments',
+      body: { cancel_at_next_billing_date: false },
+    });
+
+    return this.normalizeDodoEventData({
+      eventType: 'subscription.updated',
+      eventId: `revoke_cancel_sub_${params.subscriptionId}`,
+      data: { subscription_id: params.subscriptionId, cancel_at_next_billing_date: false, ...data },
     });
   }
 
@@ -2121,7 +2166,9 @@ export class PaymentGatewayService {
 
     if (changeKind === 'downgrade') {
       const err: any = new Error(
-        'Downgrades take effect automatically at the end of your current billing period and do not require checkout.'
+        ctx.currentInterval === 'annual' && resolved.interval === 'monthly'
+          ? 'Moving from an Annual plan to a Monthly plan takes effect after your current annual term ends and does not require checkout.'
+          : 'Downgrades take effect automatically at the end of your current billing period and do not require checkout.'
       );
       err.statusCode = 400;
       throw err;
@@ -2295,7 +2342,9 @@ export class PaymentGatewayService {
 
     if (changeKind === 'downgrade') {
       const err: any = new Error(
-        'Downgrades take effect at the end of your current billing period and do not go through checkout.'
+        ctx.currentInterval === 'annual' && resolved.interval === 'monthly'
+          ? 'Moving from an Annual plan to a Monthly plan takes effect after your current annual term ends and does not go through checkout.'
+          : 'Downgrades take effect at the end of your current billing period and do not go through checkout.'
       );
       err.statusCode = 400;
       throw err;
@@ -2336,9 +2385,15 @@ export class PaymentGatewayService {
       });
 
       if (createdDodo.completedDirectly && typeof adapter.fetchSubscriptionStatus === 'function') {
+        if (resolved.sub?.billingCancelAtPeriodEnd && typeof adapter.revokeCancellation === 'function') {
+          await adapter
+            .revokeCancellation({ subscriptionId: resolved.sub!.billingSubscriptionId! })
+            .catch(() => null);
+        }
         const live = await adapter.fetchSubscriptionStatus(resolved.sub!.billingSubscriptionId!);
         if (live) {
           live.tenantId = params.tenantId;
+          live.cancelAtPeriodEnd = false;
           await aiUsageService.ensureDefaultPlansSeeded();
           await prisma.$transaction((tx) =>
             this.applyNormalizedBillingEvent(tx, { config, normalized: live })
@@ -2850,6 +2905,7 @@ export class PaymentGatewayService {
       scheduledExtraSeats: sub.scheduledExtraSeats ?? null,
       scheduledChangeEffectiveAt: sub.scheduledChangeEffectiveAt ?? null,
       billingCurrentPeriodEnd: sub.billingCurrentPeriodEnd ?? null,
+      billingCancelAtPeriodEnd: Boolean(sub.billingCancelAtPeriodEnd),
     };
 
     // Persist scheduled downgrade intent BEFORE calling the gateway so an immediate webhook
@@ -2862,6 +2918,7 @@ export class PaymentGatewayService {
         scheduledExtraSeats: targetExtraSeats,
         scheduledChangeEffectiveAt: effectiveAt,
         billingCurrentPeriodEnd: sub.billingCurrentPeriodEnd || effectiveAt,
+        billingCancelAtPeriodEnd: false,
       },
     });
 
@@ -2891,6 +2948,9 @@ export class PaymentGatewayService {
 
       const adapter = this.buildAdapter(config);
       try {
+        if (sub.billingCancelAtPeriodEnd && typeof adapter.revokeCancellation === 'function') {
+          await adapter.revokeCancellation({ subscriptionId: sub.billingSubscriptionId! });
+        }
         if (typeof adapter.scheduleDowngrade === 'function') {
           await adapter.scheduleDowngrade({
             subscriptionId: sub.billingSubscriptionId!,
@@ -3102,6 +3162,7 @@ export class PaymentGatewayService {
     creditsAdded?: number;
     planCode?: string | null;
     previousSubscriptionIdToCancel?: string | null;
+    subscriptionIdToUncancel?: string | null;
   }> {
     const { config, normalized } = params;
 
@@ -3328,7 +3389,8 @@ export class PaymentGatewayService {
         (Boolean(normalized.subscriptionId) &&
           Boolean(priorSubId) &&
           normalized.subscriptionId !== priorSubId) ||
-        normalizedRank > currentRank;
+        normalizedRank > currentRank ||
+        (normalized.billingInterval === 'annual' && targetSub.billingInterval === 'monthly');
       const isDodoScheduledTransitionCompleted =
         normalized.provider === 'dodopayments' &&
         normalized.hasRemoteScheduledChange === false;
@@ -3387,7 +3449,7 @@ export class PaymentGatewayService {
           ...(normalized.currentPeriodEnd
             ? { billingCurrentPeriodEnd: normalized.currentPeriodEnd }
             : {}),
-          billingCancelAtPeriodEnd: normalized.cancelAtPeriodEnd,
+          billingCancelAtPeriodEnd: isExplicitUpgradeEvent ? false : normalized.cancelAtPeriodEnd,
           ...(preserveLocalSchedule
             ? {}
             : {
@@ -3405,6 +3467,13 @@ export class PaymentGatewayService {
         tenantId: resolvedTenantId,
         planCode: normalized.planCode,
         previousSubscriptionIdToCancel,
+        subscriptionIdToUncancel:
+          isExplicitUpgradeEvent &&
+          normalized.cancelAtPeriodEnd &&
+          !previousSubscriptionIdToCancel &&
+          normalized.subscriptionId
+            ? normalized.subscriptionId
+            : null,
       };
     }
 
@@ -3570,6 +3639,9 @@ export class PaymentGatewayService {
     if (outcome.previousSubscriptionIdToCancel) {
       await this.cancelPreviousSubscriptionSafely(adapter, outcome.previousSubscriptionIdToCancel);
     }
+    if (outcome.subscriptionIdToUncancel && typeof adapter.revokeCancellation === 'function') {
+      await adapter.revokeCancellation({ subscriptionId: outcome.subscriptionIdToUncancel }).catch(() => null);
+    }
 
     return {
       synced: true,
@@ -3720,6 +3792,82 @@ export class PaymentGatewayService {
     };
   }
 
+  /**
+   * Revokes a pending end-of-period cancellation so the current subscription renews as normal.
+   */
+  async revokeCancellationForTenant(tenantId: string): Promise<{
+    revoked: true;
+    billingStatus: string | null;
+    cancelAtPeriodEnd: boolean;
+    currentPeriodEnd: string | null;
+  }> {
+    const { config, adapter } = this.resolveConfiguredGateway();
+    const sub = await prisma.tenantSubscription.findUnique({
+      where: { tenantId },
+      include: { plan: true },
+    });
+
+    if (
+      !sub?.billingSubscriptionId ||
+      sub.billingProvider !== config.provider ||
+      sub.billingEnvironment !== config.paymentEnvironment
+    ) {
+      const err: any = new Error('No active self-serve subscription found to resume.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (sub.billingStatus === 'canceled') {
+      const err: any = new Error(
+        'This subscription has already ended. Choose any plan below to reactivate.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    this.assertGatewaySubscriptionMutable(sub, config);
+
+    if (!sub.billingCancelAtPeriodEnd) {
+      const err: any = new Error('No pending cancellation exists on this subscription.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (typeof adapter.revokeCancellation !== 'function') {
+      const err: any = new Error('Revoking cancellation is not supported for this provider.');
+      err.statusCode = 501;
+      throw err;
+    }
+
+    const resumedEvent = await adapter.revokeCancellation({
+      subscriptionId: sub.billingSubscriptionId,
+    });
+
+    if (resumedEvent) {
+      resumedEvent.tenantId = tenantId;
+      resumedEvent.cancelAtPeriodEnd = false;
+      await aiUsageService.ensureDefaultPlansSeeded();
+      await prisma.$transaction((tx) =>
+        this.applyNormalizedBillingEvent(tx, { config, normalized: resumedEvent })
+      );
+    } else {
+      await prisma.tenantSubscription.update({
+        where: { id: sub.id },
+        data: { billingCancelAtPeriodEnd: false },
+      });
+    }
+
+    const updated = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
+    return {
+      revoked: true,
+      billingStatus: updated?.billingStatus || 'active',
+      cancelAtPeriodEnd: Boolean(updated?.billingCancelAtPeriodEnd),
+      currentPeriodEnd: updated?.billingCurrentPeriodEnd
+        ? new Date(updated.billingCurrentPeriodEnd).toISOString()
+        : null,
+    };
+  }
+
   async handleWebhook(params: {
     providerParam: string;
     rawBody: Buffer | string;
@@ -3790,14 +3938,26 @@ export class PaymentGatewayService {
         action: outcome.action,
         tenantId: outcome.tenantId,
         previousSubscriptionIdToCancel: outcome.previousSubscriptionIdToCancel,
+        subscriptionIdToUncancel: outcome.subscriptionIdToUncancel,
       };
     });
 
     if ('previousSubscriptionIdToCancel' in txResult && txResult.previousSubscriptionIdToCancel) {
       await this.cancelPreviousSubscriptionSafely(adapter, txResult.previousSubscriptionIdToCancel);
     }
+    if (
+      'subscriptionIdToUncancel' in txResult &&
+      txResult.subscriptionIdToUncancel &&
+      typeof adapter.revokeCancellation === 'function'
+    ) {
+      await adapter.revokeCancellation({ subscriptionId: txResult.subscriptionIdToUncancel }).catch(() => null);
+    }
 
-    const { previousSubscriptionIdToCancel: _omit, ...publicResult } = txResult as any;
+    const {
+      previousSubscriptionIdToCancel: _omit,
+      subscriptionIdToUncancel: _omitUncancel,
+      ...publicResult
+    } = txResult as any;
     return publicResult;
   }
 }
