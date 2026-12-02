@@ -1575,6 +1575,7 @@ export const runPaymentBillingTests = async () => {
     });
     assert.equal(dodoUpgCheckout.checkoutUrl, 'https://test.checkout.dodopayments.com/pay_dodo_upg_1');
     const dodoUpgCall = dodoApiCalls.find((c) => c.body?.collect_via_payment_link === true);
+    assert.equal(dodoUpgCall?.body?.cancel_older_payment_link, true);
     assert.equal(dodoUpgCall?.body?.return_url, 'https://app.squadpipe.com/billing');
 
     // Annual -> Monthly (even higher tier Growth Monthly) defers after annual term ends instead of checkout
