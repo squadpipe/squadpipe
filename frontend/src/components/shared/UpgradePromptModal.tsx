@@ -63,7 +63,8 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
 }) => {
   if (!detail) return null;
 
-  const isExpired = detail.code === 'TRIAL_EXPIRED';
+  const isExpired = detail.code === 'TRIAL_EXPIRED' || detail.code === 'SUBSCRIPTION_SUSPENDED';
+  const isSuspended = detail.code === 'SUBSCRIPTION_SUSPENDED';
   const isLocked = detail.code === 'PLAN_FEATURE_LOCKED';
   const targetKey =
     detail.requiredPlan === 'growth' ||
@@ -108,11 +109,15 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  {isExpired
-                    ? '14-Day Trial Ended — Read-Only Mode'
-                    : isLocked
-                      ? 'Upgrade Required to Unlock Feature'
-                      : 'Workspace Plan Limit Reached'}
+                  {isSuspended
+                    ? detail.limitType === 'subscription_paused'
+                      ? 'Subscription Paused — Read-Only Mode'
+                      : 'Subscription On Hold — Payment Update Required'
+                    : isExpired
+                      ? '14-Day Trial Ended — Read-Only Mode'
+                      : isLocked
+                        ? 'Upgrade Required to Unlock Feature'
+                        : 'Workspace Plan Limit Reached'}
                 </h3>
                 <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
                   {detail.message}

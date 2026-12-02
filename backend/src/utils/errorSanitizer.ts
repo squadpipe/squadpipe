@@ -41,7 +41,7 @@ const INTERNAL_ERROR_PATTERNS: RegExp[] = [
   /Expected (?:string|number|boolean|object|array), received/i,
   /environment variable/i,
   /\b(?:SMTP|JWT|CLOUDFLARE_R2|AWS_S3|OPENAI|ANTHROPIC|GEMINI|PADDLE|DODO|PAYMENT)_[A-Z0-9_]+\b/,
-  /\b(?:pdl_ntfset_|pdl_sdbx_|pdl_live_|dodo_test_|dodo_live_|whsec_)[A-Za-z0-9_=-]+\b/,
+  /\b(?:pdl_ntfset_|pdl_sdbx_|pdl_live_|dodo_test_|dodo_live_|whsec_|sk_dodo_)[A-Za-z0-9_=-]+\b/,
   /\b(?:JsonWebTokenError|TokenExpiredError|NotBeforeError)\b/i,
   /Request failed with status code/i,
   /\b(?:EHOSTUNREACH|EPIPE)\b/i,

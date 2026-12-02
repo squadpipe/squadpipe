@@ -70,15 +70,29 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 }) => {
   const queryParams = useMemo(() => {
     if (typeof window === 'undefined') {
-      return { transactionId: '', catalog: '', extraSeats: 0, balanceCreditCents: 0, prevPlan: '' };
+      return {
+        transactionId: '',
+        paymentStatus: '',
+        catalog: '',
+        extraSeats: 0,
+        balanceCreditCents: 0,
+        prevPlan: '',
+      };
     }
     const params = new URLSearchParams(window.location.search);
-    const transactionId = String(params.get('txn') || params.get('_ptxn') || '').trim();
+    const transactionId = String(
+      params.get('payment_id') ||
+        params.get('session_id') ||
+        params.get('txn') ||
+        params.get('_ptxn') ||
+        ''
+    ).trim();
+    const paymentStatus = String(params.get('status') || '').trim().toLowerCase();
     const catalog = String(params.get('catalog') || '').trim();
     const extraSeats = Math.max(0, Number.parseInt(params.get('seats') || '0', 10) || 0);
     const balanceCreditCents = Math.max(0, Number.parseInt(params.get('credit') || '0', 10) || 0);
     const prevPlan = String(params.get('prevPlan') || '').trim();
-    return { transactionId, catalog, extraSeats, balanceCreditCents, prevPlan };
+    return { transactionId, paymentStatus, catalog, extraSeats, balanceCreditCents, prevPlan };
   }, []);
 
   const [config, setConfig] = useState<BillingConfigData | null>(null);
@@ -125,6 +139,29 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     if (loadingConfig || !config || errorMessage) return;
 
     const txnId = queryParams.transactionId;
+    if (config.payment?.provider === 'dodopayments') {
+      if (queryParams.paymentStatus === 'failed' || queryParams.paymentStatus === 'cancelled') {
+        onBackToUsage('cancelled', txnId || undefined);
+        return;
+      }
+      if (txnId) {
+        apiClient
+          .post('/billing/sync-transaction', { transactionId: txnId })
+          .then(() => {
+            setCompleted(true);
+            completionTimerRef.current = window.setTimeout(() => {
+              onBackToUsage('success', txnId);
+            }, 600);
+          })
+          .catch(() => {
+            onBackToUsage('success', txnId);
+          });
+      } else {
+        onBackToUsage();
+      }
+      return;
+    }
+
     if (!txnId) {
       setErrorMessage('Missing checkout transaction ID. Please start checkout from Billing & Plans.');
       return;
@@ -133,7 +170,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     const clientToken = config.payment?.clientToken?.trim() || '';
     if (config.payment?.provider !== 'paddle' || !clientToken) {
       setErrorMessage(
-        'Paddle Client Token is not configured on this server. Return to Billing & Usage to check configuration.'
+        'Checkout provider is not configured on this server. Return to Billing & Plans to check configuration.'
       );
       return;
     }
@@ -229,7 +266,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   const liveTotals = checkoutData?.totals;
   const formattedTotals = checkoutData?.formatted_totals;
   const liveItems = Array.isArray(checkoutData?.items) ? checkoutData.items : [];
-  const isSandbox = config?.payment?.paymentEnvironment === 'sandbox';
+  const isDodoProvider = config?.payment?.provider !== 'paddle';
+  const merchantOfRecordLabel = isDodoProvider ? 'Dodo Payments' : 'Paddle.com';
   const balanceAdjustmentUsd = queryParams.balanceCreditCents / 100;
   const fallbackDueTodayUsd = fallbackSelection
     ? Math.max(0, fallbackSelection.amountUsd - balanceAdjustmentUsd)
@@ -259,14 +297,14 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {isSandbox && (
+            {config?.payment?.paymentEnvironment === 'sandbox' && (
               <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
-                Sandbox Test Mode
+                {isDodoProvider ? 'Test Mode' : 'Sandbox Test Mode'}
               </span>
             )}
             <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 font-medium">
               <Lock className="w-3 h-3 text-emerald-600" />
-              <span>Secured by Paddle</span>
+              <span>Secured by {merchantOfRecordLabel}</span>
             </span>
           </div>
         </div>
@@ -430,10 +468,10 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3.5 text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
                 <div className="flex items-center gap-1.5 font-semibold text-slate-800">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Merchant of Record: Paddle.com</span>
+                  <span>Merchant of Record: {merchantOfRecordLabel}</span>
                 </div>
                 <p>
-                  Applicable sales tax, VAT, or GST is automatically calculated from your billing country/ZIP. Subscriptions renew automatically until cancelled anytime from the Billing Portal.
+                  Applicable sales tax, VAT, or GST is automatically calculated from your billing country/ZIP. Subscriptions renew automatically until cancelled anytime from Manage Billing &amp; Invoices.
                 </p>
               </div>
             </div>

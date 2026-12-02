@@ -5338,6 +5338,7 @@ export const App: React.FC = () => {
                 <SettingsView
                   activeTab="general"
                   onTabChange={() => handleNavigateView('settings_general')}
+                  onOpenBilling={() => handleNavigateView('billing')}
                   showToast={showToast}
                 />
               ) : (

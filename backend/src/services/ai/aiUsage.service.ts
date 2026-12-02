@@ -446,8 +446,15 @@ export interface AiCreditHistoryEntry {
 export interface AiCreditPurchaseEntry {
   id: string;
   creditsAdded: number;
+  creditsRemaining?: number;
+  creditsUsed?: number;
   source: string;
+  packCode?: string | null;
+  paymentId?: string | null;
   referenceId: string | null;
+  refundStatus?: string | null;
+  refundedAt?: string | null;
+  refundEligible?: boolean;
   notes: string | null;
   createdAt: string;
 }
@@ -1735,7 +1742,10 @@ export class AiUsageService {
           subscriptionId: sub.id,
           userId: input.userId || null,
           creditsAdded: credits,
+          creditsRemaining: credits,
+          creditsUsed: 0,
           source,
+          paymentId: input.referenceId ? String(input.referenceId).trim() : null,
           referenceId: input.referenceId ? String(input.referenceId).trim() : null,
           notes: input.notes ? String(input.notes).trim() : null,
         },
@@ -1748,8 +1758,15 @@ export class AiUsageService {
       purchase: {
         id: result.purchase.id,
         creditsAdded: result.purchase.creditsAdded,
+        creditsRemaining: result.purchase.creditsRemaining,
+        creditsUsed: result.purchase.creditsUsed,
         source: result.purchase.source,
+        packCode: result.purchase.packCode,
+        paymentId: result.purchase.paymentId,
         referenceId: result.purchase.referenceId,
+        refundStatus: result.purchase.refundStatus,
+        refundedAt: result.purchase.refundedAt ? result.purchase.refundedAt.toISOString() : null,
+        refundEligible: false,
         notes: result.purchase.notes,
         createdAt: result.purchase.createdAt.toISOString(),
       },
@@ -1901,6 +1918,26 @@ export class AiUsageService {
               },
             });
             creditSource = debited.count > 0 ? 'purchased' : 'plan';
+            if (debited.count > 0 && typeof tx.aiCreditPurchase?.findFirst === 'function') {
+              const oldestPack = await tx.aiCreditPurchase.findFirst({
+                where: {
+                  tenantId,
+                  refundStatus: null,
+                  creditsRemaining: { gt: 0 },
+                },
+                orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+                select: { id: true },
+              });
+              if (oldestPack?.id && typeof tx.aiCreditPurchase?.updateMany === 'function') {
+                await tx.aiCreditPurchase.updateMany({
+                  where: { id: oldestPack.id, creditsRemaining: { gt: 0 } },
+                  data: {
+                    creditsRemaining: { decrement: 1 },
+                    creditsUsed: { increment: 1 },
+                  },
+                });
+              }
+            }
           }
         }
 
@@ -2070,14 +2107,31 @@ export class AiUsageService {
         };
       });
 
-      purchaseHistory = purchases.map((p) => ({
-        id: p.id,
-        creditsAdded: p.creditsAdded,
-        source: p.source,
-        referenceId: p.referenceId,
-        notes: p.notes,
-        createdAt: p.createdAt.toISOString(),
-      }));
+      const refundWindowMs = 14 * 24 * 60 * 60 * 1000;
+      purchaseHistory = purchases.map((p: any) => {
+        const used = Math.max(0, Number(p.creditsUsed ?? 0));
+        const ageMs = now.getTime() - new Date(p.createdAt).getTime();
+        const refundEligible =
+          p.source === 'PURCHASE' &&
+          !p.refundStatus &&
+          used === 0 &&
+          ageMs <= refundWindowMs;
+        return {
+          id: p.id,
+          creditsAdded: p.creditsAdded,
+          creditsRemaining: Number(p.creditsRemaining ?? 0),
+          creditsUsed: used,
+          source: p.source,
+          packCode: p.packCode ?? null,
+          paymentId: p.paymentId ?? null,
+          referenceId: p.referenceId,
+          refundStatus: p.refundStatus ?? null,
+          refundedAt: p.refundedAt ? new Date(p.refundedAt).toISOString() : null,
+          refundEligible,
+          notes: p.notes,
+          createdAt: p.createdAt.toISOString(),
+        };
+      });
     } catch {
       // Graceful zero usage if table/query is unavailable
     }
