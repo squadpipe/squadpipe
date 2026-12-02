@@ -1288,6 +1288,7 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
         effective_at: 'immediately',
         on_payment_failure: 'prevent_change',
         collect_via_payment_link: true,
+        cancel_older_payment_link: true,
         cancel_scheduled_change_plan: true,
         ...(params.returnUrl ? { return_url: params.returnUrl } : {}),
         addons:
