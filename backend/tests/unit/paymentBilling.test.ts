@@ -1073,6 +1073,30 @@ export const runPaymentBillingTests = async () => {
         isActivePaid: true,
         currentPlanCode: 'growth',
         currentInterval: 'monthly',
+        currentExtraSeats: 0,
+        targetPlanCode: 'starter',
+        targetInterval: 'annual',
+        targetExtraSeats: 0,
+      }),
+      'upgrade'
+    );
+    assert.equal(
+      classifyPlanChangePure({
+        isActivePaid: true,
+        currentPlanCode: 'starter',
+        currentInterval: 'annual',
+        currentExtraSeats: 0,
+        targetPlanCode: 'growth',
+        targetInterval: 'monthly',
+        targetExtraSeats: 0,
+      }),
+      'downgrade'
+    );
+    assert.equal(
+      classifyPlanChangePure({
+        isActivePaid: true,
+        currentPlanCode: 'growth',
+        currentInterval: 'monthly',
         currentExtraSeats: 3,
         targetPlanCode: 'growth',
         targetInterval: 'monthly',
@@ -1378,6 +1402,7 @@ export const runPaymentBillingTests = async () => {
         DODO_PAYMENTS_PRODUCT_STARTER_MONTHLY: 'pdt_dodo_starter_mo',
         DODO_PAYMENTS_PRODUCT_STARTER_ANNUAL: 'pdt_dodo_starter_yr',
         DODO_PAYMENTS_PRODUCT_GROWTH_MONTHLY: 'pdt_dodo_growth_mo',
+        DODO_PAYMENTS_PRODUCT_GROWTH_ANNUAL: 'pdt_dodo_growth_yr',
         DODO_PAYMENTS_ADDON_EXTRA_SEAT_MONTHLY: 'adn_dodo_seat_mo',
         DODO_PAYMENTS_ADDON_EXTRA_SEAT_ANNUAL: 'adn_dodo_seat_yr',
         DODO_PAYMENTS_PRODUCT_CREDITS_1000: 'pdt_dodo_cred_1k',
@@ -1462,6 +1487,19 @@ export const runPaymentBillingTests = async () => {
         ) {
           return new Response(null, { status: 204 });
         }
+        if (
+          method === 'PATCH' &&
+          url === 'https://test.dodopayments.com/subscriptions/sub_dodo_live_1'
+        ) {
+          return jsonResponse({
+            subscription_id: 'sub_dodo_live_1',
+            status: body?.status || 'active',
+            cancel_at_next_billing_date: Boolean(body?.cancel_at_next_billing_date),
+            product_id: 'pdt_dodo_starter_yr',
+            next_billing_date: futureCycleEnd.toISOString(),
+            metadata: { workspace_id: 'tenant_dodo_flow' },
+          });
+        }
         if (method === 'GET' && url === 'https://test.dodopayments.com/payments/pay_dodo_pack_1') {
           return jsonResponse({
             payment_id: 'pay_dodo_pack_1',
@@ -1525,7 +1563,7 @@ export const runPaymentBillingTests = async () => {
     // 5d. Dodo previewSubscriptionCredit parses negative line_items & changePlanCheckoutSession includes return_url
     const dodoUpgPreview = await dodoFlowSvc.previewCheckoutForTenant({
       tenantId: 'tenant_dodo_flow',
-      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+      input: { planCode: 'growth', billingInterval: 'annual', extraSeats: 0 },
     });
     assert.equal(dodoUpgPreview.creditSource, 'gateway_preview');
     assert.equal(dodoUpgPreview.unusedCreditCents, 133800); // 198000*0.5 + 34800*2*0.5 = 99000 + 34800
@@ -1533,11 +1571,88 @@ export const runPaymentBillingTests = async () => {
       tenantId: 'tenant_dodo_flow',
       userEmail: 'founder@staffing.io',
       userName: 'Founder',
-      input: { kind: 'plan', planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+      input: { kind: 'plan', planCode: 'growth', billingInterval: 'annual', extraSeats: 0 },
     });
     assert.equal(dodoUpgCheckout.checkoutUrl, 'https://test.checkout.dodopayments.com/pay_dodo_upg_1');
     const dodoUpgCall = dodoApiCalls.find((c) => c.body?.collect_via_payment_link === true);
     assert.equal(dodoUpgCall?.body?.return_url, 'https://app.squadpipe.com/billing');
+
+    // Annual -> Monthly (even higher tier Growth Monthly) defers after annual term ends instead of checkout
+    await assert.rejects(
+      () =>
+        dodoFlowSvc.previewCheckoutForTenant({
+          tenantId: 'tenant_dodo_flow',
+          input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+        }),
+      (err: any) =>
+        err?.statusCode === 400 &&
+        String(err?.message || '').includes('Annual plan to a Monthly plan takes effect after your current annual term ends')
+    );
+    await dodoFlowSvc.scheduleDowngradeForTenant('tenant_dodo_flow', {
+      planCode: 'growth',
+      billingInterval: 'monthly',
+      extraSeats: 0,
+    });
+    assert.ok(
+      dodoApiCalls.some(
+        (c) =>
+          c.body?.effective_at === 'next_billing_date' &&
+          c.body?.product_id === 'pdt_dodo_growth_mo'
+      )
+    );
+    await dodoFlowSvc.cancelScheduledDowngradeForTenant('tenant_dodo_flow');
+
+    // Monthly -> Annual (even Growth Monthly -> Starter Annual) goes through immediate checkout, NOT downgrade
+    dbSubState.planId = 'plan_growth';
+    dbSubState.plan = DEFAULT_SAAS_PLANS[2];
+    dbSubState.billingInterval = 'monthly';
+    dbSubState.purchasedExtraSeats = 0;
+    const growthMonthlyToStarterAnnual = await dodoFlowSvc.createCheckoutForTenant({
+      tenantId: 'tenant_dodo_flow',
+      userEmail: 'founder@staffing.io',
+      userName: 'Founder',
+      input: { kind: 'plan', planCode: 'starter', billingInterval: 'annual', extraSeats: 0 },
+    });
+    assert.equal(
+      growthMonthlyToStarterAnnual.checkoutUrl,
+      'https://test.checkout.dodopayments.com/pay_dodo_upg_1'
+    );
+    assert.ok(
+      dodoApiCalls.some(
+        (c) =>
+          c.body?.collect_via_payment_link === true &&
+          c.body?.product_id === 'pdt_dodo_starter_yr'
+      )
+    );
+    dbSubState.planId = 'plan_starter';
+    dbSubState.plan = DEFAULT_SAAS_PLANS[1];
+    dbSubState.billingInterval = 'annual';
+    dbSubState.purchasedExtraSeats = 3;
+
+    // Cancel -> Revoke Cancellation -> Plan-wise switch revokes pending cancellation
+    await dodoFlowSvc.cancelSubscriptionForTenant('tenant_dodo_flow', { immediately: false });
+    assert.equal(dbSubState.billingCancelAtPeriodEnd, true);
+    const revokedRes = await dodoFlowSvc.revokeCancellationForTenant('tenant_dodo_flow');
+    assert.equal(revokedRes.revoked, true);
+    assert.equal(dbSubState.billingCancelAtPeriodEnd, false);
+
+    // Cancel again, then switch plan via scheduleDowngrade (Starter -> Growth -> back to Starter Monthly) revokes cancel cleanly
+    await dodoFlowSvc.cancelSubscriptionForTenant('tenant_dodo_flow', { immediately: false });
+    assert.equal(dbSubState.billingCancelAtPeriodEnd, true);
+    dbSubState.planId = 'plan_growth';
+    dbSubState.plan = DEFAULT_SAAS_PLANS[2];
+    dbSubState.billingInterval = 'monthly';
+    await dodoFlowSvc.scheduleDowngradeForTenant('tenant_dodo_flow', {
+      planCode: 'starter',
+      billingInterval: 'monthly',
+      extraSeats: 0,
+    });
+    assert.equal(dbSubState.billingCancelAtPeriodEnd, false);
+    assert.equal(dbSubState.scheduledPlanCode, 'starter');
+    await dodoFlowSvc.cancelScheduledDowngradeForTenant('tenant_dodo_flow');
+    dbSubState.planId = 'plan_starter';
+    dbSubState.plan = DEFAULT_SAAS_PLANS[1];
+    dbSubState.billingInterval = 'annual';
 
     // 5e. Dodo scheduled downgrade uses effective_at=next_billing_date + full_immediately, and cancel uses DELETE /scheduled
     await dodoFlowSvc.scheduleDowngradeForTenant('tenant_dodo_flow', {
@@ -1545,7 +1660,9 @@ export const runPaymentBillingTests = async () => {
       billingInterval: 'monthly',
       extraSeats: 0,
     });
-    const dodoDowngradeCall = dodoApiCalls.find((c) => c.body?.effective_at === 'next_billing_date');
+    const dodoDowngradeCall = [...dodoApiCalls]
+      .reverse()
+      .find((c) => c.body?.effective_at === 'next_billing_date');
     assert.equal(dodoDowngradeCall?.body?.proration_billing_mode, 'full_immediately');
     assert.equal(dodoDowngradeCall?.body?.product_id, 'pdt_dodo_starter_mo');
     await dodoFlowSvc.cancelScheduledDowngradeForTenant('tenant_dodo_flow');

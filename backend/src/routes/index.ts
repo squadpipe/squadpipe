@@ -2405,6 +2405,20 @@ router.post('/billing/cancel-subscription', requireRole([UserRole.ADMINISTRATOR]
   }
 });
 
+router.post('/billing/revoke-cancellation', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const result = await paymentGatewayService.revokeCancellationForTenant(tenantId);
+    res.json({
+      success: true,
+      data: result,
+      message: 'Cancellation revoked. Your subscription remains active and will renew normally.',
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to revoke cancellation');
+  }
+});
+
 router.post('/billing/preview-extra-seats', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
@@ -2451,7 +2465,7 @@ router.post('/billing/schedule-downgrade', requireRole([UserRole.ADMINISTRATOR])
     res.json({
       success: true,
       data: result,
-      message: `Downgrade scheduled for ${new Date(result.effectiveAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}. Your current plan stays active until then.`,
+      message: `Plan switch scheduled for ${new Date(result.effectiveAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}. Your current plan stays active until then.`,
     });
   } catch (error: any) {
     sendControllerError(res, error, 500, 'Failed to schedule downgrade');
