@@ -2444,7 +2444,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 )}
 
                 {/* Attached Application Form Template Selector (Compact Single Row) */}
-                <div className="pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="pt-3.5 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-slate-900">Attached Application Form</span>
@@ -2460,8 +2460,8 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                    <div className="flex-1 sm:w-64">
+                  <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                    <div className="flex-1 sm:min-w-[20rem] lg:w-[22rem]">
                       <CustomSelect
                         value={explicitFormId || ''}
                         onChange={(val) =>
@@ -2469,6 +2469,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         }
                         ariaLabel="Select attached application form template"
                         size="sm"
+                        minMenuWidth={340}
                         options={[
                           {
                             value: '',

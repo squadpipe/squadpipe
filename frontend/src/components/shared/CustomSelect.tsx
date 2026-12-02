@@ -145,6 +145,18 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         })
       : null;
 
+    // Clamp horizontally after max-content menu renders so wide options never clip past the right viewport edge
+    const clampTimer = window.requestAnimationFrame(() => {
+      const menuEl = menuRef.current;
+      if (!menuEl) return;
+      const actualWidth = menuEl.getBoundingClientRect().width;
+      setCoords((prev) => {
+        if (!prev) return prev;
+        const clampedLeft = Math.max(8, Math.min(prev.left, window.innerWidth - actualWidth - 8));
+        return clampedLeft === prev.left ? prev : { ...prev, left: clampedLeft };
+      });
+    });
+
     const handleMouseDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) {
@@ -173,6 +185,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     window.addEventListener('resize', handleScrollOrResize);
     return () => {
       if (focusTimer !== null) window.cancelAnimationFrame(focusTimer);
+      window.cancelAnimationFrame(clampTimer);
       document.removeEventListener('mousedown', handleMouseDown);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('scroll', handleScrollOrResize, true);
@@ -207,7 +220,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={ariaLabel}
-        title={title}
+        title={title ?? selectedOption?.label}
         onClick={() => {
           if (disabled) return;
           setIsOpen((prev) => !prev);
@@ -247,7 +260,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                   left: coords.left,
                   top: coords.top,
                   bottom: coords.bottom,
-                  width: coords.width,
+                  width: searchable ? Math.max(coords.width, 260) : 'max-content',
                   minWidth: coords.width,
                   maxWidth: Math.min(480, window.innerWidth - 16),
                   maxHeight: coords.maxHeight,
@@ -345,10 +358,12 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                               />
                             )}
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate">{opt.label}</span>
+                              <span className="block break-words whitespace-normal leading-snug">
+                                {opt.label}
+                              </span>
                               {opt.description && (
                                 <span
-                                  className={`block truncate text-[10px] mt-0.5 ${
+                                  className={`block break-words whitespace-normal text-[10px] mt-0.5 ${
                                     isSelected ? 'text-brand-600/80 font-normal' : 'text-slate-400 font-normal'
                                   }`}
                                 >
