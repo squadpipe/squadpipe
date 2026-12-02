@@ -442,6 +442,8 @@ async function requestProviderJson(params: {
       }
 
       const err: any = new Error(clientMessage);
+      err.upstreamStatus = response.status;
+      err.upstreamCode = upstreamCode;
       // Avoid raw 502 so reverse proxies/CDNs (e.g. Cloudflare) pass the JSON message cleanly to the browser
       err.statusCode = response.status === 401 || response.status === 403 || response.status >= 500 ? 503 : 400;
       throw err;
@@ -1274,29 +1276,93 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
     extraSeats: number;
     returnUrl?: string;
   }): Promise<{ checkoutUrl: string | null; sessionId: string; completedDirectly?: boolean }> {
-    const res = await requestProviderJson({
-      fetchImpl: this.fetchImpl,
-      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}/change-plan`,
-      method: 'POST',
-      apiKey: this.config.apiKey,
-      timeoutMs: this.config.timeoutMs,
-      providerLabel: 'Dodo Payments',
-      body: {
-        product_id: params.planExternalId,
-        proration_billing_mode: 'prorated_immediately',
-        quantity: 1,
-        effective_at: 'immediately',
-        on_payment_failure: 'prevent_change',
-        collect_via_payment_link: true,
-        cancel_older_payment_link: true,
-        cancel_scheduled_change_plan: true,
-        ...(params.returnUrl ? { return_url: params.returnUrl } : {}),
-        addons:
-          params.extraSeats > 0 && params.extraSeatExternalId
-            ? [{ addon_id: params.extraSeatExternalId, quantity: params.extraSeats }]
-            : [],
-      },
-    });
+    let res: any;
+    try {
+      res = await requestProviderJson({
+        fetchImpl: this.fetchImpl,
+        url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}/change-plan`,
+        method: 'POST',
+        apiKey: this.config.apiKey,
+        timeoutMs: this.config.timeoutMs,
+        providerLabel: 'Dodo Payments',
+        body: {
+          product_id: params.planExternalId,
+          proration_billing_mode: 'prorated_immediately',
+          quantity: 1,
+          effective_at: 'immediately',
+          on_payment_failure: 'prevent_change',
+          collect_via_payment_link: true,
+          cancel_older_payment_link: true,
+          cancel_scheduled_change_plan: true,
+          ...(params.returnUrl ? { return_url: params.returnUrl } : {}),
+          addons:
+            params.extraSeats > 0 && params.extraSeatExternalId
+              ? [{ addon_id: params.extraSeatExternalId, quantity: params.extraSeats }]
+              : [],
+        },
+      });
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      const isPendingChangeConflict =
+        err?.upstreamStatus === 409 ||
+        err?.upstreamCode === 'PLAN_CHANGE_PAYMENT_IN_PROGRESS' ||
+        /pending plan change already exists|payment_in_progress/i.test(msg);
+      if (isPendingChangeConflict) {
+        const listRes = await requestProviderJson({
+          fetchImpl: this.fetchImpl,
+          url: `${this.config.apiBaseUrl}/payments?subscription_id=${encodeURIComponent(params.subscriptionId)}&page_size=10`,
+          method: 'GET',
+          apiKey: this.config.apiKey,
+          timeoutMs: this.config.timeoutMs,
+          providerLabel: 'Dodo Payments',
+        }).catch(() => null);
+        const items: any[] = Array.isArray(listRes?.items)
+          ? listRes.items
+          : Array.isArray(listRes?.data)
+            ? listRes.data
+            : [];
+        const pending = items.find((p) => {
+          const st = String(p?.status || '').trim().toLowerCase();
+          return st === 'processing' || st === 'requires_customer_action' || st === 'requires_payment_method';
+        });
+        let pendingLink = String(pending?.payment_link || '').trim();
+        let pendingCart: any[] = Array.isArray(pending?.product_cart) ? pending.product_cart : [];
+        if (pending?.payment_id && (!pendingLink || pendingCart.length === 0)) {
+          const detail = await requestProviderJson({
+            fetchImpl: this.fetchImpl,
+            url: `${this.config.apiBaseUrl}/payments/${encodeURIComponent(String(pending.payment_id))}`,
+            method: 'GET',
+            apiKey: this.config.apiKey,
+            timeoutMs: this.config.timeoutMs,
+            providerLabel: 'Dodo Payments',
+          }).catch(() => null);
+          if (detail) {
+            pendingLink = pendingLink || String(detail?.payment_link || '').trim();
+            if (pendingCart.length === 0 && Array.isArray(detail?.product_cart)) {
+              pendingCart = detail.product_cart;
+            }
+          }
+        }
+        const matchesRequestedPlan = pendingCart.some(
+          (item) => String(item?.product_id || '').trim() === params.planExternalId
+        );
+        if (pendingLink && matchesRequestedPlan) {
+          return {
+            checkoutUrl: pendingLink,
+            sessionId: String(pending?.payment_id || params.subscriptionId).trim(),
+          };
+        }
+        const pendingStatus = String(pending?.status || '').trim().toLowerCase();
+        const friendlyErr: any = new Error(
+          pendingStatus === 'processing'
+            ? 'An earlier plan-change payment is still In Progress on Dodo Payments awaiting bank/card confirmation. Check or wait for that payment to settle or expire in Manage Billing & Invoices before switching plans.'
+            : 'A previous plan-change payment link is still awaiting confirmation on Dodo Payments. Complete or cancel it in Manage Billing & Invoices before starting a new plan change.'
+        );
+        friendlyErr.statusCode = 409;
+        throw friendlyErr;
+      }
+      throw err;
+    }
 
     const paymentLink = String(res?.payment_link || res?.checkout_url || '').trim();
     const sessionId = String(res?.payment_id || res?.subscription_id || params.subscriptionId).trim();

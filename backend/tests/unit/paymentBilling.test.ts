@@ -1403,6 +1403,7 @@ export const runPaymentBillingTests = async () => {
         DODO_PAYMENTS_PRODUCT_STARTER_ANNUAL: 'pdt_dodo_starter_yr',
         DODO_PAYMENTS_PRODUCT_GROWTH_MONTHLY: 'pdt_dodo_growth_mo',
         DODO_PAYMENTS_PRODUCT_GROWTH_ANNUAL: 'pdt_dodo_growth_yr',
+        DODO_PAYMENTS_PRODUCT_ENTERPRISE_ANNUAL: 'pdt_dodo_enterprise_yr',
         DODO_PAYMENTS_ADDON_EXTRA_SEAT_MONTHLY: 'adn_dodo_seat_mo',
         DODO_PAYMENTS_ADDON_EXTRA_SEAT_ANNUAL: 'adn_dodo_seat_yr',
         DODO_PAYMENTS_PRODUCT_CREDITS_1000: 'pdt_dodo_cred_1k',
@@ -1473,6 +1474,15 @@ export const runPaymentBillingTests = async () => {
           method === 'POST' &&
           url === 'https://test.dodopayments.com/subscriptions/sub_dodo_live_1/change-plan'
         ) {
+          if (body?.product_id === 'pdt_dodo_enterprise_yr' || body?.product_id === 'pdt_dodo_enterprise_mo') {
+            return new Response(
+              JSON.stringify({
+                code: 'PLAN_CHANGE_PAYMENT_IN_PROGRESS',
+                message: 'A pending plan change already exists for this subscription.',
+              }),
+              { status: 409, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
           if (body?.collect_via_payment_link) {
             return jsonResponse({
               payment_id: 'pay_dodo_upg_1',
@@ -1498,6 +1508,21 @@ export const runPaymentBillingTests = async () => {
             product_id: 'pdt_dodo_starter_yr',
             next_billing_date: futureCycleEnd.toISOString(),
             metadata: { workspace_id: 'tenant_dodo_flow' },
+          });
+        }
+        if (
+          method === 'GET' &&
+          url === 'https://test.dodopayments.com/payments?subscription_id=sub_dodo_live_1&page_size=10'
+        ) {
+          return jsonResponse({
+            items: [
+              {
+                payment_id: 'pay_in_progress_1',
+                status: 'processing',
+                payment_link: 'https://test.checkout.dodopayments.com/pay_in_progress_1',
+                product_cart: [{ product_id: 'pdt_dodo_enterprise_yr', quantity: 1 }],
+              },
+            ],
           });
         }
         if (method === 'GET' && url === 'https://test.dodopayments.com/payments/pay_dodo_pack_1') {
@@ -1577,6 +1602,18 @@ export const runPaymentBillingTests = async () => {
     const dodoUpgCall = dodoApiCalls.find((c) => c.body?.collect_via_payment_link === true);
     assert.equal(dodoUpgCall?.body?.cancel_older_payment_link, true);
     assert.equal(dodoUpgCall?.body?.return_url, 'https://app.squadpipe.com/billing');
+
+    // Resumes same-plan pending payment link automatically if Dodo returns 409 PLAN_CHANGE_PAYMENT_IN_PROGRESS
+    const resumedConflictCheckout = await dodoFlowSvc.createCheckoutForTenant({
+      tenantId: 'tenant_dodo_flow',
+      userEmail: 'founder@staffing.io',
+      userName: 'Founder',
+      input: { kind: 'plan', planCode: 'enterprise', billingInterval: 'annual', extraSeats: 0 },
+    });
+    assert.equal(
+      resumedConflictCheckout.checkoutUrl,
+      'https://test.checkout.dodopayments.com/pay_in_progress_1'
+    );
 
     // Annual -> Monthly (even higher tier Growth Monthly) defers after annual term ends instead of checkout
     await assert.rejects(
