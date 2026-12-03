@@ -215,13 +215,31 @@ export function verifyPlatformAdminSessionToken(
   }
 }
 
+/**
+ * Derives cookie scope from the mounted route prefix so browsers send the
+ * session cookie on both `/api/platform-admin` and legacy `/platform-admin`.
+ */
+export function resolvePlatformAdminCookiePath(
+  req: Pick<Request, 'baseUrl' | 'originalUrl' | 'url'>
+): string {
+  const mountPath = String(req.baseUrl || req.originalUrl || req.url || '').trim();
+  if (
+    mountPath === '/platform-admin' ||
+    mountPath.startsWith('/platform-admin/') ||
+    mountPath.startsWith('/platform-admin?')
+  ) {
+    return '/platform-admin';
+  }
+  return '/api/platform-admin';
+}
+
 export function resolvePlatformAdminCookieOptions(req: Request, maxAgeMs?: number): CookieOptions {
   const secure = isHttpsRequest(req);
   const options: CookieOptions = {
     httpOnly: true,
     secure,
     sameSite: 'lax',
-    path: '/platform-admin',
+    path: resolvePlatformAdminCookiePath(req),
   };
   if (typeof maxAgeMs === 'number' && maxAgeMs > 0) {
     options.maxAge = maxAgeMs;

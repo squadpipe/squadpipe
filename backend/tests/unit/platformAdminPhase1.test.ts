@@ -14,6 +14,7 @@ import {
   isPlatformAdminDevOtpBypassEnabledPure,
   issuePlatformAdminSessionToken,
   platformAdminAuthService,
+  resolvePlatformAdminCookieOptions,
   verifyPlatformAdminSessionToken,
 } from '../../src/platform-admin/platformAdminAuth.service';
 
@@ -466,6 +467,28 @@ export const runPlatformAdminPhase1Tests = async () => {
       (err: any) => err.statusCode === 403
     );
   });
+
+  // Session cookie path follows mount prefix (/api/platform-admin vs legacy /platform-admin)
+  const apiMountedCookie = resolvePlatformAdminCookieOptions({
+    baseUrl: '/api/platform-admin',
+    originalUrl: '/api/platform-admin/auth/verify-otp',
+    url: '/auth/verify-otp',
+    secure: false,
+    headers: { origin: 'https://admin.squadpipe.com' },
+  } as any);
+  assert.equal(apiMountedCookie.path, '/api/platform-admin');
+  assert.equal(apiMountedCookie.secure, true);
+  assert.equal(apiMountedCookie.sameSite, 'lax');
+
+  const legacyMountedCookie = resolvePlatformAdminCookieOptions({
+    baseUrl: '',
+    originalUrl: '/platform-admin/auth/verify-otp',
+    url: '/auth/verify-otp',
+    secure: false,
+    headers: {},
+  } as any);
+  assert.equal(legacyMountedCookie.path, '/platform-admin');
+  assert.equal(legacyMountedCookie.secure, false);
 
   console.log('✅ Platform Admin Phase 1 tests passed.');
 };

@@ -106,6 +106,8 @@ app.use((req, res, next) => {
 });
 
 // Dedicated Platform Admin API route (intentionally separated from customer /api/v1/*)
+app.use('/api/platform-admin', platformAdminRoutes);
+// Keep /platform-admin alias for direct backend calls & backwards compatibility
 app.use('/platform-admin', platformAdminRoutes);
 
 // Root API v1 router
