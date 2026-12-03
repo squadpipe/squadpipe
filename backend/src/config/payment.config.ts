@@ -152,6 +152,21 @@ export function normalizePaymentEnvironment(raw?: string | null): PaymentEnviron
   return 'sandbox';
 }
 
+export function parseSelfServePaymentEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw = pickEnv(
+    env,
+    'SELF_SERVE_PAYMENT',
+    'SELF_SERVE_PAYMENTS',
+    'PAYMENT_SELF_SERVE',
+    'PAYMENT_SELF_SERVE_ENABLED',
+    'ENABLE_SELF_SERVE_PAYMENT'
+  ).toLowerCase();
+  if (!raw) return true;
+  if (raw === 'false' || raw === '0' || raw === 'no' || raw === 'off') return false;
+  if (raw === 'true' || raw === '1' || raw === 'yes' || raw === 'on') return true;
+  return true;
+}
+
 function buildPaddleCatalogIds(
   env: NodeJS.ProcessEnv,
   isProd: boolean
@@ -301,6 +316,7 @@ export function resolvePaymentConfig(
     Number.isFinite(parsedTimeout) && parsedTimeout >= 2000 && parsedTimeout <= 60000
       ? parsedTimeout
       : 15000;
+  const selfServeFlagEnabled = parseSelfServePaymentEnabled(env);
 
   if (provider === 'paddle') {
     const apiBaseUrl = isProd
@@ -317,7 +333,8 @@ export function resolvePaymentConfig(
       : pickEnv(env, 'PADDLE_SANDBOX_CLIENT_TOKEN');
     const catalogIds = buildPaddleCatalogIds(env, isProd);
     const configured = Boolean(apiKey);
-    const selfServeEnabled = configured && hasAnySelfServePlanCatalogId(catalogIds);
+    const selfServeEnabled =
+      selfServeFlagEnabled && configured && hasAnySelfServePlanCatalogId(catalogIds);
 
     return {
       provider,
@@ -358,7 +375,8 @@ export function resolvePaymentConfig(
         );
     const catalogIds = buildDodoCatalogIds(env, isProd);
     const configured = Boolean(apiKey);
-    const selfServeEnabled = configured && hasAnySelfServePlanCatalogId(catalogIds);
+    const selfServeEnabled =
+      selfServeFlagEnabled && configured && hasAnySelfServePlanCatalogId(catalogIds);
 
     return {
       provider,

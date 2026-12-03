@@ -688,6 +688,10 @@ model TenantSubscription {
   scheduledBillingInterval   String?
   scheduledExtraSeats        Int?
   scheduledChangeEffectiveAt DateTime?
+  customInvoiceReference     String?
+  customContractNotes        String?
+  customDealAmountDisplay    String?
+  customUpdatedAt            DateTime?
   createdAt                  DateTime           @default(now())
   updatedAt                 DateTime           @updatedAt
 
@@ -793,5 +797,47 @@ model ErasureOutbox {
   @@index([status, updatedAt])
   @@index([tenantId, createdAt])
   @@index([subjectHash])
+}
+
+model TenantAccountRequest {
+  id                  String    @id @default(uuid())
+  tenantId            String
+  requesterUserId     String?
+  requesterEmail      String
+  requesterName       String?
+  agencyName          String?
+  requestType         String    @default("CUSTOM_QUOTE")
+  currentPlanCode     String?
+  requestedSeats      Int?
+  requestedCandidates Int?
+  requestedAiCredits  Int?
+  preferredInterval   String?
+  contactPhone        String?
+  message             String    @db.Text
+  status              String    @default("OPEN")
+  adminNotes          String?   @db.Text
+  resolvedByEmail     String?
+  resolvedAt          DateTime?
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+
+  replies             TenantAccountRequestReply[]
+
+  @@index([tenantId, createdAt])
+  @@index([status, createdAt])
+}
+
+model TenantAccountRequestReply {
+  id          String   @id @default(uuid())
+  requestId   String
+  authorType  String
+  authorEmail String
+  authorName  String?
+  body        String   @db.Text
+  createdAt   DateTime @default(now())
+
+  request TenantAccountRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
 }
 

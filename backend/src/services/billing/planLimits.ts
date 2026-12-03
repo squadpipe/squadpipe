@@ -949,6 +949,7 @@ export function sendControllerError(
   }
   return res.status(status).json({
     success: false,
+    ...(status < 500 && typeof error?.code === 'string' && error.code ? { code: error.code } : {}),
     message: sanitizeThrownError(error, fallbackMessage, status >= 500),
   });
 }

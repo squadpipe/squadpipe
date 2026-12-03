@@ -7,6 +7,8 @@ import {
 } from '../../config/ai.config';
 import { prisma } from '../../config/prisma.config';
 import { decryptSecret, encryptSecret } from '../../utils/cryptoSecret';
+import { complianceService } from '../compliance.service';
+import { assertPlatformCustomMutationAllowed } from '../../platform-admin/platformOwnership';
 import {
   computeTrialDates,
   evaluateTrialLifecyclePure,
@@ -330,6 +332,10 @@ export interface TenantSubscriptionSnapshot {
   scheduledBillingInterval?: string | null;
   scheduledExtraSeats?: number | null;
   scheduledChangeEffectiveAt?: Date | string | null;
+  customInvoiceReference?: string | null;
+  customContractNotes?: string | null;
+  customDealAmountDisplay?: string | null;
+  customUpdatedAt?: Date | string | null;
   createdAt?: Date | string | null;
   plan: {
     id?: string;
@@ -1569,15 +1575,65 @@ export class AiUsageService {
       purchasedExtraSeats?: number | null;
       extendTrialDays?: number | null;
       billingStatus?: string | null;
+      billingInterval?: string | null;
+      billingCurrentPeriodEnd?: Date | string | null;
+      billingProvider?: string | null;
       aiEnabled?: boolean | null;
       allowByoKey?: boolean | null;
       actionCenterAgentEnabled?: boolean | null;
       customComplianceExports?: boolean | null;
+      customInvoiceReference?: string | null;
+      customContractNotes?: string | null;
+      customDealAmountDisplay?: string | null;
+      auditContext?: {
+        actorEmail?: string | null;
+        actorRole?: string | null;
+        ipAddress?: string | null;
+        userAgent?: string | null;
+        reason?: string | null;
+        action?: string | null;
+      };
     }
   ): Promise<ResolvedPlanEntitlement> {
     const key = (tenantId || 'squadpipe-agency').trim() || 'squadpipe-agency';
     await this.ensureDefaultPlansSeeded();
     await this.attachDefaultFreePlan(key);
+
+    const current = await prisma.tenantSubscription.findUnique({
+      where: { tenantId: key },
+      include: { plan: true },
+    });
+
+    const ownership = assertPlatformCustomMutationAllowed(
+      current,
+      input as Record<string, unknown>
+    );
+
+    if (input.billingProvider !== undefined && input.billingProvider !== null) {
+      const normalizedProvider = String(input.billingProvider).trim().toLowerCase();
+      if (normalizedProvider && !['manual', 'custom', 'none'].includes(normalizedProvider)) {
+        const err: any = new Error(
+          'Platform admins can only set billingProvider to manual, custom, none, or null. Gateway providers are managed by webhooks.'
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
+    let parsedPeriodEnd: Date | null | undefined = undefined;
+    if (input.billingCurrentPeriodEnd !== undefined) {
+      if (input.billingCurrentPeriodEnd === null || input.billingCurrentPeriodEnd === '') {
+        parsedPeriodEnd = null;
+      } else {
+        const candidateDate = new Date(input.billingCurrentPeriodEnd);
+        if (Number.isNaN(candidateDate.getTime())) {
+          const err: any = new Error('Invalid billingCurrentPeriodEnd date.');
+          err.statusCode = 400;
+          throw err;
+        }
+        parsedPeriodEnd = candidateDate;
+      }
+    }
 
     const requestedCode = normalizePlanCode(input.planCode ?? input.planTier);
     const customMonthlyInput = normalizeOptionalCredits(
@@ -1606,7 +1662,6 @@ export class AiUsageService {
     }
 
     const switchingPlans = Boolean(targetPlan);
-    const current = await prisma.tenantSubscription.findUnique({ where: { tenantId: key } });
     const planId = targetPlan?.id || current?.planId;
     if (!planId) {
       const err: any = new Error('Target subscription plan not found.');
@@ -1621,12 +1676,31 @@ export class AiUsageService {
       return Number.isFinite(n) && n >= 0 ? n : null;
     };
 
+    const normalizeOptionalText = (raw?: string | null, maxLen = 500): string | null | undefined => {
+      if (raw === undefined) return undefined;
+      if (raw === null) return null;
+      const trimmed = String(raw).trim();
+      return trimmed ? trimmed.slice(0, maxLen) : null;
+    };
+
     const customMaxUsersInput = normalizeOptionalLimit(input.customMaxUsers);
     const customMaxCandidatesInput = normalizeOptionalLimit(input.customMaxCandidates);
     const customMaxStorageMbInput = normalizeOptionalLimit(input.customMaxStorageMb);
     const extraSeatsInput =
       typeof input.purchasedExtraSeats === 'number' && Number.isFinite(input.purchasedExtraSeats)
         ? Math.max(0, Math.floor(input.purchasedExtraSeats))
+        : undefined;
+
+    const customInvoiceReferenceInput = normalizeOptionalText(input.customInvoiceReference, 120);
+    const customContractNotesInput = normalizeOptionalText(input.customContractNotes, 2000);
+    const customDealAmountDisplayInput = normalizeOptionalText(input.customDealAmountDisplay, 120);
+    const billingProviderInput =
+      input.billingProvider !== undefined
+        ? normalizeOptionalText(input.billingProvider, 40)?.toLowerCase() ?? null
+        : undefined;
+    const billingIntervalInput =
+      input.billingInterval !== undefined
+        ? normalizeOptionalText(input.billingInterval, 40)?.toLowerCase() ?? null
         : undefined;
 
     const trialUpdate: Record<string, any> = {};
@@ -1694,8 +1768,66 @@ export class AiUsageService {
         ...(input.customComplianceExports !== undefined
           ? { customComplianceExports: input.customComplianceExports }
           : {}),
+        ...(billingProviderInput !== undefined ? { billingProvider: billingProviderInput } : {}),
+        ...(billingIntervalInput !== undefined ? { billingInterval: billingIntervalInput } : {}),
+        ...(parsedPeriodEnd !== undefined ? { billingCurrentPeriodEnd: parsedPeriodEnd } : {}),
+        ...(customInvoiceReferenceInput !== undefined
+          ? { customInvoiceReference: customInvoiceReferenceInput }
+          : {}),
+        ...(customContractNotesInput !== undefined
+          ? { customContractNotes: customContractNotesInput }
+          : {}),
+        ...(customDealAmountDisplayInput !== undefined
+          ? { customDealAmountDisplay: customDealAmountDisplayInput }
+          : {}),
+        customUpdatedAt: new Date(),
       },
       include: { plan: true },
+    });
+
+    await complianceService.recordSecurityAuditEvent({
+      tenantId: key,
+      actorEmail: input.auditContext?.actorEmail || 'platform-admin',
+      actorRole: input.auditContext?.actorRole || 'PLATFORM_ADMIN',
+      action: input.auditContext?.action || 'PLATFORM_ADMIN_ENTITLEMENT_UPDATED',
+      targetType: 'TENANT_SUBSCRIPTION',
+      targetId: updated.id,
+      ipAddress: input.auditContext?.ipAddress || null,
+      userAgent: input.auditContext?.userAgent || null,
+      metadata: {
+        reason: input.auditContext?.reason || null,
+        billingMode: ownership.mode,
+        before: current
+          ? {
+              planCode: current.plan?.code || null,
+              billingProvider: current.billingProvider,
+              billingStatus: current.billingStatus,
+              billingInterval: current.billingInterval,
+              billingCurrentPeriodEnd: current.billingCurrentPeriodEnd,
+              aiEnabled: current.aiEnabled,
+              customPlanName: current.customPlanName,
+              customMaxUsers: current.customMaxUsers,
+              customMaxCandidates: current.customMaxCandidates,
+              customMaxStorageMb: current.customMaxStorageMb,
+              customMonthlyCredits: current.customMonthlyCredits,
+              customInvoiceReference: current.customInvoiceReference ?? null,
+            }
+          : null,
+        after: {
+          planCode: updated.plan?.code || null,
+          billingProvider: updated.billingProvider,
+          billingStatus: updated.billingStatus,
+          billingInterval: updated.billingInterval,
+          billingCurrentPeriodEnd: updated.billingCurrentPeriodEnd,
+          aiEnabled: updated.aiEnabled,
+          customPlanName: updated.customPlanName,
+          customMaxUsers: updated.customMaxUsers,
+          customMaxCandidates: updated.customMaxCandidates,
+          customMaxStorageMb: updated.customMaxStorageMb,
+          customMonthlyCredits: updated.customMonthlyCredits,
+          customInvoiceReference: updated.customInvoiceReference ?? null,
+        },
+      },
     });
 
     return resolveTenantPlanEntitlementPure(resolveAiConfig(), updated);
@@ -1709,6 +1841,13 @@ export class AiUsageService {
       referenceId?: string;
       notes?: string;
       userId?: string;
+      auditContext?: {
+        actorEmail?: string | null;
+        actorRole?: string | null;
+        ipAddress?: string | null;
+        userAgent?: string | null;
+        reason?: string | null;
+      };
     }
   ): Promise<{
     purchase: AiCreditPurchaseEntry;
@@ -1753,6 +1892,27 @@ export class AiUsageService {
 
       return { sub, purchase };
     });
+
+    if (source !== 'PURCHASE' || input.auditContext) {
+      await complianceService.recordSecurityAuditEvent({
+        tenantId: key,
+        actorEmail: input.auditContext?.actorEmail || 'platform-admin',
+        actorRole: input.auditContext?.actorRole || 'PLATFORM_ADMIN',
+        action: 'PLATFORM_ADMIN_CREDITS_GRANTED',
+        targetType: 'AI_CREDIT_PURCHASE',
+        targetId: result.purchase.id,
+        ipAddress: input.auditContext?.ipAddress || null,
+        userAgent: input.auditContext?.userAgent || null,
+        metadata: {
+          creditsAdded: credits,
+          source,
+          referenceId: result.purchase.referenceId,
+          notes: result.purchase.notes,
+          reason: input.auditContext?.reason || null,
+          balanceAfter: result.sub.purchasedCreditsBalance,
+        },
+      });
+    }
 
     return {
       purchase: {

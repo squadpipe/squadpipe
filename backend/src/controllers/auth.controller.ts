@@ -116,6 +116,8 @@ const OTP_RESEND_COOLDOWN_SECONDS = 120;
 const SIGNUP_OTP_RESEND_COOLDOWN_SECONDS = 60;
 const SIGNUP_OTP_PREFIX = 'signup_otp_';
 const SIGNUP_UNVERIFIED_PREFIX = 'signup_unverified_';
+export const FORCE_PASSWORD_CHANGE_PREFIX = 'force_password_change_';
+const FIRST_LOGIN_PWD_CHALLENGE_PREFIX = 'first_login_pwd_';
 
 export function isOtpDevFallbackEnabled(): boolean {
   const flag = String(process.env.OTP_DEV_FALLBACK || '').trim().toLowerCase();
@@ -130,6 +132,22 @@ async function isEmailPendingVerification(userId: string, email: string): Promis
       userId,
       token: `${SIGNUP_UNVERIFIED_PREFIX}${email}`,
       revokedAt: null,
+    },
+    select: { id: true },
+  });
+  return Boolean(marker);
+}
+
+async function isForcedPasswordChangeRequired(userId: string): Promise<boolean> {
+  if (typeof (prisma as any).refreshToken?.findFirst !== 'function') {
+    return false;
+  }
+  const marker = await prisma.refreshToken.findFirst({
+    where: {
+      userId,
+      token: { startsWith: FORCE_PASSWORD_CHANGE_PREFIX },
+      revokedAt: null,
+      expiresAt: { gt: new Date() },
     },
     select: { id: true },
   });
@@ -284,19 +302,26 @@ export const login = async (req: Request, res: Response) => {
   }
 
   if (user.status === UserStatus.SUSPENDED) {
+    const tenantKey = user.tenantId || 'squadpipe-agency';
+    const settingsBundle = await getTenantSettings(tenantKey).catch(() => null);
+    const isWorkspaceArchived = Boolean((settingsBundle?.general as Record<string, any> | undefined)?.archived);
+
     await complianceService.recordSecurityAuditEvent({
-      tenantId: user.tenantId || 'squadpipe-agency',
+      tenantId: tenantKey,
       actorUserId: user.id,
       actorEmail: user.email,
       actorRole: user.role,
-      action: 'AUTH_LOGIN_BLOCKED_SUSPENDED',
+      action: isWorkspaceArchived ? 'AUTH_LOGIN_BLOCKED_ARCHIVED' : 'AUTH_LOGIN_BLOCKED_SUSPENDED',
       targetType: 'USER',
       targetId: user.id,
       ...extractRequestNetworkMeta(req),
     });
     return res.status(403).json({
       success: false,
-      message: 'Your account has been suspended. Please contact your administrator.'
+      ...(isWorkspaceArchived ? { code: 'WORKSPACE_ARCHIVED' } : {}),
+      message: isWorkspaceArchived
+        ? 'This signup workspace has been archived. Contact support if you would like it restored.'
+        : 'Your account has been suspended. Please contact your administrator.',
     });
   }
 
@@ -354,6 +379,41 @@ export const login = async (req: Request, res: Response) => {
   }
 
   const persistent = rememberMe !== false;
+
+  // Enforce first-login password change when required (e.g. after Platform Admin signup verification bypass)
+  const mustChangePassword = await isForcedPasswordChangeRequired(user.id);
+  if (mustChangePassword) {
+    const now = new Date();
+    const challengeToken = `${FIRST_LOGIN_PWD_CHALLENGE_PREFIX}${user.id}_${crypto.randomBytes(24).toString('hex')}`;
+
+    await prisma.$transaction([
+      prisma.refreshToken.updateMany({
+        where: {
+          userId: user.id,
+          token: { startsWith: FIRST_LOGIN_PWD_CHALLENGE_PREFIX },
+          revokedAt: null,
+        },
+        data: { revokedAt: now },
+      }),
+      prisma.refreshToken.create({
+        data: {
+          userId: user.id,
+          token: challengeToken,
+          expiresAt: new Date(now.getTime() + 15 * 60 * 1000),
+        },
+      }),
+    ]);
+
+    return res.json({
+      success: true,
+      requiresPasswordChange: true,
+      passwordChangeToken: challengeToken,
+      email: normalizedEmail,
+      fullName: user.fullName,
+      agencyName: user.agencyName,
+      message: 'Your signup verification was approved. Please set a new password to complete your first sign-in.',
+    });
+  }
 
   // Update last active timestamp and activate invited user on valid sign-in
   const updatedUser = await prisma.user.update({
@@ -1240,7 +1300,18 @@ export const resetPassword = async (req: Request, res: Response) => {
       prisma.refreshToken.update({
         where: { id: tokenRecord.id },
         data: { revokedAt: new Date() }
-      })
+      }),
+      prisma.refreshToken.updateMany({
+        where: {
+          userId: user.id,
+          OR: [
+            { token: { startsWith: FORCE_PASSWORD_CHANGE_PREFIX } },
+            { token: { startsWith: FIRST_LOGIN_PWD_CHALLENGE_PREFIX } },
+          ],
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      }),
     ]);
 
     await revokeAllUserSessions(user.id);
@@ -1379,7 +1450,18 @@ export const acceptInvite = async (req: Request, res: Response) => {
       prisma.refreshToken.update({
         where: { id: tokenRecord.id },
         data: { revokedAt: new Date() }
-      })
+      }),
+      prisma.refreshToken.updateMany({
+        where: {
+          userId: user.id,
+          OR: [
+            { token: { startsWith: FORCE_PASSWORD_CHANGE_PREFIX } },
+            { token: { startsWith: FIRST_LOGIN_PWD_CHALLENGE_PREFIX } },
+          ],
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      }),
     ]);
 
     await revokeAllUserSessions(user.id);
@@ -1402,6 +1484,134 @@ export const acceptInvite = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Failed to complete onboarding. Please try again.'
+    });
+  }
+};
+
+export const completeFirstLoginPasswordChange = async (req: Request, res: Response) => {
+  try {
+    const normalizedEmail = String(req.body?.email || '').trim().toLowerCase();
+    const passwordChangeToken = String(req.body?.passwordChangeToken || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+    const persistent = req.body?.rememberMe !== false;
+
+    if (!normalizedEmail || !passwordChangeToken || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email, password setup session token, and new password are required.',
+      });
+    }
+
+    if (newPassword.length < 6 || newPassword.length > 200) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be between 6 and 200 characters.',
+      });
+    }
+
+    if (!passwordChangeToken.startsWith(FIRST_LOGIN_PWD_CHALLENGE_PREFIX)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or expired password setup session. Please sign in again.',
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user || user.status === UserStatus.SUSPENDED) {
+      return res.status(403).json({
+        success: false,
+        message: 'This account is unavailable. Please contact your administrator.',
+      });
+    }
+
+    const now = new Date();
+    const challengeRecord = await prisma.refreshToken.findFirst({
+      where: {
+        userId: user.id,
+        token: passwordChangeToken,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+    });
+
+    if (!challengeRecord) {
+      return res.status(400).json({
+        success: false,
+        message: 'Your password setup session has expired. Please sign in again.',
+      });
+    }
+
+    const sameAsPrevious = user.passwordHash?.startsWith('$2')
+      ? await bcrypt.compare(newPassword, user.passwordHash)
+      : process.env.NODE_ENV !== 'production' && user.passwordHash === newPassword;
+
+    if (sameAsPrevious) {
+      return res.status(400).json({
+        success: false,
+        code: 'SAME_PASSWORD_NOT_ALLOWED',
+        message: 'Please choose a new password different from your previous password.',
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+
+    const [updatedUser] = await prisma.$transaction([
+      prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          status: UserStatus.ACTIVE,
+          lastActiveAt: now,
+          tokenVersion: { increment: 1 },
+        },
+      }),
+      prisma.refreshToken.updateMany({
+        where: {
+          userId: user.id,
+          OR: [
+            { token: { startsWith: FORCE_PASSWORD_CHANGE_PREFIX } },
+            { token: { startsWith: FIRST_LOGIN_PWD_CHALLENGE_PREFIX } },
+          ],
+          revokedAt: null,
+        },
+        data: { revokedAt: now },
+      }),
+    ]);
+
+    await revokeAllUserSessions(updatedUser.id);
+
+    const [session, refreshSessionData] = await Promise.all([
+      buildSignedSessionPayload(updatedUser),
+      issueSessionRefreshToken(updatedUser.id, persistent),
+    ]);
+
+    setSessionRefreshCookie(req, res, refreshSessionData.rawToken, persistent);
+
+    await complianceService.recordSecurityAuditEvent({
+      tenantId: session.tenantId,
+      actorUserId: updatedUser.id,
+      actorEmail: updatedUser.email,
+      actorRole: updatedUser.role,
+      action: 'AUTH_FIRST_LOGIN_PASSWORD_SET',
+      targetType: 'USER',
+      targetId: updatedUser.id,
+      ...extractRequestNetworkMeta(req),
+    });
+
+    return res.json({
+      success: true,
+      message: `Password updated! Welcome to ${session.resolvedAgencyName}, ${updatedUser.fullName}.`,
+      token: session.token,
+      user: session.user,
+    });
+  } catch (error: any) {
+    console.error('Complete first-login password change error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to update your password. Please try again.',
     });
   }
 };

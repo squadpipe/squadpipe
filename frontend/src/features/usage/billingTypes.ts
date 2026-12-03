@@ -323,6 +323,50 @@ export const DEFAULT_CREDIT_PACKS: readonly CreditPackOption[] = [
   { code: 'credits_5000', name: '5,000 SquadAI Credits Pack', credits: 5000, priceCents: 24900 },
 ];
 
+export type AccountRequestType =
+  | 'CUSTOM_QUOTE'
+  | 'PLAN_ADJUSTMENT'
+  | 'SWITCH_TO_AUTOMATIC'
+  | 'BILLING_INVOICE'
+  | 'GENERAL_SUPPORT';
+
+export type AccountRequestStatus = 'OPEN' | 'IN_REVIEW' | 'COMPLETED' | 'DISMISSED';
+
+export interface AccountRequestReplyRecord {
+  id: string;
+  requestId: string;
+  authorType: 'CUSTOMER' | 'ADMIN' | 'SYSTEM';
+  authorEmail: string;
+  authorName: string | null;
+  body: string;
+  createdAt: string;
+}
+
+export interface AccountRequestRecord {
+  id: string;
+  tenantId: string;
+  requesterUserId: string | null;
+  requesterEmail: string;
+  requesterName: string | null;
+  agencyName: string | null;
+  requestType: AccountRequestType;
+  requestTypeLabel: string;
+  currentPlanCode: string | null;
+  requestedSeats: number | null;
+  requestedCandidates: number | null;
+  requestedAiCredits: number | null;
+  preferredInterval: string | null;
+  contactPhone: string | null;
+  message: string;
+  status: AccountRequestStatus;
+  adminNotes: string | null;
+  resolvedByEmail: string | null;
+  resolvedAt: string | null;
+  replies?: AccountRequestReplyRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export function formatBytes(bytes: number | null | undefined): string {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '—';
   if (bytes === 0) return '0 B';

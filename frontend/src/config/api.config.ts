@@ -86,6 +86,7 @@ export function emitAppToast(
 const isPublicAuthUrl = (url: string) =>
   url.includes('/public/') ||
   url.includes('/auth/login') ||
+  url.includes('/auth/complete-first-login-password') ||
   url.includes('/auth/signup') ||
   url.includes('/auth/refresh') ||
   url.includes('/auth/logout') ||

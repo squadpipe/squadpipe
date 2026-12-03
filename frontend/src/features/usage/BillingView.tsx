@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Building2,
   Calendar,
   CheckCircle2,
   CreditCard,
@@ -11,6 +12,7 @@ import {
   Info,
   Loader2,
   Lock,
+  MessageSquare,
   Minus,
   Plus,
   PlusCircle,
@@ -26,6 +28,7 @@ import { apiClient } from '../../config/api.config';
 import { ModalPortal } from '../../components/shared/ModalPortal';
 import { PageHeader } from '../../components/shared/PageHeader';
 import { StatusBadge } from '../../components/shared/StatusBadge';
+import { AccountRequestModal } from './AccountRequestModal';
 import {
   GridColumnHeader,
   STAFFING_GRID_CELL_CLASS,
@@ -41,6 +44,7 @@ import {
   DEFAULT_CREDIT_PACKS,
   PLAN_DISPLAY_LABELS,
   getMaxExtraSeatsForPlan,
+  type AccountRequestType,
   type AiUsageSummaryResponse,
   type CheckoutPreviewSummary,
   type CreditPackOption,
@@ -51,6 +55,7 @@ import {
 interface BillingViewProps {
   showToast: (title: string, message: string, icon?: string) => void;
   onOpenUsage?: () => void;
+  onOpenSupport?: () => void;
 }
 
 const PLAN_ORDER: Record<string, number> = {
@@ -81,12 +86,20 @@ function formatUsdFromCents(cents: number | null | undefined, currencyCode = 'US
   }
 }
 
-export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage }) => {
+export const BillingView: React.FC<BillingViewProps> = ({
+  showToast,
+  onOpenUsage,
+  onOpenSupport,
+}) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [aiUsage, setAiUsage] = useState<AiUsageSummaryResponse | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PublicPaymentConfig | null>(null);
   const [creditPacks, setCreditPacks] = useState<readonly CreditPackOption[]>(DEFAULT_CREDIT_PACKS);
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [requestModalPreset, setRequestModalPreset] = useState<AccountRequestType>('CUSTOM_QUOTE');
+  const [showSelfServeSwitcher, setShowSelfServeSwitcher] = useState(false);
+  const [confirmCustomSwitch, setConfirmCustomSwitch] = useState(false);
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>('monthly');
   const [pendingExtraSeats, setPendingExtraSeats] = useState<number>(0);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -312,6 +325,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     return () => window.removeEventListener('focus', handleReturnFromPortal);
   }, [loadBillingData]);
 
+  const openAccountRequestModal = (preset: AccountRequestType = 'CUSTOM_QUOTE') => {
+    setRequestModalPreset(preset);
+    setRequestModalOpen(true);
+  };
+
   const launchGatewayCheckout = async (
     checkoutData: {
       provider?: 'paddle' | 'dodopayments';
@@ -379,15 +397,17 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
     extraSeats: number;
   }) => {
     if (!paymentConfig?.selfServeEnabled) {
+      openAccountRequestModal(isManualOrCustomAgreement ? 'SWITCH_TO_AUTOMATIC' : 'CUSTOM_QUOTE');
       showToast(
         'Self-Serve Billing Not Active',
-        'Payment checkout is not enabled on this server yet. Contact sales@squadpipe.com to activate your plan.',
+        'Self-serve checkout is not enabled on this server yet. Submit your request below and our team will assist.',
         'info'
       );
       return;
     }
 
     setPreviewTarget(target);
+    setConfirmCustomSwitch(false);
     setPreviewSummary(null);
     setPreviewError(null);
     setPreviewModalOpen(true);
@@ -407,6 +427,14 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
 
   const handleConfirmPreviewCheckout = async () => {
     if (!previewTarget) return;
+    if (isManualOrCustomAgreement && !confirmCustomSwitch) {
+      showToast(
+        'Confirmation Required',
+        'Please confirm that switching to self-serve replaces your current Custom Plan terms once payment finishes.',
+        'warning'
+      );
+      return;
+    }
     setBusyAction('confirm_checkout');
     try {
       const res = await apiClient.post('/billing/checkout', {
@@ -415,6 +443,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         billingInterval: previewTarget.billingInterval,
         extraSeats: previewTarget.extraSeats,
         returnPath: '/billing',
+        ...(isManualOrCustomAgreement ? { confirmSwitchFromCustom: true } : {}),
       });
       await launchGatewayCheckout(res.data?.data || {}, {
         catalogKey: `${previewTarget.planCode}_${previewTarget.billingInterval}`,
@@ -694,8 +723,22 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
   const billingInfo = aiUsage?.billing;
   const trialInfo = aiUsage?.trial;
   const lim = aiUsage?.limits;
+  const billingProviderLower = String(billingInfo?.provider || '').trim().toLowerCase();
+  const isGatewayProvider =
+    billingProviderLower === 'dodopayments' || billingProviderLower === 'paddle';
+  const isManualOrCustomAgreement = Boolean(
+    !isGatewayProvider &&
+      (aiUsage?.plan?.isCustom ||
+        aiUsage?.limits?.isCustom ||
+        currentPlanCode === 'custom' ||
+        billingProviderLower === 'manual' ||
+        billingProviderLower === 'custom')
+  );
   const isPaidSelfServePlan =
-    currentPlanCode === 'starter' || currentPlanCode === 'growth' || currentPlanCode === 'enterprise';
+    !isManualOrCustomAgreement &&
+    (currentPlanCode === 'starter' ||
+      currentPlanCode === 'growth' ||
+      currentPlanCode === 'enterprise');
   const isSubscriptionActive = billingInfo?.status === 'active';
   const isCancelScheduled = Boolean(isSubscriptionActive && billingInfo?.cancelAtPeriodEnd);
   const scheduledChange = billingInfo?.scheduledChange || null;
@@ -705,15 +748,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
   const isSubscriptionSuspended =
     isSubscriptionPaused || isSubscriptionOnHold || isSubscriptionPastDue;
   const isSubscriptionCanceled = billingInfo?.status === 'canceled';
-  const canOpenPortal =
-    Boolean(paymentConfig?.configured) &&
-    Boolean(billingInfo?.provider) &&
-    billingInfo?.provider !== 'none';
+  const isSelfServeEnabled = Boolean(paymentConfig?.selfServeEnabled);
+  const canOpenPortal = Boolean(paymentConfig?.configured && isGatewayProvider);
   const canCancelInApp = Boolean(
     isSubscriptionActive &&
       !isCancelScheduled &&
       isPaidSelfServePlan &&
-      paymentConfig?.selfServeEnabled
+      isSelfServeEnabled
   );
 
   const currentPlanRank = PLAN_ORDER[currentPlanCode] ?? 0;
@@ -773,11 +814,16 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             <button
               type="button"
               disabled={refreshing}
-              onClick={() => void loadBillingData({ manualRefresh: true, syncSubscriptionFirst: true })}
+              onClick={() =>
+                void loadBillingData({
+                  manualRefresh: true,
+                  syncSubscriptionFirst: isSelfServeEnabled || isGatewayProvider,
+                })
+              }
               className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-brand-600 hover:bg-slate-50 disabled:opacity-60 inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              <span>Sync Billing</span>
+              <span>{isSelfServeEnabled || isGatewayProvider ? 'Sync Billing' : 'Refresh'}</span>
             </button>
           </div>
         }
@@ -929,11 +975,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             <div>
               <div className="font-bold">Subscription Paused — Workspace Read-Only</div>
               <p className="text-[11px] text-amber-800 mt-0.5">
-                Billing is paused and workspace edits are temporarily locked. Resume your subscription in Manage Billing &amp; Invoices whenever you&apos;re ready.
+                {isManualOrCustomAgreement
+                  ? 'Billing for your custom agreement is paused and workspace edits are temporarily locked. Contact your account team to reactivate access.'
+                  : "Billing is paused and workspace edits are temporarily locked. Resume your subscription in Manage Billing & Invoices whenever you're ready."}
               </p>
             </div>
           </div>
-          {canOpenPortal && (
+          {canOpenPortal ? (
             <button
               type="button"
               onClick={() => void handleOpenBillingPortal()}
@@ -943,7 +991,16 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Manage Billing &amp; Invoices</span>
             </button>
-          )}
+          ) : isManualOrCustomAgreement ? (
+            <button
+              type="button"
+              onClick={() => openAccountRequestModal('PLAN_ADJUSTMENT')}
+              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Contact Account Team</span>
+            </button>
+          ) : null}
         </div>
       )}
 
@@ -961,7 +1018,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
         </div>
       )}
 
-      {trialInfo?.isTrial && !isSubscriptionCanceled && (
+      {trialInfo?.isTrial && !isSubscriptionCanceled && !isManualOrCustomAgreement && (
         <div
           className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
             trialInfo.status === 'trial_active'
@@ -981,14 +1038,28 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   ? `14-Day Free Trial · ${trialInfo.daysRemaining ?? 0} day${trialInfo.daysRemaining === 1 ? '' : 's'} remaining`
                   : `Trial Ended · Read-Only Mode (${trialInfo.readOnlyDaysRemaining ?? 0} days left before archival)`}
               </div>
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                {trialInfo.status === 'trial_active'
-                  ? 'Upgrade to Starter, Growth, or Enterprise anytime below to unlock more seats, bulk CV uploads, and monthly SquadAI credits.'
-                  : 'Your workspace is currently read-only. Choose a plan below to immediately restore creating and editing.'}
-              </p>
+                <p className="text-[11px] text-slate-600 mt-0.5">
+                  {trialInfo.status === 'trial_active'
+                    ? isSelfServeEnabled
+                      ? 'Upgrade to Starter, Growth, or Enterprise anytime below to unlock more seats, bulk CV uploads, and monthly SquadAI credits.'
+                      : 'Contact our Account Team anytime to activate Starter, Growth, Enterprise, or a tailored workspace agreement.'
+                    : isSelfServeEnabled
+                      ? 'Your workspace is currently read-only. Choose a plan below to immediately restore creating and editing.'
+                      : 'Your workspace is currently read-only. Reach out to our Account Team to activate a plan and restore full access.'}
+                </p>
+              </div>
             </div>
+            {!isSelfServeEnabled && (
+              <button
+                type="button"
+                onClick={() => openAccountRequestModal('CUSTOM_QUOTE')}
+                className="shrink-0 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Request Plan Activation</span>
+              </button>
+            )}
           </div>
-        </div>
       )}
 
       {/* SECTION 1: Current Plan Overview (Strictly clean, easy-to-scan status — no cluttered buttons inside number tiles) */}
@@ -1014,11 +1085,15 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     <StatusBadge label="Paused" tone="amber" size="xs" />
                   ) : isSubscriptionCanceled ? (
                     <StatusBadge label="Cancelled" tone="rose" size="xs" />
+                  ) : isManualOrCustomAgreement ? (
+                    <StatusBadge label="Custom Agreement" tone="emerald" size="xs" />
                   ) : (
                     <StatusBadge label="Free Trial" tone="brand" size="xs" />
                   )}
                   {paymentConfig &&
                     paymentConfig.provider !== 'none' &&
+                    isSelfServeEnabled &&
+                    paymentConfig.configured &&
                     paymentConfig.paymentEnvironment === 'sandbox' && (
                       <StatusBadge label="Test Mode" tone="amber" size="xs" />
                     )}
@@ -1096,7 +1171,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                       : `Includes ${lim.includedUsers} team member seats`}
                 </div>
               </div>
-              {maxExtraAllowed > 0 && (
+              {isSelfServeEnabled && isPaidSelfServePlan && maxExtraAllowed > 0 && (
                 <button
                   type="button"
                   onClick={() =>
@@ -1203,11 +1278,141 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
       )}
 
       {/* SECTION 2: Simple, Crystal-Clear 3-Plan Comparison */}
-      {aiUsage?.availablePlans && aiUsage.availablePlans.length > 0 && (
+      {/* SECTION 2A: Managed Custom Agreement Summary + Self-Serve Switch Opt-in */}
+      {isManualOrCustomAgreement && (
+        <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 text-xs space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="p-1.5 rounded-lg bg-slate-900 text-white">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <h2 className="text-sm font-bold text-slate-900">Managed Custom Agreement</h2>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold">
+                  {currentPlanName}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Your workspace quotas, AI credits, BYO key permissions, and invoicing ({billingInfo?.interval === 'annual' ? 'Annual' : billingInfo?.interval === 'custom' ? 'Custom' : 'Monthly'} term) are managed directly with your SquadPipe Account Team.
+                {isSelfServeEnabled
+                  ? ' Standard self-serve tiers are hidden while your custom agreement is active.'
+                  : ''}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => openAccountRequestModal('PLAN_ADJUSTMENT')}
+                className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Contact Account Team</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="text-slate-500">
+              Need more seats, higher candidate caps, invoice updates, or a renewal change?{' '}
+              {onOpenSupport && (
+                <button
+                  type="button"
+                  onClick={onOpenSupport}
+                  className="font-semibold text-slate-700 hover:text-brand-700 underline underline-offset-2 cursor-pointer ml-1"
+                >
+                  Track existing tickets in Help &amp; Support
+                </button>
+              )}
+            </span>
+            {isSelfServeEnabled && (
+              <button
+                type="button"
+                onClick={() => setShowSelfServeSwitcher((prev) => !prev)}
+                className="font-semibold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>
+                  {showSelfServeSwitcher
+                    ? 'Hide automatic self-serve plans'
+                    : 'Switch to automatic self-serve billing'}
+                </span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SECTION 2A-ALT: Sales-Assisted Upgrade Card when Self-Serve Payments are disabled */}
+      {paymentConfig !== null && !isSelfServeEnabled && !isManualOrCustomAgreement && (
+        <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 text-xs space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="p-1.5 rounded-lg bg-slate-900 text-white">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <h2 className="text-sm font-bold text-slate-900">Account-Managed Plan Upgrades</h2>
+              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Self-serve card checkout is currently turned off. Submit a request to upgrade your workspace, adjust seat or candidate limits, request AI credit packs, or set up custom invoicing directly with our Account Team.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onOpenSupport && (
+                <button
+                  type="button"
+                  onClick={onOpenSupport}
+                  className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <span>View Tickets</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => openAccountRequestModal('CUSTOM_QUOTE')}
+                className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Contact Account Team</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SECTION 2B: Self-Serve Plan Cards (Only shown when Self-Serve Payment is enabled, and hidden on Custom Agreement unless toggled) */}
+      {isSelfServeEnabled &&
+        aiUsage?.availablePlans &&
+        aiUsage.availablePlans.length > 0 &&
+        (!isManualOrCustomAgreement || showSelfServeSwitcher) && (
         <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 text-xs space-y-5">
+          {isManualOrCustomAgreement && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-amber-950">
+              <div className="flex items-start gap-2.5 max-w-2xl">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold">Switching from Managed Custom Agreement</div>
+                  <p className="text-amber-900 mt-0.5 leading-relaxed">
+                    Selecting Starter, Growth, or Enterprise starts an automatic Dodo Payments subscription and replaces your custom agreement pricing and quotas once checkout completes. Your current plan stays active until payment succeeds.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSelfServeSwitcher(false)}
+                className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-semibold shrink-0 cursor-pointer"
+              >
+                Keep Custom Agreement
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Choose or Upgrade Your Plan</h2>
+              <h2 className="text-sm font-bold text-slate-900">
+                {isManualOrCustomAgreement ? 'Switch to an Automatic Plan' : 'Choose or Upgrade Your Plan'}
+              </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 Upgrades go through secure checkout and deduct your unused active balance. Downgrades keep your current plan active until this billing period finishes.
               </p>
@@ -1279,7 +1484,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 const tierCode = p.code as 'starter' | 'growth' | 'enterprise';
                 const currentIntervalValue: 'monthly' | 'annual' =
                   billingInfo?.interval === 'annual' ? 'annual' : 'monthly';
-                const isCurrentPlan = tierCode === currentPlanCode;
+                const isCurrentPlan = !isManualOrCustomAgreement && tierCode === currentPlanCode;
                 const isExactActiveSelection =
                   isCurrentPlan &&
                   isSubscriptionActive &&
@@ -1288,14 +1493,17 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 const targetRank = PLAN_ORDER[tierCode] ?? 0;
 
                 const isMonthlyToAnnualSwitch =
+                  !isManualOrCustomAgreement &&
                   isSubscriptionActive &&
                   currentIntervalValue === 'monthly' &&
                   billingInterval === 'annual';
                 const isAnnualToMonthlySwitch =
+                  !isManualOrCustomAgreement &&
                   isSubscriptionActive &&
                   currentIntervalValue === 'annual' &&
                   billingInterval === 'monthly';
                 const isDowngradeTier =
+                  !isManualOrCustomAgreement &&
                   isSubscriptionActive &&
                   currentIntervalValue === billingInterval &&
                   currentPlanRank > targetRank;
@@ -1341,19 +1549,23 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 const isPlanComingSoon =
                   !isExactActiveSelection && isCatalogKeyMissing(catalogKeyForCard);
 
-                let buttonLabel = isSubscriptionCanceled
-                  ? `Reactivate ${p.name}`
-                  : `Upgrade to ${p.name}`;
-                let buttonSubtext: string | null = isCancelScheduled
-                  ? 'Also revokes cancellation'
-                  : isSubscriptionActive && !isExactActiveSelection
-                    ? 'Applies today · prorated credit'
-                    : null;
+                let buttonLabel = isManualOrCustomAgreement
+                  ? `Switch to ${p.name}`
+                  : isSubscriptionCanceled
+                    ? `Reactivate ${p.name}`
+                    : `Upgrade to ${p.name}`;
+                let buttonSubtext: string | null = isManualOrCustomAgreement
+                  ? 'Replaces custom plan after checkout'
+                  : isCancelScheduled
+                    ? 'Also revokes cancellation'
+                    : isSubscriptionActive && !isExactActiveSelection
+                      ? 'Applies today · prorated credit'
+                      : null;
 
                 if (isPlanComingSoon) {
                   buttonLabel = 'Coming Soon';
                   buttonSubtext = 'Available soon for self-serve';
-                } else if (isSubscriptionSuspended) {
+                } else if (isSubscriptionSuspended && !isManualOrCustomAgreement) {
                   buttonLabel = isSubscriptionPaused
                     ? 'Unpause in Billing Portal'
                     : 'Update Payment in Portal';
@@ -1525,11 +1737,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                           disabled={
                             isPlanComingSoon ||
                             (isExactActiveSelection && !isCancelScheduled) ||
-                            isSubscriptionSuspended ||
+                            (isSubscriptionSuspended && !isManualOrCustomAgreement) ||
                             busyAction === 'revoke_cancel'
                           }
                           onClick={() => {
-                            if (isSubscriptionSuspended || isPlanComingSoon) return;
+                            if ((isSubscriptionSuspended && !isManualOrCustomAgreement) || isPlanComingSoon) return;
                             if (isExactActiveSelection && isCancelScheduled) {
                               void handleRevokeCancellation();
                               return;
@@ -1609,18 +1821,24 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                 Need 51+ team seats, custom candidate/storage quotas, unlimited AI credits, or Bring-Your-Own AI Key (OpenAI / Claude / Gemini)? Activated directly with your account team.
               </p>
             </div>
-            <a
-              href="mailto:sales@squadpipe.com?subject=SquadPipe%20Custom%20Plan%20Quote"
-              className="shrink-0 py-2 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 transition-colors"
+            <button
+              type="button"
+              onClick={() =>
+                openAccountRequestModal(
+                  isManualOrCustomAgreement ? 'PLAN_ADJUSTMENT' : 'CUSTOM_QUOTE'
+                )
+              }
+              className="shrink-0 py-2 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
-              <span>{aiUsage.plan?.isCustom ? 'Contact Account Team' : 'Contact Sales'}</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>{isManualOrCustomAgreement ? 'Contact Account Team' : 'Contact Sales'}</span>
+            </button>
           </div>
         </div>
       )}
 
-      {/* SECTION 3: Extra Team Seats & One-Time AI Credit Top-Ups (Clean 2-Column Add-Ons) */}
+      {/* SECTION 3: Extra Team Seats & One-Time AI Credit Top-Ups (Only visible when Self-Serve Billing is active) */}
+      {(isSelfServeEnabled || (isPaidSelfServePlan && canOpenPortal)) && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
         {/* Extra Seats Add-On Card (Properly separated from KPI stat box!) */}
         <div
@@ -1843,6 +2061,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
           )}
         </div>
       </div>
+      )}
 
       {/* SECTION 4: Top-Up & Granted Add-On Credits Ledger */}
       {aiUsage?.purchaseHistory && aiUsage.purchaseHistory.length > 0 && (
@@ -2081,16 +2300,30 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3 flex items-start gap-2 text-[11px] text-emerald-900 leading-relaxed">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>
-                      {previewSummary.isUpgradeFromActive
-                        ? currentPlanRank > (PLAN_ORDER[previewSummary.targetPlanCode] ?? 0)
-                          ? `Switching from Monthly to Annual starts a 1-year ${PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} cycle right away with prorated balance credit from your current plan and updates quotas to ${PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} limits.${isCancelScheduled ? ' Completing this switch also revokes your pending cancellation.' : ''}`
-                          : `Your current plan stays active until payment finishes. Once completed, your workspace moves to ${PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} immediately.${isCancelScheduled ? ' This also revokes your pending cancellation.' : ''}`
-                        : 'You will review your final total including tax on the secure checkout page before paying.'}
-                    </span>
-                  </div>
+                  {isManualOrCustomAgreement ? (
+                    <label className="rounded-xl border border-amber-200 bg-amber-50/90 p-3 flex items-start gap-2.5 text-[11px] text-amber-950 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={confirmCustomSwitch}
+                        onChange={(e) => setConfirmCustomSwitch(e.target.checked)}
+                        className="mt-0.5 rounded border-amber-400 text-brand-600 focus:ring-brand-500 cursor-pointer"
+                      />
+                      <span>
+                        <strong>Confirm switch from {currentPlanName}:</strong> Starting self-serve card checkout replaces your managed custom agreement pricing and quotas once payment finishes.
+                      </span>
+                    </label>
+                  ) : (
+                    <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3 flex items-start gap-2 text-[11px] text-emerald-900 leading-relaxed">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>
+                        {previewSummary.isUpgradeFromActive
+                          ? currentPlanRank > (PLAN_ORDER[previewSummary.targetPlanCode] ?? 0)
+                            ? `Switching from Monthly to Annual starts a 1-year ${PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} cycle right away with prorated balance credit from your current plan and updates quotas to ${PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} limits.${isCancelScheduled ? ' Completing this switch also revokes your pending cancellation.' : ''}`
+                            : `Your current plan stays active until payment finishes. Once completed, your workspace moves to ${PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} immediately.${isCancelScheduled ? ' This also revokes your pending cancellation.' : ''}`
+                          : 'You will review your final total including tax on the secure checkout page before paying.'}
+                      </span>
+                    </div>
+                  )}
                 </>
               ) : null}
             </div>
@@ -2107,7 +2340,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               {previewSummary && !previewError && (
                 <button
                   type="button"
-                  disabled={busyAction === 'confirm_checkout' || previewLoading}
+                  disabled={
+                    busyAction === 'confirm_checkout' ||
+                    previewLoading ||
+                    (isManualOrCustomAgreement && !confirmCustomSwitch)
+                  }
                   onClick={() => void handleConfirmPreviewCheckout()}
                   className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
@@ -2562,6 +2799,17 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
           </div>
         </ModalPortal>
       )}
+      <AccountRequestModal
+        open={requestModalOpen}
+        initialRequestType={requestModalPreset}
+        currentPlanName={currentPlanName}
+        isCustomAgreement={isManualOrCustomAgreement}
+        onClose={() => setRequestModalOpen(false)}
+        onSubmitted={() => {
+          onOpenSupport?.();
+        }}
+        showToast={showToast}
+      />
     </section>
   );
 };

@@ -56,3 +56,7 @@ pnpm-debug.log*
 *.swp
 *.swo
 
+# Separate Admin Console repository (hosted independently as squadpipe-admin-console)
+/admin-console/
+/squadpipe-admin-console/
+

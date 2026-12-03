@@ -196,6 +196,11 @@ const BillingCheckoutPage = React.lazy(() =>
     default: m.BillingCheckoutPage,
   }))
 );
+const HelpSupportView = React.lazy(() =>
+  import('./features/support/HelpSupportView').then((m) => ({
+    default: m.HelpSupportView,
+  }))
+);
 const PublicRequirementApplyView = React.lazy(() =>
   import('./features/public/PublicRequirementApplyView').then((m) => ({
     default: m.PublicRequirementApplyView,
@@ -5322,6 +5327,7 @@ export const App: React.FC = () => {
                 <BillingView
                   showToast={showToast}
                   onOpenUsage={() => handleNavigateView('usage')}
+                  onOpenSupport={() => handleNavigateView('help_support')}
                 />
               ) : (
                 <AccessRestrictedView
@@ -5332,6 +5338,15 @@ export const App: React.FC = () => {
                   onBackToDashboard={() => handleNavigateView('dashboard')}
                 />
               ))}
+
+            {currentView === 'help_support' && (
+              <HelpSupportView
+                isAdmin={isAdmin}
+                planPolicy={planPolicy}
+                onOpenBilling={isAdmin ? () => handleNavigateView('billing') : undefined}
+                showToast={showToast}
+              />
+            )}
 
             {currentView === 'settings_general' &&
               (isAdmin ? (

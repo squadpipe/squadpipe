@@ -200,6 +200,10 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
 };
 
 const settingsMemoryCache = new Map<string, TenantSettingsBundle>();
+
+export function clearTenantSettingsCache(tenantId = 'squadpipe-agency'): void {
+  settingsMemoryCache.delete(tenantId || 'squadpipe-agency');
+}
 let tableInitialized = false;
 
 async function ensureTenantSettingsTable() {

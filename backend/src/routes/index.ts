@@ -30,6 +30,7 @@ import {
 import { aiUsageService, CREDIT_TOPUP_PACKS } from '../services/ai/aiUsage.service';
 import { getPublicPaymentConfig } from '../config/payment.config';
 import { paymentGatewayService } from '../services/billing/paymentGateway.service';
+import { tenantAccountRequestService } from '../platform-admin/tenantAccountRequest.service';
 import {
   buildEnhancedEmailParseResponse,
   buildEnhancedResumeParseResponse,
@@ -38,7 +39,7 @@ import {
 } from '../services/ai/parseBridge.service';
 import { DEFAULT_TAXONOMIES } from '../config/taxonomies.config';
 import { prisma } from '../config/prisma.config';
-import { authenticateJwt, requirePlatformAdmin, requireRole, requireUnmaskedRates } from '../middlewares/auth.middleware';
+import { authenticateJwt, requireRole, requireUnmaskedRates } from '../middlewares/auth.middleware';
 import { rateMaskMiddleware } from '../middlewares/rateMask.middleware';
 import {
   authRateLimiter,
@@ -121,6 +122,7 @@ router.post('/auth/signup', authRateLimiter, authController.signup);
 router.post('/auth/resend-signup-otp', sensitiveAuthRateLimiter, authController.resendSignupOtp);
 router.post('/auth/verify-signup-otp', sensitiveAuthRateLimiter, authController.verifySignupOtp);
 router.post('/auth/login', authRateLimiter, authController.login);
+router.post('/auth/complete-first-login-password', sensitiveAuthRateLimiter, authController.completeFirstLoginPasswordChange);
 router.post('/auth/refresh', refreshRateLimiter, authController.refreshSession);
 router.post('/auth/logout', authController.logout);
 router.post('/auth/forgot-password', sensitiveAuthRateLimiter, authController.forgotPassword);
@@ -190,150 +192,6 @@ router.post(
       res.status(status).json({
         success: false,
         message: msg || 'Failed to submit application.',
-      });
-    }
-  }
-);
-
-// Platform / White-Label SaaS Plan Catalog, Tenant Subscriptions & AI Credits (PLATFORM_ADMIN_SECRET gated)
-const normalizePlatformTenantId = (raw: string): string | null => {
-  const clean = String(raw || '').trim();
-  if (!clean || clean.length > 100 || !/^[a-zA-Z0-9._-]+$/.test(clean)) return null;
-  return clean;
-};
-
-router.get(
-  '/platform/plans',
-  sensitiveAuthRateLimiter,
-  requirePlatformAdmin,
-  async (req: Request, res: Response) => {
-    try {
-      const includeInactive = String(req.query?.includeInactive || '') === 'true';
-      const plans = await aiUsageService.listSubscriptionPlans(includeInactive);
-      res.json({ success: true, data: plans });
-    } catch (error: any) {
-      res.status(500).json({ success: false, message: error?.message || 'Failed to load plans' });
-    }
-  }
-);
-
-router.post(
-  '/platform/plans',
-  sensitiveAuthRateLimiter,
-  requirePlatformAdmin,
-  async (req: Request, res: Response) => {
-    try {
-      const plan = await aiUsageService.upsertSubscriptionPlan(req.body || {});
-      res.status(201).json({ success: true, data: plan, message: 'Subscription plan saved' });
-    } catch (error: any) {
-      res.status(error?.statusCode || 500).json({
-        success: false,
-        message: error?.message || 'Failed to create subscription plan',
-      });
-    }
-  }
-);
-
-router.put(
-  '/platform/plans/:code',
-  sensitiveAuthRateLimiter,
-  requirePlatformAdmin,
-  async (req: Request, res: Response) => {
-    try {
-      const plan = await aiUsageService.upsertSubscriptionPlan({
-        ...(req.body || {}),
-        code: req.params.code,
-      });
-      res.json({ success: true, data: plan, message: 'Subscription plan updated' });
-    } catch (error: any) {
-      res.status(error?.statusCode || 500).json({
-        success: false,
-        message: error?.message || 'Failed to update subscription plan',
-      });
-    }
-  }
-);
-
-router.get(
-  '/platform/tenants/:tenantId/ai-entitlement',
-  sensitiveAuthRateLimiter,
-  requirePlatformAdmin,
-  async (req: Request, res: Response) => {
-    const tenantId = normalizePlatformTenantId(req.params.tenantId);
-    if (!tenantId) {
-      return res.status(400).json({ success: false, message: 'Invalid tenantId parameter.' });
-    }
-    try {
-      const [entitlement, summary, capabilities] = await Promise.all([
-        aiUsageService.getPlatformAiEntitlement(tenantId),
-        aiUsageService.getMonthlyUsageSummary(tenantId),
-        aiUsageService.getEffectivePublicAiCapabilities(tenantId),
-      ]);
-      res.json({ success: true, data: { tenantId, entitlement, summary, ai: capabilities } });
-    } catch (error: any) {
-      res.status(500).json({ success: false, message: error?.message || 'Failed to read tenant entitlement' });
-    }
-  }
-);
-
-router.put(
-  '/platform/tenants/:tenantId/ai-entitlement',
-  sensitiveAuthRateLimiter,
-  requirePlatformAdmin,
-  async (req: Request, res: Response) => {
-    const tenantId = normalizePlatformTenantId(req.params.tenantId);
-    if (!tenantId) {
-      return res.status(400).json({ success: false, message: 'Invalid tenantId parameter.' });
-    }
-    try {
-      const entitlement = await aiUsageService.savePlatformAiEntitlement(tenantId, req.body || {});
-      const [summary, capabilities] = await Promise.all([
-        aiUsageService.getMonthlyUsageSummary(tenantId),
-        aiUsageService.getEffectivePublicAiCapabilities(tenantId),
-      ]);
-      res.json({
-        success: true,
-        data: { tenantId, entitlement, summary, ai: capabilities },
-        message: 'Tenant plan & AI entitlement updated',
-      });
-    } catch (error: any) {
-      res.status(error?.statusCode || 500).json({
-        success: false,
-        message: error?.message || 'Failed to update tenant entitlement',
-      });
-    }
-  }
-);
-
-router.post(
-  '/platform/tenants/:tenantId/ai-credits',
-  sensitiveAuthRateLimiter,
-  requirePlatformAdmin,
-  async (req: Request, res: Response) => {
-    const tenantId = normalizePlatformTenantId(req.params.tenantId);
-    if (!tenantId) {
-      return res.status(400).json({ success: false, message: 'Invalid tenantId parameter.' });
-    }
-    try {
-      const { purchase, entitlement } = await aiUsageService.addPurchasedAiCredits(tenantId, {
-        credits: Number(req.body?.credits),
-        source: req.body?.source,
-        referenceId: req.body?.referenceId,
-        notes: req.body?.notes,
-      });
-      const [summary, capabilities] = await Promise.all([
-        aiUsageService.getMonthlyUsageSummary(tenantId),
-        aiUsageService.getEffectivePublicAiCapabilities(tenantId),
-      ]);
-      res.status(201).json({
-        success: true,
-        data: { tenantId, purchase, entitlement, summary, ai: capabilities },
-        message: `${purchase.creditsAdded} AI credits added to tenant workspace`,
-      });
-    } catch (error: any) {
-      res.status(error?.statusCode || 500).json({
-        success: false,
-        message: error?.message || 'Failed to add AI credits',
       });
     }
   }
@@ -2329,11 +2187,134 @@ router.post('/billing/checkout', requireRole([UserRole.ADMINISTRATOR]), async (r
         extraSeats: body.extraSeats,
         packCode: body.packCode,
         returnPath: body.returnPath,
+        confirmSwitchFromCustom: Boolean(body.confirmSwitchFromCustom),
       },
     });
     res.json({ success: true, data: result });
   } catch (error: any) {
     sendControllerError(res, error, 500, 'Failed to create checkout session');
+  }
+});
+
+router.get('/billing/account-requests', async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const requestedLimit = Number(req.query.limit) || 100;
+    const isAdmin = req.user?.role === UserRole.ADMINISTRATOR;
+    const requests = await tenantAccountRequestService.listRequestsForTenant(
+      tenantId,
+      requestedLimit,
+      isAdmin ? undefined : { requesterUserId: req.user?.id || '__none__' }
+    );
+    res.json({ success: true, data: requests });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to load account requests');
+  }
+});
+
+router.post('/billing/account-requests', async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const isAdmin = req.user?.role === UserRole.ADMINISTRATOR;
+    const networkMeta = extractRequestNetworkMeta(req);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const created = await tenantAccountRequestService.submitCustomerRequest({
+      tenantId,
+      userId: req.user?.id || null,
+      userEmail: req.user?.email || '',
+      userName: req.user?.fullName || null,
+      agencyName: req.user?.agencyName || null,
+      ipAddress: networkMeta.ipAddress,
+      userAgent: networkMeta.userAgent,
+      input: isAdmin
+        ? {
+            requestType: body.requestType,
+            requestedSeats: body.requestedSeats,
+            requestedCandidates: body.requestedCandidates,
+            requestedAiCredits: body.requestedAiCredits,
+            preferredInterval: body.preferredInterval,
+            contactPhone: body.contactPhone,
+            message: body.message,
+          }
+        : {
+            requestType: 'GENERAL_SUPPORT',
+            contactPhone: body.contactPhone,
+            message: body.message,
+          },
+    });
+    res.status(201).json({
+      success: true,
+      data: created,
+      message: 'Your support ticket has been sent to our team. We will respond shortly.',
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to submit support ticket');
+  }
+});
+
+router.post('/billing/account-requests/:requestId/reply', async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const requestId = String(req.params.requestId || '').trim();
+    if (!requestId) {
+      res.status(400).json({ success: false, message: 'Invalid ticket ID.' });
+      return;
+    }
+    const networkMeta = extractRequestNetworkMeta(req);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const result = await tenantAccountRequestService.replyToTicketByCustomer({
+      tenantId,
+      requestId,
+      userId: req.user?.id || null,
+      userEmail: req.user?.email || '',
+      userName: req.user?.fullName || null,
+      isAdmin: req.user?.role === UserRole.ADMINISTRATOR,
+      message: typeof body.message === 'string' ? body.message : '',
+      reopenIfClosed: body.reopenIfClosed !== false,
+      ipAddress: networkMeta.ipAddress,
+      userAgent: networkMeta.userAgent,
+    });
+    res.status(201).json({
+      success: true,
+      data: result.request,
+      reopened: result.reopened,
+      message: result.reopened
+        ? 'Reply sent and ticket reopened.'
+        : 'Reply sent to the support team.',
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to post ticket reply');
+  }
+});
+
+router.post('/billing/account-requests/:requestId/reopen', async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const requestId = String(req.params.requestId || '').trim();
+    if (!requestId) {
+      res.status(400).json({ success: false, message: 'Invalid ticket ID.' });
+      return;
+    }
+    const networkMeta = extractRequestNetworkMeta(req);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const updated = await tenantAccountRequestService.reopenTicketByCustomer({
+      tenantId,
+      requestId,
+      userId: req.user?.id || null,
+      userEmail: req.user?.email || '',
+      userName: req.user?.fullName || null,
+      isAdmin: req.user?.role === UserRole.ADMINISTRATOR,
+      reason: typeof body.reason === 'string' ? body.reason : undefined,
+      ipAddress: networkMeta.ipAddress,
+      userAgent: networkMeta.userAgent,
+    });
+    res.json({
+      success: true,
+      data: updated,
+      message: 'Support ticket reopened.',
+    });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to reopen support ticket');
   }
 });
 

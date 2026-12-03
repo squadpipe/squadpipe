@@ -19,6 +19,10 @@ import { runComplianceTests } from './unit/compliance.test';
 import { runDatabaseUrlTests } from './unit/databaseUrl.test';
 import { runPlanLimitsTests } from './unit/planLimits.test';
 import { runPaymentBillingTests } from './unit/paymentBilling.test';
+import { runPlatformAdminPhase1Tests } from './unit/platformAdminPhase1.test';
+import { runPlatformAdminPhase2Tests } from './unit/platformAdminPhase2.test';
+import { runPlatformAdminAccountRequestTests } from './unit/platformAdminAccountRequests.test';
+import { runPlatformAdminArchiveAndEmailTests } from './unit/platformAdminArchiveAndEmail.test';
 
 async function runAllBackendTests() {
   console.log('========================================================');
@@ -47,6 +51,10 @@ async function runAllBackendTests() {
     runDatabaseUrlTests();
     await runPlanLimitsTests();
     await runPaymentBillingTests();
+    await runPlatformAdminPhase1Tests();
+    await runPlatformAdminPhase2Tests();
+    await runPlatformAdminAccountRequestTests();
+    await runPlatformAdminArchiveAndEmailTests();
 
     console.log('\n========================================================');
     console.log('🎉 ALL BACKEND TESTS PASSED (100% Success)');
