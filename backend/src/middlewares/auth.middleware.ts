@@ -4,6 +4,12 @@ import jwt from 'jsonwebtoken';
 import { UserRole } from '@prisma/client';
 import { prisma } from '../config/prisma.config';
 import { getJwtAccessSecret } from '../config/jwt.config';
+import {
+  getPlatformAdminAuthConfigPure,
+  getPlatformAdminCookieFromRequest,
+  verifyPlatformAdminSessionToken,
+  type PlatformAdminPrincipal,
+} from '../platform-admin/platformAdminAuth.service';
 
 export interface AuthenticatedUser {
   id: string;
@@ -20,6 +26,7 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthenticatedUser;
+      platformAdmin?: PlatformAdminPrincipal;
     }
   }
 }
@@ -154,19 +161,162 @@ export function verifyPlatformAdminSecretPure(
   return { authorized: true, statusCode: 200 };
 }
 
-export const requirePlatformAdmin = (req: Request, res: Response, next: NextFunction) => {
-  const headerKey = req.header('X-Platform-Admin-Key');
-  const authHeader = req.header('Authorization');
-  const bearerKey =
-    authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+const FAILED_PLATFORM_AUTH_WINDOW_MS = 15 * 60 * 1000;
+const FAILED_PLATFORM_AUTH_MAX = 20;
+const failedPlatformAuthBuckets = new Map<string, { count: number; resetAt: number }>();
 
-  const check = verifyPlatformAdminSecretPure(
-    process.env.PLATFORM_ADMIN_SECRET,
-    headerKey || bearerKey
-  );
-  if (!check.authorized) {
-    return res.status(check.statusCode).json({ success: false, message: check.message });
+function recordFailedPlatformAuthAttempt(clientKey: string): { blocked: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  if (failedPlatformAuthBuckets.size > 2000) {
+    for (const [key, bucket] of failedPlatformAuthBuckets.entries()) {
+      if (bucket.resetAt <= now) {
+        failedPlatformAuthBuckets.delete(key);
+      }
+    }
+    if (failedPlatformAuthBuckets.size > 2000) {
+      failedPlatformAuthBuckets.clear();
+    }
   }
+  const existing = failedPlatformAuthBuckets.get(clientKey);
+  if (!existing || existing.resetAt <= now) {
+    failedPlatformAuthBuckets.set(clientKey, {
+      count: 1,
+      resetAt: now + FAILED_PLATFORM_AUTH_WINDOW_MS,
+    });
+    return { blocked: false, retryAfterSec: 0 };
+  }
+  existing.count += 1;
+  if (existing.count > FAILED_PLATFORM_AUTH_MAX) {
+    return {
+      blocked: true,
+      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
+  }
+  return { blocked: false, retryAfterSec: 0 };
+}
+
+export function resolvePlatformAdminRequestAuthPure(params: {
+  headerKey?: string;
+  bearerToken?: string;
+  cookieToken?: string;
+  env?: Record<string, string | undefined>;
+}):
+  | { authorized: true; principal: PlatformAdminPrincipal }
+  | { authorized: false; statusCode: number; message: string; countAsFailure: boolean } {
+  const env = params.env || process.env;
+  const headerKey = String(params.headerKey || '').trim();
+  const bearerToken = String(params.bearerToken || '').trim();
+  const cookieToken = String(params.cookieToken || '').trim();
+
+  // 1. Signed Email OTP / Dev-Bypass Admin Session Token (cookie or Bearer JWT)
+  for (const sessionCandidate of [cookieToken, bearerToken]) {
+    if (!sessionCandidate) continue;
+    const sessionPrincipal = verifyPlatformAdminSessionToken(sessionCandidate, env);
+    if (sessionPrincipal) {
+      return { authorized: true, principal: sessionPrincipal };
+    }
+  }
+
+  // 2. Server-to-server X-Platform-Admin-Key (or Bearer secret for script compatibility)
+  const keyCandidate = headerKey || bearerToken;
+  if (headerKey) {
+    const keyCheck = verifyPlatformAdminSecretPure(env.PLATFORM_ADMIN_SECRET, headerKey);
+    if (keyCheck.authorized) {
+      return {
+        authorized: true,
+        principal: {
+          email: 'platform-admin-key',
+          authMethod: 'admin_key',
+          label: 'api-key',
+        },
+      };
+    }
+    return {
+      authorized: false,
+      statusCode: keyCheck.statusCode,
+      message: keyCheck.message || 'Invalid platform admin key.',
+      countAsFailure: keyCheck.statusCode === 403,
+    };
+  }
+
+  if (bearerToken && getPlatformAdminAuthConfigPure(env).adminKeyConfigured) {
+    const bearerSecretCheck = verifyPlatformAdminSecretPure(env.PLATFORM_ADMIN_SECRET, bearerToken);
+    if (bearerSecretCheck.authorized) {
+      return {
+        authorized: true,
+        principal: {
+          email: 'platform-admin-key',
+          authMethod: 'admin_key',
+          label: 'api-key',
+        },
+      };
+    }
+  }
+
+  const config = getPlatformAdminAuthConfigPure(env);
+  if (!config.adminKeyConfigured && !config.otpConfigured) {
+    return {
+      authorized: false,
+      statusCode: 503,
+      message:
+        'Platform admin console API is disabled (configure PLATFORM_ADMIN_EMAILS or PLATFORM_ADMIN_SECRET).',
+      countAsFailure: false,
+    };
+  }
+
+  if (!keyCandidate && !cookieToken) {
+    return {
+      authorized: false,
+      statusCode: 401,
+      message: 'Platform admin authentication required.',
+      countAsFailure: false,
+    };
+  }
+
+  return {
+    authorized: false,
+    statusCode: 403,
+    message: 'Invalid or expired platform admin session.',
+    countAsFailure: true,
+  };
+}
+
+export const requirePlatformAdmin = (req: Request, res: Response, next: NextFunction) => {
+  const headerKey = req.header('X-Platform-Admin-Key') || undefined;
+  const authHeader = req.header('Authorization');
+  const bearerToken =
+    authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+  const cookieToken = getPlatformAdminCookieFromRequest(req) || undefined;
+
+  const clientKey =
+    (typeof req.headers['cf-connecting-ip'] === 'string'
+      ? req.headers['cf-connecting-ip'].trim()
+      : '') ||
+    req.ip ||
+    req.socket?.remoteAddress ||
+    'anonymous';
+
+  const result = resolvePlatformAdminRequestAuthPure({
+    headerKey,
+    bearerToken,
+    cookieToken,
+  });
+
+  if (!result.authorized) {
+    if (result.countAsFailure) {
+      const throttle = recordFailedPlatformAuthAttempt(clientKey);
+      if (throttle.blocked) {
+        res.setHeader('Retry-After', String(throttle.retryAfterSec));
+        return res.status(429).json({
+          success: false,
+          message: 'Too many invalid platform admin authentication attempts. Please try again later.',
+        });
+      }
+    }
+    return res.status(result.statusCode).json({ success: false, message: result.message });
+  }
+
+  req.platformAdmin = result.principal;
   next();
 };
 

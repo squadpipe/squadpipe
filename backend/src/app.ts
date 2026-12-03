@@ -5,6 +5,7 @@ import { errorHandler } from './middlewares/errorHandler.middleware';
 import { createCorsOriginChecker, securityHeadersMiddleware } from './middlewares/security.middleware';
 import { sanitizeErrorMessage } from './utils/errorSanitizer';
 import { paymentGatewayService } from './services/billing/paymentGateway.service';
+import platformAdminRoutes from './platform-admin/platformAdmin.routes';
 
 const app = express();
 
@@ -103,6 +104,9 @@ app.use((req, res, next) => {
   }) as any;
   next();
 });
+
+// Dedicated Platform Admin API route (intentionally separated from customer /api/v1/*)
+app.use('/platform-admin', platformAdminRoutes);
 
 // Root API v1 router
 app.use('/api/v1', routes);

@@ -85,6 +85,19 @@ export const runPaymentBillingTests = async () => {
   });
   assert.equal(dodoProdCfg.apiBaseUrl, 'https://live.dodopayments.com');
   assert.equal(dodoProdCfg.apiKey, 'dodo_live_key_xyz');
+  assert.equal(dodoProdCfg.selfServeEnabled, true);
+
+  // Explicit SELF_SERVE_PAYMENT=false disables self-serve checkout even with provider keys + catalog IDs present
+  const selfServeDisabledCfg = resolvePaymentConfig({
+    PAYMENT_PROVIDER: 'dodopayments',
+    PAYMENT_ENVIRONMENT: 'production',
+    SELF_SERVE_PAYMENT: 'false',
+    DODO_PRODUCTION_API_KEY: 'dodo_live_key_xyz',
+    DODO_PRODUCTION_PRODUCT_STARTER_MONTHLY: 'pdt_prod_starter_mo',
+  });
+  assert.equal(selfServeDisabledCfg.configured, true);
+  assert.equal(selfServeDisabledCfg.selfServeEnabled, false);
+  assert.equal(getPublicPaymentConfig(selfServeDisabledCfg).selfServeEnabled, false);
 
   const publicCfg = getPublicPaymentConfig(paddleSandboxCfg);
   const publicJson = JSON.stringify(publicCfg);

@@ -32,7 +32,58 @@ const CLEAR_CUSTOM_PLAN_OVERRIDES = {
   customAllowByoKey: null,
   customActionCenterAgent: null,
   customComplianceExports: null,
+  customInvoiceReference: null,
+  customContractNotes: null,
+  customDealAmountDisplay: null,
+  customUpdatedAt: null,
 } as const;
+
+export function isCustomManualSubscriptionPure(
+  sub: {
+    plan?: { code?: string | null; isCustom?: boolean | null } | null;
+    customPlanName?: string | null;
+    billingProvider?: string | null;
+    billingStatus?: string | null;
+    customMaxUsers?: number | null;
+    customMaxCandidates?: number | null;
+    customMaxStorageMb?: number | null;
+    customMonthlyCredits?: number | null;
+  } | null | undefined
+): boolean {
+  if (!sub) return false;
+  const provider = String(sub.billingProvider || '').trim().toLowerCase();
+  const planCode = String(sub.plan?.code || '').trim().toLowerCase();
+  const status = String(sub.billingStatus || '').trim().toLowerCase();
+  if (status === 'canceled' || status === 'cancelled' || status === 'expired') {
+    return false;
+  }
+  if (provider === 'dodopayments' || provider === 'paddle') {
+    return false;
+  }
+  const hasCustomOverride =
+    Boolean(sub.plan?.isCustom) ||
+    planCode === 'custom' ||
+    Boolean(String(sub.customPlanName || '').trim()) ||
+    sub.customMaxUsers != null ||
+    sub.customMaxCandidates != null ||
+    sub.customMaxStorageMb != null ||
+    sub.customMonthlyCredits != null;
+  return provider === 'manual' || provider === 'custom' || hasCustomOverride;
+}
+
+export function assertCustomDealSwitchConfirmedPure(
+  sub: Parameters<typeof isCustomManualSubscriptionPure>[0],
+  confirmSwitchFromCustom?: boolean
+): void {
+  if (isCustomManualSubscriptionPure(sub) && !confirmSwitchFromCustom) {
+    const err: any = new Error(
+      'Your workspace currently runs on a managed Custom Plan. Confirm that you want to switch to automatic self-serve billing before starting checkout.'
+    );
+    err.statusCode = 409;
+    err.code = 'CUSTOM_PLAN_SWITCH_CONFIRMATION_REQUIRED';
+    throw err;
+  }
+}
 
 export interface CreateCheckoutInput {
   kind: 'plan' | 'credits';
@@ -41,6 +92,7 @@ export interface CreateCheckoutInput {
   extraSeats?: number;
   packCode?: 'credits_1000' | 'credits_5000';
   returnPath?: string;
+  confirmSwitchFromCustom?: boolean;
 }
 
 export type PlanChangeKind =
@@ -2211,6 +2263,11 @@ export class PaymentGatewayService {
     };
   }): Promise<CheckoutPreviewSummary> {
     const { config, adapter } = this.resolveConfiguredGateway();
+    if (!config.selfServeEnabled) {
+      const err: any = new Error('Self-serve billing checkout is disabled on this workspace server.');
+      err.statusCode = 503;
+      throw err;
+    }
     const resolved = await this.validatePlanTargetAndResolveCatalog({
       tenantId: params.tenantId,
       config,
@@ -2305,6 +2362,11 @@ export class PaymentGatewayService {
     completedDirectly?: boolean;
   }> {
     const { config, adapter } = this.resolveConfiguredGateway();
+    if (!config.selfServeEnabled) {
+      const err: any = new Error('Self-serve billing checkout is disabled on this workspace server.');
+      err.statusCode = 503;
+      throw err;
+    }
     const policy = await planEnforcementService.getPolicySnapshot(params.tenantId);
 
     const sub = await prisma.tenantSubscription.findUnique({
@@ -2396,6 +2458,7 @@ export class PaymentGatewayService {
     });
 
     this.assertGatewaySubscriptionMutable(resolved.sub, config);
+    assertCustomDealSwitchConfirmedPure(resolved.sub, params.input.confirmSwitchFromCustom);
     const ctx = this.getCurrentSubscriptionChangeContext(resolved.sub, config);
     const changeKind = classifyPlanChangePure({
       isActivePaid: ctx.isActivePaid,
@@ -3300,14 +3363,22 @@ export class PaymentGatewayService {
         select: { id: true },
       });
       if (!existingPurchase) {
+        const existingProviderLower = String(targetSub.billingProvider || '').trim().toLowerCase();
+        const preserveExistingProvider =
+          existingProviderLower === 'manual' || existingProviderLower === 'custom';
+
         await tx.tenantSubscription.update({
           where: { id: targetSub.id },
           data: {
             purchasedCreditsBalance: { increment: normalized.creditsToAdd },
             purchasedCreditsTotal: { increment: normalized.creditsToAdd },
             ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
-            billingProvider: normalized.provider,
-            billingEnvironment: config.paymentEnvironment,
+            ...(preserveExistingProvider
+              ? {}
+              : {
+                  billingProvider: normalized.provider,
+                  billingEnvironment: config.paymentEnvironment,
+                }),
           },
         });
         await tx.aiCreditPurchase.create({

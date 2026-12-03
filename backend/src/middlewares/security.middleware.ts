@@ -16,20 +16,32 @@ export const securityHeadersMiddleware = (req: Request, res: Response, next: Nex
   next();
 };
 
-export function getAllowedCorsOrigins(): string[] {
-  const isProd = process.env.NODE_ENV === 'production';
-  const configured = (process.env.CORS_ORIGIN || '')
+function parseCommaSeparatedOrigins(raw: string | undefined, isProd: boolean): string[] {
+  return String(raw || '')
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0 && !(isProd && origin === '*'));
+}
+
+export function getAllowedCorsOrigins(): string[] {
+  const isProd = process.env.NODE_ENV === 'production';
+  const configured = parseCommaSeparatedOrigins(process.env.CORS_ORIGIN, isProd);
+  const platformAdminOrigins = parseCommaSeparatedOrigins(
+    process.env.PLATFORM_ADMIN_CORS_ORIGIN,
+    isProd
+  );
 
   if (configured.length > 0) {
-    return configured;
+    return Array.from(new Set([...configured, ...platformAdminOrigins]));
   }
 
   const frontendUrl = (process.env.FRONTEND_URL || '').trim();
   if (isProd) {
-    return frontendUrl && frontendUrl !== '*' ? [frontendUrl] : [];
+    const prodOrigins = [...platformAdminOrigins];
+    if (frontendUrl && frontendUrl !== '*') {
+      prodOrigins.unshift(frontendUrl);
+    }
+    return Array.from(new Set(prodOrigins));
   }
 
   const devDefaults = [
@@ -37,9 +49,13 @@ export function getAllowedCorsOrigins(): string[] {
     'http://127.0.0.1:3000',
     'http://localhost:5173',
     'http://127.0.0.1:5173',
+    'http://localhost:5174',
+    'http://127.0.0.1:5174',
   ];
-  if (frontendUrl && !devDefaults.includes(frontendUrl)) {
-    devDefaults.push(frontendUrl);
+  for (const extra of [...platformAdminOrigins, ...(frontendUrl ? [frontendUrl] : [])]) {
+    if (extra && !devDefaults.includes(extra)) {
+      devDefaults.push(extra);
+    }
   }
   return devDefaults;
 }
@@ -74,6 +90,16 @@ export interface RateLimiterOptions {
   message?: string;
 }
 
+export function extractRequestClientIp(req: Request): string {
+  const cfConnectingIp = req.headers['cf-connecting-ip'];
+  return (
+    (Array.isArray(cfConnectingIp) ? cfConnectingIp[0] : cfConnectingIp)?.trim() ||
+    req.ip ||
+    req.socket.remoteAddress ||
+    'anonymous'
+  );
+}
+
 export function createRateLimiter(options: RateLimiterOptions) {
   const buckets = new Map<string, RateLimitBucket>();
 
@@ -88,13 +114,8 @@ export function createRateLimiter(options: RateLimiterOptions) {
   pruneInterval.unref();
 
   return (req: Request, res: Response, next: NextFunction) => {
-    const cfConnectingIp = req.headers['cf-connecting-ip'];
-    const clientIp =
-      (Array.isArray(cfConnectingIp) ? cfConnectingIp[0] : cfConnectingIp)?.trim() ||
-      req.ip ||
-      req.socket.remoteAddress ||
-      'anonymous';
-    const identity = req.user?.id || clientIp;
+    const clientIp = extractRequestClientIp(req);
+    const identity = req.platformAdmin?.email || req.user?.id || clientIp;
     const key = `${options.keyPrefix}:${identity}`;
     const now = Date.now();
     const existing = buckets.get(key);
@@ -166,5 +187,19 @@ export const publicUploadRateLimiter = createRateLimiter({
   max: Number(process.env.PUBLIC_UPLOAD_RATE_LIMIT_MAX || 60),
   keyPrefix: 'public-upload',
   message: 'Too many application submissions from this IP. Please wait a moment and try again.',
+});
+
+export const platformAdminAuthRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.PLATFORM_ADMIN_AUTH_RATE_LIMIT_MAX || 20),
+  keyPrefix: 'platform-admin-auth',
+  message: 'Too many platform admin authentication attempts. Please wait and try again.',
+});
+
+export const platformAdminRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.PLATFORM_ADMIN_RATE_LIMIT_MAX || 250),
+  keyPrefix: 'platform-admin-api',
+  message: 'Platform admin request limit exceeded. Please wait a moment and try again.',
 });
 

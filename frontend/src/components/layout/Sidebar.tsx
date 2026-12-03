@@ -14,6 +14,7 @@ import {
   Handshake,
   HardDrive,
   Kanban,
+  Lifebuoy,
   Lightning,
   Lock,
   MagnifyingGlass,
@@ -390,6 +391,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ) : (
             <RestrictedBadge />
           ),
+        },
+      ],
+    },
+    {
+      title: 'Support',
+      items: [
+        {
+          view: 'help_support',
+          label: 'Help & Support',
+          icon: Lifebuoy,
+          tooltip: 'View Support Tickets, Replies & Contact SquadPipe Team',
         },
       ],
     },

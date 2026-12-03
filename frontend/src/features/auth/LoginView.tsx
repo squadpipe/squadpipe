@@ -25,7 +25,14 @@ interface LoginViewProps {
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast }) => {
   const [authMode, setAuthMode] = useState<
-    'login' | 'signup' | 'verify-signup' | 'forgot' | 'verify-otp' | 'reset' | 'accept-invite'
+    | 'login'
+    | 'signup'
+    | 'verify-signup'
+    | 'forgot'
+    | 'verify-otp'
+    | 'reset'
+    | 'set-password'
+    | 'accept-invite'
   >('login');
 
   // Login state
@@ -61,6 +68,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
+  const [passwordChangeToken, setPasswordChangeToken] = useState('');
+  const [passwordChangeEmail, setPasswordChangeEmail] = useState('');
 
   // Invite onboarding state
   const [inviteToken, setInviteToken] = useState('');
@@ -149,6 +158,28 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
         password: loginPassword,
         rememberMe,
       });
+
+      if (res.data?.requiresPasswordChange && res.data?.passwordChangeToken) {
+        setPasswordChangeToken(res.data.passwordChangeToken);
+        setPasswordChangeEmail(res.data.email || loginEmail);
+        setNewPassword('');
+        setConfirmNewPassword('');
+        setShowNewPassword(false);
+        setShowConfirmNewPassword(false);
+        setValidationAttempted(false);
+        setErrorMessage('');
+        setSuccessMessage(
+          res.data.message ||
+            'Your account verification was approved. Please set a new password to continue.'
+        );
+        setAuthMode('set-password');
+        showToast(
+          'Set Your Password',
+          'Please set a new password to complete your first sign-in.',
+          'key'
+        );
+        return;
+      }
 
       if (res.data?.success && res.data.token) {
         const { user, token } = res.data;
@@ -492,6 +523,65 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
     }
   };
 
+  const handleCompleteFirstLoginPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const missingFields = getMissingFieldLabels([
+      { label: 'New password', valid: Boolean(newPassword) },
+      { label: 'Confirm new password', valid: Boolean(confirmNewPassword) },
+    ]);
+    if (missingFields.length > 0) {
+      setValidationAttempted(true);
+      setErrorMessage(formatMissingFieldsMessage(missingFields));
+      return;
+    }
+    if (newPassword.length < 6) {
+      setValidationAttempted(true);
+      setErrorMessage('Password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setValidationAttempted(true);
+      setErrorMessage('New passwords do not match.');
+      return;
+    }
+
+    setValidationAttempted(false);
+    setIsLoading(true);
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    try {
+      const targetEmail = (passwordChangeEmail || email).trim().toLowerCase();
+      const res = await apiClient.post('/auth/complete-first-login-password', {
+        email: targetEmail,
+        passwordChangeToken,
+        newPassword,
+        rememberMe,
+      });
+
+      if (res.data?.success && res.data?.token && res.data?.user) {
+        const { user, token } = res.data;
+        setAuthSession(token, user, rememberMe);
+        setPasswordChangeToken('');
+        setNewPassword('');
+        setConfirmNewPassword('');
+        showToast('Password Updated', res.data.message || `Welcome, ${user.name}!`, 'success');
+        onLoginSuccess(user, token);
+      } else {
+        setErrorMessage(res.data?.message || 'Unable to set your new password.');
+      }
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Unable to set your new password. Please sign in again.';
+      setErrorMessage(msg);
+      showToast('Password Setup Issue', msg, 'error');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     const missingFields = getMissingFieldLabels([
@@ -662,6 +752,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
       cardTitle: 'Choose a new password',
       cardSub: 'Complete your account recovery',
     },
+    'set-password': {
+      line1: 'Set your password on',
+      line2: 'SquadPipe.',
+      subtext: 'Your signup email verification was approved. Set a new personal password to access your workspace.',
+      cardTitle: 'Set your new password',
+      cardSub: `First sign-in security check · ${passwordChangeEmail || email || 'your account'}`,
+    },
     'accept-invite': {
       line1: 'Join your team on',
       line2: 'SquadPipe.',
@@ -681,6 +778,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
       | 'forgot'
       | 'verify-otp'
       | 'reset'
+      | 'set-password'
       | 'accept-invite'
   ) => {
     setErrorMessage('');
@@ -1233,9 +1331,18 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
             </form>
           )}
 
-          {/* 5. RESET PASSWORD FORM (appears only after OTP verified) */}
-          {authMode === 'reset' && (
-            <form noValidate key="reset-password-form" onSubmit={handleResetPassword} className="space-y-4 text-xs">
+          {/* 5. RESET PASSWORD / FIRST-LOGIN SET PASSWORD FORM */}
+          {(authMode === 'reset' || authMode === 'set-password') && (
+            <form
+              noValidate
+              key={authMode === 'set-password' ? 'set-password-form' : 'reset-password-form'}
+              onSubmit={
+                authMode === 'set-password'
+                  ? handleCompleteFirstLoginPassword
+                  : handleResetPassword
+              }
+              className="space-y-4 text-xs"
+            >
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-slate-700 font-medium">New password *</label>
@@ -1296,11 +1403,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 {isLoading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Updating password...</span>
+                    <span>
+                      {authMode === 'set-password' ? 'Setting password...' : 'Updating password...'}
+                    </span>
                   </>
                 ) : (
                   <>
-                    <span>Update password</span>
+                    <span>
+                      {authMode === 'set-password' ? 'Set password & sign in' : 'Update password'}
+                    </span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </>
                 )}
@@ -1309,7 +1420,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               <div className="pt-2 border-t border-slate-100 text-center text-xs text-slate-500">
                 <button
                   type="button"
-                  onClick={() => switchMode('login')}
+                  onClick={() => {
+                    setPasswordChangeToken('');
+                    switchMode('login');
+                  }}
                   className="text-slate-700 hover:text-slate-900 hover:underline cursor-pointer"
                 >
                   Cancel and return to sign in

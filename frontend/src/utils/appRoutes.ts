@@ -43,6 +43,8 @@ const STATIC_ROUTE_TO_VIEW: Record<string, string> = {
   '/billing': 'billing',
   '/checkout': 'billing_checkout',
   '/settings': 'settings_general',
+  '/support': 'help_support',
+  '/help': 'help_support',
   '/users': 'user_management',
   '/users/invite': 'user_invite',
 };
@@ -71,6 +73,7 @@ const VIEW_TO_STATIC_PATH: Record<string, string> = {
   billing: '/billing',
   billing_checkout: '/checkout',
   settings_general: '/settings',
+  help_support: '/support',
   user_management: '/users',
   user_invite: '/users/invite',
 };
@@ -110,6 +113,7 @@ const VIEW_TITLE_LABELS: Record<string, string> = {
   billing: 'Billing & Plans',
   billing_checkout: 'Complete Payment',
   settings_general: 'General Settings',
+  help_support: 'Help & Support',
   user_management: 'Team Members',
   user_invite: 'Invite Team Members',
   user_detail: 'Member Details',
