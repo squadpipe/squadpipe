@@ -728,6 +728,17 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
 
   const activeSeatUnitCents =
     billingInfo?.interval === 'annual' ? 2900 : 3500;
+  const isCatalogKeyMissing = (catalogKey: string): boolean =>
+    Boolean(
+      paymentConfig?.configured &&
+        paymentConfig?.provider &&
+        paymentConfig.provider !== 'none' &&
+        paymentConfig.catalogAvailability &&
+        paymentConfig.catalogAvailability[catalogKey] === false
+    );
+  const activeSeatCatalogKey =
+    billingInfo?.interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+  const activeSeatAddOnComingSoon = isCatalogKeyMissing(activeSeatCatalogKey);
   const currentPlanRow = aiUsage?.availablePlans?.find((p) => p.code === currentPlanCode);
   const activePlanPriceLabel =
     currentPlanCode === 'free'
@@ -1326,6 +1337,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     })
                   : 'renewal';
 
+                const catalogKeyForCard = `${tierCode}_${billingInterval}`;
+                const isPlanComingSoon =
+                  !isExactActiveSelection && isCatalogKeyMissing(catalogKeyForCard);
+
                 let buttonLabel = isSubscriptionCanceled
                   ? `Reactivate ${p.name}`
                   : `Upgrade to ${p.name}`;
@@ -1335,7 +1350,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     ? 'Applies today · prorated credit'
                     : null;
 
-                if (isSubscriptionSuspended) {
+                if (isPlanComingSoon) {
+                  buttonLabel = 'Coming Soon';
+                  buttonSubtext = 'Available soon for self-serve';
+                } else if (isSubscriptionSuspended) {
                   buttonLabel = isSubscriptionPaused
                     ? 'Unpause in Billing Portal'
                     : 'Update Payment in Portal';
@@ -1374,9 +1392,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     className={`p-5 rounded-xl border bg-white flex flex-col justify-between gap-4 transition-shadow ${
                       isExactActiveSelection
                         ? 'border-brand-500 ring-1 ring-brand-200'
-                        : isRecommended
-                          ? 'border-brand-200 shadow-sm'
-                          : 'border-slate-200/90'
+                        : isPlanComingSoon
+                          ? 'border-slate-200/80 opacity-85'
+                          : isRecommended
+                            ? 'border-brand-200 shadow-sm'
+                            : 'border-slate-200/90'
                     }`}
                   >
                     <div className="space-y-3.5">
@@ -1390,6 +1410,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                         {isExactActiveSelection ? (
                           <span className="px-2 py-0.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-[10px] font-semibold shrink-0 whitespace-nowrap">
                             Current
+                          </span>
+                        ) : isPlanComingSoon ? (
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-semibold shrink-0 whitespace-nowrap">
+                            Coming Soon
                           </span>
                         ) : isCurrentPlan && isSubscriptionActive ? (
                           <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-semibold shrink-0 whitespace-nowrap">
@@ -1499,12 +1523,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                         <button
                           type="button"
                           disabled={
+                            isPlanComingSoon ||
                             (isExactActiveSelection && !isCancelScheduled) ||
                             isSubscriptionSuspended ||
                             busyAction === 'revoke_cancel'
                           }
                           onClick={() => {
-                            if (isSubscriptionSuspended) return;
+                            if (isSubscriptionSuspended || isPlanComingSoon) return;
                             if (isExactActiveSelection && isCancelScheduled) {
                               void handleRevokeCancellation();
                               return;
@@ -1523,20 +1548,24 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                               extraSeats: checkoutSeatsForCard,
                             });
                           }}
-                          className={`w-full h-10 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:cursor-default ${
-                            isExactActiveSelection && isCancelScheduled
-                              ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                              : isExactActiveSelection || isSubscriptionSuspended
-                                ? 'bg-slate-100 text-slate-500 border border-slate-200'
-                                : isDowngradeSelection
-                                  ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
-                                  : isRecommended
-                                    ? 'bg-brand-600 hover:bg-brand-700 text-white'
-                                    : 'bg-slate-900 hover:bg-slate-800 text-white'
+                          className={`w-full h-10 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                            isPlanComingSoon
+                              ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                              : isExactActiveSelection && isCancelScheduled
+                                ? 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'
+                                : isExactActiveSelection || isSubscriptionSuspended
+                                  ? 'bg-slate-100 text-slate-500 border border-slate-200 cursor-default'
+                                  : isDowngradeSelection
+                                    ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer'
+                                    : isRecommended
+                                      ? 'bg-brand-600 hover:bg-brand-700 text-white cursor-pointer'
+                                      : 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
                           }`}
                         >
                           {isExactActiveSelection && isCancelScheduled && busyAction === 'revoke_cancel' ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : isPlanComingSoon ? (
+                            <Lock className="w-3.5 h-3.5" />
                           ) : (
                             !isExactActiveSelection &&
                             !isDowngradeSelection &&
@@ -1650,9 +1679,18 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     <button
                       type="button"
                       onClick={() => setPendingExtraSeats((v) => Math.min(maxExtraAllowed, v + 1))}
-                      disabled={pendingExtraSeats >= maxExtraAllowed || busyAction === 'extra_seats' || isSubscriptionSuspended}
+                      disabled={
+                        pendingExtraSeats >= maxExtraAllowed ||
+                        busyAction === 'extra_seats' ||
+                        isSubscriptionSuspended ||
+                        (pendingExtraSeats >= currentExtraSeats && activeSeatAddOnComingSoon)
+                      }
                       className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
-                      title="Add extra seat"
+                      title={
+                        pendingExtraSeats >= currentExtraSeats && activeSeatAddOnComingSoon
+                          ? 'Additional seats coming soon'
+                          : 'Add extra seat'
+                      }
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -1684,6 +1722,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                   <span className="font-semibold text-slate-700">
                     {seatDelta} seat{Math.abs(seatDelta) === 1 ? '' : 's'} (applies after this cycle)
                   </span>
+                ) : activeSeatAddOnComingSoon ? (
+                  <span>
+                    Currently {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} active · Additional seats coming soon
+                  </span>
                 ) : (
                   <span>Currently {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} active</span>
                 )}
@@ -1704,21 +1746,30 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
               ) : (
                 <button
                   type="button"
-                  disabled={seatDelta === 0 || busyAction === 'extra_seats' || isSubscriptionSuspended}
+                  disabled={
+                    seatDelta === 0 ||
+                    busyAction === 'extra_seats' ||
+                    isSubscriptionSuspended ||
+                    (seatDelta > 0 && activeSeatAddOnComingSoon)
+                  }
                   onClick={() => void handleSeatAdjustmentSubmit()}
                   className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
                 >
                   {busyAction === 'extra_seats' ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : seatDelta > 0 && activeSeatAddOnComingSoon ? (
+                    <Lock className="w-3.5 h-3.5" />
                   ) : seatDelta > 0 ? (
                     <PlusCircle className="w-3.5 h-3.5" />
                   ) : null}
                   <span>
-                    {seatDelta > 0
-                      ? `Add +${seatDelta} Seat${seatDelta === 1 ? '' : 's'}`
-                      : seatDelta < 0
-                        ? 'Schedule Seat Reduction'
-                        : 'No Seat Change'}
+                    {seatDelta > 0 && activeSeatAddOnComingSoon
+                      ? 'Coming Soon'
+                      : seatDelta > 0
+                        ? `Add +${seatDelta} Seat${seatDelta === 1 ? '' : 's'}`
+                        : seatDelta < 0
+                          ? 'Schedule Seat Reduction'
+                          : 'No Seat Change'}
                   </span>
                 </button>
               )}
@@ -1746,6 +1797,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
             <div className="space-y-2.5 pt-1">
               {creditPacks.map((pack) => {
                 const disabledOnTrial = currentPlanCode === 'free';
+                const packComingSoon = isCatalogKeyMissing(pack.code);
                 return (
                   <div
                     key={pack.code}
@@ -1761,18 +1813,22 @@ export const BillingView: React.FC<BillingViewProps> = ({ showToast, onOpenUsage
                     </div>
                     <button
                       type="button"
-                      disabled={disabledOnTrial || busyAction === `pack_${pack.code}`}
+                      disabled={disabledOnTrial || packComingSoon || busyAction === `pack_${pack.code}`}
                       onClick={() => void handleCreditPackCheckout(pack.code)}
                       className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
                     >
                       {busyAction === `pack_${pack.code}` ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : disabledOnTrial ? (
+                      ) : disabledOnTrial || packComingSoon ? (
                         <Lock className="w-3 h-3" />
                       ) : (
                         <PlusCircle className="w-3 h-3" />
                       )}
-                      <span>Buy ${(pack.priceCents / 100).toLocaleString()}</span>
+                      <span>
+                        {packComingSoon
+                          ? 'Coming Soon'
+                          : `Buy $${(pack.priceCents / 100).toLocaleString()}`}
+                      </span>
                     </button>
                   </div>
                 );
