@@ -910,17 +910,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
       {/* Billing Permission Notice Banner */}
       {!hasBillingPermission && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700">
-          <div className="flex items-start gap-2.5">
-            <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-bold text-slate-900">View-Only Billing Access</div>
-              <p className="text-[11px] text-slate-600 mt-0.5">
+        <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-xs text-amber-900">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <div className="font-bold text-amber-950">View-Only Billing Access</div>
+              <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
                 You can review active plans, usage quotas, seats, and pricing options here. Only the Workspace Super Admin or an Administrator granted billing permission can modify plans, add seats, purchase AI credits, or open invoices.
               </p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 shrink-0">
+          <span className="px-2.5 py-1 rounded-full bg-white border border-amber-200/90 text-[11px] font-semibold text-amber-800 shrink-0">
             Super Admin Required
           </span>
         </div>
