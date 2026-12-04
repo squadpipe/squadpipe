@@ -535,7 +535,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     (currentView === 'import_resume' || currentView === 'import_csv')) ||
                   (navView === 'application_forms' &&
                     (currentView === 'application_form_new' ||
-                      currentView === 'application_form_edit'));
+                      currentView === 'application_form_edit')) ||
+                  (navView === 'help_support' && currentView === 'support_detail');
                 const childActive = hasChildren
                   ? item.children!.some((child) => matchesNavView(child.view))
                   : false;
