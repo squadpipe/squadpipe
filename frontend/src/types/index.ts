@@ -17,6 +17,7 @@ export interface User {
   };
   status: 'Active' | 'Suspended' | 'Invited';
   isSuperAdmin?: boolean;
+  canManageBilling?: boolean;
   isCurrentUser?: boolean;
   onboardingCompleted?: boolean;
   lastActive: string;

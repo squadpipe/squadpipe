@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { UserRole } from '@prisma/client';
 import { prisma } from '../config/prisma.config';
 import { getJwtAccessSecret } from '../config/jwt.config';
+import { userService } from '../services/user.service';
 import {
   getPlatformAdminAuthConfigPure,
   getPlatformAdminCookieFromRequest,
@@ -19,6 +20,7 @@ export interface AuthenticatedUser {
   agencyName?: string;
   tenantId: string;
   rateMasked: boolean;
+  canManageBilling: boolean;
   tokenVersion?: number;
 }
 
@@ -44,6 +46,7 @@ export const authenticateJwt = async (req: Request, res: Response, next: NextFun
         agencyName: 'SquadPipe Staffing',
         tenantId: 'squadpipe-agency',
         rateMasked: false,
+        canManageBilling: true,
         tokenVersion: 0
       };
       return next();
@@ -66,6 +69,7 @@ export const authenticateJwt = async (req: Request, res: Response, next: NextFun
         agencyName: true,
         tenantId: true,
         rateMasked: true,
+        canManageBilling: true,
         status: true,
         tokenVersion: true
       }
@@ -96,6 +100,7 @@ export const authenticateJwt = async (req: Request, res: Response, next: NextFun
       agencyName: dbUser.agencyName,
       tenantId: dbUser.tenantId || 'squadpipe-agency',
       rateMasked: dbUser.rateMasked,
+      canManageBilling: Boolean(dbUser.canManageBilling),
       tokenVersion: dbUser.tokenVersion
     };
     next();
@@ -111,6 +116,39 @@ export const requireRole = (allowedRoles: UserRole[]) => {
     }
     next();
   };
+};
+
+export function canUserManageBillingPure(params: {
+  role?: UserRole | string | null;
+  isSuperAdmin?: boolean;
+  canManageBilling?: boolean;
+}): boolean {
+  const roleUpper = String(params.role || '').trim().toUpperCase();
+  if (roleUpper !== 'ADMINISTRATOR') return false;
+  return Boolean(params.isSuperAdmin || params.canManageBilling);
+}
+
+export const requireBillingManager = async (req: Request, res: Response, next: NextFunction) => {
+  if (!req.user || req.user.role !== UserRole.ADMINISTRATOR) {
+    return res.status(403).json({ success: false, message: 'Insufficient role permissions for this operation.' });
+  }
+  const tenantId = req.user.tenantId || 'squadpipe-agency';
+  const isSuperAdmin = await userService.isSuperAdmin(tenantId, req.user.id).catch(() => false);
+  if (
+    !canUserManageBillingPure({
+      role: req.user.role,
+      isSuperAdmin,
+      canManageBilling: req.user.canManageBilling,
+    })
+  ) {
+    return res.status(403).json({
+      success: false,
+      code: 'BILLING_PERMISSION_REQUIRED',
+      message:
+        'Only the Workspace Super Admin or an Administrator granted billing permission can make billing changes.',
+    });
+  }
+  next();
 };
 
 export const requireUnmaskedRates = (req: Request, res: Response, next: NextFunction) => {

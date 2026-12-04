@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Briefcase,
+  CreditCard,
   Eye,
   EyeOff,
   Lock,
@@ -34,6 +35,7 @@ import {
 
 interface UserEditPageProps {
   user: User | null;
+  currentUserIsSuperAdmin?: boolean;
   backLabel?: string;
   initialFocusSection?: 'profile' | 'access';
   onBack: () => void;
@@ -47,6 +49,7 @@ interface UserEditPageProps {
  */
 export const UserEditPage: React.FC<UserEditPageProps> = ({
   user,
+  currentUserIsSuperAdmin = false,
   backLabel = 'Back to Member Details',
   initialFocusSection = 'profile',
   onBack,
@@ -161,7 +164,11 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
   const inputBaseClass =
     'w-full h-9 px-3 bg-white border rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors';
 
-  const roleCapabilities = getUserRoleCapabilities(form.role, form.rateMasked);
+  const roleCapabilities = getUserRoleCapabilities(
+    form.role,
+    form.rateMasked,
+    Boolean(user.isSuperAdmin || (form.role === 'Administrator' && form.canManageBilling))
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 space-y-5 pb-8 animate-fade-in">
@@ -297,7 +304,14 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
                 <CustomSelect
                   value={form.role}
                   disabled={Boolean(user.isSuperAdmin)}
-                  onChange={(val) => setForm({ ...form, role: val })}
+                  onChange={(val) =>
+                    setForm({
+                      ...form,
+                      role: val,
+                      canManageBilling:
+                        val === 'Administrator' ? Boolean(form.canManageBilling) : false,
+                    })
+                  }
                   ariaLabel="Workspace Role"
                   options={roleOptions}
                 />
@@ -349,6 +363,44 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
                 className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer shrink-0"
               />
             </label>
+
+            {(form.role === 'Administrator' || user.isSuperAdmin) && (
+              <label
+                className={`p-3.5 border rounded-lg flex items-center justify-between gap-3 transition-colors ${
+                  user.isSuperAdmin || !currentUserIsSuperAdmin
+                    ? 'bg-slate-50/70 border-slate-200/80 cursor-not-allowed opacity-90'
+                    : 'bg-slate-50 border-slate-200/90 cursor-pointer hover:bg-slate-100/60'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  <div className="mt-0.5 text-brand-600">
+                    <CreditCard className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-slate-900 flex items-center gap-2">
+                      <span>Billing &amp; Subscription Management</span>
+                      {user.isSuperAdmin && (
+                        <StatusBadge tone="amber" size="xs" label="Super Admin Owner" />
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {user.isSuperAdmin
+                        ? 'Super Admin always has full billing & subscription control.'
+                        : currentUserIsSuperAdmin
+                          ? 'Allow this Administrator to upgrade plans, purchase seats/credits, and manage invoices. By default Admins have view-only access.'
+                          : 'View-only by default. Only the Workspace Super Admin can grant or revoke billing access.'}
+                    </div>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(user.isSuperAdmin || form.canManageBilling)}
+                  disabled={Boolean(user.isSuperAdmin || !currentUserIsSuperAdmin)}
+                  onChange={(e) => setForm({ ...form, canManageBilling: e.target.checked })}
+                  className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                />
+              </label>
+            )}
           </div>
         </div>
 

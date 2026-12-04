@@ -72,7 +72,26 @@ export const inviteUser = async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const agencyName = req.user?.agencyName;
-    const user = await userService.inviteUser(req.body, tenantId, agencyName);
+    const requestedBillingPerm = Boolean(req.body?.canManageBilling);
+    if (requestedBillingPerm) {
+      const actorIsSuperAdmin = req.user?.id
+        ? await userService.isSuperAdmin(tenantId, req.user.id).catch(() => false)
+        : false;
+      if (!actorIsSuperAdmin) {
+        return res.status(403).json({
+          success: false,
+          message: 'Only the Workspace Super Admin can grant billing management permission.',
+        });
+      }
+    }
+    const user = await userService.inviteUser(
+      {
+        ...req.body,
+        canManageBilling: requestedBillingPerm,
+      },
+      tenantId,
+      agencyName
+    );
     await complianceService.recordSecurityAuditEvent({
       tenantId,
       actorUserId: req.user?.id,
@@ -82,7 +101,11 @@ export const inviteUser = async (req: Request, res: Response) => {
       targetType: 'USER',
       targetId: user.id,
       ...extractRequestNetworkMeta(req),
-      metadata: { role: user.role, rateMasked: user.rateMasked },
+      metadata: {
+        role: user.role,
+        rateMasked: user.rateMasked,
+        canManageBilling: Boolean(user.canManageBilling),
+      },
     });
     res.status(201).json({ success: true, data: user });
   } catch (error: any) {
@@ -106,7 +129,21 @@ export const inviteUsersBatch = async (req: Request, res: Response) => {
         message: 'Provide at least one team member to invite.',
       });
     }
-    const batch = await userService.inviteUsersBatch(members, tenantId, agencyName);
+    const wantsBillingPerm = members.some((m: any) => Boolean(m?.canManageBilling));
+    const actorIsSuperAdmin = wantsBillingPerm && req.user?.id
+      ? await userService.isSuperAdmin(tenantId, req.user.id).catch(() => false)
+      : false;
+    if (wantsBillingPerm && !actorIsSuperAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the Workspace Super Admin can grant billing management permission.',
+      });
+    }
+    const normalizedMembers = members.map((m: any) => ({
+      ...m,
+      canManageBilling: actorIsSuperAdmin ? Boolean(m?.canManageBilling) : false,
+    }));
+    const batch = await userService.inviteUsersBatch(normalizedMembers, tenantId, agencyName);
     for (const invited of batch.created) {
       await complianceService.recordSecurityAuditEvent({
         tenantId,

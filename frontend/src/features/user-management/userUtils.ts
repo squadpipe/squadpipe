@@ -161,7 +161,22 @@ export interface RoleCapability {
   allowed: boolean;
 }
 
-export function getUserRoleCapabilities(role: string, rateMasked: boolean): RoleCapability[] {
+/**
+ * Returns true when the user can manage workspace billing (upgrades, extra seats, credit packs, cancellations).
+ * Only the workspace Super Admin or an Administrator explicitly granted `canManageBilling` has billing access.
+ */
+export function canUserManageWorkspaceBilling(
+  user?: { role?: string; isSuperAdmin?: boolean; canManageBilling?: boolean } | null
+): boolean {
+  if (!user || user.role !== 'Administrator') return false;
+  return Boolean(user.isSuperAdmin || user.canManageBilling);
+}
+
+export function getUserRoleCapabilities(
+  role: string,
+  rateMasked: boolean,
+  hasBillingPermission = false
+): RoleCapability[] {
   const isAdmin = role === 'Administrator';
   const canOperateData = isLeadershipRole(role);
 
@@ -187,6 +202,11 @@ export function getUserRoleCapabilities(role: string, rateMasked: boolean): Role
       label: 'Workspace Admin & Team Permissions',
       description: 'Invite team members, change roles, manage custom fields, forms, and settings.',
       allowed: isAdmin,
+    },
+    {
+      label: 'Billing & Subscription Management',
+      description: 'Upgrade plans, purchase extra seats or AI credit packs, and manage invoices.',
+      allowed: isAdmin && hasBillingPermission,
     },
   ];
 }

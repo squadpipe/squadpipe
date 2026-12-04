@@ -176,10 +176,11 @@ model User {
   fullName        String
   agencyName      String         @default("SquadPipe Staffing")
   tenantId        String         @default("squadpipe-agency")
-  role            UserRole       @default(TECHNICAL_RECRUITER)
-  desk            String         @default("US IT Contract (C2C & W2)")
-  rateMasked      Boolean        @default(true)
-  tokenVersion    Int            @default(0)
+  role             UserRole       @default(TECHNICAL_RECRUITER)
+  desk             String         @default("US IT Contract (C2C & W2)")
+  rateMasked       Boolean        @default(true)
+  canManageBilling Boolean        @default(false)
+  tokenVersion     Int            @default(0)
   status          UserStatus     @default(ACTIVE)
   workload        String?        @default("0 Requisitions • 0 Submissions")
   lastActiveAt    DateTime?
