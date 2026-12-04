@@ -256,7 +256,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       environment: config.payment.paymentEnvironment || 'sandbox',
       clientToken,
       frameTarget: FRAME_TARGET_CLASS,
-      frameInitialHeight: 540,
+      frameInitialHeight: 340,
       theme: 'light',
       variant: 'one-page',
       successUrl,
@@ -529,98 +529,122 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col lg:grid lg:grid-cols-12 bg-white">
-      {/* Left 50%: Dark Obsidian + Deep Spruce Pine SquadPipe Product & Order Summary */}
+      {/* Left 50%: Sticky Obsidian + Deep Spruce Pine SquadPipe Product & Order Summary */}
       <aside
-        className="lg:col-span-6 bg-[#141615] text-white border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col justify-between relative overflow-hidden"
+        className="lg:col-span-6 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-[#121413] text-white border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col relative"
         style={{
           backgroundImage:
-            'radial-gradient(circle at 12% 8%, rgba(15, 92, 86, 0.24), transparent 48%), radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px)',
-          backgroundSize: '100% 100%, 24px 24px',
+            'radial-gradient(circle at 10% 6%, rgba(15, 92, 86, 0.28), transparent 46%), radial-gradient(circle at 90% 94%, rgba(15, 92, 86, 0.14), transparent 42%), radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px)',
+          backgroundSize: '100% 100%, 100% 100%, 24px 24px',
         }}
       >
-        <div className="max-w-[500px] w-full mx-auto px-6 sm:px-10 py-8 lg:py-10 flex flex-col justify-between gap-7 flex-1 relative z-10">
-          {/* Top Brand + Back Navigation */}
-          <div className="space-y-6">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="max-w-[480px] w-full mx-auto px-6 sm:px-9 py-6 lg:py-9 flex flex-col gap-5 relative z-10">
+          {/* Top Cluster: Header + Plan Hero + Features + Unified Order Summary */}
+          <div className="space-y-5">
+            {/* Brand + Back Navigation */}
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/[0.07]">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => onBackToUsage('cancelled', queryParams.transactionId)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back</span>
+                  <span className="underline underline-offset-4 decoration-slate-500 hover:decoration-white">
+                    Back
+                  </span>
                 </button>
-                <BrandLogo size="md" surface="dark" />
+                <div className="h-4 w-px bg-white/10" aria-hidden="true" />
+                <BrandLogo size="sm" surface="dark" />
               </div>
 
               {config?.payment?.paymentEnvironment === 'sandbox' && (
-                <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold">
+                <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold shrink-0">
                   Sandbox Test Mode
                 </span>
               )}
             </div>
 
-            {/* Product Hero Header */}
-            <div className="space-y-4">
-              <div className="flex items-start gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-[#1F2422] border border-white/[0.12] p-1.5 flex items-center justify-center shrink-0 shadow-sm">
+            {/* Clean Product Hero Header */}
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#0F5C56]/25 border border-[#4DA89C]/35 text-[11px] font-semibold text-[#8ABFB1]">
+                <Sparkles className="w-3 h-3 text-[#4DA89C]" />
+                <span>{resolvedProductContext?.kicker || 'SquadPipe Checkout'}</span>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#1C211F] border border-white/[0.12] p-1.5 flex items-center justify-center shrink-0 shadow-sm mt-0.5">
                   <BrandMark className="w-full h-full rounded-[4px]" surface="dark" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#8ABFB1]">
-                    <Sparkles className="w-3 h-3 text-[#4DA89C]" />
-                    <span>{resolvedProductContext?.kicker || 'SquadPipe Checkout'}</span>
-                  </span>
-                  <div className="flex items-baseline justify-between gap-3 mt-1 flex-wrap">
-                    <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+                  <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                    <h1 className="text-lg sm:text-[21px] font-bold tracking-tight text-white leading-snug">
                       {heroTitle}
                     </h1>
                     {heroPriceText && (
                       <div className="flex items-baseline gap-1 shrink-0">
-                        <span className="text-xl font-extrabold font-mono tabular-nums text-white">
+                        <span className="text-lg sm:text-[21px] font-extrabold font-mono tabular-nums text-white">
                           {heroPriceText}
                         </span>
                         {resolvedProductContext?.periodSuffix && (
-                          <span className="text-xs text-slate-400">
+                          <span className="text-xs text-slate-400 font-medium">
                             {resolvedProductContext.periodSuffix}
                           </span>
                         )}
                       </div>
                     )}
                   </div>
-                  <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
                     {resolvedProductContext?.tagline ||
                       'IT recruitment pipeline, bench rosters, and SquadAI matching in one workspace.'}
                   </p>
                 </div>
               </div>
+            </div>
 
-              {/* Included Plan / Pack Capabilities */}
-              {resolvedProductContext && resolvedProductContext.features.length > 0 && (
-                <div className="rounded-xl bg-[#101211]/80 border border-white/[0.08] p-4 space-y-2.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8ABFB1]">
+            {/* Included Plan / Pack Capabilities */}
+            {resolvedProductContext && resolvedProductContext.features.length > 0 && (
+              <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8ABFB1]">
                     What&apos;s Included
-                  </div>
-                  <ul className="space-y-2">
-                    {resolvedProductContext.features.map((feat) => (
-                      <li
-                        key={feat}
-                        className="flex items-start gap-2.5 text-xs text-slate-200 leading-relaxed"
-                      >
-                        <span className="w-4 h-4 rounded-full bg-[#0F5C56]/40 border border-[#4DA89C]/40 flex items-center justify-center shrink-0 mt-0.5">
-                          <Check className="w-2.5 h-2.5 text-[#8ABFB1]" />
-                        </span>
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {resolvedProductContext.kind === 'credits'
+                      ? 'Never expires'
+                      : resolvedProductContext.kind === 'extra_seats'
+                        ? 'Instant seat access'
+                        : 'Full workspace access'}
+                  </span>
                 </div>
-              )}
+                <ul className="space-y-1.5">
+                  {resolvedProductContext.features.map((feat) => (
+                    <li
+                      key={feat}
+                      className="flex items-start gap-2.5 text-xs text-slate-200 leading-snug"
+                    >
+                      <span className="w-4 h-4 rounded-full bg-[#0F5C56]/45 border border-[#4DA89C]/40 flex items-center justify-center shrink-0 mt-0.5">
+                        <Check className="w-2.5 h-2.5 text-[#8ABFB1]" />
+                      </span>
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-              {/* Live Line Items (e.g. Base Plan + Extra Seats) */}
-              {liveItems.length > 0 ? (
-                <div className="rounded-xl bg-[#101211]/70 border border-white/[0.08] divide-y divide-white/[0.06]">
+            {queryParams.balanceCreditCents > 0 && (
+              <div className="rounded-xl bg-[#0F5C56]/25 border border-[#4DA89C]/35 px-3.5 py-2.5 text-[11px] text-[#DCECE7] leading-relaxed">
+                <strong className="text-white">Prorated upgrade:</strong> Unused balance credit from{' '}
+                {queryParams.prevPlan || 'your current plan'} is applied automatically below.
+              </div>
+            )}
+
+            {/* Unified Order Summary & Tax Breakdown Card */}
+            <div className="rounded-xl bg-[#0D0F0E]/90 border border-white/[0.09] overflow-hidden">
+              {/* Itemized Line Items (only shown when order has 2+ items such as Base Plan + Extra Seats) */}
+              {liveItems.length > 1 ? (
+                <div className="divide-y divide-white/[0.06] border-b border-white/[0.07]">
                   {liveItems.map((item, idx) => {
                     const mapped = item.price_id
                       ? config?.payment?.catalogLabelsByExternalId?.[item.price_id]
@@ -642,24 +666,21 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                     return (
                       <div
                         key={`${item.price_id || idx}`}
-                        className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
+                        className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-7 h-7 rounded-lg bg-[#1F2422] border border-white/10 p-1 shrink-0">
-                            <BrandMark className="w-full h-full rounded-[2px]" surface="dark" />
+                        <div className="min-w-0">
+                          <div className="font-medium text-slate-100 truncate">
+                            {itemTitle}
+                            {(item.quantity ?? 1) > 1 ? ` × ${item.quantity}` : ''}
                           </div>
-                          <div className="min-w-0">
-                            <div className="font-semibold text-white truncate">{itemTitle}</div>
-                            <div className="text-[11px] text-slate-400">
-                              Qty {item.quantity ?? 1}
-                              {item.billing_cycle?.interval
-                                ? ` · Billed every ${
-                                    item.billing_cycle.frequency && item.billing_cycle.frequency > 1
-                                      ? `${item.billing_cycle.frequency} `
-                                      : ''
-                                  }${item.billing_cycle.interval}`
-                                : ' · One-time'}
-                            </div>
+                          <div className="text-[11px] text-slate-400">
+                            {item.billing_cycle?.interval
+                              ? `Billed every ${
+                                  item.billing_cycle.frequency && item.billing_cycle.frequency > 1
+                                    ? `${item.billing_cycle.frequency} `
+                                    : ''
+                                }${item.billing_cycle.interval}`
+                              : 'One-time charge'}
                           </div>
                         </div>
                         <span className="font-mono font-semibold text-white shrink-0 tabular-nums">
@@ -673,13 +694,19 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               ) : resolvedProductContext &&
                 resolvedProductContext.kind === 'plan' &&
                 resolvedProductContext.extraSeatCount > 0 ? (
-                <div className="rounded-xl bg-[#101211]/70 border border-white/[0.08] px-4 py-3 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-7 h-7 rounded-lg bg-[#1F2422] border border-white/10 p-1 shrink-0">
-                      <BrandMark className="w-full h-full rounded-[2px]" surface="dark" />
-                    </div>
+                <div className="divide-y divide-white/[0.06] border-b border-white/[0.07]">
+                  <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
                     <div>
-                      <div className="font-semibold text-white">
+                      <div className="font-medium text-slate-100">{heroTitle}</div>
+                      <div className="text-[11px] text-slate-400">Base workspace plan</div>
+                    </div>
+                    <span className="font-mono font-semibold text-white tabular-nums">
+                      {formatCurrencyAmount(resolvedProductContext.baseAmountUsd, currencyCode)}
+                    </span>
+                  </div>
+                  <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div>
+                      <div className="font-medium text-slate-100">
                         Extra Team Seats × {resolvedProductContext.extraSeatCount}
                       </div>
                       <div className="text-[11px] text-slate-400">
@@ -687,78 +714,72 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                         {resolvedProductContext.periodSuffix}
                       </div>
                     </div>
+                    <span className="font-mono font-semibold text-white tabular-nums">
+                      {formatCurrencyAmount(resolvedProductContext.extraSeatSubtotalUsd, currencyCode)}
+                    </span>
                   </div>
-                  <span className="font-mono font-semibold text-white tabular-nums">
-                    {formatCurrencyAmount(resolvedProductContext.extraSeatSubtotalUsd, currencyCode)}
-                  </span>
                 </div>
               ) : null}
 
-              {queryParams.balanceCreditCents > 0 && (
-                <div className="rounded-xl bg-[#0F5C56]/25 border border-[#4DA89C]/35 p-3.5 text-[11px] text-[#DCECE7] leading-relaxed">
-                  <strong className="text-white">Prorated upgrade:</strong> Unused credit from{' '}
-                  {queryParams.prevPlan || 'your current plan'} is deducted automatically, and your prior subscription is replaced once payment succeeds.
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Bottom Totals Breakdown + Merchant Trust Note */}
-          <div className="space-y-4 pt-4 border-t border-white/[0.08]">
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between text-slate-400">
-                <span>Subtotal</span>
-                <span className="font-mono tabular-nums text-slate-200">
-                  {formattedTotals?.subtotal ||
-                    (liveTotals
-                      ? formatCurrencyAmount(liveTotals.subtotal, currencyCode)
-                      : resolvedProductContext
-                        ? formatCurrencyAmount(resolvedProductContext.totalFallbackUsd, currencyCode)
-                        : 'Calculating...')}
-                </span>
-              </div>
-
-              {hasBalanceAdjustment && (
-                <div className="flex items-center justify-between text-[#8ABFB1] font-medium">
-                  <span>
-                    {queryParams.balanceCreditCents > 0
-                      ? `Balance Credit${queryParams.prevPlan ? ` (${queryParams.prevPlan})` : ''}`
-                      : `Discount${queryParams.discountCode ? ` (${queryParams.discountCode})` : ''}${
-                          queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''
-                        }`}
-                  </span>
-                  <span className="font-mono tabular-nums">
-                    -
-                    {liveTotals?.discount !== undefined && liveTotals.discount > 0
-                      ? formattedTotals?.discount || formatCurrencyAmount(liveTotals.discount, currencyCode)
-                      : formatCurrencyAmount(
-                          queryParams.balanceCreditCents > 0 ? balanceAdjustmentUsd : addonDiscountUsd,
-                          currencyCode
-                        )}
+              {/* Subtotal, Discount / Credit & Tax */}
+              <div className="px-4 py-3 space-y-2 text-xs">
+                <div className="flex items-center justify-between text-slate-400">
+                  <span>Subtotal</span>
+                  <span className="font-mono tabular-nums text-slate-200">
+                    {formattedTotals?.subtotal ||
+                      (liveTotals
+                        ? formatCurrencyAmount(liveTotals.subtotal, currencyCode)
+                        : resolvedProductContext
+                          ? formatCurrencyAmount(resolvedProductContext.totalFallbackUsd, currencyCode)
+                          : 'Calculating...')}
                   </span>
                 </div>
-              )}
 
-              <div className="flex items-center justify-between text-slate-400">
-                <span>Estimated Tax / VAT / GST</span>
-                <span className="font-mono tabular-nums text-slate-200">
-                  {formattedTotals?.tax ||
-                    (liveTotals
-                      ? formatCurrencyAmount(liveTotals.tax, currencyCode)
-                      : 'Calculated by address')}
-                </span>
+                {hasBalanceAdjustment && (
+                  <div className="flex items-center justify-between text-[#8ABFB1] font-medium">
+                    <span>
+                      {queryParams.balanceCreditCents > 0
+                        ? `Balance Credit${queryParams.prevPlan ? ` (${queryParams.prevPlan})` : ''}`
+                        : `Discount${
+                            checkoutData?.discount?.code || queryParams.discountCode
+                              ? ` (${checkoutData?.discount?.code || queryParams.discountCode})`
+                              : ''
+                          }${queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''}`}
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      -
+                      {liveTotals?.discount !== undefined && liveTotals.discount > 0
+                        ? formattedTotals?.discount || formatCurrencyAmount(liveTotals.discount, currencyCode)
+                        : formatCurrencyAmount(
+                            queryParams.balanceCreditCents > 0 ? balanceAdjustmentUsd : addonDiscountUsd,
+                            currencyCode
+                          )}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between text-slate-400">
+                  <span>Estimated Tax / VAT / GST</span>
+                  <span className="font-mono tabular-nums text-slate-200">
+                    {formattedTotals?.tax ||
+                      (liveTotals
+                        ? formatCurrencyAmount(liveTotals.tax, currencyCode)
+                        : 'Calculated by address')}
+                  </span>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-white/[0.08]">
+              {/* Total Due Today */}
+              <div className="px-4 py-3.5 bg-[#0F5C56]/15 border-t border-[#4DA89C]/25 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-sm font-bold text-white">Total Due Today</div>
-                  {resolvedProductContext && (
-                    <div className="text-[11px] text-slate-400">
-                      {resolvedProductContext.intervalLabel}
-                    </div>
-                  )}
+                  <div className="text-[11px] text-slate-300/90 mt-0.5">
+                    {checkoutData?.formatted_recurring_totals?.total && resolvedProductContext?.periodSuffix
+                      ? `Then ${checkoutData.formatted_recurring_totals.total}${resolvedProductContext.periodSuffix} · Cancel anytime`
+                      : resolvedProductContext?.intervalLabel || 'Calculated automatically'}
+                  </div>
                 </div>
-                <span className="font-mono tabular-nums text-xl font-extrabold text-white">
+                <span className="font-mono tabular-nums text-xl font-extrabold text-white shrink-0">
                   {formattedTotals?.total ||
                     (liveTotals
                       ? formatCurrencyAmount(liveTotals.total, currencyCode)
@@ -768,20 +789,21 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                 </span>
               </div>
             </div>
+          </div>
 
-            <div className="flex items-start gap-2 pt-3 border-t border-white/[0.06] text-[11px] text-slate-400 leading-relaxed">
-              <ShieldCheck className="w-4 h-4 text-[#4DA89C] shrink-0 mt-0.5" />
-              <span>
-                Merchant of Record: <strong className="text-slate-200">{merchantOfRecordLabel}</strong>. Global VAT, GST &amp; US sales tax are calculated automatically from your billing address.
-              </span>
-            </div>
+          {/* Bottom Merchant Trust Note */}
+          <div className="flex items-start gap-2 pt-3 border-t border-white/[0.06] text-[11px] text-slate-400 leading-relaxed">
+            <ShieldCheck className="w-4 h-4 text-[#4DA89C] shrink-0 mt-0.5" />
+            <span>
+              Merchant of Record: <strong className="text-slate-200">{merchantOfRecordLabel}</strong>. Global VAT, GST &amp; US sales tax are calculated from your billing address.
+            </span>
           </div>
         </div>
       </aside>
 
       {/* Right 50%: Clean White Hosted Inline Payment Column */}
-      <main className="lg:col-span-6 bg-white text-slate-900 flex flex-col justify-between">
-        <div className="max-w-[520px] w-full mx-auto px-6 sm:px-10 py-8 lg:py-10 flex flex-col justify-between gap-6 flex-1">
+      <main className="lg:col-span-6 bg-white text-slate-900 flex flex-col">
+        <div className="max-w-[500px] w-full mx-auto px-6 sm:px-10 py-6 lg:py-9 flex flex-col gap-5">
           <div className="space-y-5">
             <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
@@ -847,22 +869,20 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
             ) : (
               <div className="relative">
                 {(loadingConfig || !frameReady) && (
-                  <div className="py-16 flex flex-col items-center justify-center gap-2.5 text-xs text-slate-500">
+                  <div className="py-10 flex flex-col items-center justify-center gap-2.5 text-xs text-slate-500">
                     <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
                     <span>Loading secure payment form...</span>
                   </div>
                 )}
                 <div
                   id={FRAME_TARGET_CLASS}
-                  className={`${FRAME_TARGET_CLASS} w-full ${
-                    loadingConfig || !frameReady ? 'min-h-[200px]' : 'min-h-[520px]'
-                  }`}
+                  className={`${FRAME_TARGET_CLASS} w-full`}
                 />
               </div>
             )}
           </div>
 
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-400">
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-400">
             <span>Workspace access activates automatically upon confirmation.</span>
             <span className="inline-flex items-center gap-1 text-slate-500 font-medium">
               <Lock className="w-3 h-3 text-brand-600" />
