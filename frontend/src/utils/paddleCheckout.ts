@@ -32,6 +32,10 @@ export interface PaddleCheckoutEventData {
   transaction_id?: string;
   status?: string;
   currency_code?: string;
+  discount?: {
+    id?: string;
+    code?: string;
+  } | null;
   items?: PaddleCheckoutItemSummary[];
   totals?: PaddleCheckoutTotals;
   recurring_totals?: PaddleCheckoutTotals | null;
@@ -41,6 +45,12 @@ export interface PaddleCheckoutEventData {
     tax?: string;
     total?: string;
   };
+  formatted_recurring_totals?: {
+    subtotal?: string;
+    discount?: string;
+    tax?: string;
+    total?: string;
+  } | null;
 }
 
 interface PaddleGlobal {
@@ -187,7 +197,7 @@ export async function openPaddleInlineCheckout(params: {
     theme: params.theme ?? ('light' as const),
     locale: 'en',
     frameTarget: params.frameTarget,
-    frameInitialHeight: String(params.frameInitialHeight ?? 520),
+    frameInitialHeight: String(params.frameInitialHeight ?? 340),
     frameStyle: 'width: 100%; min-width: 312px; background-color: transparent; border: none;',
     ...(params.successUrl ? { successUrl: params.successUrl } : {}),
   };
