@@ -268,7 +268,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
           postCheckoutReturn = true;
           showToastRef.current(
             'Payment Completed',
-            'Confirming payment with Dodo Payments and applying your updated plan, seats, or AI credits...',
+            'Confirming your payment and applying your updated plan, seats, or AI credits...',
             'success'
           );
           clearReturnParams();
@@ -284,7 +284,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
           postCheckoutPending = true;
           showToastRef.current(
             'Payment Processing',
-            'Your payment is processing with Dodo Payments. Your workspace will update automatically once confirmed.',
+            'Your payment is being processed. Your workspace will update automatically once confirmed.',
             'info'
           );
           clearReturnParams();
@@ -1513,7 +1513,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <div>
                   <div className="font-bold">Switching from Managed Custom Agreement</div>
                   <p className="text-amber-900 mt-0.5 leading-relaxed">
-                    Selecting Starter, Growth, or Enterprise starts an automatic Dodo Payments subscription and replaces your custom agreement pricing and quotas once checkout completes. Your current plan stays active until payment succeeds.
+                    Selecting Starter, Growth, or Enterprise starts an automatic self-serve subscription and replaces your custom agreement pricing and quotas once checkout completes. Your current plan stays active until payment succeeds.
                   </p>
                 </div>
               </div>
