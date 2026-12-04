@@ -46,6 +46,7 @@ const VIEW_LABELS: Record<string, string> = {
   billing: 'Billing & Plans',
   billing_checkout: 'Complete Payment',
   help_support: 'Help & Support',
+  support_detail: 'Support Ticket',
   settings_general: 'General Settings',
   user_management: 'Team Members',
   user_invite: 'Invite Team Members',

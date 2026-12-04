@@ -114,6 +114,7 @@ const VIEW_TITLE_LABELS: Record<string, string> = {
   billing_checkout: 'Complete Payment',
   settings_general: 'General Settings',
   help_support: 'Help & Support',
+  support_detail: 'Support Ticket',
   user_management: 'Team Members',
   user_invite: 'Invite Team Members',
   user_detail: 'Member Details',
@@ -172,6 +173,7 @@ export function parseAppRoute(pathname: string, search?: string): ParsedAppRoute
     [/^\/users\/([^/]+)\/edit$/i, 'user_edit'],
     [/^\/users\/([^/]+)$/i, 'user_detail'],
     [/^\/application-forms\/([^/]+)\/edit$/i, 'application_form_edit'],
+    [/^\/support\/([^/]+)$/i, 'support_detail'],
   ];
 
   for (const [pattern, view] of detailPatterns) {
@@ -234,6 +236,9 @@ export function buildAppPath(
       break;
     case 'application_form_edit':
       basePath = id ? `/application-forms/${id}/edit` : '/application-forms';
+      break;
+    case 'support_detail':
+      basePath = id ? `/support/${id}` : '/support';
       break;
     default:
       basePath = VIEW_TO_STATIC_PATH[view] || '/dashboard';
