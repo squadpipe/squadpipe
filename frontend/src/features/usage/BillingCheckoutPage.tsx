@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  X,
 } from 'lucide-react';
 import { BrandLogo, BrandMark } from '../../components/shared/BrandMark';
 import { apiClient } from '../../config/api.config';
@@ -156,9 +157,14 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [frameReady, setFrameReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [paymentWarning, setPaymentWarning] = useState<string | null>(null);
+  const [paymentWarning, setPaymentWarning] = useState<{
+    title: string;
+    message: string;
+    isValidation?: boolean;
+  } | null>(null);
   const [checkoutData, setCheckoutData] = useState<PaddleCheckoutEventData | null>(null);
   const [completed, setCompleted] = useState(false);
+  const frameReadyRef = useRef(false);
   const openedTxnRef = useRef<string | null>(null);
   const completionTimerRef = useRef<number | null>(null);
 
@@ -259,10 +265,21 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       successUrl,
       onLoaded: (data) => {
         setCheckoutData(data || null);
+        frameReadyRef.current = true;
         setFrameReady(true);
+        setPaymentWarning(null);
       },
-      onUpdated: (data) => {
-        setCheckoutData(data || null);
+      onUpdated: (data, eventName) => {
+        if (data) setCheckoutData(data);
+        if (
+          eventName === 'checkout.customer.updated' ||
+          eventName === 'checkout.discount.applied' ||
+          eventName === 'checkout.items.updated' ||
+          eventName === 'checkout.payment.selected' ||
+          eventName === 'checkout.payment.initiated'
+        ) {
+          setPaymentWarning(null);
+        }
       },
       onCompleted: async (data) => {
         setCheckoutData(data || null);
@@ -280,13 +297,31 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         onBackToUsage('cancelled', txnId);
       },
       onPaymentFailed: (msg) => {
-        setPaymentWarning(msg);
+        setPaymentWarning({
+          title: 'Payment Not Completed',
+          message: msg,
+        });
+      },
+      onValidationError: (msg) => {
+        setPaymentWarning({
+          title: 'Please Check Your Details',
+          message: msg,
+          isValidation: true,
+        });
       },
       onError: (msg) => {
-        setErrorMessage(msg);
+        if (frameReadyRef.current) {
+          setPaymentWarning({
+            title: 'Please Check Your Details',
+            message: msg,
+            isValidation: true,
+          });
+        } else {
+          setErrorMessage(msg);
+        }
       },
     }).catch((err: any) => {
-      setErrorMessage(err?.message || 'Failed to load Paddle Checkout.');
+      setErrorMessage(err?.message || 'Unable to load payment form.');
     });
   }, [loadingConfig, config, queryParams.transactionId, errorMessage, onBackToUsage]);
 
@@ -564,21 +599,33 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
             <h2 className="text-base font-medium tracking-tight text-slate-900">Pay with</h2>
 
             {paymentWarning && !errorMessage && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900">
                 <div className="flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
                   <div>
-                    <div className="font-bold">Payment Not Completed</div>
-                    <p className="mt-0.5 leading-relaxed">{paymentWarning}</p>
+                    <div className="font-semibold">{paymentWarning.title}</div>
+                    <p className="mt-0.5 leading-relaxed">{paymentWarning.message}</p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onBackToUsage('cancelled', queryParams.transactionId)}
-                  className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 text-[11px] font-semibold shrink-0 cursor-pointer"
-                >
-                  Go Back
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {!paymentWarning.isValidation && (
+                    <button
+                      type="button"
+                      onClick={() => onBackToUsage('cancelled', queryParams.transactionId)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 text-[11px] font-semibold cursor-pointer"
+                    >
+                      Go Back
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Dismiss message"
+                    onClick={() => setPaymentWarning(null)}
+                    className="p-1 rounded-md text-amber-700 hover:bg-amber-100/80 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             )}
 

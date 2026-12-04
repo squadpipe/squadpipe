@@ -100,12 +100,89 @@ let paddleScriptPromise: Promise<PaddleGlobal> | null = null;
 let initializedKey: string | null = null;
 let activeEventHandlers: {
   onLoaded?: (data?: PaddleCheckoutEventData) => void;
-  onUpdated?: (data?: PaddleCheckoutEventData) => void;
+  onUpdated?: (data?: PaddleCheckoutEventData, eventName?: string) => void;
   onCompleted?: (data?: PaddleCheckoutEventData) => void;
   onClosed?: () => void;
   onPaymentFailed?: (message: string) => void;
+  onValidationError?: (message: string) => void;
   onError?: (message: string) => void;
 } = {};
+
+/**
+ * Normalizes Paddle.js error/warning payloads across top-level (`event.detail`, `event.errors`)
+ * and nested (`event.error`, `event.data`) shapes into a clear, field-specific user message.
+ */
+function formatPaddleClientMessage(event: any, fallback: string): string {
+  const errorEntries: Array<{ field?: string; message?: string }> = [];
+  if (Array.isArray(event?.errors)) errorEntries.push(...event.errors);
+  if (Array.isArray(event?.error?.errors)) errorEntries.push(...event.error.errors);
+  if (Array.isArray(event?.data?.errors)) errorEntries.push(...event.data.errors);
+
+  const rawDetail = String(
+    event?.error?.detail ||
+      event?.error?.message ||
+      event?.detail ||
+      event?.message ||
+      event?.data?.error?.detail ||
+      event?.data?.detail ||
+      ''
+  ).trim();
+
+  const rawCode = String(event?.code || event?.error?.code || '').trim().toLowerCase();
+  const combinedText = [
+    rawCode,
+    rawDetail,
+    ...errorEntries.map((e) => `${e?.field || ''} ${e?.message || ''}`),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  if (
+    combinedText.includes('postal_code') ||
+    combinedText.includes('postal code') ||
+    combinedText.includes('zip') ||
+    combinedText.includes('postcode')
+  ) {
+    return 'Please enter a valid ZIP / PIN / postal code for the selected country.';
+  }
+  if (combinedText.includes('email')) {
+    return 'Please enter a valid email address.';
+  }
+  if (combinedText.includes('country')) {
+    return 'Please select a valid billing country.';
+  }
+  if (
+    combinedText.includes('discount') ||
+    combinedText.includes('coupon') ||
+    combinedText.includes('promo')
+  ) {
+    return 'The discount code entered is invalid or cannot be applied to this order.';
+  }
+  if (
+    combinedText.includes('tax_identifier') ||
+    combinedText.includes('tax number') ||
+    combinedText.includes('vat') ||
+    combinedText.includes('gst')
+  ) {
+    return 'Please enter a valid tax / VAT / GST registration number.';
+  }
+  if (
+    combinedText.includes('card') ||
+    combinedText.includes('cvv') ||
+    combinedText.includes('cvc') ||
+    combinedText.includes('expir')
+  ) {
+    return 'Please check your card details and try again.';
+  }
+
+  const firstEntryMsg = String(errorEntries[0]?.message || '').trim();
+  if (firstEntryMsg) return firstEntryMsg;
+  if (rawDetail && rawDetail.toLowerCase() !== 'invalid request.') return rawDetail;
+  if (rawCode === 'validation' || rawDetail.toLowerCase() === 'invalid request.') {
+    return 'Please check your input fields (such as ZIP / PIN code, country, email, or card details) and try again.';
+  }
+  return rawDetail || fallback;
+}
 
 function loadPaddleScript(): Promise<PaddleGlobal> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -170,15 +247,16 @@ export async function openPaddleInlineCheckout(params: {
   variant?: 'one-page' | 'multi-page';
   successUrl?: string;
   onLoaded?: (data?: PaddleCheckoutEventData) => void;
-  onUpdated?: (data?: PaddleCheckoutEventData) => void;
+  onUpdated?: (data?: PaddleCheckoutEventData, eventName?: string) => void;
   onCompleted?: (data?: PaddleCheckoutEventData) => void;
   onClosed?: () => void;
   onPaymentFailed?: (message: string) => void;
+  onValidationError?: (message: string) => void;
   onError?: (message: string) => void;
 }): Promise<void> {
   const cleanToken = String(params.clientToken || '').trim();
   if (!cleanToken) {
-    throw new Error('Paddle Client Token is not configured on the server yet.');
+    throw new Error('Checkout client token is not configured on the server yet.');
   }
 
   activeEventHandlers = {
@@ -187,6 +265,7 @@ export async function openPaddleInlineCheckout(params: {
     onCompleted: params.onCompleted,
     onClosed: params.onClosed,
     onPaymentFailed: params.onPaymentFailed,
+    onValidationError: params.onValidationError,
     onError: params.onError,
   };
 
@@ -202,26 +281,50 @@ export async function openPaddleInlineCheckout(params: {
     ...(params.successUrl ? { successUrl: params.successUrl } : {}),
   };
 
-  const handleEvent = (event: { name?: string; data?: any; error?: any }) => {
-    const name = event?.name || '';
+  let hasLoadedCheckout = false;
+  const handleEvent = (event: any) => {
+    const name = String(event?.name || event?.type || '').trim();
     if (name === 'checkout.loaded') {
+      hasLoadedCheckout = true;
       activeEventHandlers.onLoaded?.(event.data);
     } else if (name === 'checkout.completed') {
       activeEventHandlers.onCompleted?.(event.data);
     } else if (name === 'checkout.closed') {
       activeEventHandlers.onClosed?.();
     } else if (name === 'checkout.payment.failed') {
-      const msg =
-        String(event?.error?.detail || event?.error?.message || event?.data?.error?.detail || '').trim() ||
-        'Payment attempt failed or was declined. Please check your card details or try another method.';
+      const msg = formatPaddleClientMessage(
+        event,
+        'Payment attempt failed or was declined. Please check your card details or try another method.'
+      );
       activeEventHandlers.onPaymentFailed?.(msg);
+    } else if (name === 'checkout.warning') {
+      const msg = formatPaddleClientMessage(
+        event,
+        'Please check the entered billing details and try again.'
+      );
+      activeEventHandlers.onValidationError?.(msg);
     } else if (name === 'checkout.error') {
-      const msg =
-        String(event?.error?.detail || event?.error?.message || '').trim() ||
-        'Unable to render Paddle payment form.';
-      activeEventHandlers.onError?.(msg);
-    } else if (name.startsWith('checkout.') && event?.data) {
-      activeEventHandlers.onUpdated?.(event.data);
+      const codeLower = String(event?.code || event?.error?.code || '').toLowerCase();
+      const isValidationOnly =
+        hasLoadedCheckout ||
+        codeLower === 'validation' ||
+        Array.isArray(event?.errors) ||
+        Array.isArray(event?.error?.errors);
+      if (isValidationOnly) {
+        const msg = formatPaddleClientMessage(
+          event,
+          'Please check the entered details (ZIP / PIN code, country, email, or card) and try again.'
+        );
+        activeEventHandlers.onValidationError?.(msg);
+      } else {
+        const msg = formatPaddleClientMessage(
+          event,
+          'Unable to load payment form. Please return to Billing & Plans and try again.'
+        );
+        activeEventHandlers.onError?.(msg);
+      }
+    } else if (name.startsWith('checkout.')) {
+      activeEventHandlers.onUpdated?.(event?.data, name);
     }
   };
 
