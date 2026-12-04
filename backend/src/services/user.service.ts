@@ -160,6 +160,7 @@ export class UserService {
       role: true,
       desk: true,
       rateMasked: true,
+      canManageBilling: true,
       status: true,
       workload: true,
       lastActiveAt: true,
@@ -281,6 +282,7 @@ export class UserService {
         role: true,
         desk: true,
         rateMasked: true,
+        canManageBilling: true,
         status: true,
         workload: true,
         lastActiveAt: true,
@@ -319,7 +321,15 @@ export class UserService {
   }
 
   async inviteUser(
-    data: { fullName?: string; name?: string; email: string; role: any; desk?: string; rateMasked?: boolean },
+    data: {
+      fullName?: string;
+      name?: string;
+      email: string;
+      role: any;
+      desk?: string;
+      rateMasked?: boolean;
+      canManageBilling?: boolean;
+    },
     tenantId: string = 'squadpipe-agency',
     agencyName?: string
   ) {
@@ -357,6 +367,8 @@ export class UserService {
         role: validRole,
         desk: data.desk?.trim() || 'US IT Contract (C2C & W2)',
         rateMasked: data.rateMasked !== undefined ? Boolean(data.rateMasked) : false,
+        canManageBilling:
+          validRole === UserRole.ADMINISTRATOR ? Boolean(data.canManageBilling) : false,
         status: UserStatus.INVITED,
         workload: '0 Reqs • 0 Subs • 0 Placements'
       },
@@ -369,6 +381,7 @@ export class UserService {
         role: true,
         desk: true,
         rateMasked: true,
+        canManageBilling: true,
         status: true,
         workload: true,
         createdAt: true
@@ -403,6 +416,7 @@ export class UserService {
       role: any;
       desk?: string;
       rateMasked?: boolean;
+      canManageBilling?: boolean;
     }>,
     tenantId: string = 'squadpipe-agency',
     agencyName?: string
@@ -468,6 +482,7 @@ export class UserService {
         role: true,
         desk: true,
         rateMasked: true,
+        canManageBilling: true,
         status: true,
         workload: true,
         createdAt: true,

@@ -39,7 +39,13 @@ import {
 } from '../services/ai/parseBridge.service';
 import { DEFAULT_TAXONOMIES } from '../config/taxonomies.config';
 import { prisma } from '../config/prisma.config';
-import { authenticateJwt, requireRole, requireUnmaskedRates } from '../middlewares/auth.middleware';
+import {
+  authenticateJwt,
+  canUserManageBillingPure,
+  requireBillingManager,
+  requireRole,
+  requireUnmaskedRates,
+} from '../middlewares/auth.middleware';
 import { rateMaskMiddleware } from '../middlewares/rateMask.middleware';
 import {
   authRateLimiter,
@@ -1225,7 +1231,7 @@ router.put('/users/:id', requireRole([UserRole.ADMINISTRATOR]), async (req: Requ
         message: 'The Super Admin account is protected and cannot be modified by another administrator.',
       });
     }
-    const { name, fullName, email, role, desk, rateMasked, status } = req.body;
+    const { name, fullName, email, role, desk, rateMasked, canManageBilling, status } = req.body;
     const roleMap: Record<string, any> = {
       Administrator: 'ADMINISTRATOR',
       ADMINISTRATOR: 'ADMINISTRATOR',
@@ -1301,6 +1307,33 @@ router.put('/users/:id', requireRole([UserRole.ADMINISTRATOR]), async (req: Requ
       await planEnforcementService.assertFeatureEnabled(tenantId, 'rateMaskingEnabled');
     }
 
+    const effectiveNextRole = resolvedNextRole || user.role;
+    let resolvedNextCanManageBilling: boolean | undefined;
+    if (canManageBilling !== undefined) {
+      const requestedBilling =
+        effectiveNextRole === 'ADMINISTRATOR' ? Boolean(canManageBilling) : false;
+      if (requestedBilling !== Boolean(user.canManageBilling)) {
+        const actorIsSuperAdmin = req.user?.id
+          ? await userService.isSuperAdmin(tenantId, req.user.id).catch(() => false)
+          : false;
+        if (!actorIsSuperAdmin) {
+          return res.status(403).json({
+            success: false,
+            message: 'Only the Workspace Super Admin can grant or revoke billing management permission.',
+          });
+        }
+        if (targetIsSuperAdmin && !requestedBilling) {
+          return res.status(403).json({
+            success: false,
+            message: 'Super Admin billing management permission cannot be revoked.',
+          });
+        }
+      }
+      resolvedNextCanManageBilling = requestedBilling;
+    } else if (resolvedNextRole && resolvedNextRole !== 'ADMINISTRATOR' && user.canManageBilling) {
+      resolvedNextCanManageBilling = false;
+    }
+
     await prisma.user.update({
       where: { id: user.id },
       data: {
@@ -1309,6 +1342,9 @@ router.put('/users/:id', requireRole([UserRole.ADMINISTRATOR]), async (req: Requ
         ...(resolvedNextRole ? { role: resolvedNextRole } : {}),
         ...(desk !== undefined ? { desk: String(desk).trim() } : {}),
         ...(rateMasked !== undefined ? { rateMasked: Boolean(rateMasked) } : {}),
+        ...(resolvedNextCanManageBilling !== undefined
+          ? { canManageBilling: resolvedNextCanManageBilling }
+          : {}),
         ...(resolvedNextStatus ? { status: resolvedNextStatus } : {}),
         ...(isSuspending ? { tokenVersion: { increment: 1 } } : {}),
       },
@@ -1342,6 +1378,25 @@ router.put('/users/:id', requireRole([UserRole.ADMINISTRATOR]), async (req: Requ
         targetId: user.id,
         ...netMeta,
         metadata: { previousRateMasked: user.rateMasked, rateMasked: Boolean(rateMasked) },
+      });
+    }
+    if (
+      resolvedNextCanManageBilling !== undefined &&
+      resolvedNextCanManageBilling !== Boolean(user.canManageBilling)
+    ) {
+      await complianceService.recordSecurityAuditEvent({
+        tenantId,
+        actorUserId: req.user?.id,
+        actorEmail: req.user?.email,
+        actorRole: req.user?.role,
+        action: 'USER_BILLING_PERMISSION_CHANGED',
+        targetType: 'USER',
+        targetId: user.id,
+        ...netMeta,
+        metadata: {
+          previousCanManageBilling: Boolean(user.canManageBilling),
+          canManageBilling: resolvedNextCanManageBilling,
+        },
       });
     }
     if (resolvedNextStatus && resolvedNextStatus !== user.status) {
@@ -2154,14 +2209,30 @@ router.get('/billing/policy', async (req: Request, res: Response) => {
   }
 });
 
-// Self-Serve SaaS Billing, Checkout, Customer Portal & Extra Seat Management (Admin only)
-router.get('/billing/config', requireRole([UserRole.ADMINISTRATOR]), async (_req: Request, res: Response) => {
+// Self-Serve SaaS Billing, Checkout, Customer Portal & Extra Seat Management (Admin read-only; mutations restricted to Super Admin or delegated billing managers)
+router.get('/billing/config', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const isSuperAdmin = req.user?.id
+      ? await userService.isSuperAdmin(tenantId, req.user.id).catch(() => false)
+      : false;
+    const canManageBilling = canUserManageBillingPure({
+      role: req.user?.role,
+      isSuperAdmin,
+      canManageBilling: req.user?.canManageBilling,
+    });
     const plans = await aiUsageService.listSubscriptionPlans(false);
     res.json({
       success: true,
       data: {
-        payment: getPublicPaymentConfig(),
+        payment: {
+          ...getPublicPaymentConfig(),
+          canManageBilling,
+        },
+        permissions: {
+          isSuperAdmin,
+          canManageBilling,
+        },
         plans,
         creditPacks: CREDIT_TOPUP_PACKS,
       },
@@ -2171,7 +2242,7 @@ router.get('/billing/config', requireRole([UserRole.ADMINISTRATOR]), async (_req
   }
 });
 
-router.post('/billing/checkout', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/checkout', requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const body = req.body || {};
@@ -2218,6 +2289,27 @@ router.post('/billing/account-requests', async (req: Request, res: Response) => 
     const isAdmin = req.user?.role === UserRole.ADMINISTRATOR;
     const networkMeta = extractRequestNetworkMeta(req);
     const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const requestedType = String(body.requestType || '').trim().toUpperCase();
+    if (isAdmin && requestedType && requestedType !== 'GENERAL_SUPPORT') {
+      const isSuperAdmin = req.user?.id
+        ? await userService.isSuperAdmin(tenantId, req.user.id).catch(() => false)
+        : false;
+      if (
+        !canUserManageBillingPure({
+          role: req.user?.role,
+          isSuperAdmin,
+          canManageBilling: req.user?.canManageBilling,
+        })
+      ) {
+        res.status(403).json({
+          success: false,
+          code: 'BILLING_PERMISSION_REQUIRED',
+          message:
+            'Only the Workspace Super Admin or an Administrator granted billing permission can submit plan or billing change requests.',
+        });
+        return;
+      }
+    }
     const created = await tenantAccountRequestService.submitCustomerRequest({
       tenantId,
       userId: req.user?.id || null,
@@ -2318,7 +2410,7 @@ router.post('/billing/account-requests/:requestId/reopen', async (req: Request, 
   }
 });
 
-router.post('/billing/portal', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/portal', requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.createPortalForTenant(tenantId);
@@ -2328,7 +2420,7 @@ router.post('/billing/portal', requireRole([UserRole.ADMINISTRATOR]), async (req
   }
 });
 
-router.post('/billing/sync-transaction', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/sync-transaction', requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const transactionId = String(
@@ -2369,7 +2461,7 @@ router.post('/billing/sync-subscription', requireRole([UserRole.ADMINISTRATOR]),
   }
 });
 
-router.post('/billing/cancel-subscription', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/cancel-subscription', requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const immediately = Boolean(req.body?.immediately);
@@ -2386,7 +2478,7 @@ router.post('/billing/cancel-subscription', requireRole([UserRole.ADMINISTRATOR]
   }
 });
 
-router.post('/billing/revoke-cancellation', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/revoke-cancellation', requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.revokeCancellationForTenant(tenantId);
@@ -2413,7 +2505,7 @@ router.post('/billing/preview-extra-seats', requireRole([UserRole.ADMINISTRATOR]
   }
 });
 
-router.post('/billing/extra-seats', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/extra-seats', requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.updateExtraSeatsForTenant(
@@ -2434,7 +2526,7 @@ router.post('/billing/extra-seats', requireRole([UserRole.ADMINISTRATOR]), async
   }
 });
 
-router.post('/billing/schedule-downgrade', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/schedule-downgrade', requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const body = req.body || {};
@@ -2453,7 +2545,7 @@ router.post('/billing/schedule-downgrade', requireRole([UserRole.ADMINISTRATOR])
   }
 });
 
-router.post('/billing/cancel-scheduled-downgrade', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/cancel-scheduled-downgrade', requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.cancelScheduledDowngradeForTenant(tenantId);

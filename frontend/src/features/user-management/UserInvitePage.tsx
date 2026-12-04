@@ -40,10 +40,12 @@ interface InviteDraftRow {
   desk: string;
   rateMasked: boolean;
   rateManuallySet: boolean;
+  canManageBilling: boolean;
 }
 
 interface UserInvitePageProps {
   existingUsers?: User[];
+  currentUserIsSuperAdmin?: boolean;
   backLabel?: string;
   onBack: () => void;
   onMembersInvited: (createdUsers: User[]) => void;
@@ -57,12 +59,14 @@ const SHORT_CAPABILITY_LABELS: Record<string, string> = {
   'Bulk Imports & Record Management': 'Bulk imports & delete records',
   'Commercial Bill & Pay Rates': 'View client bill & pay rates',
   'Workspace Admin & Team Permissions': 'Team & workspace settings',
+  'Billing & Subscription Management': 'Billing & invoices management',
 };
 
 function createInviteRow(defaults?: Partial<{
   role: string;
   desk: string;
   rateMasked: boolean;
+  canManageBilling: boolean;
   name: string;
   email: string;
 }>): InviteDraftRow {
@@ -75,6 +79,8 @@ function createInviteRow(defaults?: Partial<{
     desk: defaults?.desk || 'US IT Contract (C2C & W2)',
     rateMasked: defaults?.rateMasked ?? getDefaultRateMaskForRole(role),
     rateManuallySet: false,
+    canManageBilling:
+      role === 'Administrator' ? Boolean(defaults?.canManageBilling) : false,
   };
 }
 
@@ -94,6 +100,7 @@ function inferNameFromEmail(email: string): string {
  */
 export const UserInvitePage: React.FC<UserInvitePageProps> = ({
   existingUsers = [],
+  currentUserIsSuperAdmin = false,
   backLabel = 'Team Members',
   onBack,
   onMembersInvited,
@@ -138,7 +145,12 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
   const roleGuide = getRolePermissionGuide(activeRow?.role);
   const roleCapabilities = getUserRoleCapabilities(
     activeRow?.role || 'Technical Recruiter',
-    activeRow?.rateMasked ?? false
+    activeRow?.rateMasked ?? false,
+    Boolean(
+      activeRow?.role === 'Administrator' &&
+        currentUserIsSuperAdmin &&
+        activeRow?.canManageBilling
+    )
   );
 
   const readyCount = useMemo(
@@ -173,6 +185,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
       ...prev,
       role: nextRole,
       rateMasked: prev.rateManuallySet ? prev.rateMasked : getDefaultRateMaskForRole(nextRole),
+      canManageBilling: nextRole === 'Administrator' ? prev.canManageBilling : false,
     }));
   };
 
@@ -193,6 +206,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
       role: source.role,
       desk: source.desk,
       rateMasked: source.rateMasked,
+      canManageBilling: source.role === 'Administrator' ? source.canManageBilling : false,
     });
     setRows((prev) => {
       const idx = prev.findIndex((r) => r.localId === source.localId);
@@ -326,6 +340,8 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
         role: r.role,
         desk: r.desk,
         rateMasked: r.rateMasked,
+        canManageBilling:
+          r.role === 'Administrator' ? Boolean(currentUserIsSuperAdmin && r.canManageBilling) : false,
       }));
 
       const res = await apiClient.post('/users/invite/batch', {
@@ -763,10 +779,45 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                     </div>
                   </div>
 
-                  {row.role === 'Administrator' && row.rateMasked && (
-                    <div className="inline-flex items-center gap-1.5 text-[11px] text-amber-700 font-medium">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>Administrators normally have client bill rates set to Visible.</span>
+                  {row.role === 'Administrator' && (
+                    <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                      {row.rateMasked && (
+                        <div className="inline-flex items-center gap-1.5 text-[11px] text-amber-700 font-medium">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>Administrators normally have client bill rates set to Visible.</span>
+                        </div>
+                      )}
+                      <label
+                        onClick={(e) => e.stopPropagation()}
+                        className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-md border text-[11px] font-medium ${
+                          currentUserIsSuperAdmin
+                            ? 'bg-slate-50 border-slate-200 text-slate-700 cursor-pointer hover:bg-slate-100'
+                            : 'bg-slate-50/60 border-slate-200/70 text-slate-400 cursor-not-allowed'
+                        }`}
+                        title={
+                          currentUserIsSuperAdmin
+                            ? 'Allow this Administrator to manage billing, seats, credits, and upgrades'
+                            : 'Only the Workspace Super Admin can grant billing management permission'
+                        }
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentUserIsSuperAdmin && row.canManageBilling)}
+                          disabled={!currentUserIsSuperAdmin}
+                          onChange={(e) => {
+                            setActiveRowId(row.localId);
+                            updateRow(row.localId, (prev) => ({
+                              ...prev,
+                              canManageBilling: e.target.checked,
+                            }));
+                          }}
+                          className="w-3.5 h-3.5 text-brand-600 rounded border-slate-300 cursor-pointer disabled:cursor-not-allowed"
+                        />
+                        <span>Grant billing &amp; plan changes</span>
+                        {!currentUserIsSuperAdmin && (
+                          <span className="text-[10px] text-slate-400">(Super Admin only)</span>
+                        )}
+                      </label>
                     </div>
                   )}
                 </div>

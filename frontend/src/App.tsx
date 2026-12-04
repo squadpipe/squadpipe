@@ -48,6 +48,7 @@ import { PageSkeleton } from './components/shared/PageSkeleton';
 import { AccessRestrictedView } from './components/shared/AccessRestrictedView';
 import { UpgradePromptModal } from './components/shared/UpgradePromptModal';
 import type { WorkspacePlanPolicy } from './features/usage/billingTypes';
+import { canUserManageWorkspaceBilling } from './features/user-management/userUtils';
 
 // Feature Views
 import { DashboardView } from './features/dashboard/DashboardView';
@@ -484,6 +485,7 @@ export const App: React.FC = () => {
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [upgradePrompt, setUpgradePrompt] = useState<PlanUpgradePromptDetail | null>(null);
+  const [billingPlansScrollNonce, setBillingPlansScrollNonce] = useState(0);
   const [planPolicy, setPlanPolicy] = useState<WorkspacePlanPolicy | null>(null);
   const [trialBanner, setTrialBanner] = useState<{
     status: string;
@@ -891,7 +893,11 @@ export const App: React.FC = () => {
 
   const handleNavigateView = (
     nextView: string,
-    options?: { skipHistory?: boolean; query?: Record<string, string | undefined | null> }
+    options?: {
+      skipHistory?: boolean;
+      query?: Record<string, string | undefined | null>;
+      scrollToPlans?: boolean;
+    }
   ) => {
     if (!['requirement_detail', 'requirement_edit', 'consultant_detail', 'placement_detail'].includes(nextView)) {
       setSelectedReqForDetail(null);
@@ -954,6 +960,11 @@ export const App: React.FC = () => {
     setResolvingRouteId(null);
     setRouteTarget({ view: nextView, query: nextQuery });
     setCurrentView(nextView);
+    if (nextView === 'billing' && options?.scrollToPlans) {
+      setBillingPlansScrollNonce((prev) => prev + 1);
+    } else {
+      setBillingPlansScrollNonce(0);
+    }
     if (!options?.skipHistory) {
       pushRouteUrl(nextView, { query: nextQuery });
     }
@@ -1529,6 +1540,7 @@ export const App: React.FC = () => {
 
   const normalizedUserRole = formatUserRole(currentUser?.role);
   const isAdmin = normalizedUserRole === 'Administrator';
+  const canManageBilling = canUserManageWorkspaceBilling(currentUser);
 
   useEffect(() => {
     if (!authToken && !currentUser) {
@@ -1711,6 +1723,8 @@ export const App: React.FC = () => {
       const hasDetailsChange =
         roleChanged ||
         maskChanged ||
+        Boolean(mergedUser.isSuperAdmin) !== Boolean(prevUser.isSuperAdmin) ||
+        Boolean(mergedUser.canManageBilling) !== Boolean(prevUser.canManageBilling) ||
         mergedUser.name !== prevUser.name ||
         mergedUser.email !== prevUser.email ||
         mergedUser.agencyName !== prevUser.agencyName ||
@@ -3210,6 +3224,7 @@ export const App: React.FC = () => {
           role: saved.role,
           rateMasked: saved.rateMasked,
           status: saved.status,
+          canManageBilling: saved.canManageBilling,
         });
       }
       showToast('Member Updated', `${saved.name} profile saved.`, 'success');
@@ -4057,7 +4072,7 @@ export const App: React.FC = () => {
                 {isAdmin && (
                   <button
                     type="button"
-                    onClick={() => handleNavigateView('billing')}
+                    onClick={() => handleNavigateView('billing', { scrollToPlans: true })}
                     className={`px-3 py-1.5 rounded-lg font-semibold text-[11px] text-white transition-colors cursor-pointer ${
                       trialBanner.status === 'trial_active'
                         ? 'bg-amber-700 hover:bg-amber-800'
@@ -4897,6 +4912,7 @@ export const App: React.FC = () => {
               (isAdmin ? (
                 <UserManagementView
                   users={users}
+                  currentUserIsSuperAdmin={Boolean(currentUser?.isSuperAdmin)}
                   planPolicy={planPolicy}
                   onRequestUpgrade={setUpgradePrompt}
                   onOpenInvitePage={() => handleNavigateView('user_invite')}
@@ -4928,6 +4944,7 @@ export const App: React.FC = () => {
               (isAdmin ? (
                 <UserInvitePage
                   existingUsers={users}
+                  currentUserIsSuperAdmin={Boolean(currentUser?.isSuperAdmin)}
                   onBack={() => handleNavigateView('user_management')}
                   onMembersInvited={(createdUsers) => {
                     if (createdUsers.length > 0) {
@@ -5000,6 +5017,7 @@ export const App: React.FC = () => {
                 return (
                   <UserEditPage
                     user={editingMember}
+                    currentUserIsSuperAdmin={Boolean(currentUser?.isSuperAdmin)}
                     backLabel={
                       userDetailReturnView === 'user_management'
                         ? 'Back to Team Members'
@@ -5055,7 +5073,7 @@ export const App: React.FC = () => {
                   onAddCustomField={(f) => setCustomFields((prev) => [...prev, f])}
                   planPolicy={planPolicy}
                   isAdmin={isAdmin}
-                  onUpgradePlan={() => handleNavigateView('billing')}
+                  onUpgradePlan={() => handleNavigateView('billing', { scrollToPlans: true })}
                   onBackToDashboard={() => handleNavigateView('dashboard')}
                   onRequestUpgrade={setUpgradePrompt}
                   showToast={showToast}
@@ -5085,7 +5103,7 @@ export const App: React.FC = () => {
                 tenantId={currentUser?.tenantId || 'squadpipe-agency'}
                 canManageRules={isAdmin}
                 planPolicy={planPolicy}
-                onUpgradePlan={() => handleNavigateView('billing')}
+                onUpgradePlan={() => handleNavigateView('billing', { scrollToPlans: true })}
                 onBackToDashboard={() => handleNavigateView('dashboard')}
                 onToggleRule={(id) => {
                   setRules((prev) =>
@@ -5164,7 +5182,7 @@ export const App: React.FC = () => {
                     backLabel={resumeBackLabel}
                     planPolicy={planPolicy}
                     isAdmin={isAdmin}
-                    onUpgradePlan={() => handleNavigateView('billing')}
+                    onUpgradePlan={() => handleNavigateView('billing', { scrollToPlans: true })}
                     onRequestUpgrade={setUpgradePrompt}
                     onBack={() => handleReturnFromWorkflowPage('import_data')}
                     onApprove={async (savedCand, opts) => {
@@ -5253,7 +5271,7 @@ export const App: React.FC = () => {
                       backLabel={csvBackLabel}
                       planPolicy={planPolicy}
                       isAdmin={isAdmin}
-                      onUpgradePlan={() => handleNavigateView('billing')}
+                      onUpgradePlan={() => handleNavigateView('billing', { scrollToPlans: true })}
                       onBack={() => handleReturnFromWorkflowPage('import_data')}
                       onImportComplete={async (result) => {
                         await handleCsvImportCompleted(result);
@@ -5326,8 +5344,11 @@ export const App: React.FC = () => {
               (isAdmin ? (
                 <BillingView
                   showToast={showToast}
+                  canManageBilling={canManageBilling}
                   onOpenUsage={() => handleNavigateView('usage')}
                   onOpenSupport={() => handleNavigateView('help_support')}
+                  scrollToPlansNonce={billingPlansScrollNonce}
+                  onConsumedPlansScroll={() => setBillingPlansScrollNonce(0)}
                 />
               ) : (
                 <AccessRestrictedView
@@ -5635,7 +5656,7 @@ export const App: React.FC = () => {
         onClose={() => setUpgradePrompt(null)}
         onGoToBilling={() => {
           setActiveCreateModal(null);
-          handleNavigateView('billing');
+          handleNavigateView('billing', { scrollToPlans: true });
         }}
       />
     </div>

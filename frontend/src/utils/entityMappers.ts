@@ -518,6 +518,7 @@ export const mapUserFromApi = (u: any, currentUserEmail?: string): User => {
       : undefined,
     status,
     isSuperAdmin: Boolean(u.isSuperAdmin),
+    canManageBilling: Boolean(u.canManageBilling ?? u.isSuperAdmin),
     isCurrentUser: u.isCurrentUser ?? (currentUserEmail ? u.email === currentUserEmail : false),
     lastActive: formattedLastActive,
     lastActiveAt: lastActiveAt || undefined,

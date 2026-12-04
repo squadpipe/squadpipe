@@ -55,6 +55,7 @@ async function buildSignedSessionPayload(
     role: UserRole;
     desk: string | null;
     rateMasked: boolean;
+    canManageBilling?: boolean;
     workload: string | null;
     status: UserStatus;
     tokenVersion: number;
@@ -74,6 +75,7 @@ async function buildSignedSessionPayload(
     tenantId,
     role: user.role,
     rateMasked: user.rateMasked,
+    canManageBilling: Boolean(user.canManageBilling),
     tokenVersion: user.tokenVersion,
   };
 
@@ -102,6 +104,7 @@ async function buildSignedSessionPayload(
       role: user.role,
       desk: user.desk,
       rateMasked: user.rateMasked,
+      canManageBilling: Boolean(user.canManageBilling),
       workload: liveWorkload,
       status: user.status,
       isSuperAdmin,
@@ -473,6 +476,7 @@ export const me = async (req: Request, res: Response) => {
         tenantId: req.user.tenantId,
         role: req.user.role,
         rateMasked: req.user.rateMasked,
+        canManageBilling: Boolean(req.user.canManageBilling),
         isSuperAdmin,
         isCurrentUser: true,
         onboardingCompleted: settings.general.onboardingCompleted !== false,
@@ -508,6 +512,7 @@ export const me = async (req: Request, res: Response) => {
       role: user.role,
       desk: user.desk,
       rateMasked: user.rateMasked,
+      canManageBilling: Boolean(user.canManageBilling),
       workload: liveWorkload,
       status: user.status,
       isSuperAdmin,
@@ -659,6 +664,7 @@ export const updateProfile = async (req: Request, res: Response) => {
         role: updated.role,
         desk: updated.desk,
         rateMasked: updated.rateMasked,
+        canManageBilling: Boolean(updated.canManageBilling),
         workload: liveWorkload,
         status: updated.status,
         isSuperAdmin,
@@ -797,6 +803,7 @@ export const signup = async (req: Request, res: Response) => {
         role: assignedRole,
         desk: assignedDesk,
         rateMasked,
+        canManageBilling: !isDemoDomain,
         status: UserStatus.ACTIVE,
         workload: '0 Reqs • 0 Subs • 0 Placements',
         lastActiveAt: new Date()

@@ -41,6 +41,7 @@ export interface PublicPaymentConfig {
   paymentEnvironment: PaymentEnvironmentName;
   configured: boolean;
   selfServeEnabled: boolean;
+  canManageBilling?: boolean;
   clientToken: string;
   extraSeatMonthlyCents: number;
   extraSeatAnnualCents: number;

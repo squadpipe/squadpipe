@@ -14,6 +14,7 @@ import {
   verifyDodoSignaturePure,
   verifyPaddleSignaturePure,
 } from '../../src/services/billing/paymentGateway.service';
+import { canUserManageBillingPure } from '../../src/middlewares/auth.middleware';
 import { sanitizeErrorMessage } from '../../src/utils/errorSanitizer';
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -1154,6 +1155,9 @@ export const runPaymentBillingTests = async () => {
     };
 
     const recordedPatchPayloads: any[] = [];
+    const recordedTransactionPayloads: any[] = [];
+    let mockAddonPreviewMode: 'normal' | 'null_immediate_100pct' | 'unapplied_100pct' = 'normal';
+    let mockSubDiscount: { id: string; status: string } | null = null;
     const addOnDowngradeSvc = new PaymentGatewayService({
       getEnv: () => ({
         PAYMENT_PROVIDER: 'paddle',
@@ -1165,7 +1169,40 @@ export const runPaymentBillingTests = async () => {
         PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
       }),
       fetchImpl: async (url, init) => {
+        const method = String(init?.method || 'GET').toUpperCase();
         if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_addon_1/preview') {
+          if (mockAddonPreviewMode === 'null_immediate_100pct') {
+            return jsonResponse({
+              data: {
+                currency_code: 'USD',
+                immediate_transaction: null,
+                update_summary: {
+                  result: {
+                    amount: '0',
+                    currency_code: 'USD',
+                  },
+                },
+              },
+            });
+          }
+          if (mockAddonPreviewMode === 'unapplied_100pct') {
+            return jsonResponse({
+              data: {
+                currency_code: 'USD',
+                immediate_transaction: {
+                  currency_code: 'USD',
+                  details: {
+                    totals: {
+                      subtotal: '3500',
+                      tax: '0',
+                      total: '3500',
+                      currency_code: 'USD',
+                    },
+                  },
+                },
+              },
+            });
+          }
           return jsonResponse({
             data: {
               immediate_transaction: {
@@ -1183,11 +1220,76 @@ export const runPaymentBillingTests = async () => {
           });
         }
         if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_addon_1') {
+          if (method === 'GET') {
+            return jsonResponse({
+              data: {
+                id: 'sub_pdl_addon_1',
+                status: 'active',
+                discount: mockSubDiscount,
+              },
+            });
+          }
           const parsedBody = JSON.parse(String(init?.body || '{}'));
           recordedPatchPayloads.push(parsedBody);
           return jsonResponse({ data: { id: 'sub_pdl_addon_1', status: 'active' } });
         }
-        throw new Error(`Unexpected add-on/downgrade URL: ${url}`);
+        if (url === 'https://sandbox-api.paddle.com/discounts/dsc_100_off') {
+          return jsonResponse({
+            data: {
+              id: 'dsc_100_off',
+              code: 'FREE100',
+              type: 'percentage',
+              amount: '100',
+              status: 'active',
+              recur: true,
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/prices/pri_seat_mo') {
+          return jsonResponse({
+            data: {
+              id: 'pri_seat_mo',
+              product_id: 'pro_seat_mo',
+              unit_price: { amount: '3500', currency_code: 'USD' },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions') {
+          const parsedBody = JSON.parse(String(init?.body || '{}'));
+          recordedTransactionPayloads.push(parsedBody);
+          const txnId = `txn_addon_seats_${recordedTransactionPayloads.length}`;
+          return jsonResponse({
+            data: {
+              id: txnId,
+              status: 'ready',
+              checkout: { url: `https://pay.paddle.io/${txnId}` },
+              custom_data: parsedBody.custom_data,
+            },
+          });
+        }
+        if (url.startsWith('https://sandbox-api.paddle.com/transactions/txn_addon_seats_')) {
+          const idx = Math.max(0, recordedTransactionPayloads.length - 1);
+          const lastReq = recordedTransactionPayloads[idx] || {};
+          return jsonResponse({
+            data: {
+              id: url.split('/').pop(),
+              status: 'completed',
+              customer_id: 'ctm_addon_1',
+              subscription_id: null,
+              custom_data: lastReq.custom_data || {
+                tenantId: 'tenant_addon_1',
+                itemKind: 'extra_seats_addon',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                targetExtraSeats: '5',
+                planExternalId: 'pri_growth_mo',
+                extraSeatExternalId: 'pri_seat_mo',
+              },
+              items: lastReq.items || [],
+            },
+          });
+        }
+        throw new Error(`Unexpected add-on/downgrade URL: ${method} ${url}`);
       },
     });
 
@@ -1212,14 +1314,96 @@ export const runPaymentBillingTests = async () => {
     assert.equal(seatPreview.immediateTotalCents, 4956);
     assert.equal('appliedCreditCents' in (seatPreview as any), false);
 
-    // Confirming add-on bills existing subscription prorated_immediately & sets 5 seats without replacing sub
+    // Every extra-seat add-on redirects to checkout first without mutating seats prematurely
     const addSeatsRes = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 5);
     assert.equal(addSeatsRes.scheduled, false);
-    assert.equal(addSeatsRes.purchasedExtraSeats, 5);
+    assert.equal(addSeatsRes.requiresCheckout, true);
+    assert.equal(addSeatsRes.sessionId, 'txn_addon_seats_1');
+    assert.equal(addSeatsRes.addedSeats, 2);
+    assert.equal(addSeatsRes.checkoutUrl, 'https://pay.paddle.io/txn_addon_seats_1');
+    assert.equal(addSeatsRes.purchasedExtraSeats, 3);
+    assert.equal(dbSubState.purchasedExtraSeats, 3);
+    assert.equal(
+      recordedTransactionPayloads[0]?.items?.[0]?.price?.unit_price?.amount,
+      '4200'
+    );
+    assert.equal(recordedPatchPayloads.length, 0);
+
+    // Completing the add-on checkout syncs target seats and patches subscription with do_not_bill
+    const syncAddonSeatsRes = await addOnDowngradeSvc.syncTransactionForTenant(
+      'tenant_addon_1',
+      'txn_addon_seats_1'
+    );
+    assert.equal(syncAddonSeatsRes.synced, true);
+    assert.equal(syncAddonSeatsRes.status, 'completed');
+    assert.equal(syncAddonSeatsRes.planCode, 'growth');
     assert.equal(dbSubState.purchasedExtraSeats, 5);
     assert.equal(dbSubState.planId, 'plan_growth');
-    assert.equal(recordedPatchPayloads[0]?.proration_billing_mode, 'prorated_immediately');
+    assert.equal(recordedPatchPayloads[0]?.proration_billing_mode, 'do_not_bill');
     assert.equal(recordedPatchPayloads[0]?.items?.[1]?.quantity, 5);
+
+    // 100% discount code active on subscription -> $0 add-on preview & $0 checkout (never falls back to full price)
+    dbSubState.purchasedExtraSeats = 3;
+    mockSubDiscount = { id: 'dsc_100_off', status: 'active' };
+    mockAddonPreviewMode = 'null_immediate_100pct';
+    const zeroDiscountPreview = await addOnDowngradeSvc.previewExtraSeatAddOnForTenant(
+      'tenant_addon_1',
+      4
+    );
+    assert.equal(zeroDiscountPreview.immediateSubtotalCents, 0);
+    assert.equal(zeroDiscountPreview.immediateTotalCents, 0);
+    assert.equal(zeroDiscountPreview.discountedAddedRecurringCents, 0);
+    assert.equal(zeroDiscountPreview.discountPercent, 100);
+    assert.equal(zeroDiscountPreview.discountCode, 'FREE100');
+
+    // Even if Paddle preview omits discount for extra-seat price item, subscription % discount still zeroes it cleanly
+    mockAddonPreviewMode = 'unapplied_100pct';
+    const forcedDiscountPreview = await addOnDowngradeSvc.previewExtraSeatAddOnForTenant(
+      'tenant_addon_1',
+      4
+    );
+    assert.equal(forcedDiscountPreview.rawImmediateSubtotalCents, 3500);
+    assert.equal(forcedDiscountPreview.discountAmountCents, 3500);
+    assert.equal(forcedDiscountPreview.immediateSubtotalCents, 0);
+    assert.equal(forcedDiscountPreview.immediateTotalCents, 0);
+
+    const zeroAddonCheckout = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 4);
+    assert.equal(zeroAddonCheckout.requiresCheckout, true);
+    assert.equal(zeroAddonCheckout.sessionId, 'txn_addon_seats_2');
+    assert.equal(recordedTransactionPayloads[1]?.items?.[0]?.price?.unit_price?.amount, '0');
+    dbSubState.purchasedExtraSeats = 5;
+    mockSubDiscount = null;
+    mockAddonPreviewMode = 'normal';
+
+    // Super Admin vs regular Administrator billing permission matrix
+    assert.equal(
+      canUserManageBillingPure({ role: 'RECRUITER', isSuperAdmin: false, canManageBilling: true }),
+      false
+    );
+    assert.equal(
+      canUserManageBillingPure({
+        role: 'ADMINISTRATOR',
+        isSuperAdmin: false,
+        canManageBilling: false,
+      }),
+      false
+    );
+    assert.equal(
+      canUserManageBillingPure({
+        role: 'ADMINISTRATOR',
+        isSuperAdmin: false,
+        canManageBilling: true,
+      }),
+      true
+    );
+    assert.equal(
+      canUserManageBillingPure({
+        role: 'ADMINISTRATOR',
+        isSuperAdmin: true,
+        canManageBilling: false,
+      }),
+      true
+    );
 
     // Seat reduction is scheduled for end of current cycle (keeps 5 seats until period end)
     const seatReduceRes = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 2);

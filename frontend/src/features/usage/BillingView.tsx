@@ -54,8 +54,11 @@ import {
 
 interface BillingViewProps {
   showToast: (title: string, message: string, icon?: string) => void;
+  canManageBilling?: boolean;
   onOpenUsage?: () => void;
   onOpenSupport?: () => void;
+  scrollToPlansNonce?: number;
+  onConsumedPlansScroll?: () => void;
 }
 
 const PLAN_ORDER: Record<string, number> = {
@@ -88,8 +91,11 @@ function formatUsdFromCents(cents: number | null | undefined, currencyCode = 'US
 
 export const BillingView: React.FC<BillingViewProps> = ({
   showToast,
+  canManageBilling: canManageBillingProp = false,
   onOpenUsage,
   onOpenSupport,
+  scrollToPlansNonce = 0,
+  onConsumedPlansScroll,
 }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -138,10 +144,22 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [cancellingPlan, setCancellingPlan] = useState(false);
 
   const portalOpenedAtRef = useRef<number>(0);
+  const plansSectionRef = useRef<HTMLDivElement | null>(null);
   const extraSeatsRef = useRef<HTMLDivElement | null>(null);
   const intervalInitializedRef = useRef<boolean>(false);
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
+  const onConsumedPlansScrollRef = useRef(onConsumedPlansScroll);
+  onConsumedPlansScrollRef.current = onConsumedPlansScroll;
+
+  useEffect(() => {
+    if (!scrollToPlansNonce || loading) return;
+    const frameId = window.requestAnimationFrame(() => {
+      plansSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      onConsumedPlansScrollRef.current?.();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [scrollToPlansNonce, loading]);
 
   const loadBillingData = useCallback(
     async (options?: { manualRefresh?: boolean; syncSubscriptionFirst?: boolean }) => {
@@ -325,7 +343,26 @@ export const BillingView: React.FC<BillingViewProps> = ({
     return () => window.removeEventListener('focus', handleReturnFromPortal);
   }, [loadBillingData]);
 
+  const hasBillingPermission = Boolean(
+    paymentConfig?.canManageBilling !== undefined
+      ? paymentConfig.canManageBilling
+      : canManageBillingProp
+  );
+
+  const requireBillingPermission = (actionLabel = 'modify workspace billing'): boolean => {
+    if (hasBillingPermission) return true;
+    showToast(
+      'Billing Permission Required',
+      `Only the Workspace Super Admin or an Administrator granted billing access can ${actionLabel}.`,
+      'warning'
+    );
+    return false;
+  };
+
   const openAccountRequestModal = (preset: AccountRequestType = 'CUSTOM_QUOTE') => {
+    if (preset !== 'GENERAL_SUPPORT' && !requireBillingPermission('submit billing change requests')) {
+      return;
+    }
     setRequestModalPreset(preset);
     setRequestModalOpen(true);
   };
@@ -396,6 +433,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
     billingInterval: 'monthly' | 'annual';
     extraSeats: number;
   }) => {
+    if (!requireBillingPermission('change plans or start checkout')) return;
     if (!paymentConfig?.selfServeEnabled) {
       openAccountRequestModal(isManualOrCustomAgreement ? 'SWITCH_TO_AUTOMATIC' : 'CUSTOM_QUOTE');
       showToast(
@@ -426,6 +464,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const handleConfirmPreviewCheckout = async () => {
+    if (!requireBillingPermission('complete checkout')) return;
     if (!previewTarget) return;
     if (isManualOrCustomAgreement && !confirmCustomSwitch) {
       showToast(
@@ -462,6 +501,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const handleCreditPackCheckout = async (packCode: 'credits_1000' | 'credits_5000') => {
+    if (!requireBillingPermission('purchase AI credit packs')) return;
     if (aiUsage?.plan?.code === 'free') {
       showToast(
         'Paid Plan Required',
@@ -501,6 +541,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const handleOpenBillingPortal = async () => {
+    if (!requireBillingPermission('open the billing portal or manage payment methods')) return;
     setBusyAction('portal');
     try {
       const res = await apiClient.post('/billing/portal', {});
@@ -521,6 +562,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const openSeatAddOnModal = async (targetExtraSeats: number) => {
+    if (!requireBillingPermission('add extra team seats')) return;
     setSeatAddOnTarget(targetExtraSeats);
     setSeatAddOnSummary(null);
     setSeatAddOnError(null);
@@ -541,6 +583,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const handleConfirmSeatAddOn = async () => {
+    if (!requireBillingPermission('purchase extra team seats')) return;
     if (seatAddOnTarget === null) return;
     setBusyAction('extra_seats');
     try {
@@ -548,8 +591,39 @@ export const BillingView: React.FC<BillingViewProps> = ({
         extraSeats: seatAddOnTarget,
       });
       const resData = res.data?.data;
-      if (resData?.requiresCheckout && resData?.checkoutUrl) {
+      if (resData?.requiresCheckout && (resData?.checkoutUrl || resData?.sessionId)) {
         setSeatAddOnModalOpen(false);
+        const activeProvider = resData.provider || paymentConfig?.provider;
+        if (activeProvider === 'paddle' && resData.sessionId) {
+          const nextParams = new URLSearchParams({
+            txn: resData.sessionId,
+            catalog: 'extra_seats',
+            seats: String(resData.addedSeats ?? seatAddOnSummary?.addedSeats ?? 1),
+          });
+          if (seatAddOnSummary) {
+            nextParams.set(
+              'plan',
+              `${seatAddOnSummary.planCode}_${seatAddOnSummary.billingInterval}`
+            );
+            const rawCents =
+              seatAddOnSummary.rawImmediateSubtotalCents ??
+              seatAddOnSummary.immediateSubtotalCents;
+            if (rawCents > 0) {
+              nextParams.set('rawCents', String(rawCents));
+            }
+            if ((seatAddOnSummary.discountAmountCents ?? 0) > 0) {
+              nextParams.set('discountAmt', String(seatAddOnSummary.discountAmountCents));
+            }
+            if ((seatAddOnSummary.discountPercent ?? 0) > 0) {
+              nextParams.set('discountPct', String(seatAddOnSummary.discountPercent));
+            }
+            if (seatAddOnSummary.discountCode) {
+              nextParams.set('discountCode', seatAddOnSummary.discountCode);
+            }
+          }
+          window.location.assign(`/checkout?${nextParams.toString()}`);
+          return;
+        }
         window.location.assign(resData.checkoutUrl);
         return;
       }
@@ -584,6 +658,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const handleConfirmScheduleDowngrade = async () => {
+    if (!requireBillingPermission('schedule a downgrade')) return;
     if (!downgradeTarget) return;
     setSchedulingDowngrade(true);
     try {
@@ -612,6 +687,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const handleCancelScheduledDowngrade = async () => {
+    if (!requireBillingPermission('cancel a scheduled plan change')) return;
     setBusyAction('cancel_scheduled_downgrade');
     try {
       const res = await apiClient.post('/billing/cancel-scheduled-downgrade', {});
@@ -634,6 +710,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const handleSeatAdjustmentSubmit = async () => {
+    if (!requireBillingPermission('adjust workspace seats')) return;
     const planCode = aiUsage?.limits?.planCode;
     if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
       return;
@@ -661,6 +738,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const handleConfirmCancelSubscription = async () => {
+    if (!requireBillingPermission('cancel the subscription')) return;
     setCancellingPlan(true);
     try {
       const res = await apiClient.post('/billing/cancel-subscription', {
@@ -688,6 +766,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   const handleRevokeCancellation = async () => {
+    if (!requireBillingPermission('revoke subscription cancellation')) return;
     setBusyAction('revoke_cancel');
     try {
       const res = await apiClient.post('/billing/revoke-cancellation', {});
@@ -829,6 +908,24 @@ export const BillingView: React.FC<BillingViewProps> = ({
         }
       />
 
+      {/* Billing Permission Notice Banner */}
+      {!hasBillingPermission && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700">
+          <div className="flex items-start gap-2.5">
+            <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold text-slate-900">View-Only Billing Access</div>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                You can review active plans, usage quotas, seats, and pricing options here. Only the Workspace Super Admin or an Administrator granted billing permission can modify plans, add seats, purchase AI credits, or open invoices.
+              </p>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 shrink-0">
+            Super Admin Required
+          </span>
+        </div>
+      )}
+
       {/* Contextual Status Banners */}
       {isCancelScheduled && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
@@ -853,9 +950,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
           </div>
           <button
             type="button"
-            disabled={busyAction === 'revoke_cancel'}
+            disabled={!hasBillingPermission || busyAction === 'revoke_cancel'}
             onClick={() => void handleRevokeCancellation()}
-            className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+            title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+            className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
             {busyAction === 'revoke_cancel' && <Loader2 className="w-3 h-3 animate-spin" />}
             <span>Revoke Cancellation</span>
@@ -906,9 +1004,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
           </div>
           <button
             type="button"
-            disabled={busyAction === 'cancel_scheduled_downgrade'}
+            disabled={!hasBillingPermission || busyAction === 'cancel_scheduled_downgrade'}
             onClick={() => void handleCancelScheduledDowngrade()}
-            className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
+            title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+            className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
           >
             {busyAction === 'cancel_scheduled_downgrade' && (
               <Loader2 className="w-3 h-3 animate-spin" />
@@ -933,8 +1032,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
             <button
               type="button"
               onClick={() => void handleOpenBillingPortal()}
-              disabled={busyAction === 'portal'}
-              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+              disabled={!hasBillingPermission || busyAction === 'portal'}
+              title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <CreditCard className="w-3.5 h-3.5" />
               <span>Update Payment Method</span>
@@ -958,8 +1058,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
             <button
               type="button"
               onClick={() => void handleOpenBillingPortal()}
-              disabled={busyAction === 'portal'}
-              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+              disabled={!hasBillingPermission || busyAction === 'portal'}
+              title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <CreditCard className="w-3.5 h-3.5" />
               <span>Manage Billing &amp; Invoices</span>
@@ -985,8 +1086,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
             <button
               type="button"
               onClick={() => void handleOpenBillingPortal()}
-              disabled={busyAction === 'portal'}
-              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+              disabled={!hasBillingPermission || busyAction === 'portal'}
+              title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Manage Billing &amp; Invoices</span>
@@ -994,8 +1096,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
           ) : isManualOrCustomAgreement ? (
             <button
               type="button"
+              disabled={!hasBillingPermission}
               onClick={() => openAccountRequestModal('PLAN_ADJUSTMENT')}
-              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+              title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5" />
               <span>Contact Account Team</span>
@@ -1052,8 +1156,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
             {!isSelfServeEnabled && (
               <button
                 type="button"
+                disabled={!hasBillingPermission}
                 onClick={() => openAccountRequestModal('CUSTOM_QUOTE')}
-                className="shrink-0 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                className="shrink-0 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>Request Plan Activation</span>
@@ -1106,9 +1212,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
               {canOpenPortal && (
                 <button
                   type="button"
-                  disabled={busyAction === 'portal'}
+                  disabled={!hasBillingPermission || busyAction === 'portal'}
                   onClick={() => void handleOpenBillingPortal()}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                  title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {busyAction === 'portal' ? (
                     <Loader2 className="w-3 h-3 animate-spin" />
@@ -1121,9 +1228,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
               {isCancelScheduled && isPaidSelfServePlan && paymentConfig?.configured && (
                 <button
                   type="button"
-                  disabled={busyAction === 'revoke_cancel'}
+                  disabled={!hasBillingPermission || busyAction === 'revoke_cancel'}
                   onClick={() => void handleRevokeCancellation()}
-                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   {busyAction === 'revoke_cancel' && <Loader2 className="w-3 h-3 animate-spin" />}
                   <span>Revoke Cancellation</span>
@@ -1132,11 +1240,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
               {canCancelInApp && (
                 <button
                   type="button"
+                  disabled={!hasBillingPermission}
                   onClick={() => {
+                    if (!requireBillingPermission('cancel the subscription')) return;
                     setCancelImmediately(false);
                     setCancelModalOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                  className="px-3 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <span>Cancel Plan</span>
                 </button>
@@ -1278,6 +1389,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
       )}
 
       {/* SECTION 2: Simple, Crystal-Clear 3-Plan Comparison */}
+      {(isManualOrCustomAgreement ||
+        (paymentConfig !== null && !isSelfServeEnabled) ||
+        (isSelfServeEnabled && Boolean(aiUsage?.availablePlans?.length))) && (
+      <div ref={plansSectionRef} id="billing-plans-section" className="scroll-mt-4 space-y-5">
       {/* SECTION 2A: Managed Custom Agreement Summary + Self-Serve Switch Opt-in */}
       {isManualOrCustomAgreement && (
         <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 text-xs space-y-4">
@@ -1303,8 +1418,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
+                disabled={!hasBillingPermission}
                 onClick={() => openAccountRequestModal('PLAN_ADJUSTMENT')}
-                className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>Contact Account Team</span>
@@ -1370,8 +1487,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
               )}
               <button
                 type="button"
+                disabled={!hasBillingPermission}
                 onClick={() => openAccountRequestModal('CUSTOM_QUOTE')}
-                className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>Contact Account Team</span>
@@ -1722,9 +1841,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           ·{' '}
                           <button
                             type="button"
-                            disabled={busyAction === 'cancel_scheduled_downgrade'}
+                            disabled={!hasBillingPermission || busyAction === 'cancel_scheduled_downgrade'}
                             onClick={() => void handleCancelScheduledDowngrade()}
-                            className="font-semibold underline hover:text-amber-950 cursor-pointer disabled:opacity-50"
+                            title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                            className="font-semibold underline hover:text-amber-950 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             Cancel Switch
                           </button>
@@ -1735,12 +1855,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <button
                           type="button"
                           disabled={
+                            !hasBillingPermission ||
                             isPlanComingSoon ||
                             (isExactActiveSelection && !isCancelScheduled) ||
                             (isSubscriptionSuspended && !isManualOrCustomAgreement) ||
                             busyAction === 'revoke_cancel'
                           }
+                          title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
                           onClick={() => {
+                            if (!requireBillingPermission('change subscription plans')) return;
                             if ((isSubscriptionSuspended && !isManualOrCustomAgreement) || isPlanComingSoon) return;
                             if (isExactActiveSelection && isCancelScheduled) {
                               void handleRevokeCancellation();
@@ -1761,7 +1884,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             });
                           }}
                           className={`w-full h-10 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
-                            isPlanComingSoon
+                            !hasBillingPermission || isPlanComingSoon
                               ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                               : isExactActiveSelection && isCancelScheduled
                                 ? 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'
@@ -1823,18 +1946,22 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </div>
             <button
               type="button"
+              disabled={!hasBillingPermission}
               onClick={() =>
                 openAccountRequestModal(
                   isManualOrCustomAgreement ? 'PLAN_ADJUSTMENT' : 'CUSTOM_QUOTE'
                 )
               }
-              className="shrink-0 py-2 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+              className="shrink-0 py-2 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <MessageSquare className="w-3.5 h-3.5" />
               <span>{isManualOrCustomAgreement ? 'Contact Account Team' : 'Contact Sales'}</span>
             </button>
           </div>
         </div>
+      )}
+      </div>
       )}
 
       {/* SECTION 3: Extra Team Seats & One-Time AI Credit Top-Ups (Only visible when Self-Serve Billing is active) */}
@@ -1885,9 +2012,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setPendingExtraSeats((v) => Math.max(0, v - 1))}
-                      disabled={pendingExtraSeats <= 0 || busyAction === 'extra_seats' || isSubscriptionSuspended}
-                      className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
-                      title="Decrease extra seats"
+                      disabled={!hasBillingPermission || pendingExtraSeats <= 0 || busyAction === 'extra_seats' || isSubscriptionSuspended}
+                      className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center cursor-pointer"
+                      title={!hasBillingPermission ? 'Super Admin billing permission required' : 'Decrease extra seats'}
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
@@ -1898,16 +2025,19 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       type="button"
                       onClick={() => setPendingExtraSeats((v) => Math.min(maxExtraAllowed, v + 1))}
                       disabled={
+                        !hasBillingPermission ||
                         pendingExtraSeats >= maxExtraAllowed ||
                         busyAction === 'extra_seats' ||
                         isSubscriptionSuspended ||
                         (pendingExtraSeats >= currentExtraSeats && activeSeatAddOnComingSoon)
                       }
-                      className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
+                      className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center cursor-pointer"
                       title={
-                        pendingExtraSeats >= currentExtraSeats && activeSeatAddOnComingSoon
-                          ? 'Additional seats coming soon'
-                          : 'Add extra seat'
+                        !hasBillingPermission
+                          ? 'Super Admin billing permission required'
+                          : pendingExtraSeats >= currentExtraSeats && activeSeatAddOnComingSoon
+                            ? 'Additional seats coming soon'
+                            : 'Add extra seat'
                       }
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -1965,12 +2095,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <button
                   type="button"
                   disabled={
+                    !hasBillingPermission ||
                     seatDelta === 0 ||
                     busyAction === 'extra_seats' ||
                     isSubscriptionSuspended ||
                     (seatDelta > 0 && activeSeatAddOnComingSoon)
                   }
                   onClick={() => void handleSeatAdjustmentSubmit()}
+                  title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
                   className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
                 >
                   {busyAction === 'extra_seats' ? (
@@ -2031,13 +2163,19 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     </div>
                     <button
                       type="button"
-                      disabled={disabledOnTrial || packComingSoon || busyAction === `pack_${pack.code}`}
+                      disabled={
+                        !hasBillingPermission ||
+                        disabledOnTrial ||
+                        packComingSoon ||
+                        busyAction === `pack_${pack.code}`
+                      }
                       onClick={() => void handleCreditPackCheckout(pack.code)}
+                      title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
                       className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
                     >
                       {busyAction === `pack_${pack.code}` ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : disabledOnTrial || packComingSoon ? (
+                      ) : !hasBillingPermission || disabledOnTrial || packComingSoon ? (
                         <Lock className="w-3 h-3" />
                       ) : (
                         <PlusCircle className="w-3 h-3" />
@@ -2546,6 +2684,39 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
 
                   <div className="space-y-2 pt-1">
+                    {(seatAddOnSummary.discountAmountCents ?? 0) > 0 && (
+                      <>
+                        <div className="flex items-center justify-between text-slate-600">
+                          <span>Prorated before discount</span>
+                          <span className="font-mono text-slate-700">
+                            {formatUsdFromCents(
+                              seatAddOnSummary.rawImmediateSubtotalCents ??
+                                seatAddOnSummary.immediateSubtotalCents +
+                                  (seatAddOnSummary.discountAmountCents ?? 0),
+                              seatAddOnSummary.currencyCode
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-emerald-700 font-medium">
+                          <span>
+                            Subscription Discount
+                            {seatAddOnSummary.discountCode
+                              ? ` (${seatAddOnSummary.discountCode})`
+                              : ''}
+                            {seatAddOnSummary.discountPercent
+                              ? ` · ${seatAddOnSummary.discountPercent}% off`
+                              : ''}
+                          </span>
+                          <span className="font-mono">
+                            -
+                            {formatUsdFromCents(
+                              seatAddOnSummary.discountAmountCents ?? 0,
+                              seatAddOnSummary.currencyCode
+                            )}
+                          </span>
+                        </div>
+                      </>
+                    )}
                     <div className="flex items-center justify-between text-slate-600">
                       <span>Prorated for rest of current cycle</span>
                       <span className="font-mono font-semibold text-slate-900">
@@ -2578,16 +2749,27 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <div className="text-[11px] text-slate-500">
                       Adds +
                       {formatUsdFromCents(
-                        seatAddOnSummary.addedRecurringCents,
+                        seatAddOnSummary.discountedAddedRecurringCents ??
+                          seatAddOnSummary.addedRecurringCents,
                         seatAddOnSummary.currencyCode
                       )}
-                      /{seatAddOnSummary.billingInterval === 'annual' ? 'yr' : 'mo'} starting on
-                      your next renewal.
+                      /{seatAddOnSummary.billingInterval === 'annual' ? 'yr' : 'mo'}
+                      {seatAddOnSummary.discountedAddedRecurringCents !== undefined &&
+                      seatAddOnSummary.discountedAddedRecurringCents !==
+                        seatAddOnSummary.addedRecurringCents
+                        ? ` (${formatUsdFromCents(
+                            seatAddOnSummary.addedRecurringCents,
+                            seatAddOnSummary.currencyCode
+                          )} before discount)`
+                        : ''}{' '}
+                      starting on your next renewal.
                     </div>
                   </div>
 
                   <div className="rounded-xl bg-brand-50/60 border border-brand-200/70 p-3 text-[11px] text-slate-700 leading-relaxed">
-                    Only these new add-on seats are charged using your active payment method. Your existing{' '}
+                    {seatAddOnSummary.provider === 'paddle'
+                      ? "You'll complete this add-on cleanly on checkout. Your existing "
+                      : 'Only these new add-on seats are charged using your active payment method. Your existing '}
                     <strong>{seatAddOnSummary.planName}</strong> subscription stays unchanged.
                   </div>
                 </>
@@ -2619,8 +2801,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <>
                       <PlusCircle className="w-3.5 h-3.5" />
                       <span>
-                        Confirm &amp; Add +{seatAddOnSummary.addedSeats} Seat
-                        {seatAddOnSummary.addedSeats === 1 ? '' : 's'}
+                        {seatAddOnSummary.provider === 'paddle'
+                          ? `Continue to Checkout (+${seatAddOnSummary.addedSeats} Seat${seatAddOnSummary.addedSeats === 1 ? '' : 's'})`
+                          : `Confirm & Add +${seatAddOnSummary.addedSeats} Seat${seatAddOnSummary.addedSeats === 1 ? '' : 's'}`}
                       </span>
                     </>
                   )}

@@ -61,6 +61,7 @@ import {
 
 interface UserManagementViewProps {
   users: User[];
+  currentUserIsSuperAdmin?: boolean;
   planPolicy?: WorkspacePlanPolicy | null;
   onRequestUpgrade?: (detail: PlanUpgradePromptDetail) => void;
   onOpenInvitePage?: () => void;
@@ -77,6 +78,7 @@ interface UserManagementViewProps {
 
 export const UserManagementView: React.FC<UserManagementViewProps> = ({
   users,
+  currentUserIsSuperAdmin = false,
   planPolicy,
   onRequestUpgrade,
   onOpenInvitePage,
@@ -198,6 +200,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     role: 'Technical Recruiter',
     desk: 'US IT Contract (C2C & W2)',
     rateMasked: false,
+    canManageBilling: false,
   });
 
   const filteredUsers = tableUsers;
@@ -234,6 +237,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         role: 'Technical Recruiter',
         desk: 'US IT Contract (C2C & W2)',
         rateMasked: false,
+        canManageBilling: false,
       });
     } catch {
       // Error toast is already displayed by the parent handler
@@ -468,6 +472,14 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                   size="xs"
                                   title="Protected Workspace Super Admin"
                                   label="Super Admin"
+                                />
+                              )}
+                              {!u.isSuperAdmin && u.role === 'Administrator' && u.canManageBilling && (
+                                <StatusBadge
+                                  tone="brand"
+                                  size="xs"
+                                  title="Authorized by Super Admin to manage billing & subscriptions"
+                                  label="Billing Access"
                                 />
                               )}
                               {u.isCurrentUser && (
@@ -850,7 +862,13 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">Role</label>
               <CustomSelect
                 value={newUser.role}
-                onChange={(val) => setNewUser({ ...newUser, role: val })}
+                onChange={(val) =>
+                  setNewUser({
+                    ...newUser,
+                    role: val,
+                    canManageBilling: val === 'Administrator' ? newUser.canManageBilling : false,
+                  })
+                }
                 ariaLabel="Role"
                 options={[...USER_ROLE_OPTIONS]}
               />
@@ -879,6 +897,36 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer"
             />
           </label>
+
+          {newUser.role === 'Administrator' && (
+            <label
+              className={`p-3 border rounded-lg flex items-center justify-between gap-3 ${
+                currentUserIsSuperAdmin
+                  ? 'bg-slate-50 border-slate-200 cursor-pointer'
+                  : 'bg-slate-50/60 border-slate-200/80 cursor-not-allowed opacity-85'
+              }`}
+            >
+              <div>
+                <div className="font-semibold text-slate-800 text-xs">
+                  Billing &amp; Subscription Management
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {currentUserIsSuperAdmin
+                    ? 'Grant permission to upgrade plans, add seats, buy credits & manage invoices (default: view-only).'
+                    : 'View-only by default. Only the Super Admin can grant billing permissions.'}
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={Boolean(currentUserIsSuperAdmin && newUser.canManageBilling)}
+                disabled={!currentUserIsSuperAdmin}
+                onChange={(e) =>
+                  setNewUser({ ...newUser, canManageBilling: e.target.checked })
+                }
+                className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer disabled:cursor-not-allowed shrink-0"
+              />
+            </label>
+          )}
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
             <button
@@ -990,7 +1038,14 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   <CustomSelect
                     value={editingUser.role}
                     disabled={Boolean(editingUser.isSuperAdmin)}
-                    onChange={(val) => setEditingUser({ ...editingUser, role: val })}
+                    onChange={(val) =>
+                      setEditingUser({
+                        ...editingUser,
+                        role: val,
+                        canManageBilling:
+                          val === 'Administrator' ? Boolean(editingUser.canManageBilling) : false,
+                      })
+                    }
                     ariaLabel="Role"
                     options={[...USER_ROLE_OPTIONS]}
                   />
@@ -1037,6 +1092,38 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer"
                 />
               </label>
+
+              {(editingUser.role === 'Administrator' || editingUser.isSuperAdmin) && (
+                <label
+                  className={`p-3 border rounded-lg flex items-center justify-between gap-3 ${
+                    editingUser.isSuperAdmin || !currentUserIsSuperAdmin
+                      ? 'bg-slate-50/60 border-slate-200/80 cursor-not-allowed opacity-85'
+                      : 'bg-slate-50 border-slate-200 cursor-pointer'
+                  }`}
+                >
+                  <div>
+                    <div className="font-semibold text-slate-800 text-xs">
+                      Billing &amp; Subscription Management
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {editingUser.isSuperAdmin
+                        ? 'Super Admin always has full billing & subscription control.'
+                        : currentUserIsSuperAdmin
+                          ? 'Allow this Administrator to manage plans, seats, AI credits & invoices.'
+                          : 'View-only by default. Only the Super Admin can change billing access.'}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingUser.isSuperAdmin || editingUser.canManageBilling)}
+                    disabled={Boolean(editingUser.isSuperAdmin || !currentUserIsSuperAdmin)}
+                    onChange={(e) =>
+                      setEditingUser({ ...editingUser, canManageBilling: e.target.checked })
+                    }
+                    className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                  />
+                </label>
+              )}
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                 <button

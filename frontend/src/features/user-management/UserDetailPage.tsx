@@ -231,7 +231,11 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
   const canEdit = Boolean(onEditUser && (!user.isSuperAdmin || user.isCurrentUser));
   const canManageProtection = !user.isSuperAdmin && !user.isCurrentUser;
   const workspaceAgencyName = user.agencyName || getWorkspaceBrand().agencyName || 'SquadPipe Staffing';
-  const roleCapabilities = getUserRoleCapabilities(user.role, user.rateMasked);
+  const roleCapabilities = getUserRoleCapabilities(
+    user.role,
+    user.rateMasked,
+    Boolean(user.isSuperAdmin || user.canManageBilling)
+  );
 
   const userTabs: Array<
     DetailTabItem<'requisitions' | 'consultants' | 'placements' | 'access'>
@@ -288,6 +292,14 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
                   size="xs"
                   title="Protected Workspace Super Admin"
                   label="Super Admin"
+                />
+              )}
+              {!user.isSuperAdmin && user.role === 'Administrator' && user.canManageBilling && (
+                <StatusBadge
+                  tone="brand"
+                  size="xs"
+                  title="Authorized by Super Admin to manage workspace billing & subscriptions"
+                  label="Billing Access"
                 />
               )}
               {user.isCurrentUser && <StatusBadge tone="slate" size="xs" label="You" />}
@@ -405,9 +417,11 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
             </div>
             <div className="text-[11px] text-slate-500 leading-snug">
               {user.isSuperAdmin
-                ? 'Protected founding workspace owner'
+                ? 'Protected founding workspace owner & billing manager'
                 : user.role === 'Administrator'
-                  ? 'Full team & workspace admin rights'
+                  ? user.canManageBilling
+                    ? 'Full team, workspace & billing management'
+                    : 'Team & settings admin (billing view-only)'
                   : 'Standard operational desk permissions'}
             </div>
           </div>
@@ -936,6 +950,18 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
               <div className="px-6 py-3.5 flex items-center justify-between gap-4">
                 <span className="text-slate-500">Account Status</span>
                 <StatusBadge label={user.status} tone={getUserStatusTone(user.status)} size="xs" />
+              </div>
+              <div className="px-6 py-3.5 flex items-center justify-between gap-4">
+                <span className="text-slate-500">Billing Management</span>
+                {user.isSuperAdmin ? (
+                  <StatusBadge label="Super Admin Owner" tone="amber" size="xs" />
+                ) : user.role === 'Administrator' && user.canManageBilling ? (
+                  <StatusBadge label="Granted by Super Admin" tone="brand" size="xs" />
+                ) : user.role === 'Administrator' ? (
+                  <StatusBadge label="View Only" tone="slate" size="xs" />
+                ) : (
+                  <StatusBadge label="No Access" tone="slate" size="xs" />
+                )}
               </div>
               <div className="px-6 py-3.5 flex items-center justify-between gap-4">
                 <span className="text-slate-500">Member Since</span>

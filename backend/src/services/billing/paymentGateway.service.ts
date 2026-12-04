@@ -113,6 +113,11 @@ export interface ExtraSeatAddOnPreviewSummary {
   addedSeats: number;
   seatUnitRecurringCents: number;
   addedRecurringCents: number;
+  discountedAddedRecurringCents?: number;
+  rawImmediateSubtotalCents?: number;
+  discountAmountCents?: number;
+  discountPercent?: number | null;
+  discountCode?: string | null;
   immediateSubtotalCents: number;
   immediateTaxCents: number;
   immediateTotalCents: number;
@@ -166,6 +171,7 @@ export interface NormalizedWebhookEvent {
     | 'pause_subscription'
     | 'subscription_failed'
     | 'payment_completed'
+    | 'add_extra_seats'
     | 'refund_completed'
     | 'ignore';
   tenantId: string | null;
@@ -175,6 +181,8 @@ export interface NormalizedWebhookEvent {
   planCode: SelfServePlanCode | null;
   billingInterval: 'monthly' | 'annual' | null;
   extraSeats: number | null;
+  planExternalId?: string | null;
+  extraSeatExternalId?: string | null;
   creditsPackCode: 'credits_1000' | 'credits_5000' | null;
   creditsToAdd: number | null;
   paymentReferenceId: string | null;
@@ -221,6 +229,10 @@ interface ProviderPreviewCreditParams {
   planExternalId: string;
   extraSeatExternalId?: string;
   extraSeats: number;
+  addedSeats?: number;
+  fallbackAddedRecurringCents?: number;
+  currentPeriodEnd?: Date | null;
+  billingInterval?: 'monthly' | 'annual';
 }
 
 interface ProviderCancelParams {
@@ -242,7 +254,27 @@ interface PaymentGatewayAdapter {
     immediateTaxCents: number;
     immediateTotalCents: number;
     currencyCode: string;
+    rawImmediateSubtotalCents?: number;
+    discountAmountCents?: number;
+    discountPercent?: number | null;
+    discountCode?: string | null;
+    recurringDiscountPercent?: number | null;
   } | null>;
+  createExtraSeatAddOnCheckoutSession?(params: {
+    tenantId: string;
+    customerId?: string | null;
+    subscriptionId: string;
+    planCode: SelfServePlanCode;
+    billingInterval: 'monthly' | 'annual';
+    planExternalId: string;
+    extraSeatExternalId: string;
+    currentExtraSeats: number;
+    targetExtraSeats: number;
+    addedSeats: number;
+    immediateSubtotalCents: number;
+    currencyCode?: string;
+    returnUrl: string;
+  }): Promise<{ checkoutUrl: string; sessionId: string }>;
   changePlanCheckoutSession?(params: {
     subscriptionId: string;
     planExternalId: string;
@@ -733,6 +765,62 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     });
   }
 
+  private async resolveSubscriptionDiscountContext(subscriptionId: string): Promise<{
+    discountId: string;
+    code: string | null;
+    type: string;
+    amount: number;
+    recur: boolean;
+    currentPeriodEnd: Date | null;
+  } | null> {
+    try {
+      const subRes = await requestProviderJson({
+        fetchImpl: this.fetchImpl,
+        url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(subscriptionId)}`,
+        method: 'GET',
+        apiKey: this.config.apiKey,
+        timeoutMs: this.config.timeoutMs,
+        providerLabel: 'Paddle',
+      });
+      const subData = subRes?.data;
+      const subDiscount = subData?.discount;
+      if (!subDiscount?.id) {
+        return null;
+      }
+
+      const nowMs = Date.now();
+      const startsAt = parseOptionalDate(subDiscount.starts_at);
+      const endsAt = parseOptionalDate(subDiscount.ends_at);
+      if ((startsAt && startsAt.getTime() > nowMs) || (endsAt && endsAt.getTime() <= nowMs)) {
+        return null;
+      }
+
+      const discountId = String(subDiscount.id).trim();
+      const discountRes = await requestProviderJson({
+        fetchImpl: this.fetchImpl,
+        url: `${this.config.apiBaseUrl}/discounts/${encodeURIComponent(discountId)}`,
+        method: 'GET',
+        apiKey: this.config.apiKey,
+        timeoutMs: this.config.timeoutMs,
+        providerLabel: 'Paddle',
+      }).catch(() => null);
+
+      const dData = discountRes?.data || subDiscount;
+      const type = String(dData?.type || '').trim().toLowerCase();
+      const parsedAmount = Number(dData?.amount);
+      return {
+        discountId,
+        code: dData?.code ? String(dData.code).trim() : null,
+        type,
+        amount: Number.isFinite(parsedAmount) ? parsedAmount : 0,
+        recur: Boolean(dData?.recur),
+        currentPeriodEnd: parseOptionalDate(subData?.current_billing_period?.ends_at),
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async previewExtraSeatAddOn(params: ProviderPreviewCreditParams) {
     const items: Array<{ price_id: string; quantity: number }> = [
       { price_id: params.planExternalId, quantity: 1 },
@@ -741,45 +829,225 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       items.push({ price_id: params.extraSeatExternalId, quantity: params.extraSeats });
     }
 
-    const res = await requestProviderJson({
-      fetchImpl: this.fetchImpl,
-      url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}/preview`,
-      method: 'PATCH',
-      apiKey: this.config.apiKey,
-      timeoutMs: this.config.timeoutMs,
-      providerLabel: 'Paddle',
-      body: {
-        items,
-        proration_billing_mode: 'prorated_immediately',
-      },
-    });
+    const discountCtxPromise = this.resolveSubscriptionDiscountContext(params.subscriptionId);
+    let previewRes: any = null;
+    let previewErr: any = null;
+    try {
+      previewRes = await requestProviderJson({
+        fetchImpl: this.fetchImpl,
+        url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(params.subscriptionId)}/preview`,
+        method: 'PATCH',
+        apiKey: this.config.apiKey,
+        timeoutMs: this.config.timeoutMs,
+        providerLabel: 'Paddle',
+        body: {
+          items,
+          proration_billing_mode: 'prorated_immediately',
+        },
+      });
+    } catch (err: any) {
+      previewErr = err;
+    }
 
-    const immediateTotals = res?.data?.immediate_transaction?.details?.totals;
-    if (!immediateTotals) {
+    const discountCtx = await discountCtxPromise;
+
+    if (previewErr) {
+      // If a subscription-level percentage discount restricts adding items in preview, apply the active percentage cleanly
+      if (discountCtx && discountCtx.type === 'percentage' && discountCtx.amount > 0) {
+        const fallbackRaw = Math.max(
+          0,
+          computeRemainingPeriodCreditCents({
+            recurringCents: params.fallbackAddedRecurringCents ?? 0,
+            currentPeriodEnd: discountCtx.currentPeriodEnd || params.currentPeriodEnd || null,
+            billingInterval: params.billingInterval || 'monthly',
+          }) || (params.fallbackAddedRecurringCents ?? 0)
+        );
+        const pct = Math.min(100, discountCtx.amount);
+        const discountAmountCents = Math.round((fallbackRaw * pct) / 100);
+        const netCents = Math.max(0, fallbackRaw - discountAmountCents);
+        return {
+          immediateSubtotalCents: netCents,
+          immediateTaxCents: 0,
+          immediateTotalCents: netCents,
+          currencyCode: 'USD',
+          rawImmediateSubtotalCents: fallbackRaw,
+          discountAmountCents,
+          discountPercent: pct,
+          discountCode: discountCtx.code,
+          recurringDiscountPercent: discountCtx.recur ? pct : null,
+        };
+      }
+      throw previewErr;
+    }
+
+    const immediateTotals = previewRes?.data?.immediate_transaction?.details?.totals;
+    const summaryResult = previewRes?.data?.update_summary?.result;
+
+    let rawSubtotalCents = 0;
+    let immediateSubtotalCents = 0;
+    let immediateTaxCents = 0;
+    let immediateTotalCents = 0;
+    let discountAmountCents = 0;
+    let currencyCode = 'USD';
+
+    if (immediateTotals) {
+      rawSubtotalCents = Math.max(0, parseOptionalInt(immediateTotals.subtotal) ?? 0);
+      discountAmountCents = Math.max(0, parseOptionalInt(immediateTotals.discount) ?? 0);
+      immediateSubtotalCents = Math.max(0, rawSubtotalCents - discountAmountCents);
+      immediateTaxCents = Math.max(0, parseOptionalInt(immediateTotals.tax) ?? 0);
+      immediateTotalCents = Math.max(
+        0,
+        parseOptionalInt(immediateTotals.total) ?? immediateSubtotalCents + immediateTaxCents
+      );
+      currencyCode = String(
+        immediateTotals.currency_code ||
+          previewRes?.data?.immediate_transaction?.currency_code ||
+          previewRes?.data?.currency_code ||
+          'USD'
+      )
+        .trim()
+        .toUpperCase();
+    } else if (summaryResult) {
+      // Zero-amount prorations (e.g. 100% discount code) omit immediate_transaction and return update_summary.result.amount = "0"
+      const resultAction = String(summaryResult.action || '').trim().toLowerCase();
+      const resultAmt = Math.max(0, parseOptionalInt(summaryResult.amount) ?? 0);
+      const chargeAmt = Math.max(
+        resultAmt,
+        parseOptionalInt(previewRes?.data?.update_summary?.charge?.amount) ?? resultAmt
+      );
+      immediateSubtotalCents = resultAction === 'credit' ? 0 : resultAmt;
+      rawSubtotalCents = Math.max(immediateSubtotalCents, chargeAmt);
+      discountAmountCents = Math.max(0, rawSubtotalCents - immediateSubtotalCents);
+      immediateTaxCents = 0;
+      immediateTotalCents = immediateSubtotalCents;
+      currencyCode = String(
+        summaryResult.currency_code || previewRes?.data?.currency_code || 'USD'
+      )
+        .trim()
+        .toUpperCase();
+    } else {
       return null;
     }
 
-    const immediateSubtotalCents = Math.max(0, parseOptionalInt(immediateTotals.subtotal) ?? 0);
-    const immediateTaxCents = Math.max(0, parseOptionalInt(immediateTotals.tax) ?? 0);
-    const immediateTotalCents = Math.max(
-      0,
-      parseOptionalInt(immediateTotals.total) ?? immediateSubtotalCents + immediateTaxCents
-    );
-    const currencyCode = String(
-      immediateTotals.currency_code ||
-        res?.data?.immediate_transaction?.currency_code ||
-        res?.data?.currency_code ||
-        'USD'
-    )
-      .trim()
-      .toUpperCase();
+    let discountPercent: number | null = null;
+    let recurringDiscountPercent: number | null = null;
+    if (discountCtx?.type === 'percentage' && discountCtx.amount > 0) {
+      const pct = Math.min(100, discountCtx.amount);
+      discountPercent = pct;
+      if (discountCtx.recur) {
+        recurringDiscountPercent = pct;
+      }
+      if (discountAmountCents === 0 && immediateSubtotalCents > 0) {
+        const extraDiscount = Math.round((immediateSubtotalCents * pct) / 100);
+        rawSubtotalCents = immediateSubtotalCents;
+        discountAmountCents = extraDiscount;
+        immediateSubtotalCents = Math.max(0, rawSubtotalCents - extraDiscount);
+        immediateTaxCents =
+          immediateSubtotalCents === 0
+            ? 0
+            : Math.round((immediateTaxCents * immediateSubtotalCents) / Math.max(1, rawSubtotalCents));
+        immediateTotalCents = immediateSubtotalCents + immediateTaxCents;
+      }
+    }
 
     return {
       immediateSubtotalCents,
       immediateTaxCents,
       immediateTotalCents,
       currencyCode: currencyCode || 'USD',
+      ...(rawSubtotalCents > immediateSubtotalCents
+        ? { rawImmediateSubtotalCents: rawSubtotalCents }
+        : {}),
+      ...(discountAmountCents > 0 ? { discountAmountCents } : {}),
+      ...(discountPercent ? { discountPercent } : {}),
+      ...(discountCtx?.code ? { discountCode: discountCtx.code } : {}),
+      ...(recurringDiscountPercent ? { recurringDiscountPercent } : {}),
     };
+  }
+
+  async createExtraSeatAddOnCheckoutSession(params: {
+    tenantId: string;
+    customerId?: string | null;
+    subscriptionId: string;
+    planCode: SelfServePlanCode;
+    billingInterval: 'monthly' | 'annual';
+    planExternalId: string;
+    extraSeatExternalId: string;
+    currentExtraSeats: number;
+    targetExtraSeats: number;
+    addedSeats: number;
+    immediateSubtotalCents: number;
+    currencyCode?: string;
+    returnUrl: string;
+  }): Promise<{ checkoutUrl: string; sessionId: string }> {
+    const priceRes = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/prices/${encodeURIComponent(params.extraSeatExternalId)}`,
+      method: 'GET',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+    });
+    const productId = String(priceRes?.data?.product_id || '').trim();
+    if (!productId) {
+      const err: any = new Error('Unable to resolve Paddle Extra Seat product ID for checkout.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const amountStr = String(Math.max(0, Math.round(params.immediateSubtotalCents)));
+    const txRes = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/transactions`,
+      method: 'POST',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+      body: {
+        items: [
+          {
+            quantity: 1,
+            price: {
+              product_id: productId,
+              name: `Extra Team Seat Add-On (+${params.addedSeats} ${params.addedSeats === 1 ? 'seat' : 'seats'})`,
+              description: `Prorated add-on seats for ${SELF_SERVE_PLAN_LABELS[params.planCode]} (${params.billingInterval})`,
+              billing_cycle: null,
+              tax_mode: 'account_setting',
+              unit_price: {
+                amount: amountStr,
+                currency_code: params.currencyCode || 'USD',
+              },
+            },
+          },
+        ],
+        collection_mode: 'automatic',
+        ...(params.customerId ? { customer_id: params.customerId } : {}),
+        custom_data: {
+          workspace_id: params.tenantId,
+          tenantId: params.tenantId,
+          itemKind: 'extra_seats_addon',
+          subscriptionId: params.subscriptionId,
+          planCode: params.planCode,
+          billingInterval: params.billingInterval,
+          planExternalId: params.planExternalId,
+          extraSeatExternalId: params.extraSeatExternalId,
+          currentExtraSeats: String(params.currentExtraSeats),
+          targetExtraSeats: String(params.targetExtraSeats),
+          extraSeats: String(params.targetExtraSeats),
+          addedSeats: String(params.addedSeats),
+        },
+      },
+    });
+
+    const checkoutUrl = String(txRes?.data?.checkout?.url || '').trim();
+    const sessionId = String(txRes?.data?.id || '').trim();
+    if (!sessionId) {
+      const err: any = new Error('Paddle did not return an add-on checkout transaction ID.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    return { checkoutUrl: checkoutUrl || params.returnUrl, sessionId };
   }
 
   async previewSubscriptionCredit(params: ProviderPreviewCreditParams) {
@@ -956,12 +1224,17 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     } else if (eventType === 'subscription.past_due') {
       action = 'past_due';
     } else if (eventType === 'transaction.completed') {
-      action = 'payment_completed';
+      action = customData?.itemKind === 'extra_seats_addon' ? 'add_extra_seats' : 'payment_completed';
     } else if (eventType === 'transaction.payment_failed' && data?.subscription_id) {
       action = 'past_due';
     } else if (eventType === 'transaction.canceled') {
       action = 'ignore';
     }
+
+    const targetAddonSubId =
+      customData?.itemKind === 'extra_seats_addon' && customData?.subscriptionId
+        ? String(customData.subscriptionId).trim()
+        : null;
 
     return {
       provider: 'paddle',
@@ -970,17 +1243,26 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       action,
       tenantId: customData?.tenantId ? String(customData.tenantId).trim() : null,
       customerId: data?.customer_id ? String(data.customer_id).trim() : null,
-      subscriptionId: eventType.startsWith('subscription.')
-        ? data?.id
-          ? String(data.id).trim()
-          : null
-        : data?.subscription_id
-          ? String(data.subscription_id).trim()
-          : null,
+      subscriptionId:
+        targetAddonSubId ||
+        (eventType.startsWith('subscription.')
+          ? data?.id
+            ? String(data.id).trim()
+            : null
+          : data?.subscription_id
+            ? String(data.subscription_id).trim()
+            : null),
       billingStatus: rawStatus || null,
       planCode,
       billingInterval,
-      extraSeats,
+      extraSeats:
+        customData?.itemKind === 'extra_seats_addon'
+          ? parseOptionalInt(customData?.targetExtraSeats ?? customData?.extraSeats)
+          : extraSeats,
+      planExternalId: customData?.planExternalId ? String(customData.planExternalId).trim() : null,
+      extraSeatExternalId: customData?.extraSeatExternalId
+        ? String(customData.extraSeatExternalId).trim()
+        : null,
       creditsPackCode: packFromMeta?.code || null,
       creditsToAdd: creditsFromItems ?? packFromMeta?.credits ?? parseOptionalInt(customData?.credits),
       paymentReferenceId: data?.id ? String(data.id).trim() : params.eventId,
@@ -2696,6 +2978,11 @@ export class PaymentGatewayService {
     }
     let immediateTaxCents = 0;
     let immediateTotalCents = immediateSubtotalCents;
+    let rawImmediateSubtotalCents: number | undefined;
+    let discountAmountCents: number | undefined;
+    let discountPercent: number | null | undefined;
+    let discountCode: string | null | undefined;
+    let discountedAddedRecurringCents: number | undefined;
     let currencyCode = 'USD';
     let previewSource: 'gateway_preview' | 'period_estimate' = 'period_estimate';
 
@@ -2716,11 +3003,31 @@ export class PaymentGatewayService {
             planExternalId,
             extraSeatExternalId,
             extraSeats: targetExtraSeats,
+            addedSeats,
+            fallbackAddedRecurringCents: addedRecurringCents,
+            currentPeriodEnd: sub.billingCurrentPeriodEnd
+              ? new Date(sub.billingCurrentPeriodEnd)
+              : null,
+            billingInterval: interval,
           });
           if (preview) {
             immediateSubtotalCents = preview.immediateSubtotalCents;
             immediateTaxCents = preview.immediateTaxCents;
             immediateTotalCents = preview.immediateTotalCents;
+            rawImmediateSubtotalCents = preview.rawImmediateSubtotalCents;
+            discountAmountCents = preview.discountAmountCents;
+            discountPercent = preview.discountPercent;
+            discountCode = preview.discountCode;
+            if (
+              typeof preview.recurringDiscountPercent === 'number' &&
+              preview.recurringDiscountPercent > 0
+            ) {
+              const pct = Math.min(100, preview.recurringDiscountPercent);
+              discountedAddedRecurringCents = Math.max(
+                0,
+                Math.round((addedRecurringCents * (100 - pct)) / 100)
+              );
+            }
             currencyCode = preview.currencyCode || 'USD';
             previewSource = 'gateway_preview';
           }
@@ -2747,6 +3054,11 @@ export class PaymentGatewayService {
       addedSeats,
       seatUnitRecurringCents,
       addedRecurringCents,
+      ...(discountedAddedRecurringCents !== undefined ? { discountedAddedRecurringCents } : {}),
+      ...(rawImmediateSubtotalCents !== undefined ? { rawImmediateSubtotalCents } : {}),
+      ...(discountAmountCents !== undefined ? { discountAmountCents } : {}),
+      ...(discountPercent !== undefined ? { discountPercent } : {}),
+      ...(discountCode !== undefined ? { discountCode } : {}),
       immediateSubtotalCents,
       immediateTaxCents,
       immediateTotalCents,
@@ -2759,6 +3071,7 @@ export class PaymentGatewayService {
   }
 
   async updateExtraSeatsForTenant(tenantId: string, targetExtraSeatsInput: number): Promise<{
+    provider?: Exclude<PaymentProviderName, 'none'>;
     purchasedExtraSeats: number;
     effectiveSeatsAllowed: number | null;
     scheduled?: boolean;
@@ -2767,6 +3080,7 @@ export class PaymentGatewayService {
     requiresCheckout?: boolean;
     checkoutUrl?: string;
     sessionId?: string;
+    addedSeats?: number;
   }> {
     const sub = await prisma.tenantSubscription.findUnique({
       where: { tenantId },
@@ -2866,6 +3180,39 @@ export class PaymentGatewayService {
       }
 
       const adapter = this.buildAdapter(config);
+      if (typeof adapter.createExtraSeatAddOnCheckoutSession === 'function') {
+        const preview = await this.previewExtraSeatAddOnForTenant(tenantId, targetExtraSeats);
+        const baseFrontend = (this.getEnv().FRONTEND_URL || 'https://app.squadpipe.com').replace(
+          /\/+$/,
+          ''
+        );
+        const createdAddon = await adapter.createExtraSeatAddOnCheckoutSession({
+          tenantId,
+          customerId: sub.billingCustomerId,
+          subscriptionId: sub.billingSubscriptionId!,
+          planCode,
+          billingInterval: interval,
+          planExternalId,
+          extraSeatExternalId,
+          currentExtraSeats,
+          targetExtraSeats,
+          addedSeats: targetExtraSeats - currentExtraSeats,
+          immediateSubtotalCents: preview.immediateSubtotalCents,
+          currencyCode: preview.currencyCode,
+          returnUrl: `${baseFrontend}/billing?checkout=success`,
+        });
+        return {
+          provider: config.provider as Exclude<PaymentProviderName, 'none'>,
+          purchasedExtraSeats: currentExtraSeats,
+          effectiveSeatsAllowed: includedSeats + currentExtraSeats,
+          scheduled: false,
+          requiresCheckout: true,
+          checkoutUrl: createdAddon.checkoutUrl,
+          sessionId: createdAddon.sessionId,
+          addedSeats: targetExtraSeats - currentExtraSeats,
+        };
+      }
+
       const seatUpdateOutcome = await adapter.updateExtraSeats({
         subscriptionId: sub.billingSubscriptionId!,
         planExternalId,
@@ -2875,12 +3222,14 @@ export class PaymentGatewayService {
       });
       if (seatUpdateOutcome && seatUpdateOutcome.checkoutUrl) {
         return {
+          provider: config.provider as Exclude<PaymentProviderName, 'none'>,
           purchasedExtraSeats: currentExtraSeats,
           effectiveSeatsAllowed: includedSeats + currentExtraSeats,
           scheduled: false,
           requiresCheckout: true,
           checkoutUrl: seatUpdateOutcome.checkoutUrl,
           sessionId: seatUpdateOutcome.sessionId,
+          addedSeats: targetExtraSeats - currentExtraSeats,
         };
       }
     }
@@ -3257,6 +3606,32 @@ export class PaymentGatewayService {
     return { appliedCount };
   }
 
+  private async syncExtraSeatsWithGatewaySafely(
+    adapter: PaymentGatewayAdapter,
+    syncReq: {
+      subscriptionId: string;
+      planExternalId: string;
+      extraSeatExternalId: string;
+      extraSeats: number;
+    } | null | undefined
+  ): Promise<void> {
+    if (!syncReq) return;
+    try {
+      await adapter.updateExtraSeats({
+        subscriptionId: syncReq.subscriptionId,
+        planExternalId: syncReq.planExternalId,
+        extraSeatExternalId: syncReq.extraSeatExternalId,
+        extraSeats: syncReq.extraSeats,
+        prorationMode: 'do_not_bill',
+      });
+    } catch (err: any) {
+      console.warn(
+        `[PaymentGateway] Non-fatal error syncing add-on extra seats to subscription ${syncReq.subscriptionId}:`,
+        err?.message || err
+      );
+    }
+  }
+
   private async cancelPreviousSubscriptionSafely(
     adapter: PaymentGatewayAdapter,
     previousSubscriptionId: string
@@ -3293,6 +3668,12 @@ export class PaymentGatewayService {
     planCode?: string | null;
     previousSubscriptionIdToCancel?: string | null;
     subscriptionIdToUncancel?: string | null;
+    extraSeatSyncRequired?: {
+      subscriptionId: string;
+      planExternalId: string;
+      extraSeatExternalId: string;
+      extraSeats: number;
+    } | null;
   }> {
     const { config, normalized } = params;
 
@@ -3353,6 +3734,96 @@ export class PaymentGatewayService {
 
     if (!targetSub) {
       return { ok: true, applied: false, action: normalized.action, tenantId: resolvedTenantId };
+    }
+
+    if (normalized.action === 'add_extra_seats' && normalized.extraSeats !== null) {
+      const txnRef = normalized.paymentReferenceId || normalized.eventId;
+      const dedupeKey = `addon_applied:${txnRef}`;
+      if (typeof tx.paymentWebhookEvent?.create === 'function') {
+        try {
+          await tx.paymentWebhookEvent.create({
+            data: {
+              provider: normalized.provider,
+              eventId: dedupeKey,
+              eventType: 'extra_seats_addon.applied',
+              tenantId: resolvedTenantId,
+              payloadHash: crypto.createHash('sha256').update(dedupeKey).digest('hex'),
+            },
+          });
+        } catch (err: any) {
+          if (err?.code === 'P2002') {
+            return {
+              ok: true,
+              applied: false,
+              action: normalized.action,
+              tenantId: resolvedTenantId,
+            };
+          }
+          throw err;
+        }
+      }
+
+      const nextExtraSeats = Math.max(
+        Number(targetSub.purchasedExtraSeats ?? 0),
+        Math.max(0, Math.floor(normalized.extraSeats))
+      );
+      const planCodeLower = String(normalized.planCode || targetSub.plan?.code || 'starter')
+        .trim()
+        .toLowerCase();
+      const intervalNorm: 'monthly' | 'annual' =
+        normalized.billingInterval === 'annual' || targetSub.billingInterval === 'annual'
+          ? 'annual'
+          : 'monthly';
+      const onlySeatReductionPending =
+        Boolean(targetSub.scheduledChangeEffectiveAt) &&
+        (!targetSub.scheduledPlanCode || targetSub.scheduledPlanCode === planCodeLower) &&
+        (!targetSub.scheduledBillingInterval ||
+          targetSub.scheduledBillingInterval === intervalNorm);
+
+      await tx.tenantSubscription.update({
+        where: { id: targetSub.id },
+        data: {
+          purchasedExtraSeats: nextExtraSeats,
+          ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
+          ...(onlySeatReductionPending
+            ? {
+                scheduledPlanCode: null,
+                scheduledBillingInterval: null,
+                scheduledExtraSeats: null,
+                scheduledChangeEffectiveAt: null,
+              }
+            : {}),
+        },
+      });
+
+      const resolvedPlanExt =
+        normalized.planExternalId ||
+        config.catalogIds[`${planCodeLower}_${intervalNorm}` as BillingCatalogKey] ||
+        '';
+      const resolvedSeatExt =
+        normalized.extraSeatExternalId ||
+        config.catalogIds[
+          intervalNorm === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
+        ] ||
+        '';
+      const resolvedSubId = normalized.subscriptionId || targetSub.billingSubscriptionId || '';
+
+      return {
+        ok: true,
+        applied: true,
+        action: normalized.action,
+        tenantId: resolvedTenantId,
+        planCode: targetSub.plan?.code || normalized.planCode,
+        extraSeatSyncRequired:
+          resolvedSubId && resolvedPlanExt && resolvedSeatExt
+            ? {
+                subscriptionId: resolvedSubId,
+                planExternalId: resolvedPlanExt,
+                extraSeatExternalId: resolvedSeatExt,
+                extraSeats: nextExtraSeats,
+              }
+            : null,
+      };
     }
 
     if (normalized.action === 'payment_completed' && normalized.creditsToAdd && normalized.creditsToAdd > 0) {
@@ -3780,6 +4251,9 @@ export class PaymentGatewayService {
     if (outcome.subscriptionIdToUncancel && typeof adapter.revokeCancellation === 'function') {
       await adapter.revokeCancellation({ subscriptionId: outcome.subscriptionIdToUncancel }).catch(() => null);
     }
+    if (outcome.extraSeatSyncRequired) {
+      await this.syncExtraSeatsWithGatewaySafely(adapter, outcome.extraSeatSyncRequired);
+    }
 
     return {
       synced: true,
@@ -4077,6 +4551,7 @@ export class PaymentGatewayService {
         tenantId: outcome.tenantId,
         previousSubscriptionIdToCancel: outcome.previousSubscriptionIdToCancel,
         subscriptionIdToUncancel: outcome.subscriptionIdToUncancel,
+        extraSeatSyncRequired: outcome.extraSeatSyncRequired,
       };
     });
 
@@ -4090,10 +4565,14 @@ export class PaymentGatewayService {
     ) {
       await adapter.revokeCancellation({ subscriptionId: txResult.subscriptionIdToUncancel }).catch(() => null);
     }
+    if ('extraSeatSyncRequired' in txResult && txResult.extraSeatSyncRequired) {
+      await this.syncExtraSeatsWithGatewaySafely(adapter, txResult.extraSeatSyncRequired);
+    }
 
     const {
       previousSubscriptionIdToCancel: _omit,
       subscriptionIdToUncancel: _omitUncancel,
+      extraSeatSyncRequired: _omitAddonSync,
       ...publicResult
     } = txResult as any;
     return publicResult;

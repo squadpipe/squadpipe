@@ -66,6 +66,9 @@ interface PaddleGlobal {
       transactionId: string;
       settings?: {
         displayMode?: 'overlay' | 'inline';
+        variant?: 'one-page' | 'multi-page';
+        theme?: 'light' | 'dark';
+        locale?: string;
         frameTarget?: string;
         frameInitialHeight?: string | number;
         frameStyle?: string;
@@ -153,6 +156,8 @@ export async function openPaddleInlineCheckout(params: {
   clientToken: string;
   frameTarget: string;
   frameInitialHeight?: string | number;
+  theme?: 'light' | 'dark';
+  variant?: 'one-page' | 'multi-page';
   successUrl?: string;
   onLoaded?: (data?: PaddleCheckoutEventData) => void;
   onUpdated?: (data?: PaddleCheckoutEventData) => void;
@@ -178,8 +183,11 @@ export async function openPaddleInlineCheckout(params: {
   const paddle = await loadPaddleScript();
   const inlineSettings = {
     displayMode: 'inline' as const,
+    variant: params.variant ?? ('one-page' as const),
+    theme: params.theme ?? ('light' as const),
+    locale: 'en',
     frameTarget: params.frameTarget,
-    frameInitialHeight: String(params.frameInitialHeight ?? 480),
+    frameInitialHeight: String(params.frameInitialHeight ?? 520),
     frameStyle: 'width: 100%; min-width: 312px; background-color: transparent; border: none;',
     ...(params.successUrl ? { successUrl: params.successUrl } : {}),
   };

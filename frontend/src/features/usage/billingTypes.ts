@@ -73,6 +73,7 @@ export interface PublicPaymentConfig {
   paymentEnvironment: 'sandbox' | 'production';
   configured: boolean;
   selfServeEnabled: boolean;
+  canManageBilling?: boolean;
   clientToken?: string;
   extraSeatMonthlyCents: number;
   extraSeatAnnualCents?: number;
@@ -94,6 +95,11 @@ export interface ExtraSeatAddOnPreviewSummary {
   addedSeats: number;
   seatUnitRecurringCents: number;
   addedRecurringCents: number;
+  discountedAddedRecurringCents?: number;
+  rawImmediateSubtotalCents?: number;
+  discountAmountCents?: number;
+  discountPercent?: number | null;
+  discountCode?: string | null;
   immediateSubtotalCents: number;
   immediateTaxCents: number;
   immediateTotalCents: number;
