@@ -992,25 +992,6 @@ export const App: React.FC = () => {
     );
   };
 
-  const handleOpenSupportTicketPage = (
-    ticketId?: string | null,
-    options?: { skipHistory?: boolean }
-  ) => {
-    setResolvingRouteId(null);
-    if (ticketId) {
-      setRouteTarget({ view: 'support_detail', entityId: ticketId });
-      setCurrentView('support_detail');
-      if (!options?.skipHistory) {
-        pushRouteUrl('support_detail', {
-          entityId: ticketId,
-          returnView: 'help_support',
-        });
-      }
-      return;
-    }
-    handleNavigateView('help_support', options);
-  };
-
   const handleOpenWorkflowPage = (
     targetView:
       | 'requirement_new'
@@ -5384,8 +5365,7 @@ export const App: React.FC = () => {
                 isAdmin={isAdmin}
                 planPolicy={planPolicy}
                 activeTicketId={currentView === 'support_detail' ? routeTarget.entityId || null : null}
-                onOpenTicket={(ticketId) => handleOpenSupportTicketPage(ticketId)}
-                onCloseTicket={() => handleOpenSupportTicketPage(null)}
+                onCloseTicket={() => handleNavigateView('help_support')}
                 onOpenBilling={isAdmin ? () => handleNavigateView('billing') : undefined}
                 showToast={showToast}
               />
