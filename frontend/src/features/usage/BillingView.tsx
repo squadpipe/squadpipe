@@ -47,7 +47,7 @@ import {
 import {
   DEFAULT_CREDIT_PACKS,
   PLAN_DISPLAY_LABELS,
-  getMaxExtraSeatsForPlan,
+  supportsExtraSeatsForPlan,
   type AccountRequestType,
   type AiUsageSummaryResponse,
   type CheckoutPreviewSummary,
@@ -74,7 +74,7 @@ const PLAN_ORDER: Record<string, number> = {
 };
 
 const PLAN_AUDIENCE_HINT: Record<'starter' | 'growth' | 'enterprise', string> = {
-  starter: 'For boutique teams · up to 8 seats',
+  starter: 'For solo & boutique staffing desks',
   growth: 'For growing multi-desk staffing teams',
   enterprise: 'For multi-office & high-volume agencies',
 };
@@ -894,7 +894,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
   const currentPlanRank = PLAN_ORDER[currentPlanCode] ?? 0;
   const currentExtraSeats = lim?.purchasedExtraSeats ?? 0;
-  const maxExtraAllowed = getMaxExtraSeatsForPlan(currentPlanCode);
+  const supportsExtraSeats = supportsExtraSeatsForPlan(currentPlanCode);
   const effectiveSeatCap =
     lim?.includedUsers !== null && lim?.includedUsers !== undefined
       ? lim.maxUsers !== null && lim.maxUsers !== undefined
@@ -1287,7 +1287,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       : `Includes ${lim.includedUsers} member seats`}
                 </div>
               </div>
-              {isSelfServeEnabled && isPaidSelfServePlan && maxExtraAllowed > 0 && (
+              {isSelfServeEnabled && isPaidSelfServePlan && supportsExtraSeats && (
                 <button
                   type="button"
                   onClick={() => navigateToBillingTab('addons')}
@@ -1663,13 +1663,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 const tierIncludedSeats =
                   p.includedUsers ??
                   (tierCode === 'starter' ? 5 : tierCode === 'growth' ? 15 : 30);
-                const tierMaxExtra = getMaxExtraSeatsForPlan(tierCode);
                 const smartExtraSeatsForTier = isCurrentPlan
-                  ? Math.min(tierMaxExtra, currentExtraSeats)
-                  : Math.min(
-                      tierMaxExtra,
-                      Math.max(0, activeUsersCount - tierIncludedSeats)
-                    );
+                  ? currentExtraSeats
+                  : Math.max(0, activeUsersCount - tierIncludedSeats);
 
                 const monthlyUsd =
                   billingInterval === 'annual' && p.priceAnnualCents
@@ -1816,7 +1812,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             <strong>{p.includedUsers} seats included</strong>
                             {p.maxUsers && p.maxUsers > (p.includedUsers || 0)
                               ? ` (up to ${p.maxUsers})`
-                              : ''}
+                              : ` (+$${billingInterval === 'annual' ? 29 : Math.round((p.extraUserMonthlyCents || 3500) / 100)}/extra seat)`}
                           </span>
                         </div>
                         <div className="flex items-start gap-2">
@@ -1971,7 +1967,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               })}
           </div>
 
-          {/* Custom Plan Row (51+ Users) */}
+          {/* Custom Plan Row */}
           <div
             className={`p-4 rounded-xl border bg-slate-50/80 flex flex-col md:flex-row md:items-center md:justify-between gap-4 ${
               aiUsage.plan?.isCustom
@@ -1985,7 +1981,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   {aiUsage.plan?.isCustom ? aiUsage.plan.name : 'Custom Scale Plan'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 text-[10px] font-semibold">
-                  51+ Users · Tailored Pricing
+                  Tailored Quotas · BYO AI Key
                 </span>
                 {aiUsage.plan?.isCustom && (
                   <span className="px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[10px] font-semibold">
@@ -1994,7 +1990,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 )}
               </div>
               <p className="text-[11px] text-slate-600">
-                Need 51+ team seats, custom candidate/storage quotas, unlimited AI credits, or Bring-Your-Own AI Key (OpenAI / Claude / Gemini)? Activated directly with your account team.
+                Need custom seat bundles, dedicated candidate/storage quotas, unlimited AI credits, or Bring-Your-Own AI Key (OpenAI / Claude / Gemini)? Activated directly with your account team.
               </p>
             </div>
             <button
@@ -2084,13 +2080,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
               </span>
             </div>
 
-            {isPaidSelfServePlan && maxExtraAllowed > 0 ? (
+            {isPaidSelfServePlan && supportsExtraSeats ? (
               <>
                 <p className="text-[11px] text-slate-600 leading-relaxed">
                   Your <strong>{currentPlanName}</strong> plan includes{' '}
-                  <strong>{lim?.includedUsers ?? 0} seats</strong> and supports up to{' '}
-                  <strong>{maxExtraAllowed} extra seat{maxExtraAllowed === 1 ? '' : 's'}</strong>{' '}
-                  ({(lim?.includedUsers ?? 0) + maxExtraAllowed} total). Adding seats charges only the new add-on seats for the rest of this cycle; reducing seats applies after the current billing cycle finishes.
+                  <strong>{lim?.includedUsers ?? 0} seats</strong>. Add as many extra seats as your
+                  team needs — adding seats charges only the new add-on seats for the rest of this
+                  cycle; reducing seats applies after the current billing cycle finishes.
                 </p>
 
                 <div className="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
@@ -2114,15 +2110,32 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="w-8 text-center font-mono font-bold text-sm text-slate-900">
-                      {pendingExtraSeats}
-                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      aria-label="Extra team seats"
+                      value={pendingExtraSeats}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        if (raw === '') {
+                          setPendingExtraSeats(0);
+                          return;
+                        }
+                        const parsed = Number.parseInt(raw, 10);
+                        if (Number.isFinite(parsed)) {
+                          setPendingExtraSeats(Math.max(0, parsed));
+                        }
+                      }}
+                      disabled={!hasBillingPermission || busyAction === 'extra_seats' || isSubscriptionSuspended}
+                      className="w-16 h-8 px-1.5 rounded-lg border border-slate-200 bg-white text-center font-mono font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-400"
+                    />
                     <button
                       type="button"
-                      onClick={() => setPendingExtraSeats((v) => Math.min(maxExtraAllowed, v + 1))}
+                      onClick={() => setPendingExtraSeats((v) => v + 1)}
                       disabled={
                         !hasBillingPermission ||
-                        pendingExtraSeats >= maxExtraAllowed ||
                         busyAction === 'extra_seats' ||
                         isSubscriptionSuspended ||
                         (pendingExtraSeats >= currentExtraSeats && activeSeatAddOnComingSoon)
@@ -2150,7 +2163,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
             )}
           </div>
 
-          {isPaidSelfServePlan && maxExtraAllowed > 0 && (
+          {isPaidSelfServePlan && supportsExtraSeats && (
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
               <div className="text-[11px] text-slate-600">
                 {seatDelta > 0 ? (
@@ -3038,15 +3051,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
               </div>
 
               {!downgradeTarget.isSeatReductionOnly &&
-                getMaxExtraSeatsForPlan(downgradeTarget.planCode) > 0 && (
+                supportsExtraSeatsForPlan(downgradeTarget.planCode) && (
                   <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 flex items-center justify-between gap-2">
                     <div>
                       <div className="font-semibold text-slate-800">
                         Extra Seats for {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        Max +{getMaxExtraSeatsForPlan(downgradeTarget.planCode)} extra seats on{' '}
-                        {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}
+                        Optional extra seats (+
+                        {downgradeTarget.billingInterval === 'annual' ? '$29/mo annual' : '$35/mo'}{' '}
+                        each)
                       </div>
                     </div>
                     <div className="inline-flex items-center gap-1.5">
@@ -3062,25 +3076,32 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       >
                         <Minus className="w-3 h-3" />
                       </button>
-                      <span className="w-6 text-center font-mono font-bold text-slate-900">
-                        {downgradeTarget.extraSeats}
-                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        inputMode="numeric"
+                        aria-label={`Extra seats for ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}`}
+                        disabled={schedulingDowngrade}
+                        value={downgradeTarget.extraSeats}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          const nextVal = raw === '' ? 0 : Math.max(0, Number.parseInt(raw, 10) || 0);
+                          setDowngradeTarget((prev) =>
+                            prev ? { ...prev, extraSeats: nextVal } : prev
+                          );
+                        }}
+                        className="w-12 h-7 px-1 rounded-lg border border-slate-200 bg-white text-center font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:bg-slate-100"
+                      />
                       <button
                         type="button"
-                        disabled={
-                          schedulingDowngrade ||
-                          downgradeTarget.extraSeats >=
-                            getMaxExtraSeatsForPlan(downgradeTarget.planCode)
-                        }
+                        disabled={schedulingDowngrade}
                         onClick={() =>
                           setDowngradeTarget((prev) =>
                             prev
                               ? {
                                   ...prev,
-                                  extraSeats: Math.min(
-                                    getMaxExtraSeatsForPlan(prev.planCode),
-                                    prev.extraSeats + 1
-                                  ),
+                                  extraSeats: prev.extraSeats + 1,
                                 }
                               : prev
                           )

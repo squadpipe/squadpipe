@@ -171,7 +171,7 @@ export const runPlanLimitsTests = async () => {
     planCode: 'starter',
     currentUsers: 5,
     includedUsers: 5,
-    maxUsers: 8,
+    maxUsers: null,
     purchasedExtraSeats: 0,
     extraUserMonthlyCents: 3500,
   });
@@ -179,64 +179,67 @@ export const runPlanLimitsTests = async () => {
   assert.equal(starterNeedsExtraSeat.canAddExtraSeat, true);
   assert.equal(starterNeedsExtraSeat.extraSeatMonthlyCents, 3500);
   assert.equal(starterNeedsExtraSeat.requiredPlan, 'growth');
+  assert.equal(starterNeedsExtraSeat.reason?.includes('null'), false);
 
   const starterWithExtraSeatOk = evaluateSeatQuotaPure({
     planCode: 'starter',
     currentUsers: 5,
     includedUsers: 5,
-    maxUsers: 8,
+    maxUsers: null,
     purchasedExtraSeats: 1,
     extraUserMonthlyCents: 3500,
   });
   assert.equal(starterWithExtraSeatOk.allowed, true);
   assert.equal(starterWithExtraSeatOk.effectiveSeatsAllowed, 6);
 
-  const starterMaxedOut = evaluateSeatQuotaPure({
+  // Paid plans allow unlimited extra seats beyond includedUsers when maxUsers is null
+  const starterUnlimitedExtraOk = evaluateSeatQuotaPure({
     planCode: 'starter',
-    currentUsers: 8,
+    currentUsers: 24,
     includedUsers: 5,
-    maxUsers: 8,
-    purchasedExtraSeats: 3,
+    maxUsers: null,
+    purchasedExtraSeats: 20,
     extraUserMonthlyCents: 3500,
   });
-  assert.equal(starterMaxedOut.allowed, false);
-  assert.equal(starterMaxedOut.canAddExtraSeat, false);
-  assert.equal(starterMaxedOut.requiredPlan, 'growth');
+  assert.equal(starterUnlimitedExtraOk.allowed, true);
+  assert.equal(starterUnlimitedExtraOk.effectiveSeatsAllowed, 25);
 
-  const growthMaxedOut = evaluateSeatQuotaPure({
+  const growthNeedsExtraSeatUnlimited = evaluateSeatQuotaPure({
     planCode: 'growth',
     currentUsers: 20,
     includedUsers: 15,
-    maxUsers: 20,
+    maxUsers: null,
     purchasedExtraSeats: 5,
     extraUserMonthlyCents: 3500,
   });
-  assert.equal(growthMaxedOut.allowed, false);
-  assert.equal(growthMaxedOut.requiredPlan, 'enterprise');
-  assert.ok(growthMaxedOut.reason?.includes('Enterprise ($699/mo)'));
+  assert.equal(growthNeedsExtraSeatUnlimited.allowed, false);
+  assert.equal(growthNeedsExtraSeatUnlimited.canAddExtraSeat, true);
+  assert.equal(growthNeedsExtraSeatUnlimited.requiredPlan, 'enterprise');
+  assert.ok(growthNeedsExtraSeatUnlimited.reason?.includes('Enterprise'));
 
-  const enterpriseExtraSeatOk = evaluateSeatQuotaPure({
+  const enterpriseUnlimitedExtraOk = evaluateSeatQuotaPure({
     planCode: 'enterprise',
-    currentUsers: 35,
+    currentUsers: 64,
     includedUsers: 30,
-    maxUsers: 50,
-    purchasedExtraSeats: 6,
+    maxUsers: null,
+    purchasedExtraSeats: 35,
     extraUserMonthlyCents: 3500,
   });
-  assert.equal(enterpriseExtraSeatOk.allowed, true);
-  assert.equal(enterpriseExtraSeatOk.effectiveSeatsAllowed, 36);
+  assert.equal(enterpriseUnlimitedExtraOk.allowed, true);
+  assert.equal(enterpriseUnlimitedExtraOk.effectiveSeatsAllowed, 65);
 
-  const enterpriseMaxedOut = evaluateSeatQuotaPure({
-    planCode: 'enterprise',
+  // Explicit custom maxUsers override still enforces ceiling when specified
+  const customCapped = evaluateSeatQuotaPure({
+    planCode: 'custom',
     currentUsers: 50,
     includedUsers: 30,
     maxUsers: 50,
     purchasedExtraSeats: 20,
     extraUserMonthlyCents: 3500,
   });
-  assert.equal(enterpriseMaxedOut.allowed, false);
-  assert.equal(enterpriseMaxedOut.canAddExtraSeat, false);
-  assert.equal(enterpriseMaxedOut.requiredPlan, 'custom');
+  assert.equal(customCapped.allowed, false);
+  assert.equal(customCapped.canAddExtraSeat, false);
+  assert.equal(customCapped.requiredPlan, 'custom');
 
   // 5. Resource quota math
   const candBlockedTrial = evaluateResourceQuotaPure({

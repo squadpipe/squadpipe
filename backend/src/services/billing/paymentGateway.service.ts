@@ -19,10 +19,10 @@ export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type SelfServePlanCode = 'starter' | 'growth' | 'enterprise';
 
-const SELF_SERVE_PLAN_SEATS: Record<SelfServePlanCode, { included: number; maxExtra: number }> = {
-  starter: { included: 5, maxExtra: 3 },
-  growth: { included: 15, maxExtra: 5 },
-  enterprise: { included: 30, maxExtra: 20 },
+const SELF_SERVE_PLAN_SEATS: Record<SelfServePlanCode, { included: number }> = {
+  starter: { included: 5 },
+  growth: { included: 15 },
+  enterprise: { included: 30 },
 };
 
 const CLEAR_CUSTOM_PLAN_OVERRIDES = {
@@ -2524,7 +2524,7 @@ export class PaymentGatewayService {
     const interval: 'monthly' | 'annual' =
       params.billingInterval === 'annual' ? 'annual' : 'monthly';
     const rawExtra = parseOptionalInt(params.extraSeats) ?? 0;
-    const extraSeats = Math.min(seatMeta.maxExtra, Math.max(0, rawExtra));
+    const extraSeats = Math.max(0, rawExtra);
 
     const catalogKey: BillingCatalogKey = `${planCode}_${interval}`;
     const externalId = params.config.catalogIds[catalogKey];
@@ -3082,25 +3082,6 @@ export class PaymentGatewayService {
       throw err;
     }
 
-    if (targetExtraSeats > seatMeta.maxExtra) {
-      const nextRequiredPlan =
-        planCode === 'starter' ? 'growth' : planCode === 'growth' ? 'enterprise' : 'custom';
-      throw createPlanUpgradeError({
-        code: 'PLAN_LIMIT_REACHED',
-        statusCode: 403,
-        limitType: 'users',
-        current: includedSeats + targetExtraSeats,
-        limit: includedSeats + seatMeta.maxExtra,
-        requiredPlan: nextRequiredPlan,
-        message:
-          planCode === 'starter'
-            ? 'Starter supports at most 8 total seats (5 included + 3 extra). Upgrade to Growth ($399/mo) for 15–20 seats.'
-            : planCode === 'growth'
-              ? 'Growth supports at most 20 total seats (15 included + 5 extra). Upgrade to Enterprise ($699/mo) for 30–50 seats.'
-              : 'Enterprise supports at most 50 total seats (30 included + 20 extra). Contact us for a Custom Plan (51+ users).',
-      });
-    }
-
     const interval: 'monthly' | 'annual' = sub.billingInterval === 'annual' ? 'annual' : 'monthly';
     const seatKey: BillingCatalogKey =
       interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
@@ -3247,31 +3228,9 @@ export class PaymentGatewayService {
     this.assertGatewaySubscriptionMutable(sub, config);
 
     const seatMeta = SELF_SERVE_PLAN_SEATS[planCode];
-    const maxExtra = seatMeta.maxExtra;
     const includedSeats = sub.plan.includedUsers ?? seatMeta.included;
     const currentExtraSeats = Math.max(0, sub.purchasedExtraSeats ?? 0);
     const targetExtraSeats = Math.max(0, Math.floor(Number(targetExtraSeatsInput) || 0));
-
-    if (targetExtraSeats > maxExtra) {
-      const nextRequiredPlan =
-        planCode === 'starter' ? 'growth' : planCode === 'growth' ? 'enterprise' : 'custom';
-      const limitMessage =
-        planCode === 'starter'
-          ? 'Starter supports at most 8 total seats (5 included + 3 extra). Upgrade to Growth ($399/mo) for 15–20 seats.'
-          : planCode === 'growth'
-            ? 'Growth supports at most 20 total seats (15 included + 5 extra). Upgrade to Enterprise ($699/mo) for 30–50 seats.'
-            : 'Enterprise supports at most 50 total seats (30 included + 20 extra). Contact us for a Custom Plan (51+ users).';
-
-      throw createPlanUpgradeError({
-        code: 'PLAN_LIMIT_REACHED',
-        statusCode: 403,
-        limitType: 'users',
-        current: includedSeats + targetExtraSeats,
-        limit: includedSeats + maxExtra,
-        requiredPlan: nextRequiredPlan,
-        message: limitMessage,
-      });
-    }
 
     const activeUsersCount = await prisma.user.count({
       where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
@@ -3473,9 +3432,9 @@ export class PaymentGatewayService {
         : targetPlanCode === ctx.currentPlanCode
           ? ctx.currentExtraSeats
           : 0;
-    const targetExtraSeats = Math.min(
-      seatMeta.maxExtra,
-      Math.max(0, Math.floor(Number.isFinite(requestedExtraSeats) ? requestedExtraSeats : 0))
+    const targetExtraSeats = Math.max(
+      0,
+      Math.floor(Number.isFinite(requestedExtraSeats) ? requestedExtraSeats : 0)
     );
 
     const changeKind = classifyPlanChangePure({
