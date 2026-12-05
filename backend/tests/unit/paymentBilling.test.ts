@@ -3173,6 +3173,22 @@ export const runPaymentBillingTests = async () => {
             pendingEvents.set(`${data.provider}:${data.eventId}`, row);
             return row;
           },
+          deleteMany: async ({ where }: any) => {
+            assertNotAborted();
+            const prefix = String(where?.eventId?.startsWith || '');
+            const prov = where?.provider ? `${where.provider}:` : '';
+            for (const k of Array.from(seenEvents.keys())) {
+              if ((!prov || k.startsWith(prov)) && (!prefix || k.includes(prefix))) {
+                seenEvents.delete(k);
+              }
+            }
+            for (const k of Array.from(pendingEvents.keys())) {
+              if ((!prov || k.startsWith(prov)) && (!prefix || k.includes(prefix))) {
+                pendingEvents.delete(k);
+              }
+            }
+            return { count: 1 };
+          },
         },
         tenantSubscription: {
           findUnique: async () => {
@@ -3384,6 +3400,376 @@ export const runPaymentBillingTests = async () => {
     assert.equal(dbSubState.planId, 'plan_growth');
     assert.equal(dbSubState.billingStatus, 'active');
     assert.equal(dbSubState.billingSubscriptionId, 'sub_growth_pg_new');
+
+    // 6n. Loophole closure regressions:
+    //     (i) Block adding seats while a plan downgrade is scheduled & preserve downgrade on in-flight add-on
+    //     (ii) Discount-aware upgrade credit fallback + authoritative $0 gateway preview
+    //     (iii) Seat-sync retry + self-healing renewal protection when PATCH transiently fails
+    //     (iv) Duplicate upgrade auto-refund + duplicate refund webhook immunity + expired quote flag
+    seenEvents.clear();
+    let patchSeatFailRemaining = 0;
+    let previewMode: 'authoritative_zero' | 'discount_fallback_error' = 'authoritative_zero';
+    const loopPatchCalls: any[] = [];
+    const loopCancelCalls: string[] = [];
+    const loopRefundCalls: any[] = [];
+    const expiredQuoteMs = String(Date.now() - 3 * 60 * 60 * 1000);
+
+    const loopSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_loop',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
+        PADDLE_SANDBOX_PRICE_ENTERPRISE_MONTHLY: 'pri_ent_mo',
+        PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
+      }),
+      fetchImpl: async (url, init) => {
+        const method = String(init?.method || 'GET').toUpperCase();
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_loop_disc_1/preview') {
+          if (previewMode === 'authoritative_zero') {
+            return jsonResponse({
+              data: {
+                update_summary: {
+                  credit: { amount: '0', currency_code: 'USD' },
+                  result: { action: 'charge', amount: '39900' },
+                },
+              },
+            });
+          }
+          return new Response(JSON.stringify({ error: { detail: 'Preview unavailable' } }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_loop_disc_1' && method === 'GET') {
+          return jsonResponse({
+            data: {
+              id: 'sub_loop_disc_1',
+              status: 'active',
+              discount: { id: 'dsc_half_off' },
+              current_billing_period: { ends_at: futureCycleEnd.toISOString() },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/discounts/dsc_half_off' && method === 'GET') {
+          return jsonResponse({
+            data: { id: 'dsc_half_off', type: 'percentage', amount: '50', recur: true },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_loop_active_1' && method === 'PATCH') {
+          loopPatchCalls.push(body);
+          if (patchSeatFailRemaining > 0) {
+            patchSeatFailRemaining -= 1;
+            return new Response(JSON.stringify({ error: { detail: 'Transient error' } }), {
+              status: 503,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          return jsonResponse({ data: { id: 'sub_loop_active_1', status: 'active' } });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_loop_active_1' && method === 'GET') {
+          return jsonResponse({
+            data: {
+              id: 'sub_loop_active_1',
+              status: 'active',
+              current_billing_period: { ends_at: futureCycleEnd.toISOString() },
+              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_loop_dup_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_loop_dup_1',
+              status: 'completed',
+              customer_id: 'ctm_loop_1',
+              subscription_id: 'sub_loop_dup_1',
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                itemKind: 'plan',
+                planCode: 'enterprise',
+                billingInterval: 'monthly',
+                replaceSubscriptionId: 'sub_loop_src_old',
+                balanceAdjustmentCents: '19900',
+                upgradeQuotedAt: String(Date.now()),
+              },
+              items: [{ price: { id: 'pri_ent_mo' }, quantity: 1 }],
+              billing_period: { ends_at: secFutureEnd },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_loop_expired_ctx') {
+          return jsonResponse({
+            data: {
+              id: 'txn_loop_expired_ctx',
+              customer_id: 'ctm_loop_1',
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                itemKind: 'plan',
+                catalogKey: 'growth_monthly',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                replaceSubscriptionId: 'sub_loop_active_1',
+                balanceAdjustmentCents: '15000',
+                upgradeQuotedAt: expiredQuoteMs,
+              },
+              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_loop_dup_1' && method === 'GET') {
+          return jsonResponse({
+            data: {
+              id: 'sub_loop_dup_1',
+              status: 'active',
+              current_billing_period: { ends_at: secFutureEnd },
+              items: [{ price: { id: 'pri_ent_mo' }, quantity: 1 }],
+            },
+          });
+        }
+        if (method === 'POST' && url.endsWith('/cancel')) {
+          loopCancelCalls.push(url);
+          return jsonResponse({ data: { status: 'canceled' } });
+        }
+        if (method === 'POST' && url === 'https://sandbox-api.paddle.com/adjustments') {
+          loopRefundCalls.push(body);
+          return jsonResponse({ data: { id: `adj_${loopRefundCalls.length}`, status: 'pending_approval' } });
+        }
+        throw new Error(`Unexpected loop URL: ${method} ${url}`);
+      },
+    });
+
+    // (i) Scheduled plan downgrade conflicts cleanly with adding extra seats
+    Object.assign(dbSubState, {
+      planId: 'plan_growth',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'growth') || DEFAULT_SAAS_PLANS[2],
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_loop_1',
+      billingSubscriptionId: 'sub_loop_active_1',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 0,
+      billingCurrentPeriodEnd: futureCycleEnd,
+      scheduledPlanCode: 'starter',
+      scheduledBillingInterval: 'monthly',
+      scheduledExtraSeats: 0,
+      scheduledChangeEffectiveAt: futureCycleEnd,
+    });
+
+    await assert.rejects(
+      () => loopSvc.previewExtraSeatAddOnForTenant('tenant_sec_1', 2),
+      (err: any) => err?.statusCode === 409 && err?.code === 'SCHEDULED_DOWNGRADE_CONFLICT'
+    );
+    await assert.rejects(
+      () => loopSvc.updateExtraSeatsForTenant('tenant_sec_1', 2),
+      (err: any) => err?.statusCode === 409 && err?.code === 'SCHEDULED_DOWNGRADE_CONFLICT'
+    );
+
+    // Even if an in-flight add_extra_seats webhook lands while downgrade is scheduled,
+    // Paddle PATCH preserves scheduled Starter instead of reverting back to Growth!
+    const inFlightAddonBody = JSON.stringify({
+      event_id: 'evt_loop_inflight_addon',
+      event_type: 'transaction.completed',
+      data: {
+        id: 'txn_loop_inflight_addon',
+        status: 'completed',
+        customer_id: 'ctm_loop_1',
+        custom_data: {
+          tenantId: 'tenant_sec_1',
+          itemKind: 'extra_seats_addon',
+          subscriptionId: 'sub_loop_active_1',
+          planCode: 'growth',
+          billingInterval: 'monthly',
+          targetExtraSeats: '2',
+          addedSeats: '2',
+        },
+        items: [],
+      },
+    });
+    const inFlightSig = signPaddle(inFlightAddonBody, 1_700_002_200);
+    await loopSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: inFlightAddonBody,
+      headers: { 'paddle-signature': inFlightSig.sig },
+      nowSeconds: inFlightSig.ts + 2,
+    });
+    assert.equal(loopPatchCalls.length, 1);
+    assert.equal(loopPatchCalls[0]?.items?.[0]?.price_id, 'pri_starter_mo');
+    assert.equal(loopPatchCalls[0]?.items?.length, 1);
+
+    // (ii) Authoritative $0 preview stays $0; fallback deducts 50% coupon discount
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'starter') || DEFAULT_SAAS_PLANS[1],
+      billingSubscriptionId: 'sub_loop_disc_1',
+      purchasedExtraSeats: 0,
+      scheduledPlanCode: null,
+      scheduledBillingInterval: null,
+      scheduledExtraSeats: null,
+      scheduledChangeEffectiveAt: null,
+    });
+    previewMode = 'authoritative_zero';
+    const authZeroPreview = await loopSvc.previewCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(authZeroPreview.unusedCreditCents, 0);
+    assert.equal(authZeroPreview.estimatedDueTodayCents, 39900);
+    assert.equal(authZeroPreview.creditSource, 'gateway_preview');
+
+    previewMode = 'discount_fallback_error';
+    const discountedFallbackPreview = await loopSvc.previewCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(discountedFallbackPreview.creditSource, 'period_estimate');
+    assert.ok(discountedFallbackPreview.unusedCreditCents > 0);
+    assert.ok(discountedFallbackPreview.unusedCreditCents <= 10500);
+
+    // (iii) Failed extra-seat PATCH retries twice, persists pending_seat_sync, preserves seats
+    //       across a renewal webhook lacking extra seats, and self-heals Paddle PATCH.
+    loopPatchCalls.length = 0;
+    Object.assign(dbSubState, {
+      planId: 'plan_growth',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'growth') || DEFAULT_SAAS_PLANS[2],
+      billingSubscriptionId: 'sub_loop_active_1',
+      purchasedExtraSeats: 0,
+    });
+    patchSeatFailRemaining = 2; // Fails both initial attempt + 1st retry
+    const seatFailAddonBody = JSON.stringify({
+      event_id: 'evt_loop_seat_sync_fail',
+      event_type: 'transaction.completed',
+      data: {
+        id: 'txn_loop_seat_sync_fail',
+        status: 'completed',
+        customer_id: 'ctm_loop_1',
+        custom_data: {
+          tenantId: 'tenant_sec_1',
+          itemKind: 'extra_seats_addon',
+          subscriptionId: 'sub_loop_active_1',
+          planCode: 'growth',
+          billingInterval: 'monthly',
+          targetExtraSeats: '3',
+          addedSeats: '3',
+        },
+        items: [],
+      },
+    });
+    const seatFailSig = signPaddle(seatFailAddonBody, 1_700_002_210);
+    await loopSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: seatFailAddonBody,
+      headers: { 'paddle-signature': seatFailSig.sig },
+      nowSeconds: seatFailSig.ts + 2,
+    });
+    assert.equal(loopPatchCalls.length, 2);
+    assert.equal(dbSubState.purchasedExtraSeats, 3);
+    assert.ok(seenEvents.has('paddle:pending_seat_sync:sub_loop_active_1:3'));
+
+    // Next renewal sync with stale items: [pri_growth_mo] preserves 3 extra seats and self-heals Paddle
+    patchSeatFailRemaining = 0;
+    loopPatchCalls.length = 0;
+    await loopSvc.syncSubscriptionStatusForTenant('tenant_sec_1');
+    assert.equal(dbSubState.purchasedExtraSeats, 3);
+    assert.equal(loopPatchCalls.length, 1);
+    assert.equal(loopPatchCalls[0]?.items?.[1]?.price_id, 'pri_seat_mo');
+    assert.equal(loopPatchCalls[0]?.items?.[1]?.quantity, 3);
+    assert.equal(seenEvents.has('paddle:pending_seat_sync:sub_loop_active_1:3'), false);
+
+    // (iv) Duplicate upgrade rejection auto-refunds once & refund webhook never wipes active plan + expired context flag
+    Object.assign(dbSubState, {
+      planId: 'plan_growth',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'growth') || DEFAULT_SAAS_PLANS[2],
+      billingSubscriptionId: 'sub_loop_winner_1',
+      billingStatus: 'active',
+      purchasedExtraSeats: 0,
+    });
+    await prisma.$transaction((tx) =>
+      tx.paymentWebhookEvent.create({
+        data: {
+          provider: 'paddle',
+          eventId: 'upgrade_credit_consumed:sub_loop_src_old',
+          eventType: 'upgrade_credit.consumed:sub_loop_winner_1',
+          tenantId: 'tenant_sec_1',
+          payloadHash: 'h_loop',
+        },
+      })
+    );
+
+    await assert.rejects(
+      () => loopSvc.syncTransactionForTenant('tenant_sec_1', 'txn_loop_dup_1'),
+      (err: any) => err?.statusCode === 409
+    );
+    assert.ok(loopCancelCalls.some((u) => u.endsWith('/sub_loop_dup_1/cancel')));
+    assert.equal(loopRefundCalls.length, 1);
+    assert.equal(loopRefundCalls[0]?.transaction_id, 'txn_loop_dup_1');
+    assert.equal(loopRefundCalls[0]?.type, 'full');
+
+    // Duplicate webhook for same rejected transaction must NOT trigger a second refund
+    const dupWebhookBody = JSON.stringify({
+      event_id: 'evt_loop_dup_webhook',
+      event_type: 'transaction.completed',
+      data: {
+        id: 'txn_loop_dup_1',
+        status: 'completed',
+        customer_id: 'ctm_loop_1',
+        subscription_id: 'sub_loop_dup_1',
+        custom_data: {
+          tenantId: 'tenant_sec_1',
+          itemKind: 'plan',
+          planCode: 'enterprise',
+          billingInterval: 'monthly',
+          replaceSubscriptionId: 'sub_loop_src_old',
+          balanceAdjustmentCents: '19900',
+          upgradeQuotedAt: String(Date.now()),
+        },
+        items: [{ price: { id: 'pri_ent_mo' }, quantity: 1 }],
+        billing_period: { ends_at: secFutureEnd },
+      },
+    });
+    const dupWhSig = signPaddle(dupWebhookBody, 1_700_002_220);
+    await loopSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: dupWebhookBody,
+      headers: { 'paddle-signature': dupWhSig.sig },
+      nowSeconds: dupWhSig.ts + 2,
+    });
+    assert.equal(loopRefundCalls.length, 1);
+
+    // Subsequent adjustment.updated webhook for txn_loop_dup_1 leaves winning Growth plan active
+    const dupRefundAdjBody = JSON.stringify({
+      event_id: 'evt_loop_dup_adj_refund',
+      event_type: 'adjustment.updated',
+      data: {
+        id: 'adj_1',
+        action: 'refund',
+        status: 'approved',
+        type: 'full',
+        transaction_id: 'txn_loop_dup_1',
+        subscription_id: 'sub_loop_dup_1',
+        customer_id: 'ctm_loop_1',
+        custom_data: { tenantId: 'tenant_sec_1' },
+      },
+    });
+    const dupAdjSig = signPaddle(dupRefundAdjBody, 1_700_002_225);
+    const dupAdjRes = await loopSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: dupRefundAdjBody,
+      headers: { 'paddle-signature': dupAdjSig.sig },
+      nowSeconds: dupAdjSig.ts + 2,
+    });
+    assert.equal(dupAdjRes.action, 'ignore');
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.billingStatus, 'active');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_loop_winner_1');
+
+    const expiredCtxRes = await loopSvc.getCheckoutContextForTenant('tenant_sec_1', 'txn_loop_expired_ctx');
+    assert.equal(expiredCtxRes.quoteExpired, true);
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

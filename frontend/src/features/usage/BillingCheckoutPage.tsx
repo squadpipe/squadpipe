@@ -243,6 +243,12 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
           } else {
             const serverCtx = contextResult.value?.data?.data as CheckoutSessionContext | undefined;
             if (serverCtx) {
+              if (serverCtx.quoteExpired) {
+                setErrorMessage(
+                  'This upgrade checkout quote has expired (quotes remain valid for 2 hours). Return to Billing & Plans to generate a fresh quote with your current proration credit.'
+                );
+                return;
+              }
               setSessionContext(serverCtx);
             }
           }
