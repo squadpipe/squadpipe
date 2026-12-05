@@ -11,7 +11,20 @@ import {
   resolvePaymentConfig,
 } from '../../config/payment.config';
 import { CREDIT_TOPUP_PACKS, aiUsageService } from '../ai/aiUsage.service';
+import { smtpService } from '../smtp.service';
+import { renderUpgradeConfirmationEmail } from '../emailTemplate.service';
+import { getTenantSettings } from '../../config/smtp.config';
 import { createPlanUpgradeError, planEnforcementService } from './planLimits';
+
+export interface UpgradeConfirmationNotice {
+  tenantId: string;
+  previousPlanLabel: string;
+  newPlanLabel: string;
+  billingInterval: 'monthly' | 'annual';
+  currentPeriodEnd: string | null;
+  previousSubscriptionId: string;
+  newSubscriptionId: string | null;
+}
 
 const UPGRADE_CHECKOUT_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
@@ -3012,10 +3025,18 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
 export class PaymentGatewayService {
   private readonly fetchImpl: FetchLike;
   private readonly getEnv: () => NodeJS.ProcessEnv;
+  private readonly customSendUpgradeConfirmationEmail?: (
+    notice: UpgradeConfirmationNotice
+  ) => Promise<void> | void;
 
-  constructor(deps?: { fetchImpl?: FetchLike; getEnv?: () => NodeJS.ProcessEnv }) {
+  constructor(deps?: {
+    fetchImpl?: FetchLike;
+    getEnv?: () => NodeJS.ProcessEnv;
+    sendUpgradeConfirmationEmail?: (notice: UpgradeConfirmationNotice) => Promise<void> | void;
+  }) {
     this.fetchImpl = deps?.fetchImpl || ((url, init) => fetch(url, init));
     this.getEnv = deps?.getEnv || (() => process.env);
+    this.customSendUpgradeConfirmationEmail = deps?.sendUpgradeConfirmationEmail;
   }
 
   private buildAdapter(config: ResolvedPaymentConfig): PaymentGatewayAdapter {
@@ -4429,6 +4450,87 @@ export class PaymentGatewayService {
     }
   }
 
+  private async sendUpgradeConfirmationSafely(
+    notice: UpgradeConfirmationNotice | null | undefined
+  ): Promise<void> {
+    if (!notice) return;
+    if (this.customSendUpgradeConfirmationEmail) {
+      try {
+        await this.customSendUpgradeConfirmationEmail(notice);
+      } catch (err: any) {
+        console.warn('[PaymentGateway] Non-fatal error in custom upgrade confirmation hook:', err?.message || err);
+      }
+      return;
+    }
+
+    try {
+      const recipients =
+        typeof (prisma.user as any)?.findMany === 'function'
+          ? await prisma.user.findMany({
+              where: {
+                tenantId: notice.tenantId,
+                status: 'ACTIVE',
+                OR: [{ role: 'ADMINISTRATOR' }, { canManageBilling: true }],
+              },
+              select: { email: true, fullName: true, agencyName: true },
+              orderBy: { createdAt: 'asc' },
+              take: 5,
+            })
+          : [];
+      if (!recipients || recipients.length === 0) return;
+
+      const tenantSettings = await getTenantSettings(notice.tenantId).catch(() => null);
+      const brandName =
+        String(
+          tenantSettings?.general?.agencyName || recipients[0]?.agencyName || 'SquadPipe'
+        ).trim() || 'SquadPipe';
+      const baseFrontend = (this.getEnv().FRONTEND_URL || 'https://app.squadpipe.com').replace(
+        /\/+$/,
+        ''
+      );
+      const billingUrl = `${baseFrontend}/billing`;
+      const renewalDateLabel = notice.currentPeriodEnd
+        ? new Date(notice.currentPeriodEnd).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          })
+        : null;
+
+      const sentEmails = new Set<string>();
+      for (const user of recipients) {
+        const cleanEmail = String(user?.email || '').trim().toLowerCase();
+        if (!cleanEmail || sentEmails.has(cleanEmail)) continue;
+        sentEmails.add(cleanEmail);
+        const tpl = renderUpgradeConfirmationEmail({
+          brandName,
+          recipientName: user?.fullName || 'Workspace Admin',
+          newPlanLabel: notice.newPlanLabel,
+          previousPlanLabel: notice.previousPlanLabel,
+          billingInterval: notice.billingInterval,
+          renewalDateLabel,
+          billingUrl,
+        });
+        await smtpService
+          .sendMail({
+            to: user.email,
+            recipientName: user.fullName || undefined,
+            subject: tpl.subject,
+            html: tpl.html,
+            text: tpl.text,
+            tenantId: notice.tenantId,
+            noReply: true,
+          })
+          .catch(() => null);
+      }
+    } catch (err: any) {
+      console.warn(
+        `[PaymentGateway] Non-fatal error sending upgrade confirmation email for ${notice.tenantId}:`,
+        err?.message || err
+      );
+    }
+  }
+
   private async applyNormalizedBillingEvent(
     tx: any,
     params: {
@@ -4445,6 +4547,7 @@ export class PaymentGatewayService {
     previousSubscriptionIdToCancel?: string | null;
     duplicateSubscriptionIdToCancel?: string | null;
     subscriptionIdToUncancel?: string | null;
+    upgradeEmailNotice?: UpgradeConfirmationNotice | null;
     extraSeatSyncRequired?: {
       subscriptionId: string;
       planExternalId: string;
@@ -4930,6 +5033,12 @@ export class PaymentGatewayService {
         ? await tx.subscriptionPlan.findUnique({ where: { code: normalized.planCode } })
         : null;
 
+      const priorPlanCodeLower = String(targetSub.plan?.code || '').trim().toLowerCase();
+      const priorPlanLabel =
+        String(targetSub.customPlanName || targetSub.plan?.name || '').trim() ||
+        (priorPlanCodeLower && priorPlanCodeLower in SELF_SERVE_PLAN_LABELS
+          ? SELF_SERVE_PLAN_LABELS[priorPlanCodeLower as SelfServePlanCode]
+          : '');
       const priorSubId = targetSub.billingSubscriptionId
         ? String(targetSub.billingSubscriptionId).trim()
         : null;
@@ -5058,6 +5167,7 @@ export class PaymentGatewayService {
               }),
         },
       });
+      let upgradeEmailNotice: UpgradeConfirmationNotice | null = null;
       if (previousSubscriptionIdToCancel && typeof tx.paymentWebhookEvent?.create === 'function') {
         const replacedKey = `replaced_sub:${previousSubscriptionIdToCancel}`;
         await tx.paymentWebhookEvent
@@ -5071,6 +5181,40 @@ export class PaymentGatewayService {
             },
           })
           .catch(() => null);
+
+        const nextPlanCodeLower = String(nextPlan?.code || normalized.planCode || '').trim().toLowerCase();
+        const newPlanLabel =
+          String(nextPlan?.name || '').trim() ||
+          (nextPlanCodeLower && nextPlanCodeLower in SELF_SERVE_PLAN_LABELS
+            ? SELF_SERVE_PLAN_LABELS[nextPlanCodeLower as SelfServePlanCode]
+            : 'Updated Plan');
+        const nextInterval: 'monthly' | 'annual' =
+          normalized.billingInterval === 'annual' ? 'annual' : 'monthly';
+        const emailDedupeKey = `upgrade_email_sent:${previousSubscriptionIdToCancel}`;
+        try {
+          await tx.paymentWebhookEvent.create({
+            data: {
+              provider: normalized.provider,
+              eventId: emailDedupeKey,
+              eventType: 'upgrade_confirmation.sent',
+              tenantId: resolvedTenantId,
+              payloadHash: crypto.createHash('sha256').update(emailDedupeKey).digest('hex'),
+            },
+          });
+          upgradeEmailNotice = {
+            tenantId: resolvedTenantId,
+            previousPlanLabel: priorPlanLabel,
+            newPlanLabel,
+            billingInterval: nextInterval,
+            currentPeriodEnd: normalized.currentPeriodEnd
+              ? normalized.currentPeriodEnd.toISOString()
+              : null,
+            previousSubscriptionId: previousSubscriptionIdToCancel,
+            newSubscriptionId: normalized.subscriptionId,
+          };
+        } catch {
+          upgradeEmailNotice = null;
+        }
       }
       return {
         ok: true,
@@ -5079,6 +5223,7 @@ export class PaymentGatewayService {
         tenantId: resolvedTenantId,
         planCode: normalized.planCode,
         previousSubscriptionIdToCancel,
+        upgradeEmailNotice,
         subscriptionIdToUncancel:
           isExplicitUpgradeEvent &&
           normalized.cancelAtPeriodEnd &&
@@ -5358,6 +5503,9 @@ export class PaymentGatewayService {
     }
     if (outcome.previousSubscriptionIdToCancel) {
       await this.cancelPreviousSubscriptionSafely(adapter, outcome.previousSubscriptionIdToCancel);
+    }
+    if (outcome.upgradeEmailNotice) {
+      await this.sendUpgradeConfirmationSafely(outcome.upgradeEmailNotice);
     }
     if (outcome.subscriptionIdToUncancel && typeof adapter.revokeCancellation === 'function') {
       await adapter.revokeCancellation({ subscriptionId: outcome.subscriptionIdToUncancel }).catch(() => null);
@@ -5756,6 +5904,7 @@ export class PaymentGatewayService {
         previousSubscriptionIdToCancel: outcome.previousSubscriptionIdToCancel,
         duplicateSubscriptionIdToCancel: outcome.duplicateSubscriptionIdToCancel,
         subscriptionIdToUncancel: outcome.subscriptionIdToUncancel,
+        upgradeEmailNotice: outcome.upgradeEmailNotice,
         extraSeatSyncRequired: outcome.extraSeatSyncRequired,
       };
     });
@@ -5765,6 +5914,9 @@ export class PaymentGatewayService {
     }
     if ('previousSubscriptionIdToCancel' in txResult && txResult.previousSubscriptionIdToCancel) {
       await this.cancelPreviousSubscriptionSafely(adapter, txResult.previousSubscriptionIdToCancel);
+    }
+    if ('upgradeEmailNotice' in txResult && txResult.upgradeEmailNotice) {
+      await this.sendUpgradeConfirmationSafely(txResult.upgradeEmailNotice);
     }
     if (
       'subscriptionIdToUncancel' in txResult &&
@@ -5781,6 +5933,7 @@ export class PaymentGatewayService {
       previousSubscriptionIdToCancel: _omit,
       duplicateSubscriptionIdToCancel: _omitDup,
       subscriptionIdToUncancel: _omitUncancel,
+      upgradeEmailNotice: _omitUpgradeEmail,
       extraSeatSyncRequired: _omitAddonSync,
       ...publicResult
     } = txResult as any;

@@ -1,0 +1,54 @@
+<h2 style="margin:0 0 12px 0;font-size:19px;line-height:1.35;font-weight:600;color:#111827;letter-spacing:-0.25px;">
+  Your workspace plan has been upgraded
+</h2>
+<p style="margin:0 0 20px 0;font-size:14px;line-height:1.65;color:#4b5563;">
+  Hi {{recipientName}}, your upgrade to <strong style="color:#111827;font-weight:600;">{{newPlanLabel}}</strong> on <strong style="color:#111827;font-weight:600;">{{workspaceContext}}</strong> is now active.
+</p>
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0;background-color:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;">
+  <tr>
+    <td style="padding:14px 18px;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        <tr>
+          <td style="font-size:12px;color:#6b7280;padding:4px 0;">Active Plan</td>
+          <td align="right" style="font-size:13px;font-weight:600;color:#059669;padding:4px 0;">{{newPlanLabel}} ({{billingIntervalLabel}})</td>
+        </tr>
+        {{#if previousPlanLabel}}
+        <tr>
+          <td style="font-size:12px;color:#6b7280;padding:6px 0 4px 0;border-top:1px solid #e5e7eb;">Previous Plan</td>
+          <td align="right" style="font-size:13px;font-weight:500;color:#4b5563;padding:6px 0 4px 0;border-top:1px solid #e5e7eb;">{{previousPlanLabel}} (Replaced)</td>
+        </tr>
+        {{/if}}
+        {{#if renewalDateLabel}}
+        <tr>
+          <td style="font-size:12px;color:#6b7280;padding:6px 0 4px 0;border-top:1px solid #e5e7eb;">Next Renewal</td>
+          <td align="right" style="font-size:13px;font-weight:600;color:#111827;padding:6px 0 4px 0;border-top:1px solid #e5e7eb;">{{renewalDateLabel}}</td>
+        </tr>
+        {{/if}}
+      </table>
+    </td>
+  </tr>
+</table>
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px 0;background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;">
+  <tr>
+    <td style="padding:14px 18px;font-size:13px;line-height:1.6;color:#065f46;">
+      <strong style="display:block;margin-bottom:4px;color:#064e3b;">About your previous subscription email</strong>
+      To make sure you are never billed twice, your older{{#if previousPlanLabel}} {{previousPlanLabel}}{{/if}} billing schedule was closed automatically when this upgrade activated. If our payment partner sends an automated notice confirming that your old schedule ended, you can safely ignore it &mdash; your new <strong>{{newPlanLabel}}</strong> subscription is active and uninterrupted.
+    </td>
+  </tr>
+</table>
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px 0;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#059669;">
+      <a href="{{billingUrl}}" target="_blank" style="display:block;padding:12px 24px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;text-align:center;">
+        View Billing &amp; Plans
+      </a>
+    </td>
+  </tr>
+</table>
+
+<p style="margin:0;font-size:12px;line-height:1.5;color:#6b7280;">
+  Download invoices, adjust extra team seats, or manage payment details anytime in <a href="{{billingUrl}}" target="_blank" style="color:#374151;text-decoration:underline;">{{billingUrl}}</a>.
+</p>
