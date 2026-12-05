@@ -83,6 +83,8 @@ interface PaddleGlobal {
         frameInitialHeight?: string | number;
         frameStyle?: string;
         successUrl?: string;
+        showAddDiscounts?: boolean;
+        allowDiscountRemoval?: boolean;
       };
     }) => void;
   };
@@ -246,6 +248,8 @@ export async function openPaddleInlineCheckout(params: {
   theme?: 'light' | 'dark';
   variant?: 'one-page' | 'multi-page';
   successUrl?: string;
+  showAddDiscounts?: boolean;
+  allowDiscountRemoval?: boolean;
   onLoaded?: (data?: PaddleCheckoutEventData) => void;
   onUpdated?: (data?: PaddleCheckoutEventData, eventName?: string) => void;
   onCompleted?: (data?: PaddleCheckoutEventData) => void;
@@ -279,6 +283,12 @@ export async function openPaddleInlineCheckout(params: {
     frameInitialHeight: String(params.frameInitialHeight ?? 340),
     frameStyle: 'width: 100%; min-width: 312px; background-color: transparent; border: none;',
     ...(params.successUrl ? { successUrl: params.successUrl } : {}),
+    ...(typeof params.showAddDiscounts === 'boolean'
+      ? { showAddDiscounts: params.showAddDiscounts }
+      : {}),
+    ...(typeof params.allowDiscountRemoval === 'boolean'
+      ? { allowDiscountRemoval: params.allowDiscountRemoval }
+      : {}),
   };
 
   let hasLoadedCheckout = false;
@@ -328,7 +338,7 @@ export async function openPaddleInlineCheckout(params: {
     }
   };
 
-  const nextKey = `${params.environment}:${cleanToken}:${params.frameTarget}`;
+  const nextKey = `${params.environment}:${cleanToken}:${params.frameTarget}:${params.showAddDiscounts ?? 'default'}:${params.allowDiscountRemoval ?? 'default'}`;
   if (!initializedKey) {
     if (params.environment === 'sandbox' && paddle.Environment?.set) {
       paddle.Environment.set('sandbox');
