@@ -234,7 +234,7 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     code: 'custom',
     name: 'Custom Plan',
     description:
-      'For bespoke requirements: custom users, candidate caps, storage, AI credits, retention, SLA, and optional BYO AI key.',
+      'For bespoke requirements: custom users, candidate caps, storage, AI credits, retention, and dedicated SLA.',
     monthlyAiCredits: 0,
     priceMonthlyCents: 0,
     priceAnnualCents: 0,

@@ -25,6 +25,6 @@ WHERE "code" = 'enterprise';
 
 UPDATE "SubscriptionPlan"
 SET
-  "description" = 'For bespoke requirements: custom users, candidate caps, storage, AI credits, retention, SLA, and optional BYO AI key.',
+  "description" = 'For bespoke requirements: custom users, candidate caps, storage, AI credits, retention, and dedicated SLA.',
   "updatedAt" = CURRENT_TIMESTAMP
 WHERE "code" = 'custom';

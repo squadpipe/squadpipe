@@ -2661,6 +2661,58 @@ export const runPaymentBillingTests = async () => {
       () => ctxSvc.getCheckoutContextForTenant('tenant_attacker', 'txn_ctx_upg_1'),
       (err: any) => err?.statusCode === 403
     );
+
+    // 6j. Returning Paddle customers automatically attach their active saved address_id to new transactions
+    let addrTxnPayload: any = null;
+    const savedAddrSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_addr',
+        PADDLE_SANDBOX_PRICE_ENTERPRISE_MONTHLY: 'pri_ent_mo',
+        PADDLE_SANDBOX_PRICE_CREDITS_1000: 'pri_credits_1k',
+      }),
+      fetchImpl: async (url, init) => {
+        if (
+          url ===
+          'https://sandbox-api.paddle.com/customers/ctm_sec_1/addresses?status=active&order_by=id[DESC]&per_page=1'
+        ) {
+          return jsonResponse({ data: [{ id: 'add_01saved_in', country_code: 'IN', postal_code: '721441' }] });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions') {
+          addrTxnPayload = JSON.parse(String(init?.body || '{}'));
+          return jsonResponse({
+            data: { id: 'txn_addr_prefill', checkout: { url: 'https://checkout.paddle.com/txn_addr_prefill' } },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_addr_prev/preview') {
+          return jsonResponse({
+            data: { update_summary: { credit: { amount: '19900', currency_code: 'USD' } } },
+          });
+        }
+        throw new Error(`Unexpected saved-address URL: ${url}`);
+      },
+    });
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS[1],
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_sec_1',
+      billingSubscriptionId: 'sub_addr_prev',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 0,
+      billingCurrentPeriodEnd: futureCycleEnd,
+    });
+    await savedAddrSvc.createCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      userEmail: 'founder@agency.com',
+      userName: 'Founder',
+      input: { kind: 'plan', planCode: 'enterprise', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(addrTxnPayload?.customer_id, 'ctm_sec_1');
+    assert.equal(addrTxnPayload?.address_id, 'add_01saved_in');
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

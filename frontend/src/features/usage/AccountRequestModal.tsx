@@ -38,7 +38,7 @@ const REQUEST_TYPE_OPTIONS: Array<{
   {
     value: 'CUSTOM_QUOTE',
     label: 'Custom Plan Quote',
-    description: 'Request tailored enterprise pricing or dedicated BYO AI key terms.',
+    description: 'Request tailored enterprise pricing, custom quotas, or dedicated contract terms.',
     placeholder:
       'Share your agency size, target go-live date, compliance needs, or preferred billing structure...',
   },

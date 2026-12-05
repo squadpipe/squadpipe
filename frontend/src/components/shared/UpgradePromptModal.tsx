@@ -49,7 +49,7 @@ const PLAN_SUMMARY_META: Record<
     price: 'Tailored Quote',
     bullets: [
       'Custom user, candidate & storage quotas',
-      'Custom or unlimited SquadAI credits + optional BYO Key',
+      'Custom or unlimited SquadAI credits & enterprise terms',
       'Custom retention policies, dedicated SLA & onboarding',
     ],
   },
