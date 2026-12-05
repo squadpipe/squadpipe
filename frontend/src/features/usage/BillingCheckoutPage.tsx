@@ -187,6 +187,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   const [recalculatingTax, setRecalculatingTax] = useState(false);
   const [submittingPayment, setSubmittingPayment] = useState(false);
   const frameReadyRef = useRef(false);
+  const completedRef = useRef(false);
+  const onBackToUsageRef = useRef(onBackToUsage);
+  onBackToUsageRef.current = onBackToUsage;
   const openedTxnRef = useRef<string | null>(null);
   const taxPulseTimerRef = useRef<number | null>(null);
   const lastTotalsRef = useRef<{ tax?: number; total?: number } | null>(null);
@@ -274,7 +277,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       remaining -= 1;
       if (remaining <= 0) {
         window.clearInterval(intervalId);
-        onBackToUsage('success', targetTxnId);
+        onBackToUsageRef.current('success', targetTxnId);
         return;
       }
       setRedirectSecondsLeft(remaining);
@@ -282,7 +285,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [completed, completedTxnId, queryParams.transactionId, onBackToUsage]);
+  }, [completed, completedTxnId, queryParams.transactionId]);
 
   useEffect(() => {
     if (loadingConfig || !config || errorMessage) return;
@@ -304,17 +307,19 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         apiClient
           .post('/billing/sync-transaction', { transactionId: txnId })
           .then(() => {
+            completedRef.current = true;
             setCompletedTxnId(txnId);
             setCompletedAt(new Date());
             setCompleted(true);
           })
           .catch(() => {
+            completedRef.current = true;
             setCompletedTxnId(txnId);
             setCompletedAt(new Date());
             setCompleted(true);
           });
       } else {
-        onBackToUsage();
+        onBackToUsageRef.current();
       }
       return;
     }
@@ -337,11 +342,6 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     if (openedTxnRef.current === renderKey) return;
     openedTxnRef.current = renderKey;
 
-    const successUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/billing?checkout=success&txn=${encodeURIComponent(txnId)}`
-        : undefined;
-
     void openPaddleInlineCheckout({
       transactionId: txnId,
       environment: config.payment.paymentEnvironment || 'sandbox',
@@ -350,7 +350,6 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       frameInitialHeight: 340,
       theme: 'light',
       variant: 'one-page',
-      successUrl,
       showAddDiscounts: lockUpgradeCreditDiscount ? false : true,
       allowDiscountRemoval: lockUpgradeCreditDiscount ? false : true,
       onLoaded: (data) => {
@@ -406,6 +405,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       },
       onCompleted: async (data) => {
         const resolvedCompletedTxnId = String(data?.transaction_id || txnId).trim();
+        completedRef.current = true;
         setCheckoutData(data || null);
         setSubmittingPayment(false);
         setRecalculatingTax(false);
@@ -419,7 +419,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       },
       onClosed: () => {
         setSubmittingPayment(false);
-        onBackToUsage('cancelled', txnId);
+        if (completedRef.current) return;
+        onBackToUsageRef.current('cancelled', txnId);
       },
       onPaymentFailed: (msg) => {
         setSubmittingPayment(false);
@@ -460,7 +461,6 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     queryParams.transactionId,
     queryParams.lockUpgradeCreditDiscount,
     errorMessage,
-    onBackToUsage,
   ]);
 
   const liveItems = Array.isArray(checkoutData?.items) ? checkoutData.items : [];
