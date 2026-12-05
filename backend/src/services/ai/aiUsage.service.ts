@@ -732,7 +732,8 @@ function serializePlanRow(row: {
  */
 export function resolveTenantPlanEntitlementPure(
   baseConfig: ResolvedAiConfig,
-  subscription?: TenantSubscriptionSnapshot | null
+  subscription?: TenantSubscriptionSnapshot | null,
+  now: Date = new Date()
 ): ResolvedPlanEntitlement {
   const snap = subscription || defaultFreeSubscriptionSnapshot();
   const plan = snap.plan;
@@ -760,16 +761,19 @@ export function resolveTenantPlanEntitlementPure(
     : false;
 
   const planCode = plan.code || 'free';
-  const trial = evaluateTrialLifecyclePure({
-    planCode,
-    billingStatus: snap.billingStatus,
-    billingSubscriptionId: snap.billingSubscriptionId,
-    trialStartedAt: snap.trialStartedAt,
-    trialEndsAt: snap.trialEndsAt,
-    trialReadOnlyEndsAt: snap.trialReadOnlyEndsAt,
-    companyDomain: snap.companyDomain,
-    createdAt: snap.createdAt,
-  });
+  const trial = evaluateTrialLifecyclePure(
+    {
+      planCode,
+      billingStatus: snap.billingStatus,
+      billingSubscriptionId: snap.billingSubscriptionId,
+      trialStartedAt: snap.trialStartedAt,
+      trialEndsAt: snap.trialEndsAt,
+      trialReadOnlyEndsAt: snap.trialReadOnlyEndsAt,
+      companyDomain: snap.companyDomain,
+      createdAt: snap.createdAt,
+    },
+    now
+  );
 
   const resolvedMaxUsers = hasCustomSeats
     ? snap.customMaxUsers === 0
