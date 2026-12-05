@@ -2662,8 +2662,9 @@ export const runPaymentBillingTests = async () => {
       (err: any) => err?.statusCode === 403
     );
 
-    // 6j. Returning Paddle customers automatically attach their active saved address_id to new transactions
+    // 6j. Returning Paddle customers keep customer_id but do not reuse old payment address_id (user enters country & PIN/ZIP on checkout)
     let addrTxnPayload: any = null;
+    let addressesEndpointCalled = false;
     const savedAddrSvc = new PaymentGatewayService({
       getEnv: () => ({
         PAYMENT_PROVIDER: 'paddle',
@@ -2673,16 +2674,14 @@ export const runPaymentBillingTests = async () => {
         PADDLE_SANDBOX_PRICE_CREDITS_1000: 'pri_credits_1k',
       }),
       fetchImpl: async (url, init) => {
-        if (
-          url ===
-          'https://sandbox-api.paddle.com/customers/ctm_sec_1/addresses?status=active&order_by=id[DESC]&per_page=1'
-        ) {
-          return jsonResponse({ data: [{ id: 'add_01saved_in', country_code: 'IN', postal_code: '721441' }] });
+        if (url.includes('/addresses')) {
+          addressesEndpointCalled = true;
+          return jsonResponse({ data: [{ id: 'add_01saved_in', country_code: 'US', postal_code: '35037' }] });
         }
         if (url === 'https://sandbox-api.paddle.com/transactions') {
           addrTxnPayload = JSON.parse(String(init?.body || '{}'));
           return jsonResponse({
-            data: { id: 'txn_addr_prefill', checkout: { url: 'https://checkout.paddle.com/txn_addr_prefill' } },
+            data: { id: 'txn_addr_fresh', checkout: { url: 'https://checkout.paddle.com/txn_addr_fresh' } },
           });
         }
         if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_addr_prev/preview') {
@@ -2690,7 +2689,7 @@ export const runPaymentBillingTests = async () => {
             data: { update_summary: { credit: { amount: '19900', currency_code: 'USD' } } },
           });
         }
-        throw new Error(`Unexpected saved-address URL: ${url}`);
+        throw new Error(`Unexpected checkout URL: ${url}`);
       },
     });
     Object.assign(dbSubState, {
@@ -2711,8 +2710,9 @@ export const runPaymentBillingTests = async () => {
       userName: 'Founder',
       input: { kind: 'plan', planCode: 'enterprise', billingInterval: 'monthly', extraSeats: 0 },
     });
+    assert.equal(addressesEndpointCalled, false);
     assert.equal(addrTxnPayload?.customer_id, 'ctm_sec_1');
-    assert.equal(addrTxnPayload?.address_id, 'add_01saved_in');
+    assert.equal(addrTxnPayload?.address_id, undefined);
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

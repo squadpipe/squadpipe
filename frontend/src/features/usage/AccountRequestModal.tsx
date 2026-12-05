@@ -213,79 +213,88 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
         </button>
       </div>
 
-      {/* Lean Scrollable Form: Topic Pills -> Visible Message Box -> Compact Optional Specs */}
+      {/* Top Scrollable Configuration Fields + Sticky Bottom Message Composer */}
       <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          {errorMsg && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 flex items-start gap-2 text-rose-800 text-[11px]">
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {/* Section 1: Compact Topic Pills */}
+          {/* Request Topic Cards */}
           <section className="space-y-2">
-            <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-              1. Request Topic
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                Request Topic
+              </div>
+              <span className="text-[10px] text-slate-400">
+                Select what fits best
+              </span>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {availableOptions.map((option) => {
+            <div className={`grid gap-2 ${availableOptions.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+              {availableOptions.map((option, idx) => {
                 const active = requestType === option.value;
+                const spanFull =
+                  availableOptions.length > 1 &&
+                  availableOptions.length % 2 === 1 &&
+                  idx === availableOptions.length - 1;
                 return (
                   <button
                     key={option.value}
                     type="button"
                     onClick={() => setRequestType(option.value)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer ${
+                    className={`text-left px-3 py-2.5 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-2.5 ${
+                      spanFull ? 'sm:col-span-2' : ''
+                    } ${
                       active
-                        ? 'border-brand-500 bg-brand-50 text-brand-900 shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                        ? 'border-brand-500 bg-brand-50/70 ring-1 ring-brand-500/20 shadow-xs'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
                     }`}
                   >
-                    {active && <CheckCircle2 className="w-3 h-3 text-brand-600 shrink-0" />}
-                    <span>{option.label}</span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div
+                        className={`text-xs font-semibold leading-snug ${
+                          active ? 'text-brand-950' : 'text-slate-800'
+                        }`}
+                      >
+                        {option.label}
+                      </div>
+                      <p
+                        className={`text-[11px] leading-snug line-clamp-2 ${
+                          active ? 'text-brand-800/80' : 'text-slate-500'
+                        }`}
+                      >
+                        {option.description}
+                      </p>
+                    </div>
+                    {active ? (
+                      <CheckCircle2 className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="w-4 h-4 rounded-full border border-slate-300 shrink-0 mt-0.5"
+                      />
+                    )}
                   </button>
                 );
               })}
             </div>
-
-            <p className="text-[11px] text-slate-500 leading-snug">{selectedMeta.description}</p>
           </section>
 
-          {/* Section 2: Message Box Immediately Visible */}
-          <section className="pt-3 border-t border-slate-100 space-y-1.5">
+          {/* Optional Quotas & Contact Info */}
+          <section className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                2. Message &amp; Details <span className="text-rose-500">*</span>
-              </label>
-              <span className="tabular-nums font-mono text-[10px] text-slate-400">
-                {message.trim().length} / 4000
-              </span>
-            </div>
-            <textarea
-              rows={5}
-              maxLength={4000}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder={selectedMeta.placeholder}
-              className="w-full min-h-[116px] p-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs leading-relaxed focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 resize-y"
-            />
-          </section>
-
-          {/* Section 3: Compact Optional Quotas / Contact */}
-          <section className="pt-3 border-t border-slate-100 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                {showCapacityInputs ? '3. Quotas & Contact (Optional)' : '3. Contact Info (Optional)'}
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                  {showCapacityInputs ? 'Quotas & Contact' : 'Contact Info'}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600 text-[10px] font-semibold">
+                  Optional
+                </span>
               </div>
-              {showCapacityInputs && (
-                <span className="text-[10px] text-slate-400">Leave blank if unchanged</span>
-              )}
+              <span className="text-[10px] text-slate-400">
+                {showCapacityInputs ? 'Leave blank if unchanged' : 'For urgent callbacks'}
+              </span>
             </div>
 
             {showCapacityInputs && (
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 mb-1">
                     Team Seats
@@ -339,7 +348,7 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
                   <label className="block text-[11px] font-medium text-slate-600 mb-1">
                     Preferred Cycle
                   </label>
-                  <div className="grid grid-cols-3 h-8 p-0.5 rounded-lg bg-slate-100 border border-slate-200">
+                  <div className="grid grid-cols-3 h-8 p-0.5 rounded-lg bg-slate-200/70 border border-slate-200">
                     {INTERVAL_OPTIONS.map((opt) => (
                       <button
                         key={opt.value}
@@ -370,40 +379,79 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
                   placeholder="+1 555-0199"
                   className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 text-xs focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
                 />
+                {!showCapacityInputs && (
+                  <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
+                    Include a phone number if you would like our support team to call you directly.
+                  </p>
+                )}
               </div>
             </div>
           </section>
         </div>
 
-        {/* Sticky Lean Footer */}
-        <div className="px-5 py-3 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between gap-2.5 shrink-0">
-          <span className="text-[10px] text-slate-500">Replies typically arrive within 1 business day.</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={onClose}
-              className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs cursor-pointer transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Sending...</span>
-                </>
-              ) : (
-                <>
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Send Request</span>
-                </>
-              )}
-            </button>
+        {/* Sticky Bottom Message Composer + Actions */}
+        <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/80 px-5 pt-3.5 pb-4 space-y-2.5">
+          {errorMsg && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 flex items-start gap-2 text-rose-800 text-[11px]">
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="account-request-message"
+                className="text-[11px] font-bold text-slate-700 uppercase tracking-wider"
+              >
+                Message &amp; Details <span className="text-rose-500">*</span>
+              </label>
+              <span className="tabular-nums font-mono text-[10px] text-slate-400">
+                {message.trim().length} / 4000
+              </span>
+            </div>
+            <textarea
+              id="account-request-message"
+              rows={4}
+              maxLength={4000}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder={selectedMeta.placeholder}
+              className="w-full min-h-[96px] max-h-44 p-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs leading-relaxed focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 resize-y"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2.5 pt-0.5">
+            <span className="text-[11px] text-slate-500">
+              Replies typically arrive within 1 business day.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onClose}
+                className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-semibold text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Sending...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Send Request</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </form>

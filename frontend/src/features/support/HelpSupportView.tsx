@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
   CheckCircle2,
-  ChevronLeft,
   ChevronRight,
   ChevronUp,
   Clock,
@@ -21,6 +21,10 @@ import {
   X,
 } from 'lucide-react';
 import { apiClient } from '../../config/api.config';
+import {
+  DetailTabItem,
+  DetailUnderlineTabs,
+} from '../../components/shared/DetailPageShell';
 import { AnimatedDrawer } from '../../components/shared/MotionPrimitives';
 import { PageHeader } from '../../components/shared/PageHeader';
 import {
@@ -35,6 +39,8 @@ import {
   STAFFING_GRID_THEAD_CLASS,
 } from '../../components/shared/StaffingGrid';
 import { StatusBadge } from '../../components/shared/StatusBadge';
+import { TablePagination } from '../../components/shared/TablePagination';
+import { useClientPagination } from '../../utils/usePagination';
 import { AccountRequestModal } from '../usage/AccountRequestModal';
 import type {
   AccountRequestRecord,
@@ -53,14 +59,6 @@ interface HelpSupportViewProps {
   showToast: (title: string, message: string, icon?: string) => void;
 }
 
-const STATUS_FILTERS: Array<{ value: 'ALL' | AccountRequestStatus; label: string }> = [
-  { value: 'ALL', label: 'All Tickets' },
-  { value: 'OPEN', label: 'Open' },
-  { value: 'IN_REVIEW', label: 'In Review' },
-  { value: 'COMPLETED', label: 'Resolved' },
-  { value: 'DISMISSED', label: 'Closed' },
-];
-
 const STATUS_BADGE_MAP: Record<
   AccountRequestStatus,
   { label: string; tone: 'brand' | 'amber' | 'emerald' | 'slate' }
@@ -71,7 +69,6 @@ const STATUS_BADGE_MAP: Record<
   DISMISSED: { label: 'Closed', tone: 'slate' },
 };
 
-const PAGE_SIZE = 10;
 const REPLIES_PAGE_SIZE = 15;
 
 function formatTicketCode(id: string): string {
@@ -155,7 +152,6 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
 
   const [statusFilter, setStatusFilter] = useState<'ALL' | AccountRequestStatus>('ALL');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
 
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(activeTicketId);
   const [visibleRepliesCount, setVisibleRepliesCount] = useState(REPLIES_PAGE_SIZE);
@@ -259,12 +255,35 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
     });
   }, [tickets, statusFilter, search]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredTickets.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedTickets = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filteredTickets.slice(start, start + PAGE_SIZE);
-  }, [filteredTickets, safePage]);
+  const ticketPagination = useClientPagination(
+    filteredTickets,
+    10,
+    `${statusFilter}:${search.trim()}`
+  );
+  const pagedTickets = ticketPagination.pagedItems;
+
+  const supportTabs: Array<DetailTabItem<'ALL' | AccountRequestStatus>> = useMemo(
+    () => [
+      { id: 'ALL', label: 'All Tickets', icon: LifeBuoy, badge: counts.total },
+      {
+        id: 'OPEN',
+        label: 'Open',
+        icon: Inbox,
+        badge: counts.open,
+        badgeTone: counts.open > 0 ? 'brand' : 'neutral',
+      },
+      { id: 'IN_REVIEW', label: 'In Review', icon: Clock, badge: counts.inReview },
+      {
+        id: 'COMPLETED',
+        label: 'Resolved',
+        icon: CheckCircle2,
+        badge: counts.completed,
+        badgeTone: counts.completed > 0 ? 'emerald' : 'neutral',
+      },
+      { id: 'DISMISSED', label: 'Closed', icon: Archive, badge: counts.dismissed },
+    ],
+    [counts]
+  );
 
   const selectedTicket = useMemo(
     () => tickets.find((t) => t.id === selectedTicketId) || null,
@@ -387,7 +406,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
   const isCustomPlan = Boolean(planPolicy?.isCustom || planPolicy?.planCode === 'custom');
 
   return (
-    <section className="max-w-6xl mx-auto px-1 sm:px-2 lg:px-4 space-y-4 pb-10 animate-fade-in text-xs">
+    <section className="max-w-6xl mx-auto px-1 sm:px-2 lg:px-4 space-y-5 pb-10 animate-fade-in text-xs">
       <PageHeader
         title="Help & Support"
         subtitle="View all submitted support and account requests, read team replies, or open a new ticket."
@@ -406,26 +425,27 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             <button
               type="button"
               disabled={refreshing}
+              title="Refresh support tickets"
+              aria-label="Refresh support tickets"
               onClick={() => void loadTickets({ manualRefresh: true })}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-brand-600 hover:bg-slate-50 disabled:opacity-60 inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-brand-600 hover:bg-slate-50 disabled:opacity-60 inline-flex items-center justify-center transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
             </button>
             <button
               type="button"
               onClick={() => setNewTicketDrawerOpen(true)}
-              className="h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>New Ticket</span>
             </button>
           </div>
         }
       />
 
-      {/* Compact 4-Metric Filter Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Compact 4-Metric Filter Strip matching BillingView KPI language */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {[
           {
             key: 'ALL' as const,
@@ -433,8 +453,8 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             value: counts.total,
             hint: 'Total submitted',
             icon: LifeBuoy,
-            iconCls: 'text-slate-500',
-            activeCls: 'border-slate-400 ring-1 ring-slate-300',
+            iconCls: 'text-slate-400',
+            activeCls: 'border-brand-500 ring-1 ring-brand-200 bg-brand-50/20',
           },
           {
             key: 'OPEN' as const,
@@ -443,7 +463,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             hint: 'Awaiting triage',
             icon: Inbox,
             iconCls: 'text-brand-600',
-            activeCls: 'border-brand-400 ring-1 ring-brand-200',
+            activeCls: 'border-brand-500 ring-1 ring-brand-200 bg-brand-50/20',
           },
           {
             key: 'IN_REVIEW' as const,
@@ -452,7 +472,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             hint: 'Being handled',
             icon: Clock,
             iconCls: 'text-amber-600',
-            activeCls: 'border-amber-400 ring-1 ring-amber-200',
+            activeCls: 'border-amber-400 ring-1 ring-amber-200 bg-amber-50/20',
           },
           {
             key: 'COMPLETED' as const,
@@ -461,7 +481,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             hint: 'Completed & replied',
             icon: CheckCircle2,
             iconCls: 'text-emerald-600',
-            activeCls: 'border-emerald-400 ring-1 ring-emerald-200',
+            activeCls: 'border-emerald-500 ring-1 ring-emerald-200 bg-emerald-50/20',
           },
         ].map((card) => {
           const Icon = card.icon;
@@ -470,77 +490,33 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             <button
               key={card.key}
               type="button"
-              onClick={() => {
-                setStatusFilter(card.key);
-                setPage(1);
-              }}
-              className={`text-left rounded-xl border px-4 py-3 bg-white transition-all cursor-pointer card-shadow ${
+              onClick={() => setStatusFilter(card.key)}
+              className={`text-left rounded-xl border p-4 bg-white transition-all cursor-pointer card-shadow ${
                 active ? card.activeCls : 'border-slate-200/90 hover:border-slate-300'
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <span>{card.label}</span>
                 <Icon className={`w-3.5 h-3.5 ${card.iconCls}`} />
               </div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-xl font-bold text-slate-900 tabular-nums">{card.value}</span>
-                <span className="text-[11px] text-slate-400 truncate">{card.hint}</span>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+                  {card.value}
+                </span>
+                <span className="text-[11px] text-slate-500 truncate">{card.hint}</span>
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white rounded-xl border border-slate-200/90 card-shadow px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1">
-          {STATUS_FILTERS.map((f) => {
-            const active = statusFilter === f.value;
-            return (
-              <button
-                key={f.value}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(f.value);
-                  setPage(1);
-                }}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-          {lastRefreshedAt && (
-            <span className="text-[11px] text-slate-400 whitespace-nowrap">
-              Synced{' '}
-              {lastRefreshedAt.toLocaleTimeString('en-US', {
-                hour: 'numeric',
-                minute: '2-digit',
-              })}
-            </span>
-          )}
-          <div className="relative flex-1 sm:w-72">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search #REQ, topic, message, reply..."
-              className="w-full h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-            />
-          </div>
-        </div>
-      </div>
+      {/* Design-system underline tabs matching Billing & Detail pages */}
+      <DetailUnderlineTabs
+        ariaLabel="Support ticket status tabs"
+        tabs={supportTabs}
+        activeTab={statusFilter}
+        onChange={setStatusFilter}
+      />
 
       {errorMsg && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-center justify-between">
@@ -557,17 +533,43 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
 
       {/* Clean Tabular Ticket List */}
       <div className={STAFFING_GRID_FRAME_CLASS}>
-        <div className="px-4 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 bg-white">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-brand-600" />
+        <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <MessageSquare className="w-4 h-4 text-brand-600 shrink-0" />
             <h2 className="text-xs font-bold text-slate-900">Support Tickets</h2>
             <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold tabular-nums">
               {filteredTickets.length}
             </span>
+            {lastRefreshedAt && (
+              <span className="hidden md:inline text-[11px] text-slate-400">
+                · Synced{' '}
+                {lastRefreshedAt.toLocaleTimeString('en-US', {
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+              </span>
+            )}
           </div>
-          <span className="text-[11px] text-slate-400">
-            Select any row to inspect the full conversation and team reply
-          </span>
+          <div className="relative w-full sm:w-72">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search #REQ, topic, message, reply..."
+              className="w-full h-8 pl-8 pr-8 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-brand-500"
+            />
+            {search.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+                className="p-1 rounded text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -576,7 +578,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
           </div>
         ) : filteredTickets.length === 0 ? (
           <div className="p-12 text-center space-y-3 bg-white">
-            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+            <div className="w-10 h-10 rounded-xl bg-brand-50 border border-brand-100 text-brand-600 flex items-center justify-center mx-auto">
               <LifeBuoy className="w-5 h-5" />
             </div>
             <div className="text-sm font-bold text-slate-900">
@@ -591,9 +593,9 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
               <button
                 type="button"
                 onClick={() => setNewTicketDrawerOpen(true)}
-                className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
                 <span>Create First Ticket</span>
               </button>
             )}
@@ -638,7 +640,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                     <tr
                       key={ticket.id}
                       onClick={() => setSelectedTicketId(ticket.id)}
-                      className={STAFFING_GRID_ROW_CLASS}
+                      className={`${STAFFING_GRID_ROW_CLASS} group`}
                     >
                       <td
                         className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} align-top whitespace-nowrap`}
@@ -728,10 +730,10 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                             e.stopPropagation();
                             setSelectedTicketId(ticket.id);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 group-hover:border-brand-200 group-hover:text-brand-700 group-hover:bg-brand-50/40 hover:bg-slate-50 transition-colors cursor-pointer"
                         >
                           <span>Details</span>
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                          <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-brand-600" />
                         </button>
                       </td>
                     </tr>
@@ -742,39 +744,14 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
           </div>
         )}
 
-        {/* Pagination Bar */}
-        {filteredTickets.length > PAGE_SIZE && (
-          <div className="px-4 py-2.5 border-t border-slate-200/80 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-600">
-            <span>
-              Showing {(safePage - 1) * PAGE_SIZE + 1}–
-              {Math.min(safePage * PAGE_SIZE, filteredTickets.length)} of {filteredTickets.length}{' '}
-              tickets
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                Prev
-              </button>
-              <span className="px-2 font-mono font-semibold text-slate-800">
-                {safePage} / {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-              >
-                Next
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
+        <TablePagination
+          page={ticketPagination.page}
+          limit={ticketPagination.limit}
+          total={ticketPagination.total}
+          onPageChange={ticketPagination.setPage}
+          onLimitChange={ticketPagination.setLimit}
+          itemLabel="tickets"
+        />
       </div>
 
       {/* Right Slide-Over Drawer for Single Ticket Inspection */}
@@ -1059,7 +1036,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                   <button
                     type="submit"
                     disabled={replyBusy || reopenBusy || replyDraft.trim().length < 2}
-                    className="h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>
