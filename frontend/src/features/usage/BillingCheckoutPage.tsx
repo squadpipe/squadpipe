@@ -774,110 +774,134 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               )}
 
               {/* Order Line Items & Subtotal */}
-              <div className="border-t border-slate-200 pt-4 space-y-2 text-[13px]">
-                {liveItems.length > 1 ? (
-                  liveItems.map((item, idx) => {
-                    const mapped = item.price_id
-                      ? config?.payment?.catalogLabelsByExternalId?.[item.price_id]
-                      : undefined;
-                    const rawName = String(item.price_name || '').trim();
-                    const looksInternalPriceName =
-                      !rawName || /^PRICE_/i.test(rawName) || /^\d+$/.test(rawName);
-                    const rawProd = String(item.product?.name || '').trim();
-                    const itemTitle =
-                      mapped?.title ||
-                      (!looksInternalPriceName
-                        ? rawName
-                        : rawProd && rawProd.toLowerCase() !== 'squadpipe'
-                          ? rawProd
-                          : idx === 0 && resolvedProductContext?.title
-                            ? resolvedProductContext.title
-                            : 'Subscription Item');
-
-                    return (
-                      <div
-                        key={`${item.price_id || idx}`}
-                        className="flex items-center justify-between gap-3 text-slate-700"
-                      >
-                        <span>
-                          {itemTitle}
-                          {(item.quantity ?? 1) > 1 ? ` × ${item.quantity}` : ''}
-                        </span>
-                        <span className="tabular-nums text-slate-900">
-                          {item.formatted_totals?.subtotal ||
-                            formatCurrencyAmount(item.totals?.subtotal, currencyCode)}
-                        </span>
+              <div className="border-t border-slate-200 pt-4 space-y-2.5 text-[13px]">
+                {!frameReady && !hasLiveTotals ? (
+                  <div className="space-y-2.5 py-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="h-3.5 w-36 rounded bg-slate-100 animate-pulse" />
+                      <span className="h-3.5 w-16 rounded bg-slate-100 animate-pulse" />
+                    </div>
+                    {queryParams.balanceCreditCents > 0 && (
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="h-3.5 w-32 rounded bg-brand-50 animate-pulse" />
+                        <span className="h-3.5 w-14 rounded bg-brand-50 animate-pulse" />
                       </div>
-                    );
-                  })
-                ) : resolvedProductContext &&
-                  resolvedProductContext.kind === 'plan' &&
-                  resolvedProductContext.extraSeatCount > 0 ? (
-                  <>
-                    <div className="flex items-center justify-between gap-3 text-slate-700">
-                      <span>{heroTitle}</span>
-                      <span className="tabular-nums text-slate-900">
-                        {formatCurrencyAmount(resolvedProductContext.baseAmountUsd, currencyCode)}
+                    )}
+                    <div className="flex items-center justify-between gap-3 text-slate-400 text-xs">
+                      <span>Estimated Tax / VAT / GST</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Loader2 className="w-3 h-3 animate-spin text-brand-600" />
+                        <span>Loading...</span>
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 text-slate-700">
-                      <span>Extra Team Seats × {resolvedProductContext.extraSeatCount}</span>
-                      <span className="tabular-nums text-slate-900">
-                        {formatCurrencyAmount(resolvedProductContext.extraSeatSubtotalUsd, currencyCode)}
+                  </div>
+                ) : (
+                  <>
+                    {liveItems.length > 1 ? (
+                      liveItems.map((item, idx) => {
+                        const mapped = item.price_id
+                          ? config?.payment?.catalogLabelsByExternalId?.[item.price_id]
+                          : undefined;
+                        const rawName = String(item.price_name || '').trim();
+                        const looksInternalPriceName =
+                          !rawName || /^PRICE_/i.test(rawName) || /^\d+$/.test(rawName);
+                        const rawProd = String(item.product?.name || '').trim();
+                        const itemTitle =
+                          mapped?.title ||
+                          (!looksInternalPriceName
+                            ? rawName
+                            : rawProd && rawProd.toLowerCase() !== 'squadpipe'
+                              ? rawProd
+                              : idx === 0 && resolvedProductContext?.title
+                                ? resolvedProductContext.title
+                                : 'Subscription Item');
+
+                        return (
+                          <div
+                            key={`${item.price_id || idx}`}
+                            className="flex items-center justify-between gap-3 text-slate-700"
+                          >
+                            <span>
+                              {itemTitle}
+                              {(item.quantity ?? 1) > 1 ? ` × ${item.quantity}` : ''}
+                            </span>
+                            <span className="tabular-nums text-slate-900">
+                              {item.formatted_totals?.subtotal ||
+                                formatCurrencyAmount(item.totals?.subtotal, currencyCode)}
+                            </span>
+                          </div>
+                        );
+                      })
+                    ) : resolvedProductContext &&
+                      resolvedProductContext.kind === 'plan' &&
+                      resolvedProductContext.extraSeatCount > 0 ? (
+                      <>
+                        <div className="flex items-center justify-between gap-3 text-slate-700">
+                          <span>{heroTitle}</span>
+                          <span className="tabular-nums text-slate-900">
+                            {formatCurrencyAmount(resolvedProductContext.baseAmountUsd, currencyCode)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 text-slate-700">
+                          <span>Extra Team Seats × {resolvedProductContext.extraSeatCount}</span>
+                          <span className="tabular-nums text-slate-900">
+                            {formatCurrencyAmount(resolvedProductContext.extraSeatSubtotalUsd, currencyCode)}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3 text-slate-700">
+                        <span>{heroTitle}</span>
+                        <span className="tabular-nums text-slate-900">
+                          {formattedTotals?.subtotal ||
+                            (liveTotals
+                              ? formatCurrencyAmount(liveTotals.subtotal, currencyCode)
+                              : resolvedProductContext
+                                ? formatCurrencyAmount(resolvedProductContext.totalFallbackUsd, currencyCode)
+                                : '—')}
+                        </span>
+                      </div>
+                    )}
+
+                    {hasBalanceAdjustment && (
+                      <div className="flex items-center justify-between gap-3 text-brand-700 font-medium">
+                        <span>
+                          {checkoutData?.discount?.code || queryParams.discountCode
+                            ? `Discount (${checkoutData?.discount?.code || queryParams.discountCode})${
+                                queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''
+                              }`
+                            : queryParams.balanceCreditCents > 0
+                              ? `Balance Credit${queryParams.prevPlan ? ` (${queryParams.prevPlan})` : ''}`
+                              : `Discount${queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''}`}
+                        </span>
+                        <span className="tabular-nums">
+                          -
+                          {hasLiveDiscount
+                            ? formattedTotals?.discount || formatCurrencyAmount(liveTotals?.discount, currencyCode)
+                            : formatCurrencyAmount(
+                                queryParams.balanceCreditCents > 0 ? balanceAdjustmentUsd : addonDiscountUsd,
+                                currencyCode
+                              )}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-3 text-slate-500">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>Estimated Tax / VAT / GST</span>
+                        {recalculatingTax && (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
+                        )}
+                      </span>
+                      <span className="tabular-nums text-slate-700">
+                        {recalculatingTax
+                          ? 'Calculating...'
+                          : liveTotals?.tax !== undefined || formattedTotals?.tax
+                            ? formattedTotals?.tax || formatCurrencyAmount(liveTotals?.tax, currencyCode)
+                            : 'Calculated by address'}
                       </span>
                     </div>
                   </>
-                ) : (
-                  <div className="flex items-center justify-between gap-3 text-slate-700">
-                    <span>{heroTitle}</span>
-                    <span className="tabular-nums text-slate-900">
-                      {formattedTotals?.subtotal ||
-                        (liveTotals
-                          ? formatCurrencyAmount(liveTotals.subtotal, currencyCode)
-                          : resolvedProductContext
-                            ? formatCurrencyAmount(resolvedProductContext.totalFallbackUsd, currencyCode)
-                            : '—')}
-                    </span>
-                  </div>
-                )}
-
-                {hasBalanceAdjustment && (
-                  <div className="flex items-center justify-between gap-3 text-brand-700 font-medium">
-                    <span>
-                      {checkoutData?.discount?.code || queryParams.discountCode
-                        ? `Discount (${checkoutData?.discount?.code || queryParams.discountCode})${
-                            queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''
-                          }`
-                        : queryParams.balanceCreditCents > 0
-                          ? `Balance Credit${queryParams.prevPlan ? ` (${queryParams.prevPlan})` : ''}`
-                          : `Discount${queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''}`}
-                    </span>
-                    <span className="tabular-nums">
-                      -
-                      {hasLiveDiscount
-                        ? formattedTotals?.discount || formatCurrencyAmount(liveTotals?.discount, currencyCode)
-                        : formatCurrencyAmount(
-                            queryParams.balanceCreditCents > 0 ? balanceAdjustmentUsd : addonDiscountUsd,
-                            currencyCode
-                          )}
-                    </span>
-                  </div>
-                )}
-
-                {(!frameReady || recalculatingTax || liveTotals?.tax !== undefined || formattedTotals?.tax) && (
-                  <div className="flex items-center justify-between gap-3 text-slate-500">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span>Estimated Tax / VAT / GST</span>
-                      {(!frameReady || recalculatingTax) && (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
-                      )}
-                    </span>
-                    <span className="tabular-nums text-slate-700">
-                      {!frameReady || recalculatingTax
-                        ? 'Calculating...'
-                        : formattedTotals?.tax || formatCurrencyAmount(liveTotals?.tax, currencyCode)}
-                    </span>
-                  </div>
                 )}
               </div>
 
@@ -907,7 +931,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   )}
                 </span>
                 <span className="text-sm font-semibold tabular-nums text-slate-900">
-                  {!frameReady || recalculatingTax ? (
+                  {(!frameReady && !hasLiveTotals) || recalculatingTax ? (
                     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
                       Updating...
