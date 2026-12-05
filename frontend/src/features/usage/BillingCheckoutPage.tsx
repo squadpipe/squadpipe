@@ -669,6 +669,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
   if (completed) {
     const finalTxnId = completedTxnId || queryParams.transactionId;
+    const isUpgradeSuccess = Boolean(queryParams.prevPlan || queryParams.balanceCreditCents > 0);
     const paidAmountDisplay =
       formattedTotals?.total ||
       (liveTotals
@@ -712,10 +713,12 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               </div>
               <div className="space-y-1">
                 <h1 className="text-xl font-bold tracking-tight text-emerald-600">
-                  Payment Successful!
+                  {isUpgradeSuccess ? 'Plan Upgraded & Paid!' : 'Payment Successful!'}
                 </h1>
                 <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-                  Your payment has been processed successfully. Your workspace plan and quotas are now being updated.
+                  {isUpgradeSuccess
+                    ? 'Your new plan is active immediately. Your prior billing schedule was closed automatically so you will never be billed twice.'
+                    : 'Your payment has been processed successfully. Your workspace plan and quotas are now being updated.'}
                 </p>
               </div>
             </div>
@@ -736,6 +739,15 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                     {heroTitle}
                   </span>
                 </div>
+
+                {isUpgradeSuccess && queryParams.prevPlan && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500">Previous Plan</span>
+                    <span className="font-medium text-slate-600 text-right">
+                      {queryParams.prevPlan} (Replaced)
+                    </span>
+                  </div>
+                )}
 
                 {finalTxnId && (
                   <div className="flex items-center justify-between gap-3">
@@ -771,12 +783,18 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
             </div>
 
             {/* Confirmation Email / Receipt Notice */}
-            <div className="rounded-xl bg-sky-50/80 border border-sky-100 px-3.5 py-2.5 flex items-center justify-center gap-2 text-[11px] text-slate-600">
-              <Mail className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-              <span className="truncate">
-                {receiptEmail
-                  ? `Receipt sent to ${receiptEmail}`
-                  : 'Receipt and invoice saved in Invoices & History'}
+            <div className="rounded-xl bg-sky-50/80 border border-sky-100 px-3.5 py-2.5 text-left flex items-start gap-2 text-[11px] text-slate-600 leading-relaxed">
+              <Mail className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
+              <span>
+                {isUpgradeSuccess ? (
+                  <>
+                    We sent your upgrade confirmation email. If {merchantOfRecordLabel} also sends an automatic notice ending your old schedule, you can safely ignore it — your new plan is active.
+                  </>
+                ) : receiptEmail ? (
+                  `Receipt sent to ${receiptEmail}`
+                ) : (
+                  'Receipt and invoice saved in Invoices & History'
+                )}
               </span>
             </div>
 

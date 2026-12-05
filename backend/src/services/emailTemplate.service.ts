@@ -171,3 +171,50 @@ export function renderSubmissionEmail(params: {
   });
   return { subject, html };
 }
+
+export function renderUpgradeConfirmationEmail(params: {
+  brandName: string;
+  recipientName: string;
+  newPlanLabel: string;
+  previousPlanLabel?: string | null;
+  billingInterval: 'monthly' | 'annual';
+  renewalDateLabel?: string | null;
+  billingUrl: string;
+}): { subject: string; html: string; text: string } {
+  const workspaceContext = joinBrandAndApp(params.brandName, APP_NAME, 'on');
+  const senderContext = joinBrandAndApp(params.brandName, APP_NAME, 'via');
+  const billingIntervalLabel = params.billingInterval === 'annual' ? 'Annual' : 'Monthly';
+  const subject = `Plan upgraded to ${params.newPlanLabel} (${billingIntervalLabel}) — ${workspaceContext}`;
+  const html = renderWithLayout({
+    templateName: 'upgrade-confirmation',
+    subject,
+    brandName: params.brandName,
+    badgeText: 'Plan Upgraded',
+    footerNote: `Automated billing confirmation from ${senderContext}. Your old plan schedule was closed cleanly to prevent double billing.`,
+    data: {
+      recipientName: params.recipientName || 'Team Admin',
+      newPlanLabel: params.newPlanLabel,
+      previousPlanLabel: params.previousPlanLabel || '',
+      billingIntervalLabel,
+      renewalDateLabel: params.renewalDateLabel || '',
+      billingUrl: params.billingUrl,
+    },
+  });
+  const text = [
+    `Hi ${params.recipientName || 'Team Admin'},`,
+    '',
+    `Your upgrade to ${params.newPlanLabel} (${billingIntervalLabel}) on ${workspaceContext} is now active.`,
+    params.previousPlanLabel
+      ? `Previous plan replaced: ${params.previousPlanLabel} (closed automatically so you are never billed twice).`
+      : 'Your previous billing schedule was closed automatically so you are never billed twice.',
+    params.renewalDateLabel ? `Next renewal: ${params.renewalDateLabel}` : '',
+    '',
+    'If you receive an automated payment-partner email stating your older subscription schedule was canceled, you can safely ignore it — your new plan is active and uninterrupted.',
+    '',
+    `Manage billing & invoices: ${params.billingUrl}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { subject, html, text };
+}

@@ -10,10 +10,12 @@ import { DEFAULT_SAAS_PLANS } from '../../src/services/ai/aiUsage.service';
 import { PlanUpgradeError, planEnforcementService } from '../../src/services/billing/planLimits';
 import {
   PaymentGatewayService,
+  type UpgradeConfirmationNotice,
   classifyPlanChangePure,
   verifyDodoSignaturePure,
   verifyPaddleSignaturePure,
 } from '../../src/services/billing/paymentGateway.service';
+import { renderUpgradeConfirmationEmail } from '../../src/services/emailTemplate.service';
 import { canUserManageBillingPure } from '../../src/middlewares/auth.middleware';
 import { sanitizeErrorMessage } from '../../src/utils/errorSanitizer';
 
@@ -203,10 +205,12 @@ export const runPaymentBillingTests = async () => {
   const origPurchaseCreate = prisma.aiCreditPurchase.create;
   const origPurchaseUpdate = prisma.aiCreditPurchase.update;
   const origUserCount = prisma.user.count;
+  const origUserFindMany = prisma.user.findMany;
   const origTransaction = prisma.$transaction;
 
   try {
     (prisma.user as any).count = async () => 2;
+    (prisma.user as any).findMany = async () => [];
     (prisma.subscriptionPlan as any).createMany = async () => ({ count: 5 });
     (prisma.subscriptionPlan as any).findUnique = async ({ where }: any) =>
       DEFAULT_SAAS_PLANS.find((p) => p.code === where?.code) || null;
@@ -2717,8 +2721,12 @@ export const runPaymentBillingTests = async () => {
     // 6k. Failed or incomplete upgrade payment MUST NEVER cancel current subscription;
     //     only after new subscription is confirmed active should the previous subscription be canceled.
     const upgSafetyCancelledUrls: string[] = [];
+    const upgradeEmailNotices: UpgradeConfirmationNotice[] = [];
     let txnMissingSubReturnedSubId: string | null = null;
     const upgSafetySvc = new PaymentGatewayService({
+      sendUpgradeConfirmationEmail: (notice) => {
+        upgradeEmailNotices.push(notice);
+      },
       getEnv: () => ({
         PAYMENT_PROVIDER: 'paddle',
         PAYMENT_ENVIRONMENT: 'sandbox',
@@ -2906,6 +2914,23 @@ export const runPaymentBillingTests = async () => {
       false
     );
     assert.equal(upgSafetyCancelledUrls.length, 1);
+    assert.equal(upgradeEmailNotices.length, 1);
+    assert.equal(upgradeEmailNotices[0].previousPlanLabel, 'Starter');
+    assert.equal(upgradeEmailNotices[0].newPlanLabel, 'Enterprise');
+    assert.equal(upgradeEmailNotices[0].previousSubscriptionId, 'sub_current_keep_1');
+    assert.equal(upgradeEmailNotices[0].newSubscriptionId, 'sub_ent_activated_1');
+
+    const renderedUpgradeMail = renderUpgradeConfirmationEmail({
+      brandName: 'Acme Staffing',
+      recipientName: 'Nakul Das',
+      newPlanLabel: upgradeEmailNotices[0].newPlanLabel,
+      previousPlanLabel: upgradeEmailNotices[0].previousPlanLabel,
+      billingInterval: upgradeEmailNotices[0].billingInterval,
+      billingUrl: 'https://app.squadpipe.com/billing',
+    });
+    assert.ok(renderedUpgradeMail.subject.includes('Enterprise'));
+    assert.ok(renderedUpgradeMail.html.includes('Starter'));
+    assert.ok(renderedUpgradeMail.html.includes('ignore it'));
 
     // (iv) Failed gateway checkout on a Custom/Manual plan (no billingSubscriptionId) must NEVER cancel it
     Object.assign(dbSubState, {
@@ -3055,6 +3080,7 @@ export const runPaymentBillingTests = async () => {
     prisma.aiCreditPurchase.create = origPurchaseCreate;
     prisma.aiCreditPurchase.update = origPurchaseUpdate;
     prisma.user.count = origUserCount;
+    prisma.user.findMany = origUserFindMany;
     prisma.$transaction = origTransaction;
   }
 
