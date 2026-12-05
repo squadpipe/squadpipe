@@ -164,9 +164,14 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   } | null>(null);
   const [checkoutData, setCheckoutData] = useState<PaddleCheckoutEventData | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [recalculatingTax, setRecalculatingTax] = useState(false);
+  const [taxRecalcNotice, setTaxRecalcNotice] = useState(false);
+  const [submittingPayment, setSubmittingPayment] = useState(false);
   const frameReadyRef = useRef(false);
   const openedTxnRef = useRef<string | null>(null);
   const completionTimerRef = useRef<number | null>(null);
+  const taxPulseTimerRef = useRef<number | null>(null);
+  const lastTotalsRef = useRef<{ tax?: number; total?: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -194,6 +199,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       active = false;
       if (completionTimerRef.current) {
         window.clearTimeout(completionTimerRef.current);
+      }
+      if (taxPulseTimerRef.current) {
+        window.clearTimeout(taxPulseTimerRef.current);
       }
     };
   }, []);
@@ -268,12 +276,49 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       allowDiscountRemoval: lockUpgradeCreditDiscount ? false : true,
       onLoaded: (data) => {
         setCheckoutData(data || null);
+        lastTotalsRef.current = {
+          tax: data?.totals?.tax,
+          total: data?.totals?.total,
+        };
         frameReadyRef.current = true;
         setFrameReady(true);
+        setRecalculatingTax(false);
+        setTaxRecalcNotice(false);
+        setSubmittingPayment(false);
         setPaymentWarning(null);
       },
       onUpdated: (data, eventName) => {
-        if (data) setCheckoutData(data);
+        if (data) {
+          setCheckoutData(data);
+          if (data.totals) {
+            const prev = lastTotalsRef.current;
+            const totalsChanged = Boolean(
+              prev && (prev.tax !== data.totals.tax || prev.total !== data.totals.total)
+            );
+            lastTotalsRef.current = {
+              tax: data.totals.tax,
+              total: data.totals.total,
+            };
+            if (totalsChanged) {
+              setRecalculatingTax(true);
+              if (taxPulseTimerRef.current) {
+                window.clearTimeout(taxPulseTimerRef.current);
+              }
+              taxPulseTimerRef.current = window.setTimeout(() => {
+                setRecalculatingTax(false);
+              }, 550);
+              if (eventName === 'checkout.customer.updated') {
+                setTaxRecalcNotice(true);
+              }
+            }
+          }
+        }
+        if (eventName === 'checkout.payment.initiated') {
+          setSubmittingPayment(true);
+          setTaxRecalcNotice(false);
+        } else if (eventName === 'checkout.payment.dismissed') {
+          setSubmittingPayment(false);
+        }
         if (
           eventName === 'checkout.customer.updated' ||
           eventName === 'checkout.discount.applied' ||
@@ -287,6 +332,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       },
       onCompleted: async (data) => {
         setCheckoutData(data || null);
+        setSubmittingPayment(false);
+        setRecalculatingTax(false);
+        setTaxRecalcNotice(false);
         setPaymentWarning(null);
         setCompleted(true);
         const completedTxnId = String(data?.transaction_id || txnId).trim();
@@ -298,15 +346,20 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         }, 900);
       },
       onClosed: () => {
+        setSubmittingPayment(false);
         onBackToUsage('cancelled', txnId);
       },
       onPaymentFailed: (msg) => {
+        setSubmittingPayment(false);
+        setRecalculatingTax(false);
         setPaymentWarning({
           title: 'Payment Not Completed',
           message: msg,
         });
       },
       onValidationError: (msg) => {
+        setSubmittingPayment(false);
+        setRecalculatingTax(false);
         setPaymentWarning({
           title: 'Please Check Your Details',
           message: msg,
@@ -314,6 +367,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         });
       },
       onError: (msg) => {
+        setSubmittingPayment(false);
+        setRecalculatingTax(false);
         if (frameReadyRef.current) {
           setPaymentWarning({
             title: 'Please Check Your Details',
@@ -809,28 +864,62 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   </div>
                 )}
 
-                {(liveTotals?.tax !== undefined || formattedTotals?.tax) && (
+                {(!frameReady || recalculatingTax || liveTotals?.tax !== undefined || formattedTotals?.tax) && (
                   <div className="flex items-center justify-between gap-3 text-slate-500">
-                    <span>Estimated Tax / VAT / GST</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>Estimated Tax / VAT / GST</span>
+                      {(!frameReady || recalculatingTax) && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
+                      )}
+                    </span>
                     <span className="tabular-nums text-slate-700">
-                      {formattedTotals?.tax || formatCurrencyAmount(liveTotals?.tax, currencyCode)}
+                      {!frameReady || recalculatingTax
+                        ? 'Calculating...'
+                        : formattedTotals?.tax || formatCurrencyAmount(liveTotals?.tax, currencyCode)}
                     </span>
                   </div>
                 )}
               </div>
 
+              {taxRecalcNotice && !submittingPayment && !recalculatingTax && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                  <span>Tax &amp; total updated for your billing location. Click Subscribe now to confirm payment.</span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss notice"
+                    onClick={() => setTaxRecalcNotice(false)}
+                    className="p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+
               {/* Total Due Today */}
               <div className="border-t border-slate-200 pt-3.5 flex items-center justify-between gap-3">
-                <span className="text-[13px] font-semibold text-slate-900">
-                  Total Due Today ({currencyCode})
+                <span className="text-[13px] font-semibold text-slate-900 inline-flex items-center gap-2">
+                  <span>Total Due Today ({currencyCode})</span>
+                  {submittingPayment && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-700">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Processing...
+                    </span>
+                  )}
                 </span>
                 <span className="text-sm font-semibold tabular-nums text-slate-900">
-                  {formattedTotals?.total ||
+                  {!frameReady || recalculatingTax ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
+                      Updating...
+                    </span>
+                  ) : (
+                    formattedTotals?.total ||
                     (liveTotals
                       ? formatCurrencyAmount(liveTotals.total, currencyCode)
                       : resolvedProductContext
                         ? formatCurrencyAmount(fallbackDueTodayUsd, currencyCode)
-                        : '—')}
+                        : '—')
+                  )}
                 </span>
               </div>
             </div>
