@@ -934,6 +934,36 @@ export const BillingView: React.FC<BillingViewProps> = ({
     }
   };
 
+  const creditHistoryCount = aiUsage?.purchaseHistory?.length ?? 0;
+
+  const filteredInvoices = useMemo(() => {
+    const query = invoiceSearch.trim().toLowerCase();
+    return invoices.filter((inv) => {
+      if (invoiceStatusFilter !== 'all') {
+        const meta = getInvoiceStatusDisplay(inv.status);
+        if (meta.bucket !== invoiceStatusFilter) return false;
+      }
+      if (!query) return true;
+      return (
+        inv.id.toLowerCase().includes(query) ||
+        (inv.invoiceNumber || '').toLowerCase().includes(query) ||
+        inv.description.toLowerCase().includes(query) ||
+        inv.status.toLowerCase().includes(query)
+      );
+    });
+  }, [invoices, invoiceSearch, invoiceStatusFilter]);
+
+  const invoicesPagination = useClientPagination(
+    filteredInvoices,
+    10,
+    `${invoiceSearch}:${invoiceStatusFilter}:${invoices.length}`
+  );
+  const purchasesPagination = useClientPagination(
+    aiUsage?.purchaseHistory ?? [],
+    10,
+    creditHistoryCount
+  );
+
   if (loading) {
     return (
       <div className="max-w-6xl mx-auto py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
@@ -1022,35 +1052,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
     effectiveSeatCap && effectiveSeatCap > 0
       ? Math.min(100, Math.round(((lim?.usage?.users ?? 0) / effectiveSeatCap) * 100))
       : 0;
-  const creditHistoryCount = aiUsage?.purchaseHistory?.length ?? 0;
-
-  const filteredInvoices = useMemo(() => {
-    const query = invoiceSearch.trim().toLowerCase();
-    return invoices.filter((inv) => {
-      if (invoiceStatusFilter !== 'all') {
-        const meta = getInvoiceStatusDisplay(inv.status);
-        if (meta.bucket !== invoiceStatusFilter) return false;
-      }
-      if (!query) return true;
-      return (
-        inv.id.toLowerCase().includes(query) ||
-        (inv.invoiceNumber || '').toLowerCase().includes(query) ||
-        inv.description.toLowerCase().includes(query) ||
-        inv.status.toLowerCase().includes(query)
-      );
-    });
-  }, [invoices, invoiceSearch, invoiceStatusFilter]);
-
-  const invoicesPagination = useClientPagination(
-    filteredInvoices,
-    10,
-    `${invoiceSearch}:${invoiceStatusFilter}:${invoices.length}`
-  );
-  const purchasesPagination = useClientPagination(
-    aiUsage?.purchaseHistory ?? [],
-    10,
-    creditHistoryCount
-  );
 
   const billingTabs: Array<DetailTabItem<'plans' | 'addons' | 'history'>> = [
     {
