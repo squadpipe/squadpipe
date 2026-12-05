@@ -1366,6 +1366,21 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <ArrowRight className="w-3 h-3" />
                 </button>
               )}
+              {canCancelInApp && (
+                <button
+                  type="button"
+                  disabled={!hasBillingPermission}
+                  onClick={() => {
+                    if (!requireBillingPermission('cancel the subscription')) return;
+                    setCancelImmediately(false);
+                    setCancelModalOpen(true);
+                  }}
+                  title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                  className="h-8 px-3 rounded-lg border border-rose-200/80 bg-white hover:bg-rose-50 hover:border-rose-300 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <span>Cancel Subscription</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -2769,27 +2784,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
               </>
             )}
           </div>
-
-          {canCancelInApp && (
-            <div className="rounded-xl border border-slate-200/80 bg-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[11px]">
-              <span className="text-slate-600">
-                Need to pause recurring billing? Cancel at the end of your current period with zero penalty.
-              </span>
-              <button
-                type="button"
-                disabled={!hasBillingPermission}
-                onClick={() => {
-                  if (!requireBillingPermission('cancel the subscription')) return;
-                  setCancelImmediately(false);
-                  setCancelModalOpen(true);
-                }}
-                title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                className="font-semibold text-rose-700 hover:text-rose-800 underline underline-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-              >
-                Cancel Subscription
-              </button>
-            </div>
-          )}
         </div>
       )}
 
