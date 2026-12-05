@@ -203,3 +203,17 @@ export const platformAdminRateLimiter = createRateLimiter({
   message: 'Platform admin request limit exceeded. Please wait a moment and try again.',
 });
 
+export const billingRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.BILLING_RATE_LIMIT_MAX || 45),
+  keyPrefix: 'billing-api',
+  message: 'Too many billing requests in a short window. Please wait and try again.',
+});
+
+export const webhookRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: Number(process.env.WEBHOOK_RATE_LIMIT_MAX || 240),
+  keyPrefix: 'payment-webhook',
+  message: 'Webhook rate limit exceeded.',
+});
+

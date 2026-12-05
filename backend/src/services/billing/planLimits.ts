@@ -182,6 +182,8 @@ export function evaluateTrialLifecyclePure(
     planCode?: string | null;
     billingStatus?: string | null;
     billingSubscriptionId?: string | null;
+    billingCancelAtPeriodEnd?: boolean | null;
+    billingCurrentPeriodEnd?: Date | string | null;
     trialStartedAt?: Date | string | null;
     trialEndsAt?: Date | string | null;
     trialReadOnlyEndsAt?: Date | string | null;
@@ -192,10 +194,27 @@ export function evaluateTrialLifecyclePure(
 ): TrialLifecycleState {
   const planCode = String(input?.planCode || 'free').trim().toLowerCase();
   const companyDomain = input?.companyDomain || null;
+  const billingStatusLower = String(input?.billingStatus || '').trim().toLowerCase();
+  const periodEndDate = input?.billingCurrentPeriodEnd ? new Date(input.billingCurrentPeriodEnd) : null;
+  const hasValidPeriodEnd = Boolean(periodEndDate && Number.isFinite(periodEndDate.getTime()));
+  const periodEndExpiredNow = Boolean(hasValidPeriodEnd && periodEndDate!.getTime() <= now.getTime());
+  // Allow 24h webhook delivery margin for active auto-renewing subscriptions; cancel-at-period-end expires at period end
+  const gatewayPeriodLapsed = Boolean(
+    input?.billingSubscriptionId &&
+      hasValidPeriodEnd &&
+      periodEndDate!.getTime() + 24 * 60 * 60 * 1000 < now.getTime()
+  );
+  const cancelledPeriodEnded = Boolean(input?.billingCancelAtPeriodEnd && periodEndExpiredNow);
+  const statusRevoked =
+    billingStatusLower === 'canceled' ||
+    billingStatusLower === 'cancelled' ||
+    billingStatusLower === 'expired';
 
   if (
-    planCode !== 'free' ||
-    (input?.billingSubscriptionId && input?.billingStatus === 'active')
+    !statusRevoked &&
+    !cancelledPeriodEnded &&
+    !gatewayPeriodLapsed &&
+    (planCode !== 'free' || (input?.billingSubscriptionId && input?.billingStatus === 'active'))
   ) {
     return {
       isTrial: false,
@@ -565,6 +584,8 @@ export class PlanEnforcementService {
             planCode,
             billingStatus: sub.billingStatus,
             billingSubscriptionId: sub.billingSubscriptionId,
+            billingCancelAtPeriodEnd: sub.billingCancelAtPeriodEnd,
+            billingCurrentPeriodEnd: sub.billingCurrentPeriodEnd,
             trialStartedAt: sub.trialStartedAt,
             trialEndsAt: sub.trialEndsAt,
             trialReadOnlyEndsAt: sub.trialReadOnlyEndsAt,

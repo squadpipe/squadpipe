@@ -13,6 +13,8 @@ import {
 import { CREDIT_TOPUP_PACKS, aiUsageService } from '../ai/aiUsage.service';
 import { createPlanUpgradeError, planEnforcementService } from './planLimits';
 
+const UPGRADE_CHECKOUT_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type SelfServePlanCode = 'starter' | 'growth' | 'enterprise';
@@ -190,6 +192,9 @@ export interface NormalizedWebhookEvent {
   cancelAtPeriodEnd: boolean;
   replaceSubscriptionId?: string | null;
   balanceAdjustmentCents?: number | null;
+  itemKind?: string | null;
+  addedSeats?: number | null;
+  upgradeQuotedAtMs?: number | null;
   isPartialRefund?: boolean;
   hasRemoteScheduledChange?: boolean | null;
 }
@@ -1208,6 +1213,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     const scheduledCancel = !isTerminated && data?.scheduled_change?.action === 'cancel';
 
     let action: NormalizedWebhookEvent['action'] = 'ignore';
+    let isPartialAdjustment = false;
     if (
       eventType === 'subscription.created' ||
       eventType === 'subscription.activated' ||
@@ -1229,6 +1235,16 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       action = 'past_due';
     } else if (eventType === 'transaction.canceled') {
       action = 'ignore';
+    } else if (eventType === 'adjustment.created' || eventType === 'adjustment.updated') {
+      const adjAction = String(data?.action || '').trim().toLowerCase();
+      const adjStatus = rawStatus;
+      isPartialAdjustment = String(data?.type || '').trim().toLowerCase() === 'partial';
+      const isApprovedRefund = adjAction === 'refund' && adjStatus === 'approved';
+      const isActiveChargeback =
+        adjAction === 'chargeback' && adjStatus !== 'rejected' && adjStatus !== 'reversed';
+      if (isApprovedRefund || isActiveChargeback) {
+        action = 'refund_completed';
+      }
     }
 
     const targetAddonSubId =
@@ -1264,8 +1280,16 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         ? String(customData.extraSeatExternalId).trim()
         : null,
       creditsPackCode: packFromMeta?.code || null,
-      creditsToAdd: creditsFromItems ?? packFromMeta?.credits ?? parseOptionalInt(customData?.credits),
-      paymentReferenceId: data?.id ? String(data.id).trim() : params.eventId,
+      creditsToAdd:
+        action === 'refund_completed'
+          ? null
+          : creditsFromItems ?? packFromMeta?.credits ?? parseOptionalInt(customData?.credits),
+      paymentReferenceId:
+        eventType.startsWith('adjustment.') && data?.transaction_id
+          ? String(data.transaction_id).trim()
+          : data?.id
+            ? String(data.id).trim()
+            : params.eventId,
       currentPeriodEnd: parseOptionalDate(
         scheduledCancel
           ? data?.scheduled_change?.effective_at ||
@@ -1278,7 +1302,84 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         ? String(customData.replaceSubscriptionId).trim()
         : null,
       balanceAdjustmentCents: parseOptionalInt(customData?.balanceAdjustmentCents),
+      itemKind: customData?.itemKind ? String(customData.itemKind).trim() : null,
+      addedSeats: parseOptionalInt(customData?.addedSeats),
+      upgradeQuotedAtMs: parseOptionalInt(customData?.upgradeQuotedAt),
+      isPartialRefund: isPartialAdjustment,
     };
+  }
+
+  async enrichWebhookEvent(normalized: NormalizedWebhookEvent): Promise<NormalizedWebhookEvent> {
+    if (
+      normalized.action === 'refund_completed' &&
+      normalized.paymentReferenceId &&
+      (!normalized.tenantId || (!normalized.creditsPackCode && !normalized.addedSeats))
+    ) {
+      const localPack = await prisma.aiCreditPurchase
+        .findFirst({
+          where: {
+            OR: [
+              { paymentId: normalized.paymentReferenceId },
+              { referenceId: `paddle:${normalized.paymentReferenceId}` },
+            ],
+          },
+          select: { tenantId: true, packCode: true, creditsAdded: true },
+        })
+        .catch(() => null);
+      if (localPack) {
+        return {
+          ...normalized,
+          tenantId: normalized.tenantId || localPack.tenantId,
+          creditsPackCode:
+            (localPack.packCode as 'credits_1000' | 'credits_5000' | null) || normalized.creditsPackCode,
+          creditsToAdd: localPack.creditsAdded,
+        };
+      }
+
+      if (this.config.apiKey && normalized.paymentReferenceId.startsWith('txn_')) {
+        try {
+          const txnRes = await requestProviderJson({
+            fetchImpl: this.fetchImpl,
+            url: `${this.config.apiBaseUrl}/transactions/${encodeURIComponent(normalized.paymentReferenceId)}`,
+            method: 'GET',
+            apiKey: this.config.apiKey,
+            timeoutMs: this.config.timeoutMs,
+            providerLabel: 'Paddle',
+          });
+          const txData = txnRes?.data || {};
+          const txCustom = txData?.custom_data || {};
+          return {
+            ...normalized,
+            tenantId:
+              normalized.tenantId ||
+              (txCustom?.workspace_id || txCustom?.tenantId
+                ? String(txCustom.workspace_id || txCustom.tenantId).trim()
+                : null),
+            customerId:
+              normalized.customerId ||
+              (txData?.customer_id ? String(txData.customer_id).trim() : null),
+            subscriptionId:
+              normalized.subscriptionId ||
+              (txCustom?.subscriptionId
+                ? String(txCustom.subscriptionId).trim()
+                : txData?.subscription_id
+                  ? String(txData.subscription_id).trim()
+                  : null),
+            itemKind:
+              normalized.itemKind ||
+              (txCustom?.itemKind ? String(txCustom.itemKind).trim() : null),
+            addedSeats: normalized.addedSeats ?? parseOptionalInt(txCustom?.addedSeats),
+            creditsPackCode:
+              normalized.creditsPackCode ||
+              resolveMetadataCreditPack(txCustom?.packCode)?.code ||
+              null,
+          };
+        } catch {
+          // Non-fatal offline fallback if transaction lookup unavailable
+        }
+      }
+    }
+    return normalized;
   }
 
   async fetchAndNormalizeTransaction(transactionId: string): Promise<{
@@ -1317,6 +1418,24 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     }
 
     const txnId = String(data?.id || transactionId).trim();
+    const linkedSubId = data?.subscription_id ? String(data.subscription_id).trim() : '';
+    if (linkedSubId) {
+      const subState = await this.fetchSubscriptionStatus(linkedSubId);
+      if (
+        subState &&
+        (subState.action === 'cancel_subscription' ||
+          subState.action === 'pause_subscription' ||
+          subState.action === 'past_due')
+      ) {
+        return {
+          completed: false,
+          cancelled: subState.action === 'cancel_subscription',
+          status: subState.billingStatus || 'canceled',
+          event: subState.action === 'past_due' ? subState : null,
+        };
+      }
+    }
+
     return {
       completed: true,
       cancelled: false,
@@ -1909,38 +2028,53 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
 
     const subId = paymentEvent.subscriptionId;
     if (subId && !(paymentEvent.creditsToAdd && paymentEvent.creditsToAdd > 0)) {
-      try {
-        const subData = await requestProviderJson({
-          fetchImpl: this.fetchImpl,
-          url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(subId)}`,
-          method: 'GET',
-          apiKey: this.config.apiKey,
-          timeoutMs: this.config.timeoutMs,
-          providerLabel: 'Dodo Payments',
+      const subData = await requestProviderJson({
+        fetchImpl: this.fetchImpl,
+        url: `${this.config.apiBaseUrl}/subscriptions/${encodeURIComponent(subId)}`,
+        method: 'GET',
+        apiKey: this.config.apiKey,
+        timeoutMs: this.config.timeoutMs,
+        providerLabel: 'Dodo Payments',
+      });
+      if (subData?.subscription_id) {
+        const subStatus = String(subData?.status || '').trim().toLowerCase();
+        const mergedMeta = {
+          ...(payment?.metadata || {}),
+          ...(subData?.metadata || {}),
+        };
+        const subEventType =
+          subStatus === 'cancelled' || subStatus === 'expired'
+            ? 'subscription.cancelled'
+            : subStatus === 'paused'
+              ? 'subscription.paused'
+              : subStatus === 'on_hold'
+                ? 'subscription.on_hold'
+                : subStatus === 'past_due'
+                  ? 'subscription.past_due'
+                  : 'subscription.active';
+        const subEvent = this.normalizeDodoEventData({
+          eventType: subEventType,
+          eventId: `sync_${payment?.payment_id || paymentId}`,
+          data: {
+            ...subData,
+            payment_id: payment?.payment_id || paymentId,
+            metadata: mergedMeta,
+          },
         });
-        if (subData?.subscription_id) {
-          const mergedMeta = {
-            ...(payment?.metadata || {}),
-            ...(subData?.metadata || {}),
-          };
-          const subEvent = this.normalizeDodoEventData({
-            eventType: 'subscription.active',
-            eventId: `sync_${payment?.payment_id || paymentId}`,
-            data: {
-              ...subData,
-              payment_id: payment?.payment_id || paymentId,
-              metadata: mergedMeta,
-            },
-          });
+        if (subStatus === 'cancelled' || subStatus === 'expired' || subStatus === 'paused' || subStatus === 'failed') {
           return {
-            completed: true,
-            cancelled: false,
-            status,
+            completed: false,
+            cancelled: subStatus === 'cancelled' || subStatus === 'expired',
+            status: subStatus,
             event: subEvent,
           };
         }
-      } catch {
-        // Fall back to normalized payment event if subscription fetch fails transiently
+        return {
+          completed: true,
+          cancelled: false,
+          status,
+          event: subEvent,
+        };
       }
     }
 
@@ -2138,9 +2272,11 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
       action = 'past_due';
     } else if (eventType === 'payment.processing' || eventType === 'payment.cancelled') {
       action = 'ignore';
-    } else if (eventType === 'refund.succeeded') {
+    } else if (eventType === 'refund.succeeded' || eventType === 'dispute.lost') {
       action = 'refund_completed';
-    } else if (eventType === 'refund.failed') {
+    } else if (eventType === 'dispute.opened') {
+      action = isExplicitCreditMeta || !subscriptionId ? 'refund_completed' : 'on_hold';
+    } else if (eventType === 'refund.failed' || eventType === 'dispute.won') {
       action = 'ignore';
     }
 
@@ -2166,7 +2302,7 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
       extraSeats,
       creditsPackCode: packFromMeta?.code || null,
       creditsToAdd:
-        eventType === 'refund.succeeded'
+        eventType === 'refund.succeeded' || eventType === 'dispute.opened' || eventType === 'dispute.lost'
           ? null
           : creditsFromItems ?? packFromMeta?.credits ?? parseOptionalInt(metadata?.credits),
       paymentReferenceId: data?.payment_id
@@ -2174,6 +2310,9 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
         : subscriptionId || eventId,
       currentPeriodEnd: parseOptionalDate(data?.next_billing_date),
       cancelAtPeriodEnd: Boolean(data?.cancel_at_next_billing_date),
+      itemKind: metadata?.itemKind ? String(metadata.itemKind).trim() : null,
+      addedSeats: parseOptionalInt(metadata?.addedSeats),
+      upgradeQuotedAtMs: parseOptionalInt(metadata?.upgradeQuotedAt),
       isPartialRefund: Boolean(data?.is_partial),
       hasRemoteScheduledChange:
         data?.scheduled_change === null
@@ -2861,6 +3000,7 @@ export class PaymentGatewayService {
           ? {
               replaceSubscriptionId: resolved.sub.billingSubscriptionId,
               balanceAdjustmentCents: String(creditSummary.appliedCreditCents),
+              upgradeQuotedAt: String(Date.now()),
             }
           : {}),
       },
@@ -3158,11 +3298,26 @@ export class PaymentGatewayService {
       };
     }
 
-    if (
-      this.isGatewaySubscriptionActive(sub, config) &&
-      config.provider !== 'none' &&
-      config.configured
-    ) {
+    if (config.provider === 'none' || !config.configured) {
+      const err: any = new Error(
+        'Payment gateway is not enabled in server configuration yet. Cannot update extra seats.'
+      );
+      err.statusCode = 503;
+      throw err;
+    }
+
+    if (!this.isGatewaySubscriptionActive(sub, config)) {
+      throw createPlanUpgradeError({
+        code: 'SUBSCRIPTION_SUSPENDED',
+        statusCode: 403,
+        limitType: 'extra_seats',
+        requiredPlan: planCode,
+        message:
+          'An active paid subscription in the current payment gateway is required to add extra team seats.',
+      });
+    }
+
+    {
       const interval: 'monthly' | 'annual' =
         sub.billingInterval === 'annual' ? 'annual' : 'monthly';
       const planCatalogKey: BillingCatalogKey = `${planCode}_${interval}`;
@@ -3667,6 +3822,7 @@ export class PaymentGatewayService {
     creditsAdded?: number;
     planCode?: string | null;
     previousSubscriptionIdToCancel?: string | null;
+    duplicateSubscriptionIdToCancel?: string | null;
     subscriptionIdToUncancel?: string | null;
     extraSeatSyncRequired?: {
       subscriptionId: string;
@@ -3739,13 +3895,18 @@ export class PaymentGatewayService {
     if (normalized.action === 'add_extra_seats' && normalized.extraSeats !== null) {
       const txnRef = normalized.paymentReferenceId || normalized.eventId;
       const dedupeKey = `addon_applied:${txnRef}`;
+      const addedSeatsCount = Math.max(
+        0,
+        normalized.addedSeats ??
+          (Math.max(0, Math.floor(normalized.extraSeats)) - Number(targetSub.purchasedExtraSeats ?? 0))
+      );
       if (typeof tx.paymentWebhookEvent?.create === 'function') {
         try {
           await tx.paymentWebhookEvent.create({
             data: {
               provider: normalized.provider,
               eventId: dedupeKey,
-              eventType: 'extra_seats_addon.applied',
+              eventType: `extra_seats_addon.applied:${addedSeatsCount}`,
               tenantId: resolvedTenantId,
               payloadHash: crypto.createHash('sha256').update(dedupeKey).digest('hex'),
             },
@@ -3922,6 +4083,63 @@ export class PaymentGatewayService {
         return { ok: true, applied: true, action: normalized.action, tenantId: resolvedTenantId };
       }
 
+      const addonDedupeKey = `addon_applied:${paymentId}`;
+      const addonEvent =
+        typeof tx.paymentWebhookEvent?.findFirst === 'function'
+          ? await tx.paymentWebhookEvent
+              .findFirst({
+                where: { provider: normalized.provider, eventId: addonDedupeKey },
+                select: { eventType: true },
+              })
+              .catch(() => null)
+          : null;
+      const seatsFromEvent = addonEvent?.eventType?.startsWith('extra_seats_addon.applied:')
+        ? parseOptionalInt(addonEvent.eventType.split(':')[1])
+        : null;
+      const seatsToRevert =
+        normalized.addedSeats && normalized.addedSeats > 0
+          ? normalized.addedSeats
+          : seatsFromEvent && seatsFromEvent > 0
+            ? seatsFromEvent
+            : null;
+      if (addonEvent || normalized.itemKind === 'extra_seats_addon') {
+        const currentExtra = Math.max(0, Number(targetSub.purchasedExtraSeats ?? 0));
+        const revertCount = seatsToRevert ?? (normalized.isPartialRefund ? 0 : currentExtra);
+        if (revertCount > 0 && currentExtra > 0) {
+          const nextExtraSeats = Math.max(0, currentExtra - revertCount);
+          await tx.tenantSubscription.update({
+            where: { id: targetSub.id },
+            data: { purchasedExtraSeats: nextExtraSeats },
+          });
+          const planCodeLower = String(targetSub.plan?.code || 'starter').trim().toLowerCase();
+          const intervalNorm: 'monthly' | 'annual' =
+            targetSub.billingInterval === 'annual' ? 'annual' : 'monthly';
+          const resolvedPlanExt =
+            config.catalogIds[`${planCodeLower}_${intervalNorm}` as BillingCatalogKey] || '';
+          const resolvedSeatExt =
+            config.catalogIds[
+              intervalNorm === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
+            ] || '';
+          const resolvedSubId = normalized.subscriptionId || targetSub.billingSubscriptionId || '';
+          return {
+            ok: true,
+            applied: true,
+            action: normalized.action,
+            tenantId: resolvedTenantId,
+            extraSeatSyncRequired:
+              resolvedSubId && resolvedPlanExt && resolvedSeatExt
+                ? {
+                    subscriptionId: resolvedSubId,
+                    planExternalId: resolvedPlanExt,
+                    extraSeatExternalId: resolvedSeatExt,
+                    extraSeats: nextExtraSeats,
+                  }
+                : null,
+          };
+        }
+        return { ok: true, applied: false, action: normalized.action, tenantId: resolvedTenantId };
+      }
+
       if (!normalized.isPartialRefund) {
         const freePlan = await tx.subscriptionPlan.findUnique({ where: { code: 'free' } });
         await tx.tenantSubscription.update({
@@ -3954,6 +4172,99 @@ export class PaymentGatewayService {
       normalized.action === 'sync_subscription' ||
       (normalized.action === 'payment_completed' && normalized.planCode)
     ) {
+      if (normalized.action === 'payment_completed') {
+        const txnRef = normalized.paymentReferenceId || normalized.eventId;
+        const dedupeKey = `plan_tx_applied:${txnRef}`;
+        if (typeof tx.paymentWebhookEvent?.create === 'function') {
+          try {
+            await tx.paymentWebhookEvent.create({
+              data: {
+                provider: normalized.provider,
+                eventId: dedupeKey,
+                eventType: 'plan_payment.applied',
+                tenantId: resolvedTenantId,
+                payloadHash: crypto.createHash('sha256').update(dedupeKey).digest('hex'),
+              },
+            });
+          } catch (err: any) {
+            if (err?.code === 'P2002') {
+              return {
+                ok: true,
+                applied: false,
+                action: normalized.action,
+                tenantId: resolvedTenantId,
+                planCode: targetSub.plan?.code || normalized.planCode,
+              };
+            }
+            throw err;
+          }
+        }
+      }
+
+      const alreadyActiveOnSameSubscription = Boolean(
+        normalized.subscriptionId &&
+          targetSub.billingSubscriptionId === normalized.subscriptionId &&
+          targetSub.billingStatus === 'active'
+      );
+
+      if (
+        normalized.balanceAdjustmentCents &&
+        normalized.balanceAdjustmentCents > 0 &&
+        !alreadyActiveOnSameSubscription
+      ) {
+        const replaceSubId = normalized.replaceSubscriptionId
+          ? String(normalized.replaceSubscriptionId).trim()
+          : '';
+        const quoteAgeMs =
+          typeof normalized.upgradeQuotedAtMs === 'number'
+            ? Date.now() - normalized.upgradeQuotedAtMs
+            : null;
+        const sourceMatches =
+          Boolean(replaceSubId) &&
+          targetSub.billingStatus === 'active' &&
+          targetSub.billingSubscriptionId === replaceSubId;
+        const quoteFresh =
+          quoteAgeMs === null || (quoteAgeMs >= 0 && quoteAgeMs <= UPGRADE_CHECKOUT_MAX_AGE_MS);
+
+        let creditLockAcquired = sourceMatches && quoteFresh;
+        if (creditLockAcquired && typeof tx.paymentWebhookEvent?.create === 'function') {
+          const creditLockId = `upgrade_credit_consumed:${replaceSubId}`;
+          try {
+            await tx.paymentWebhookEvent.create({
+              data: {
+                provider: normalized.provider,
+                eventId: creditLockId,
+                eventType: 'upgrade_credit.consumed',
+                tenantId: resolvedTenantId,
+                payloadHash: crypto.createHash('sha256').update(creditLockId).digest('hex'),
+              },
+            });
+          } catch (err: any) {
+            if (err?.code === 'P2002') {
+              creditLockAcquired = false;
+            } else {
+              throw err;
+            }
+          }
+        }
+
+        if (!creditLockAcquired) {
+          const duplicateSubId =
+            normalized.subscriptionId &&
+            normalized.subscriptionId !== targetSub.billingSubscriptionId
+              ? normalized.subscriptionId
+              : null;
+          return {
+            ok: true,
+            applied: false,
+            action: 'ignore',
+            tenantId: resolvedTenantId,
+            planCode: targetSub.plan?.code || null,
+            duplicateSubscriptionIdToCancel: duplicateSubId,
+          };
+        }
+      }
+
       const nextPlan = normalized.planCode
         ? await tx.subscriptionPlan.findUnique({ where: { code: normalized.planCode } })
         : null;
@@ -4238,6 +4549,17 @@ export class PaymentGatewayService {
       throw err;
     }
 
+    if (
+      normalized.planCode &&
+      !normalized.creditsToAdd &&
+      normalized.currentPeriodEnd &&
+      normalized.currentPeriodEnd.getTime() <= Date.now()
+    ) {
+      const err: any = new Error('This subscription payment period has already expired.');
+      err.statusCode = 400;
+      throw err;
+    }
+
     normalized.tenantId = tenantId;
     await aiUsageService.ensureDefaultPlansSeeded();
 
@@ -4245,6 +4567,14 @@ export class PaymentGatewayService {
       this.applyNormalizedBillingEvent(tx, { config, normalized })
     );
 
+    if (outcome.duplicateSubscriptionIdToCancel) {
+      await this.cancelPreviousSubscriptionSafely(adapter, outcome.duplicateSubscriptionIdToCancel);
+      const err: any = new Error(
+        'This upgrade checkout discount is no longer valid because the underlying subscription changed or expired.'
+      );
+      err.statusCode = 409;
+      throw err;
+    }
     if (outcome.previousSubscriptionIdToCancel) {
       await this.cancelPreviousSubscriptionSafely(adapter, outcome.previousSubscriptionIdToCancel);
     }
@@ -4500,6 +4830,13 @@ export class PaymentGatewayService {
       throw err;
     }
 
+    const activeConfig = resolvePaymentConfig(this.getEnv());
+    if (activeConfig.provider !== 'none' && activeConfig.provider !== provider) {
+      const err: any = new Error('Webhook provider does not match the active configured payment provider.');
+      err.statusCode = 403;
+      throw err;
+    }
+
     const config = resolvePaymentConfig(this.getEnv(), provider);
     const adapter = this.buildAdapter(config);
     const rawStr = Buffer.isBuffer(params.rawBody)
@@ -4550,11 +4887,15 @@ export class PaymentGatewayService {
         action: outcome.action,
         tenantId: outcome.tenantId,
         previousSubscriptionIdToCancel: outcome.previousSubscriptionIdToCancel,
+        duplicateSubscriptionIdToCancel: outcome.duplicateSubscriptionIdToCancel,
         subscriptionIdToUncancel: outcome.subscriptionIdToUncancel,
         extraSeatSyncRequired: outcome.extraSeatSyncRequired,
       };
     });
 
+    if ('duplicateSubscriptionIdToCancel' in txResult && txResult.duplicateSubscriptionIdToCancel) {
+      await this.cancelPreviousSubscriptionSafely(adapter, txResult.duplicateSubscriptionIdToCancel);
+    }
     if ('previousSubscriptionIdToCancel' in txResult && txResult.previousSubscriptionIdToCancel) {
       await this.cancelPreviousSubscriptionSafely(adapter, txResult.previousSubscriptionIdToCancel);
     }
@@ -4571,6 +4912,7 @@ export class PaymentGatewayService {
 
     const {
       previousSubscriptionIdToCancel: _omit,
+      duplicateSubscriptionIdToCancel: _omitDup,
       subscriptionIdToUncancel: _omitUncancel,
       extraSeatSyncRequired: _omitAddonSync,
       ...publicResult

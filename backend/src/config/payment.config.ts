@@ -153,6 +153,19 @@ export function normalizePaymentEnvironment(raw?: string | null): PaymentEnviron
   return 'sandbox';
 }
 
+function isRecognizedPaymentEnvironment(raw?: string | null): boolean {
+  const clean = String(raw ?? '').trim().toLowerCase();
+  return (
+    clean === 'production' ||
+    clean === 'prod' ||
+    clean === 'live' ||
+    clean === 'live_mode' ||
+    clean === 'sandbox' ||
+    clean === 'test' ||
+    clean === 'test_mode'
+  );
+}
+
 export function parseSelfServePaymentEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = pickEnv(
     env,
@@ -310,6 +323,13 @@ export function resolvePaymentConfig(
       ? pickEnv(env, 'DODO_PAYMENTS_ENVIRONMENT', 'PAYMENT_ENVIRONMENT', 'PAYMENT_ENV')
       : pickEnv(env, 'PAYMENT_ENVIRONMENT', 'PAYMENT_ENV');
   const paymentEnvironment = normalizePaymentEnvironment(rawEnv);
+  const isNodeProduction = String(env.NODE_ENV ?? '').trim().toLowerCase() === 'production';
+  const allowSandboxInProd =
+    String(env.ALLOW_SANDBOX_PAYMENTS_IN_PROD ?? '').trim().toLowerCase() === 'true';
+  const invalidOrSandboxInProd =
+    isNodeProduction &&
+    (!isRecognizedPaymentEnvironment(rawEnv) ||
+      (paymentEnvironment === 'sandbox' && !allowSandboxInProd));
   const isProd = paymentEnvironment === 'production';
 
   const parsedTimeout = Number.parseInt(String(env.PAYMENT_TIMEOUT_MS || ''), 10);
@@ -323,19 +343,25 @@ export function resolvePaymentConfig(
     const apiBaseUrl = isProd
       ? 'https://api.paddle.com'
       : 'https://sandbox-api.paddle.com';
-    const apiKey = isProd
-      ? pickEnv(env, 'PADDLE_PRODUCTION_API_KEY', 'PADDLE_LIVE_API_KEY')
-      : pickEnv(env, 'PADDLE_SANDBOX_API_KEY');
-    const webhookSecret = isProd
-      ? pickEnv(env, 'PADDLE_PRODUCTION_WEBHOOK_SECRET', 'PADDLE_LIVE_WEBHOOK_SECRET')
-      : pickEnv(env, 'PADDLE_SANDBOX_WEBHOOK_SECRET');
-    const clientToken = isProd
-      ? pickEnv(env, 'PADDLE_PRODUCTION_CLIENT_TOKEN', 'PADDLE_LIVE_CLIENT_TOKEN')
-      : pickEnv(env, 'PADDLE_SANDBOX_CLIENT_TOKEN');
+    const apiKey = invalidOrSandboxInProd
+      ? ''
+      : isProd
+        ? pickEnv(env, 'PADDLE_PRODUCTION_API_KEY', 'PADDLE_LIVE_API_KEY')
+        : pickEnv(env, 'PADDLE_SANDBOX_API_KEY');
+    const webhookSecret = invalidOrSandboxInProd
+      ? ''
+      : isProd
+        ? pickEnv(env, 'PADDLE_PRODUCTION_WEBHOOK_SECRET', 'PADDLE_LIVE_WEBHOOK_SECRET')
+        : pickEnv(env, 'PADDLE_SANDBOX_WEBHOOK_SECRET');
+    const clientToken = invalidOrSandboxInProd
+      ? ''
+      : isProd
+        ? pickEnv(env, 'PADDLE_PRODUCTION_CLIENT_TOKEN', 'PADDLE_LIVE_CLIENT_TOKEN')
+        : pickEnv(env, 'PADDLE_SANDBOX_CLIENT_TOKEN');
     const catalogIds = buildPaddleCatalogIds(env, isProd);
-    const configured = Boolean(apiKey);
+    const configured = Boolean(apiKey) && !invalidOrSandboxInProd;
     const selfServeEnabled =
-      selfServeFlagEnabled && configured && hasAnySelfServePlanCatalogId(catalogIds);
+      !invalidOrSandboxInProd && selfServeFlagEnabled && configured && hasAnySelfServePlanCatalogId(catalogIds);
 
     return {
       provider,
@@ -355,29 +381,33 @@ export function resolvePaymentConfig(
     const apiBaseUrl = isProd
       ? 'https://live.dodopayments.com'
       : 'https://test.dodopayments.com';
-    const apiKey = isProd
-      ? pickEnv(env, 'DODO_PRODUCTION_API_KEY', 'DODO_LIVE_API_KEY', 'DODO_PAYMENTS_API_KEY')
-      : pickEnv(env, 'DODO_SANDBOX_API_KEY', 'DODO_PAYMENTS_API_KEY');
-    const webhookSecret = isProd
-      ? pickEnv(
-          env,
-          'DODO_PRODUCTION_WEBHOOK_SECRET',
-          'DODO_LIVE_WEBHOOK_SECRET',
-          'DODO_PRODUCTION_WEBHOOK_KEY',
-          'DODO_PAYMENTS_WEBHOOK_KEY',
-          'DODO_WEBHOOK_KEY'
-        )
-      : pickEnv(
-          env,
-          'DODO_SANDBOX_WEBHOOK_SECRET',
-          'DODO_SANDBOX_WEBHOOK_KEY',
-          'DODO_PAYMENTS_WEBHOOK_KEY',
-          'DODO_WEBHOOK_KEY'
-        );
+    const apiKey = invalidOrSandboxInProd
+      ? ''
+      : isProd
+        ? pickEnv(env, 'DODO_PRODUCTION_API_KEY', 'DODO_LIVE_API_KEY', 'DODO_PAYMENTS_API_KEY')
+        : pickEnv(env, 'DODO_SANDBOX_API_KEY', 'DODO_PAYMENTS_API_KEY');
+    const webhookSecret = invalidOrSandboxInProd
+      ? ''
+      : isProd
+        ? pickEnv(
+            env,
+            'DODO_PRODUCTION_WEBHOOK_SECRET',
+            'DODO_LIVE_WEBHOOK_SECRET',
+            'DODO_PRODUCTION_WEBHOOK_KEY',
+            'DODO_PAYMENTS_WEBHOOK_KEY',
+            'DODO_WEBHOOK_KEY'
+          )
+        : pickEnv(
+            env,
+            'DODO_SANDBOX_WEBHOOK_SECRET',
+            'DODO_SANDBOX_WEBHOOK_KEY',
+            'DODO_PAYMENTS_WEBHOOK_KEY',
+            'DODO_WEBHOOK_KEY'
+          );
     const catalogIds = buildDodoCatalogIds(env, isProd);
-    const configured = Boolean(apiKey);
+    const configured = Boolean(apiKey) && !invalidOrSandboxInProd;
     const selfServeEnabled =
-      selfServeFlagEnabled && configured && hasAnySelfServePlanCatalogId(catalogIds);
+      !invalidOrSandboxInProd && selfServeFlagEnabled && configured && hasAnySelfServePlanCatalogId(catalogIds);
 
     return {
       provider,

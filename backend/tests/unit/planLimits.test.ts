@@ -126,6 +126,35 @@ export const runPlanLimitsTests = async () => {
   assert.equal(paidLifecycle.isTrial, false);
   assert.equal(paidLifecycle.status, 'paid');
 
+  const lapsedCancelLifecycle = evaluateTrialLifecyclePure(
+    {
+      planCode: 'starter',
+      billingStatus: 'active',
+      billingSubscriptionId: 'sub_pdl_ended',
+      billingCancelAtPeriodEnd: true,
+      billingCurrentPeriodEnd: new Date('2026-12-20T00:00:00.000Z'),
+      trialStartedAt: dates.trialStartedAt,
+      trialEndsAt: dates.trialEndsAt,
+      trialReadOnlyEndsAt: dates.trialReadOnlyEndsAt,
+    },
+    new Date('2026-12-21T00:00:00.000Z')
+  );
+  assert.equal(lapsedCancelLifecycle.isTrial, true);
+  assert.equal(lapsedCancelLifecycle.status, 'trial_read_only');
+
+  const canceledStatusLifecycle = evaluateTrialLifecyclePure(
+    {
+      planCode: 'starter',
+      billingStatus: 'canceled',
+      trialStartedAt: dates.trialStartedAt,
+      trialEndsAt: dates.trialEndsAt,
+      trialReadOnlyEndsAt: dates.trialReadOnlyEndsAt,
+    },
+    new Date('2026-12-31T00:00:00.000Z')
+  );
+  assert.equal(canceledStatusLifecycle.isTrial, true);
+  assert.equal(canceledStatusLifecycle.status, 'trial_deletion_due');
+
   // 4. Seat quota math across Trial / Starter / Growth / Custom
   const trialSeatBlocked = evaluateSeatQuotaPure({
     planCode: 'free',

@@ -49,6 +49,7 @@ import {
 import { rateMaskMiddleware } from '../middlewares/rateMask.middleware';
 import {
   authRateLimiter,
+  billingRateLimiter,
   emailRateLimiter,
   publicUploadRateLimiter,
   refreshRateLimiter,
@@ -2242,7 +2243,7 @@ router.get('/billing/config', requireRole([UserRole.ADMINISTRATOR]), async (req:
   }
 });
 
-router.post('/billing/checkout', requireBillingManager, async (req: Request, res: Response) => {
+router.post('/billing/checkout', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const body = req.body || {};
@@ -2410,7 +2411,7 @@ router.post('/billing/account-requests/:requestId/reopen', async (req: Request, 
   }
 });
 
-router.post('/billing/portal', requireBillingManager, async (req: Request, res: Response) => {
+router.post('/billing/portal', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.createPortalForTenant(tenantId);
@@ -2420,7 +2421,7 @@ router.post('/billing/portal', requireBillingManager, async (req: Request, res: 
   }
 });
 
-router.post('/billing/sync-transaction', requireBillingManager, async (req: Request, res: Response) => {
+router.post('/billing/sync-transaction', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const transactionId = String(
@@ -2433,7 +2434,7 @@ router.post('/billing/sync-transaction', requireBillingManager, async (req: Requ
   }
 });
 
-router.post('/billing/preview-checkout', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/preview-checkout', billingRateLimiter, requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const body = req.body || {};
@@ -2451,7 +2452,7 @@ router.post('/billing/preview-checkout', requireRole([UserRole.ADMINISTRATOR]), 
   }
 });
 
-router.post('/billing/sync-subscription', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/sync-subscription', billingRateLimiter, requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.syncSubscriptionStatusForTenant(tenantId);
@@ -2461,7 +2462,7 @@ router.post('/billing/sync-subscription', requireRole([UserRole.ADMINISTRATOR]),
   }
 });
 
-router.post('/billing/cancel-subscription', requireBillingManager, async (req: Request, res: Response) => {
+router.post('/billing/cancel-subscription', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const immediately = Boolean(req.body?.immediately);
@@ -2478,7 +2479,7 @@ router.post('/billing/cancel-subscription', requireBillingManager, async (req: R
   }
 });
 
-router.post('/billing/revoke-cancellation', requireBillingManager, async (req: Request, res: Response) => {
+router.post('/billing/revoke-cancellation', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.revokeCancellationForTenant(tenantId);
@@ -2492,7 +2493,7 @@ router.post('/billing/revoke-cancellation', requireBillingManager, async (req: R
   }
 });
 
-router.post('/billing/preview-extra-seats', requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+router.post('/billing/preview-extra-seats', billingRateLimiter, requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.previewExtraSeatAddOnForTenant(
@@ -2505,7 +2506,7 @@ router.post('/billing/preview-extra-seats', requireRole([UserRole.ADMINISTRATOR]
   }
 });
 
-router.post('/billing/extra-seats', requireBillingManager, async (req: Request, res: Response) => {
+router.post('/billing/extra-seats', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.updateExtraSeatsForTenant(
@@ -2526,7 +2527,7 @@ router.post('/billing/extra-seats', requireBillingManager, async (req: Request, 
   }
 });
 
-router.post('/billing/schedule-downgrade', requireBillingManager, async (req: Request, res: Response) => {
+router.post('/billing/schedule-downgrade', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const body = req.body || {};
@@ -2545,7 +2546,7 @@ router.post('/billing/schedule-downgrade', requireBillingManager, async (req: Re
   }
 });
 
-router.post('/billing/cancel-scheduled-downgrade', requireBillingManager, async (req: Request, res: Response) => {
+router.post('/billing/cancel-scheduled-downgrade', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.cancelScheduledDowngradeForTenant(tenantId);
