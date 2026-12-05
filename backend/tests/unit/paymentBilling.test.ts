@@ -2584,6 +2584,83 @@ export const runPaymentBillingTests = async () => {
     });
     assert.equal(unlimDowngradeRes.targetPlanCode, 'starter');
     assert.equal(unlimDowngradeRes.targetExtraSeats, 12);
+
+    // 6i. Checkout context lookup returns server-verified summary & blocks cross-tenant access
+    const ctxSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_ctx',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
+        PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
+      }),
+      fetchImpl: async (url) => {
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_ctx_upg_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_ctx_upg_1',
+              status: 'ready',
+              customer_id: 'ctm_sec_1',
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                catalogKey: 'growth_monthly',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                extraSeats: '0',
+                balanceAdjustmentCents: '19900',
+                prevPlanName: 'Starter',
+                replaceSubscriptionId: 'sub_pdl_prev',
+              },
+              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_ctx_addon_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_ctx_addon_1',
+              status: 'ready',
+              customer_id: 'ctm_sec_1',
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                itemKind: 'extra_seats_addon',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                addedSeats: '2',
+                rawCents: '7000',
+                discountAmountCents: '7000',
+                discountPercent: '100',
+                discountCode: 'FREE100',
+              },
+              items: [],
+            },
+          });
+        }
+        throw new Error(`Unexpected checkout context URL: ${url}`);
+      },
+    });
+
+    const upgCtx = await ctxSvc.getCheckoutContextForTenant('tenant_sec_1', 'txn_ctx_upg_1');
+    assert.equal(upgCtx.catalog, 'growth_monthly');
+    assert.equal(upgCtx.balanceCreditCents, 19900);
+    assert.equal(upgCtx.prevPlan, 'Starter');
+    assert.equal(upgCtx.lockUpgradeCreditDiscount, true);
+
+    const addonCtx = await ctxSvc.getCheckoutContextForTenant('tenant_sec_1', 'txn_ctx_addon_1');
+    assert.equal(addonCtx.catalog, 'extra_seats');
+    assert.equal(addonCtx.planParam, 'growth_monthly');
+    assert.equal(addonCtx.extraSeats, 2);
+    assert.equal(addonCtx.rawCents, 7000);
+    assert.equal(addonCtx.discountAmountCents, 7000);
+    assert.equal(addonCtx.discountPercent, 100);
+    assert.equal(addonCtx.discountCode, 'FREE100');
+    assert.equal(addonCtx.lockUpgradeCreditDiscount, false);
+
+    await assert.rejects(
+      () => ctxSvc.getCheckoutContextForTenant('tenant_attacker', 'txn_ctx_upg_1'),
+      (err: any) => err?.statusCode === 403
+    );
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

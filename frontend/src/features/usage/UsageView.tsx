@@ -84,7 +84,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
       const params = new URLSearchParams(window.location.search);
       const ptxn = params.get('_ptxn');
       if (ptxn) {
-        window.location.replace(`/checkout?_ptxn=${encodeURIComponent(ptxn)}`);
+        window.location.replace(`/checkout?txn=${encodeURIComponent(ptxn)}`);
         return;
       }
       const checkoutStatus = params.get('checkout');

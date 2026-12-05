@@ -2421,6 +2421,19 @@ router.post('/billing/portal', billingRateLimiter, requireBillingManager, async 
   }
 });
 
+router.get('/billing/checkout-context', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const transactionId = String(
+      req.query?.txn || req.query?.transactionId || req.query?.sessionId || ''
+    ).trim();
+    const result = await paymentGatewayService.getCheckoutContextForTenant(tenantId, transactionId);
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to load checkout session context');
+  }
+});
+
 router.post('/billing/sync-transaction', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
