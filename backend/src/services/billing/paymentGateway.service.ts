@@ -4531,6 +4531,66 @@ export class PaymentGatewayService {
     }
   }
 
+  /**
+   * Claims an idempotency / tracking marker in `paymentWebhookEvent` inside an advisory-locked
+   * transaction without triggering a PostgreSQL `25P02` aborted-transaction state on duplicates.
+   */
+  private async claimIdempotentWebhookMarker(
+    tx: any,
+    params: {
+      provider: Exclude<PaymentProviderName, 'none'> | 'none';
+      eventId: string;
+      eventType: string;
+      tenantId: string;
+    }
+  ): Promise<{ claimed: boolean; existing: { id?: string; eventType?: string | null } | null }> {
+    const canFindFirst = typeof tx.paymentWebhookEvent?.findFirst === 'function';
+    const canCreate = typeof tx.paymentWebhookEvent?.create === 'function';
+    if (!canFindFirst && !canCreate) {
+      return { claimed: true, existing: null };
+    }
+
+    if (canFindFirst) {
+      const existing = await tx.paymentWebhookEvent.findFirst({
+        where: { provider: params.provider, eventId: params.eventId },
+        select: { id: true, eventType: true },
+      });
+      if (existing) {
+        return { claimed: false, existing };
+      }
+    }
+
+    if (!canCreate) {
+      return { claimed: true, existing: null };
+    }
+
+    try {
+      await tx.paymentWebhookEvent.create({
+        data: {
+          provider: params.provider,
+          eventId: params.eventId,
+          eventType: params.eventType,
+          tenantId: params.tenantId,
+          payloadHash: crypto.createHash('sha256').update(params.eventId).digest('hex'),
+        },
+      });
+      return { claimed: true, existing: null };
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        const existing = canFindFirst
+          ? await tx.paymentWebhookEvent
+              .findFirst({
+                where: { provider: params.provider, eventId: params.eventId },
+                select: { id: true, eventType: true },
+              })
+              .catch(() => null)
+          : null;
+        return { claimed: false, existing };
+      }
+      throw err;
+    }
+  }
+
   private async applyNormalizedBillingEvent(
     tx: any,
     params: {
@@ -4557,45 +4617,52 @@ export class PaymentGatewayService {
   }> {
     const { config, normalized } = params;
 
-    let targetSub = normalized.tenantId
-      ? await tx.tenantSubscription.findUnique({
-          where: { tenantId: normalized.tenantId },
-          include: { plan: true },
-        })
-      : null;
+    let resolvedTenantId = normalized.tenantId || null;
+    let preLockSub: any = null;
 
-    if (!targetSub && normalized.subscriptionId) {
-      targetSub = await tx.tenantSubscription.findFirst({
+    if (!resolvedTenantId && normalized.subscriptionId) {
+      preLockSub = await tx.tenantSubscription.findFirst({
         where: {
           billingProvider: normalized.provider,
           billingSubscriptionId: normalized.subscriptionId,
         },
         include: { plan: true },
       });
+      resolvedTenantId = preLockSub?.tenantId || null;
     }
 
-    if (!targetSub && normalized.customerId) {
-      targetSub = await tx.tenantSubscription.findFirst({
+    if (!resolvedTenantId && normalized.customerId) {
+      preLockSub = await tx.tenantSubscription.findFirst({
         where: {
           billingProvider: normalized.provider,
           billingCustomerId: normalized.customerId,
         },
         include: { plan: true },
       });
+      resolvedTenantId = preLockSub?.tenantId || null;
     }
 
-    const resolvedTenantId = normalized.tenantId || targetSub?.tenantId || null;
     if (!resolvedTenantId) {
       return { ok: true, applied: false, action: normalized.action, tenantId: null };
     }
 
+    let advisoryLocked = false;
     if (typeof tx.$executeRaw === 'function') {
       try {
         const lockKey = `billing:${resolvedTenantId}`;
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+        advisoryLocked = true;
       } catch {
         // Skip advisory lock in mocked non-Postgres unit test transactions
       }
+    }
+
+    let targetSub = await tx.tenantSubscription.findUnique({
+      where: { tenantId: resolvedTenantId },
+      include: { plan: true },
+    });
+    if (!targetSub && !advisoryLocked && preLockSub) {
+      targetSub = preLockSub;
     }
 
     if (!targetSub) {
@@ -4624,28 +4691,19 @@ export class PaymentGatewayService {
         normalized.addedSeats ??
           (Math.max(0, Math.floor(normalized.extraSeats)) - Number(targetSub.purchasedExtraSeats ?? 0))
       );
-      if (typeof tx.paymentWebhookEvent?.create === 'function') {
-        try {
-          await tx.paymentWebhookEvent.create({
-            data: {
-              provider: normalized.provider,
-              eventId: dedupeKey,
-              eventType: `extra_seats_addon.applied:${addedSeatsCount}`,
-              tenantId: resolvedTenantId,
-              payloadHash: crypto.createHash('sha256').update(dedupeKey).digest('hex'),
-            },
-          });
-        } catch (err: any) {
-          if (err?.code === 'P2002') {
-            return {
-              ok: true,
-              applied: false,
-              action: normalized.action,
-              tenantId: resolvedTenantId,
-            };
-          }
-          throw err;
-        }
+      const addonClaim = await this.claimIdempotentWebhookMarker(tx, {
+        provider: normalized.provider,
+        eventId: dedupeKey,
+        eventType: `extra_seats_addon.applied:${addedSeatsCount}`,
+        tenantId: resolvedTenantId,
+      });
+      if (!addonClaim.claimed) {
+        return {
+          ok: true,
+          applied: false,
+          action: normalized.action,
+          tenantId: resolvedTenantId,
+        };
       }
 
       const nextExtraSeats = Math.max(
@@ -4914,29 +4972,20 @@ export class PaymentGatewayService {
       if (normalized.action === 'payment_completed') {
         const txnRef = normalized.paymentReferenceId || normalized.eventId;
         const dedupeKey = `plan_tx_applied:${txnRef}`;
-        if (typeof tx.paymentWebhookEvent?.create === 'function') {
-          try {
-            await tx.paymentWebhookEvent.create({
-              data: {
-                provider: normalized.provider,
-                eventId: dedupeKey,
-                eventType: 'plan_payment.applied',
-                tenantId: resolvedTenantId,
-                payloadHash: crypto.createHash('sha256').update(dedupeKey).digest('hex'),
-              },
-            });
-          } catch (err: any) {
-            if (err?.code === 'P2002') {
-              return {
-                ok: true,
-                applied: false,
-                action: normalized.action,
-                tenantId: resolvedTenantId,
-                planCode: targetSub.plan?.code || normalized.planCode,
-              };
-            }
-            throw err;
-          }
+        const planTxClaim = await this.claimIdempotentWebhookMarker(tx, {
+          provider: normalized.provider,
+          eventId: dedupeKey,
+          eventType: 'plan_payment.applied',
+          tenantId: resolvedTenantId,
+        });
+        if (!planTxClaim.claimed) {
+          return {
+            ok: true,
+            applied: false,
+            action: normalized.action,
+            tenantId: resolvedTenantId,
+            planCode: targetSub.plan?.code || normalized.planCode,
+          };
         }
       }
 
@@ -4967,45 +5016,45 @@ export class PaymentGatewayService {
 
         let creditLockAcquired = false;
         const creditLockId = `upgrade_credit_consumed:${replaceSubId}`;
-        if (typeof tx.paymentWebhookEvent?.create === 'function') {
-          try {
-            if (!sourceMatches || !quoteFresh) {
-              throw Object.assign(new Error('Invalid upgrade credit source'), { code: 'INVALID_SOURCE' });
-            }
-            await tx.paymentWebhookEvent.create({
-              data: {
-                provider: normalized.provider,
-                eventId: creditLockId,
-                eventType: normalized.subscriptionId
-                  ? `upgrade_credit.consumed:${normalized.subscriptionId}`
-                  : 'upgrade_credit.consumed',
-                tenantId: resolvedTenantId,
-                payloadHash: crypto.createHash('sha256').update(creditLockId).digest('hex'),
-              },
+        const canQueryMarkers =
+          typeof tx.paymentWebhookEvent?.findFirst === 'function' ||
+          typeof tx.paymentWebhookEvent?.create === 'function';
+
+        if (canQueryMarkers) {
+          const existingLock =
+            typeof tx.paymentWebhookEvent?.findFirst === 'function'
+              ? await tx.paymentWebhookEvent.findFirst({
+                  where: { provider: normalized.provider, eventId: creditLockId },
+                  select: { id: true, eventType: true },
+                })
+              : null;
+
+          if (existingLock) {
+            // Follow-up events (e.g. subscription.activated) for the SAME winning subscription must succeed
+            const lockedSubId = existingLock.eventType?.startsWith('upgrade_credit.consumed:')
+              ? existingLock.eventType.slice('upgrade_credit.consumed:'.length).trim()
+              : '';
+            creditLockAcquired = Boolean(
+              lockedSubId && normalized.subscriptionId && lockedSubId === normalized.subscriptionId
+            );
+          } else if (sourceMatches && quoteFresh) {
+            const lockClaim = await this.claimIdempotentWebhookMarker(tx, {
+              provider: normalized.provider,
+              eventId: creditLockId,
+              eventType: normalized.subscriptionId
+                ? `upgrade_credit.consumed:${normalized.subscriptionId}`
+                : 'upgrade_credit.consumed',
+              tenantId: resolvedTenantId,
             });
-            creditLockAcquired = true;
-          } catch (err: any) {
-            if (err?.code === 'P2002') {
-              // Follow-up events (e.g. subscription.activated) for the SAME winning subscription must succeed
-              const existingLock =
-                typeof tx.paymentWebhookEvent?.findFirst === 'function'
-                  ? await tx.paymentWebhookEvent
-                      .findFirst({
-                        where: { provider: normalized.provider, eventId: creditLockId },
-                        select: { eventType: true },
-                      })
-                      .catch(() => null)
-                  : null;
-              const lockedSubId = existingLock?.eventType?.startsWith('upgrade_credit.consumed:')
-                ? existingLock.eventType.slice('upgrade_credit.consumed:'.length).trim()
+            if (lockClaim.claimed) {
+              creditLockAcquired = true;
+            } else {
+              const lockedSubId = lockClaim.existing?.eventType?.startsWith('upgrade_credit.consumed:')
+                ? lockClaim.existing.eventType.slice('upgrade_credit.consumed:'.length).trim()
                 : '';
               creditLockAcquired = Boolean(
                 lockedSubId && normalized.subscriptionId && lockedSubId === normalized.subscriptionId
               );
-            } else if (err?.code === 'INVALID_SOURCE') {
-              creditLockAcquired = false;
-            } else {
-              throw err;
             }
           }
         } else {
@@ -5168,52 +5217,53 @@ export class PaymentGatewayService {
         },
       });
       let upgradeEmailNotice: UpgradeConfirmationNotice | null = null;
-      if (previousSubscriptionIdToCancel && typeof tx.paymentWebhookEvent?.create === 'function') {
+      if (
+        previousSubscriptionIdToCancel &&
+        (typeof tx.paymentWebhookEvent?.findFirst === 'function' ||
+          typeof tx.paymentWebhookEvent?.create === 'function')
+      ) {
         const replacedKey = `replaced_sub:${previousSubscriptionIdToCancel}`;
-        await tx.paymentWebhookEvent
-          .create({
-            data: {
-              provider: normalized.provider,
-              eventId: replacedKey,
-              eventType: 'subscription.replaced',
-              tenantId: resolvedTenantId,
-              payloadHash: crypto.createHash('sha256').update(replacedKey).digest('hex'),
-            },
-          })
-          .catch(() => null);
+        const replacedClaim = await this.claimIdempotentWebhookMarker(tx, {
+          provider: normalized.provider,
+          eventId: replacedKey,
+          eventType: 'subscription.replaced',
+          tenantId: resolvedTenantId,
+        });
+        if (!replacedClaim.claimed) {
+          previousSubscriptionIdToCancel = null;
+        }
 
-        const nextPlanCodeLower = String(nextPlan?.code || normalized.planCode || '').trim().toLowerCase();
-        const newPlanLabel =
-          String(nextPlan?.name || '').trim() ||
-          (nextPlanCodeLower && nextPlanCodeLower in SELF_SERVE_PLAN_LABELS
-            ? SELF_SERVE_PLAN_LABELS[nextPlanCodeLower as SelfServePlanCode]
-            : 'Updated Plan');
-        const nextInterval: 'monthly' | 'annual' =
-          normalized.billingInterval === 'annual' ? 'annual' : 'monthly';
-        const emailDedupeKey = `upgrade_email_sent:${previousSubscriptionIdToCancel}`;
-        try {
-          await tx.paymentWebhookEvent.create({
-            data: {
-              provider: normalized.provider,
-              eventId: emailDedupeKey,
-              eventType: 'upgrade_confirmation.sent',
-              tenantId: resolvedTenantId,
-              payloadHash: crypto.createHash('sha256').update(emailDedupeKey).digest('hex'),
-            },
-          });
-          upgradeEmailNotice = {
+        if (previousSubscriptionIdToCancel) {
+          const nextPlanCodeLower = String(nextPlan?.code || normalized.planCode || '')
+            .trim()
+            .toLowerCase();
+          const newPlanLabel =
+            String(nextPlan?.name || '').trim() ||
+            (nextPlanCodeLower && nextPlanCodeLower in SELF_SERVE_PLAN_LABELS
+              ? SELF_SERVE_PLAN_LABELS[nextPlanCodeLower as SelfServePlanCode]
+              : 'Updated Plan');
+          const nextInterval: 'monthly' | 'annual' =
+            normalized.billingInterval === 'annual' ? 'annual' : 'monthly';
+          const emailDedupeKey = `upgrade_email_sent:${previousSubscriptionIdToCancel}`;
+          const emailClaim = await this.claimIdempotentWebhookMarker(tx, {
+            provider: normalized.provider,
+            eventId: emailDedupeKey,
+            eventType: 'upgrade_confirmation.sent',
             tenantId: resolvedTenantId,
-            previousPlanLabel: priorPlanLabel,
-            newPlanLabel,
-            billingInterval: nextInterval,
-            currentPeriodEnd: normalized.currentPeriodEnd
-              ? normalized.currentPeriodEnd.toISOString()
-              : null,
-            previousSubscriptionId: previousSubscriptionIdToCancel,
-            newSubscriptionId: normalized.subscriptionId,
-          };
-        } catch {
-          upgradeEmailNotice = null;
+          });
+          if (emailClaim.claimed) {
+            upgradeEmailNotice = {
+              tenantId: resolvedTenantId,
+              previousPlanLabel: priorPlanLabel,
+              newPlanLabel,
+              billingInterval: nextInterval,
+              currentPeriodEnd: normalized.currentPeriodEnd
+                ? normalized.currentPeriodEnd.toISOString()
+                : null,
+              previousSubscriptionId: previousSubscriptionIdToCancel,
+              newSubscriptionId: normalized.subscriptionId,
+            };
+          }
         }
       }
       return {
