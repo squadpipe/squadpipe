@@ -46,7 +46,7 @@ const REQUIRED_PLAN_META: Record<
     priceLabel: 'Tailored Quote',
     highlights: [
       'Custom user, candidate, and storage quotas',
-      'Unlimited or tailored SquadAI credits + BYO AI Key',
+      'Custom or unlimited SquadAI credits & dedicated SLA',
     ],
   },
 };

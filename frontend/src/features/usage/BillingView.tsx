@@ -1424,7 +1424,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                Your workspace quotas, AI credits, BYO key permissions, and invoicing ({billingInfo?.interval === 'annual' ? 'Annual' : billingInfo?.interval === 'custom' ? 'Custom' : 'Monthly'} term) are managed directly with your SquadPipe Account Team.
+                Your workspace quotas, AI credits, feature permissions, and invoicing ({billingInfo?.interval === 'annual' ? 'Annual' : billingInfo?.interval === 'custom' ? 'Custom' : 'Monthly'} term) are managed directly with your SquadPipe Account Team.
                 {isSelfServeEnabled
                   ? ' Standard self-serve tiers are hidden while your custom agreement is active.'
                   : ''}
@@ -1973,7 +1973,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   {aiUsage.plan?.isCustom ? aiUsage.plan.name : 'Custom Scale Plan'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 text-[10px] font-semibold">
-                  Tailored Quotas · BYO AI Key
+                  Tailored Quotas · Dedicated SLA
                 </span>
                 {aiUsage.plan?.isCustom && (
                   <span className="px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[10px] font-semibold">
@@ -1982,7 +1982,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 )}
               </div>
               <p className="text-[11px] text-slate-600">
-                Need custom seat bundles, dedicated candidate/storage quotas, unlimited AI credits, or Bring-Your-Own AI Key (OpenAI / Claude / Gemini)? Activated directly with your account team.
+                Need custom seat bundles, dedicated candidate/storage quotas, unlimited AI credits, or a dedicated SLA? Activated directly with your account team.
               </p>
             </div>
             <button

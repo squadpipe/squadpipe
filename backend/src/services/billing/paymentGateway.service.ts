@@ -704,6 +704,25 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     private readonly fetchImpl: FetchLike
   ) {}
 
+  private async resolveLatestCustomerAddressId(customerId?: string | null): Promise<string | null> {
+    const cleanId = String(customerId || '').trim();
+    if (!cleanId) return null;
+    try {
+      const res = await requestProviderJson({
+        fetchImpl: this.fetchImpl,
+        url: `${this.config.apiBaseUrl}/customers/${encodeURIComponent(cleanId)}/addresses?status=active&order_by=id[DESC]&per_page=1`,
+        method: 'GET',
+        apiKey: this.config.apiKey,
+        timeoutMs: Math.min(this.config.timeoutMs, 4000),
+        providerLabel: 'Paddle',
+      });
+      const firstId = String(res?.data?.[0]?.id || '').trim();
+      return firstId || null;
+    } catch {
+      return null;
+    }
+  }
+
   async createCheckoutSession(params: ProviderCheckoutParams) {
     const items: Array<{ price_id: string; quantity: number }> = [
       { price_id: params.externalId, quantity: 1 },
@@ -711,6 +730,8 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     if (params.extraSeats > 0 && params.extraSeatExternalId) {
       items.push({ price_id: params.extraSeatExternalId, quantity: params.extraSeats });
     }
+
+    const addressId = await this.resolveLatestCustomerAddressId(params.customerId);
 
     const res = await requestProviderJson({
       fetchImpl: this.fetchImpl,
@@ -723,6 +744,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         items,
         collection_mode: 'automatic',
         ...(params.customerId ? { customer_id: params.customerId } : {}),
+        ...(addressId ? { address_id: addressId } : {}),
         ...(params.discount && params.discount.amountCents > 0
           ? {
               currency_code: params.currencyCode || 'USD',
@@ -1023,14 +1045,17 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     currencyCode?: string;
     returnUrl: string;
   }): Promise<{ checkoutUrl: string; sessionId: string }> {
-    const priceRes = await requestProviderJson({
-      fetchImpl: this.fetchImpl,
-      url: `${this.config.apiBaseUrl}/prices/${encodeURIComponent(params.extraSeatExternalId)}`,
-      method: 'GET',
-      apiKey: this.config.apiKey,
-      timeoutMs: this.config.timeoutMs,
-      providerLabel: 'Paddle',
-    });
+    const [priceRes, addressId] = await Promise.all([
+      requestProviderJson({
+        fetchImpl: this.fetchImpl,
+        url: `${this.config.apiBaseUrl}/prices/${encodeURIComponent(params.extraSeatExternalId)}`,
+        method: 'GET',
+        apiKey: this.config.apiKey,
+        timeoutMs: this.config.timeoutMs,
+        providerLabel: 'Paddle',
+      }),
+      this.resolveLatestCustomerAddressId(params.customerId),
+    ]);
     const productId = String(priceRes?.data?.product_id || '').trim();
     if (!productId) {
       const err: any = new Error('Unable to resolve Paddle Extra Seat product ID for checkout.');
@@ -1065,6 +1090,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         ],
         collection_mode: 'automatic',
         ...(params.customerId ? { customer_id: params.customerId } : {}),
+        ...(addressId ? { address_id: addressId } : {}),
         custom_data: {
           workspace_id: params.tenantId,
           tenantId: params.tenantId,

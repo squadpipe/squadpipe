@@ -328,7 +328,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       frameTarget: FRAME_TARGET_CLASS,
       frameInitialHeight: 340,
       theme: 'light',
-      variant: 'one-page',
+      variant: 'multi-page',
       successUrl,
       showAddDiscounts: lockUpgradeCreditDiscount ? false : true,
       allowDiscountRemoval: lockUpgradeCreditDiscount ? false : true,
