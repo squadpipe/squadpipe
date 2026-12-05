@@ -66,17 +66,22 @@ export const runAiUsageTests = async () => {
   assert.equal(strictFreeFromEnv.actionCenterAgentEnabled, false);
   assert.equal(strictFreeFromEnv.allowByoKey, false);
 
-  // Verify Starter ($199/mo) & Growth ($399/mo) defaults
+  // Verify Free Trial stays capped at 2 seats while paid plans support unlimited extra seats
+  assert.equal(DEFAULT_SAAS_PLANS[0].includedUsers, 2);
+  assert.equal(DEFAULT_SAAS_PLANS[0].maxUsers, 2);
   assert.equal(DEFAULT_SAAS_PLANS[1].priceMonthlyCents, 19900);
   assert.equal(DEFAULT_SAAS_PLANS[1].priceAnnualCents, 198000);
   assert.equal(DEFAULT_SAAS_PLANS[1].monthlyAiCredits, 2000);
   assert.equal(DEFAULT_SAAS_PLANS[1].includedUsers, 5);
-  assert.equal(DEFAULT_SAAS_PLANS[1].maxUsers, 8);
+  assert.equal(DEFAULT_SAAS_PLANS[1].maxUsers, null);
   assert.equal(DEFAULT_SAAS_PLANS[2].priceMonthlyCents, 39900);
   assert.equal(DEFAULT_SAAS_PLANS[2].priceAnnualCents, 396000);
   assert.equal(DEFAULT_SAAS_PLANS[2].monthlyAiCredits, 6000);
   assert.equal(DEFAULT_SAAS_PLANS[2].includedUsers, 15);
-  assert.equal(DEFAULT_SAAS_PLANS[2].maxUsers, 20);
+  assert.equal(DEFAULT_SAAS_PLANS[2].maxUsers, null);
+  assert.equal(DEFAULT_SAAS_PLANS[3].priceMonthlyCents, 69900);
+  assert.equal(DEFAULT_SAAS_PLANS[3].includedUsers, 30);
+  assert.equal(DEFAULT_SAAS_PLANS[3].maxUsers, null);
 
   const customSub: TenantSubscriptionSnapshot = {
     aiEnabled: true,

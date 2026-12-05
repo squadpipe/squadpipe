@@ -165,7 +165,6 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   const [checkoutData, setCheckoutData] = useState<PaddleCheckoutEventData | null>(null);
   const [completed, setCompleted] = useState(false);
   const [recalculatingTax, setRecalculatingTax] = useState(false);
-  const [taxRecalcNotice, setTaxRecalcNotice] = useState(false);
   const [submittingPayment, setSubmittingPayment] = useState(false);
   const frameReadyRef = useRef(false);
   const openedTxnRef = useRef<string | null>(null);
@@ -283,7 +282,6 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         frameReadyRef.current = true;
         setFrameReady(true);
         setRecalculatingTax(false);
-        setTaxRecalcNotice(false);
         setSubmittingPayment(false);
         setPaymentWarning(null);
       },
@@ -307,15 +305,11 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               taxPulseTimerRef.current = window.setTimeout(() => {
                 setRecalculatingTax(false);
               }, 550);
-              if (eventName === 'checkout.customer.updated') {
-                setTaxRecalcNotice(true);
-              }
             }
           }
         }
         if (eventName === 'checkout.payment.initiated') {
           setSubmittingPayment(true);
-          setTaxRecalcNotice(false);
         } else if (eventName === 'checkout.payment.dismissed') {
           setSubmittingPayment(false);
         }
@@ -334,7 +328,6 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         setCheckoutData(data || null);
         setSubmittingPayment(false);
         setRecalculatingTax(false);
-        setTaxRecalcNotice(false);
         setPaymentWarning(null);
         setCompleted(true);
         const completedTxnId = String(data?.transaction_id || txnId).trim();
@@ -488,7 +481,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       features.push(
         plan.maxUsers && plan.maxUsers > plan.includedUsers
           ? `${plan.includedUsers} user seats included (expandable up to ${plan.maxUsers})`
-          : `${plan.includedUsers} team member seats included`
+          : `${plan.includedUsers} team member seats included (+$${Math.round(seatUnitCents / (isAnnual ? 1200 : 100))}/extra seat)`
       );
     }
     if (plan.maxCandidates) {
@@ -904,20 +897,6 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   </>
                 )}
               </div>
-
-              {taxRecalcNotice && !submittingPayment && !recalculatingTax && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-slate-600">
-                  <span>Tax &amp; total updated for your billing location. Click Subscribe now to confirm payment.</span>
-                  <button
-                    type="button"
-                    aria-label="Dismiss notice"
-                    onClick={() => setTaxRecalcNotice(false)}
-                    className="p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
 
               {/* Total Due Today */}
               <div className="border-t border-slate-200 pt-3.5 flex items-center justify-between gap-3">

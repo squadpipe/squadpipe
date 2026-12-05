@@ -35,7 +35,7 @@ const REQUIRED_PLAN_META: Record<
     heading: 'Enterprise Plan',
     priceLabel: '$699/mo (or $580/mo billed annually)',
     highlights: [
-      '30 included team seats (expandable up to 50)',
+      '30 included team seats (+ extra seats anytime)',
       '100,000 candidate profiles & 200 GB CV storage',
       '15,000 monthly SquadAI credits',
     ],
@@ -43,7 +43,7 @@ const REQUIRED_PLAN_META: Record<
   custom: {
     badgeLabel: 'Custom Plan',
     heading: 'Custom Plan',
-    priceLabel: 'Tailored Quote (51+ Users)',
+    priceLabel: 'Tailored Quote',
     highlights: [
       'Custom user, candidate, and storage quotas',
       'Unlimited or tailored SquadAI credits + BYO AI Key',

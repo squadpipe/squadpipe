@@ -18,7 +18,7 @@ const PLAN_SUMMARY_META: Record<
     name: 'Starter Plan',
     price: '$199 / month (or $165/mo billed annually)',
     bullets: [
-      'Up to 5 team users included (extra seats $35/mo up to 8)',
+      '5 team users included (unlimited extra seats at $35/mo each)',
       '5,000 candidate profiles & 10 GB resume storage',
       '2,000 monthly SquadAI credits + Action Center AI Agent',
       'Bulk resume upload, CSV import & unlimited open jobs',
@@ -28,7 +28,7 @@ const PLAN_SUMMARY_META: Record<
     name: 'Growth Plan (Recommended)',
     price: '$399 / month (or $330/mo billed annually)',
     bullets: [
-      'Up to 15 team users included (extra seats $35/mo up to 20)',
+      '15 team users included (unlimited extra seats at $35/mo each)',
       '25,000 candidate profiles & 50 GB resume storage',
       '6,000 monthly SquadAI credits + custom intake forms',
       'Unlimited automations, custom fields & compliance exports',
@@ -38,7 +38,7 @@ const PLAN_SUMMARY_META: Record<
     name: 'Enterprise Plan',
     price: '$699 / month (or $580/mo billed annually)',
     bullets: [
-      '30 team users included (extra seats $35/mo up to 50)',
+      '30 team users included (unlimited extra seats at $35/mo each)',
       '100,000 candidate profiles & 200 GB resume storage',
       '15,000 monthly SquadAI credits + priority support',
       'Unlimited automations, custom fields & full compliance exports',
@@ -48,7 +48,7 @@ const PLAN_SUMMARY_META: Record<
     name: 'Custom Plan (Manual Activation)',
     price: 'Tailored Quote',
     bullets: [
-      '51+ users with custom candidate & storage quotas',
+      'Custom user, candidate & storage quotas',
       'Custom or unlimited SquadAI credits + optional BYO Key',
       'Custom retention policies, dedicated SLA & onboarding',
     ],

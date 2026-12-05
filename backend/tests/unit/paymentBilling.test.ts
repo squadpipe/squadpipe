@@ -711,7 +711,7 @@ export const runPaymentBillingTests = async () => {
     assert.equal(dbSubState.planId, 'plan_growth');
     assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_new');
 
-    // 4e. Enterprise ($699/mo) self-serve checkout & extra seat cap (max 50 = 30 + 20 extra)
+    // 4e. Enterprise ($699/mo) self-serve checkout & unlimited extra seats (>20 extra seats allowed)
     let enterprisePayload: any = null;
     const paddleEnterpriseSvc = new PaymentGatewayService({
       getEnv: () => ({
@@ -722,14 +722,20 @@ export const runPaymentBillingTests = async () => {
         PADDLE_SANDBOX_PRICE_ENTERPRISE_MONTHLY: 'pri_ent_mo',
         PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
       }),
-      fetchImpl: async (_url, init) => {
-        enterprisePayload = JSON.parse(String(init?.body || '{}'));
-        return jsonResponse({
-          data: {
-            id: 'txn_ent_1',
-            checkout: { url: 'https://checkout.paddle.com/txn_ent_1' },
-          },
-        });
+      fetchImpl: async (url, init) => {
+        if (url.includes('/prices/pri_seat_mo')) {
+          return jsonResponse({ data: { id: 'pri_seat_mo', product_id: 'pro_seat_mo' } });
+        }
+        if (url.includes('/transactions')) {
+          enterprisePayload = JSON.parse(String(init?.body || '{}'));
+          return jsonResponse({
+            data: {
+              id: 'txn_ent_1',
+              checkout: { url: 'https://checkout.paddle.com/txn_ent_1' },
+            },
+          });
+        }
+        return jsonResponse({ data: {} });
       },
     });
     (prisma.tenantSubscription as any).findUnique = async () => ({
@@ -751,19 +757,22 @@ export const runPaymentBillingTests = async () => {
     assert.equal(enterprisePayload.items[1].price_id, 'pri_seat_mo');
     assert.equal(enterprisePayload.items[1].quantity, 10);
 
-    // 21 extra seats on Enterprise (>50 max) prompts Custom Plan
+    // 21 extra seats on Enterprise (51 total seats) succeeds self-serve with no seat ceiling
     (prisma.tenantSubscription as any).findUnique = async () => ({
       id: 'sub_ent_1',
       tenantId: 'tenant_ent_1',
       planId: 'plan_enterprise',
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingSubscriptionId: 'sub_pdl_ent_1',
       billingStatus: 'active',
+      billingInterval: 'monthly',
       purchasedExtraSeats: 0,
       plan: DEFAULT_SAAS_PLANS[3],
     });
-    await assert.rejects(
-      () => paddleEnterpriseSvc.updateExtraSeatsForTenant('tenant_ent_1', 21),
-      (err: any) => err instanceof PlanUpgradeError && err.requiredPlan === 'custom' && err.limit === 50
-    );
+    const entAddSeats21 = await paddleEnterpriseSvc.updateExtraSeatsForTenant('tenant_ent_1', 21);
+    assert.equal(entAddSeats21.requiresCheckout, true);
+    assert.equal(entAddSeats21.addedSeats, 21);
 
     // 4f. Upstream 4xx from Paddle returns 400 (never raw 502) with clear actionable message
     const paddleMissingLinkSvc = new PaymentGatewayService({
@@ -2486,6 +2495,95 @@ export const runPaymentBillingTests = async () => {
     });
     assert.equal(disputeRes.action, 'on_hold');
     assert.equal(dbSubState.billingStatus, 'on_hold');
+
+    // 6h. Free trial cannot add extra seats, while paid plans allow unlimited extra seats
+    const unlimitedSeatCalls: Array<{ url: string; body: any }> = [];
+    const unlimitedSeatsSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'dodopayments',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        DODO_SANDBOX_API_KEY: 'dodo_sdbx_unlim',
+        DODO_SANDBOX_PRODUCT_STARTER_MONTHLY: 'pdt_dodo_starter_mo',
+        DODO_SANDBOX_PRODUCT_ENTERPRISE_MONTHLY: 'pdt_dodo_enterprise_mo',
+        DODO_SANDBOX_ADDON_EXTRA_SEAT_MONTHLY: 'adn_dodo_seat_mo',
+      }),
+      fetchImpl: async (url, init) => {
+        const parsedBody = init?.body ? JSON.parse(String(init.body)) : undefined;
+        unlimitedSeatCalls.push({ url, body: parsedBody });
+        if (url === 'https://test.dodopayments.com/checkouts') {
+          return jsonResponse({
+            session_id: 'cks_unlim_25',
+            checkout_url: 'https://test.checkout.dodopayments.com/cks_unlim_25',
+          });
+        }
+        if (url === 'https://test.dodopayments.com/subscriptions/sub_dodo_unlim_1/change-plan/preview') {
+          return jsonResponse({
+            immediate_charge: {
+              summary: { total_amount: 122500, tax: 0, currency: 'USD' },
+              line_items: [],
+            },
+          });
+        }
+        if (url === 'https://test.dodopayments.com/subscriptions/sub_dodo_unlim_1/change-plan') {
+          return jsonResponse({ subscription_id: 'sub_dodo_unlim_1', status: 'active' });
+        }
+        throw new Error(`Unexpected unlimited-seats Dodo URL: ${url}`);
+      },
+    });
+
+    Object.assign(dbSubState, {
+      planId: 'plan_free',
+      plan: DEFAULT_SAAS_PLANS[0],
+      billingStatus: 'trialing',
+      billingSubscriptionId: null,
+      purchasedExtraSeats: 0,
+      billingCurrentPeriodEnd: futureCycleEnd,
+    });
+    await assert.rejects(
+      () => unlimitedSeatsSvc.previewExtraSeatAddOnForTenant('tenant_sec_1', 1),
+      (err: any) => err?.statusCode === 403 && err?.code === 'PLAN_FEATURE_LOCKED'
+    );
+    await assert.rejects(
+      () => unlimitedSeatsSvc.updateExtraSeatsForTenant('tenant_sec_1', 1),
+      (err: any) => err?.statusCode === 403 && err?.code === 'PLAN_FEATURE_LOCKED'
+    );
+
+    await unlimitedSeatsSvc.createCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      userEmail: 'founder@agency.com',
+      userName: 'Founder',
+      input: { kind: 'plan', planCode: 'starter', billingInterval: 'monthly', extraSeats: 25 },
+    });
+    assert.deepEqual(unlimitedSeatCalls[0]?.body?.product_cart?.[0]?.addons, [
+      { addon_id: 'adn_dodo_seat_mo', quantity: 25 },
+    ]);
+
+    Object.assign(dbSubState, {
+      planId: 'plan_enterprise',
+      plan: DEFAULT_SAAS_PLANS[3],
+      billingProvider: 'dodopayments',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      billingSubscriptionId: 'sub_dodo_unlim_1',
+      purchasedExtraSeats: 0,
+      billingCurrentPeriodEnd: futureCycleEnd,
+    });
+    const unlimPreview = await unlimitedSeatsSvc.previewExtraSeatAddOnForTenant('tenant_sec_1', 35);
+    assert.equal(unlimPreview.targetExtraSeats, 35);
+    assert.equal(unlimPreview.addedSeats, 35);
+
+    const unlimAddRes = await unlimitedSeatsSvc.updateExtraSeatsForTenant('tenant_sec_1', 35);
+    assert.equal(unlimAddRes.purchasedExtraSeats, 35);
+    assert.equal(unlimAddRes.effectiveSeatsAllowed, 65);
+
+    dbSubState.purchasedExtraSeats = 35;
+    const unlimDowngradeRes = await unlimitedSeatsSvc.scheduleDowngradeForTenant('tenant_sec_1', {
+      planCode: 'starter',
+      billingInterval: 'monthly',
+      extraSeats: 12,
+    });
+    assert.equal(unlimDowngradeRes.targetPlanCode, 'starter');
+    assert.equal(unlimDowngradeRes.targetExtraSeats, 12);
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

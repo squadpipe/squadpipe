@@ -158,7 +158,7 @@ const PLAN_UPGRADE_LABELS: Record<'starter' | 'growth' | 'enterprise' | 'custom'
   starter: 'Starter ($199/mo)',
   growth: 'Growth ($399/mo)',
   enterprise: 'Enterprise ($699/mo)',
-  custom: 'Custom Plan (51+ users)',
+  custom: 'Custom Plan',
 };
 
 export function computeTrialDates(startedAt: Date = new Date()): {
@@ -352,6 +352,8 @@ export function evaluateSeatQuotaPure(params: {
 
   if (canBuyExtraSeat) {
     const extraUsd = Math.round(extraPriceCents / 100);
+    const extraSeatHint =
+      params.maxUsers !== null ? ` ($${extraUsd}/mo, up to ${params.maxUsers} seats)` : ` ($${extraUsd}/mo each)`;
     return {
       allowed: false,
       currentUsers,
@@ -362,7 +364,7 @@ export function evaluateSeatQuotaPure(params: {
       canAddExtraSeat: true,
       extraSeatMonthlyCents: extraPriceCents,
       requiredPlan: nextPlan,
-      reason: `You are using all ${effectiveSeatsAllowed} active seats on ${params.planCode}. Add an extra seat ($${extraUsd}/mo, up to ${params.maxUsers} seats) or upgrade to ${nextPlanName}.`,
+      reason: `You are using all ${effectiveSeatsAllowed} active seats on ${params.planCode}. Add an extra seat${extraSeatHint} or upgrade to ${nextPlanName}.`,
     };
   }
 
@@ -595,13 +597,18 @@ export class PlanEnforcementService {
         : null
     );
 
-    const effectiveMaxUsers = customMaxUsers !== null ? (customMaxUsers === 0 ? null : customMaxUsers) : plan?.maxUsers ?? 2;
+    const resolvedPlanMaxUsers =
+      plan && plan.maxUsers !== undefined ? plan.maxUsers : 2;
+    const effectiveMaxUsers =
+      customMaxUsers !== null ? (customMaxUsers === 0 ? null : customMaxUsers) : resolvedPlanMaxUsers;
     const effectiveIncludedUsers =
       customMaxUsers !== null
         ? customMaxUsers === 0
           ? null
           : customMaxUsers
-        : plan?.includedUsers ?? effectiveMaxUsers;
+        : plan && plan.includedUsers !== undefined
+          ? plan.includedUsers
+          : effectiveMaxUsers;
 
     return {
       planCode,

@@ -308,11 +308,8 @@ export const PLAN_DISPLAY_LABELS: Record<'starter' | 'growth' | 'enterprise', st
   enterprise: 'Enterprise',
 };
 
-export function getMaxExtraSeatsForPlan(planCode?: string | null): number {
-  if (planCode === 'starter') return 3;
-  if (planCode === 'growth') return 5;
-  if (planCode === 'enterprise') return 20;
-  return 0;
+export function supportsExtraSeatsForPlan(planCode?: string | null): boolean {
+  return planCode === 'starter' || planCode === 'growth' || planCode === 'enterprise';
 }
 
 export const AI_FEATURE_LABELS: Record<string, string> = {
