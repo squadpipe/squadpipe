@@ -3770,6 +3770,81 @@ export const runPaymentBillingTests = async () => {
 
     const expiredCtxRes = await loopSvc.getCheckoutContextForTenant('tenant_sec_1', 'txn_loop_expired_ctx');
     assert.equal(expiredCtxRes.quoteExpired, true);
+
+    // (v) Starter + 10 extra seats -> Growth + 10 extra seats:
+    //     sub_OLD preview omits extra_seat so Paddle returns full unused credit across Starter + 10 seats,
+    //     while checkout creates Growth + 10 extra seats ($749/mo recurring, 25 total seats).
+    let seatCarryPreviewItems: any[] = [];
+    let seatCarryTxnPayload: any = null;
+    const seatCarrySvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_seatcarry',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_CLIENT_TOKEN: 'tok_seatcarry',
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
+        PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
+      }),
+      fetchImpl: async (url, init) => {
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_starter_10seats/preview') {
+          seatCarryPreviewItems = body?.items || [];
+          return jsonResponse({
+            data: {
+              update_summary: {
+                credit: { amount: '27450', currency_code: 'USD' },
+                result: { action: 'credit', amount: '7500', currency_code: 'USD' },
+              },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions') {
+          seatCarryTxnPayload = body;
+          return jsonResponse({
+            data: {
+              id: 'txn_seat_carry_1',
+              checkout: { url: 'https://checkout.paddle.com/txn_seat_carry_1' },
+            },
+          });
+        }
+        throw new Error(`Unexpected seatCarry URL: ${url}`);
+      },
+    });
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'starter') || DEFAULT_SAAS_PLANS[1],
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_loop_1',
+      billingSubscriptionId: 'sub_starter_10seats',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 10,
+      billingCurrentPeriodEnd: futureCycleEnd,
+    });
+    const carryCheckoutRes = await seatCarrySvc.createCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      userEmail: 'founder@agency.com',
+      userName: 'Founder',
+      input: {
+        kind: 'plan',
+        planCode: 'growth',
+        billingInterval: 'monthly',
+        extraSeats: 10,
+      },
+    });
+    assert.deepEqual(seatCarryPreviewItems, [{ price_id: 'pri_growth_mo', quantity: 1 }]);
+    assert.equal(carryCheckoutRes.balanceAdjustmentCents, 27450);
+    assert.equal(carryCheckoutRes.targetSubtotalCents, 74900);
+    assert.equal(carryCheckoutRes.estimatedDueTodayCents, 47450);
+    assert.deepEqual(seatCarryTxnPayload?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
+      { price_id: 'pri_seat_mo', quantity: 10 },
+    ]);
+    assert.equal(seatCarryTxnPayload?.discount?.amount, '27450');
+    assert.equal(seatCarryTxnPayload?.custom_data?.extraSeats, '10');
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;
