@@ -32,7 +32,7 @@ async function runAllBackendTests() {
   try {
     runRateMaskTests();
     runPlacementCalculationTests();
-    runSecurityHardeningTests();
+    await runSecurityHardeningTests();
     runRequirementSubmissionTests();
     runEmailTemplateTests();
     runRecruiterWorkflowTests();

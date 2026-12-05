@@ -272,7 +272,7 @@ export const runPaymentBillingTests = async () => {
     assert.ok(paddleCheckout.checkoutUrl.includes('txn_sdbx_1'));
 
     // 4b. Paddle Webhook subscription.activated + duplicate deduplication
-    const seenEvents = new Set<string>();
+    const seenEvents = new Map<string, any>();
     const dbSubState: Record<string, any> = {
       id: 'sub_trial_1',
       tenantId: 'tenant_trial_1',
@@ -297,8 +297,15 @@ export const runPaymentBillingTests = async () => {
               dup.code = 'P2002';
               throw dup;
             }
-            seenEvents.add(k);
-            return { id: 'whe_1', ...data };
+            const row = { id: `whe_${seenEvents.size + 1}`, ...data };
+            seenEvents.set(k, row);
+            return row;
+          },
+          findFirst: async ({ where }: any) => {
+            if (where?.provider && where?.eventId) {
+              return seenEvents.get(`${where.provider}:${where.eventId}`) || null;
+            }
+            return null;
           },
         },
         tenantSubscription: {
@@ -633,6 +640,9 @@ export const runPaymentBillingTests = async () => {
               billing_period: { ends_at: '2027-02-01T00:00:00.000Z' },
             },
           });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_new') {
+          return jsonResponse({ data: { id: 'sub_pdl_new', status: 'active' } });
         }
         if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_old/cancel') {
           paddleCancelledOldSubUrl = url;
@@ -2060,6 +2070,422 @@ export const runPaymentBillingTests = async () => {
     assert.equal(dbSubState.billingSubscriptionId, null);
     assert.equal(dbSubState.billingInterval, null);
     assert.equal(dbSubState.billingCurrentPeriodEnd, null);
+
+    // 6. Payment Security Hardening Tests (Replay, Stockpiled Discount, Paddle Refunds, Seat Fail-Closed, Config Fail-Closed)
+    // 6a. Production config fails closed if PAYMENT_ENVIRONMENT is missing or left sandbox without override
+    const prodMissingEnvCfg = resolvePaymentConfig({
+      NODE_ENV: 'production',
+      PAYMENT_PROVIDER: 'paddle',
+      PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_secret',
+      PADDLE_PRODUCTION_API_KEY: 'pdl_prod_secret',
+    });
+    assert.equal(prodMissingEnvCfg.configured, false);
+    assert.equal(prodMissingEnvCfg.selfServeEnabled, false);
+
+    const prodExplicitSandboxRejected = resolvePaymentConfig({
+      NODE_ENV: 'production',
+      PAYMENT_PROVIDER: 'paddle',
+      PAYMENT_ENVIRONMENT: 'sandbox',
+      PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_secret',
+      PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_sdbx_starter_mo',
+    });
+    assert.equal(prodExplicitSandboxRejected.configured, false);
+    assert.equal(prodExplicitSandboxRejected.selfServeEnabled, false);
+
+    // 6b. Replay attack on completed subscription transaction after immediate cancellation is blocked
+    const replaySubId = 'sub_pdl_replay_1';
+    let replaySubStatus = 'active';
+    const cancelledSubUrls: string[] = [];
+    const patchedSeatPayloads: any[] = [];
+    Object.assign(dbSubState, {
+      id: 'sub_sec_row_1',
+      tenantId: 'tenant_sec_1',
+      planId: 'plan_free',
+      purchasedExtraSeats: 0,
+      purchasedCreditsBalance: 0,
+      purchasedCreditsTotal: 0,
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_sec_1',
+      billingSubscriptionId: null,
+      billingStatus: 'canceled',
+      billingInterval: null,
+      billingCancelAtPeriodEnd: false,
+      billingCurrentPeriodEnd: null,
+      plan: DEFAULT_SAAS_PLANS[0],
+    });
+    (prisma.tenantSubscription as any).findUnique = async ({ where }: any) =>
+      where?.tenantId === 'tenant_sec_1' ? { ...dbSubState } : null;
+    (prisma.tenantSubscription as any).findFirst = async ({ where }: any) => {
+      if (where?.billingSubscriptionId && dbSubState.billingSubscriptionId === where.billingSubscriptionId) {
+        return { ...dbSubState };
+      }
+      if (where?.billingCustomerId && dbSubState.billingCustomerId === where.billingCustomerId) {
+        return { ...dbSubState };
+      }
+      return null;
+    };
+    const secFutureEnd = new Date(Date.now() + 25 * 24 * 60 * 60 * 1000).toISOString();
+    const secPastEnd = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+    const secPaddleSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_sec',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
+        PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
+        PADDLE_SANDBOX_PRICE_CREDITS_1000: 'pri_credits_1k',
+      }),
+      fetchImpl: async (url, init) => {
+        const method = String(init?.method || 'GET').toUpperCase();
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_sec_plan_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_sec_plan_1',
+              status: 'completed',
+              customer_id: 'ctm_sec_1',
+              subscription_id: replaySubId,
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                itemKind: 'plan',
+                planCode: 'starter',
+                billingInterval: 'monthly',
+                extraSeats: '0',
+              },
+              items: [{ price: { id: 'pri_starter_mo' }, quantity: 1 }],
+              billing_period: { ends_at: secFutureEnd },
+            },
+          });
+        }
+        if (url === `https://sandbox-api.paddle.com/subscriptions/${replaySubId}`) {
+          return jsonResponse({ data: { id: replaySubId, status: replaySubStatus } });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_sec_expired_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_sec_expired_1',
+              status: 'completed',
+              customer_id: 'ctm_sec_1',
+              subscription_id: 'sub_pdl_exp_1',
+              custom_data: { tenantId: 'tenant_sec_1', planCode: 'growth', billingInterval: 'monthly' },
+              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+              billing_period: { ends_at: secPastEnd },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_exp_1') {
+          return jsonResponse({ data: { id: 'sub_pdl_exp_1', status: 'active' } });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_stockpile_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_stockpile_1',
+              status: 'completed',
+              customer_id: 'ctm_sec_1',
+              subscription_id: 'sub_growth_1',
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                replaceSubscriptionId: 'sub_sec_active_src',
+                balanceAdjustmentCents: '19000',
+                upgradeQuotedAt: String(Date.now()),
+              },
+              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+              billing_period: { ends_at: secFutureEnd },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_growth_1') {
+          return jsonResponse({ data: { id: 'sub_growth_1', status: 'active' } });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_stockpile_2') {
+          return jsonResponse({
+            data: {
+              id: 'txn_stockpile_2',
+              status: 'completed',
+              customer_id: 'ctm_sec_1',
+              subscription_id: 'sub_growth_2',
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                replaceSubscriptionId: 'sub_sec_active_src',
+                balanceAdjustmentCents: '19000',
+                upgradeQuotedAt: String(Date.now()),
+              },
+              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+              billing_period: { ends_at: secFutureEnd },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_growth_2') {
+          return jsonResponse({ data: { id: 'sub_growth_2', status: 'active' } });
+        }
+        if (url.endsWith('/cancel') && method === 'POST') {
+          cancelledSubUrls.push(url);
+          return jsonResponse({ data: { status: 'canceled' } });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_sec_addon_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_sec_addon_1',
+              status: 'completed',
+              customer_id: 'ctm_sec_1',
+              subscription_id: null,
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                itemKind: 'extra_seats_addon',
+                subscriptionId: 'sub_growth_1',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                targetExtraSeats: '3',
+                addedSeats: '2',
+                planExternalId: 'pri_growth_mo',
+                extraSeatExternalId: 'pri_seat_mo',
+              },
+              items: [],
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_sec_cred_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_sec_cred_1',
+              status: 'completed',
+              customer_id: 'ctm_sec_1',
+              custom_data: { tenantId: 'tenant_sec_1', itemKind: 'credits', packCode: 'credits_1000' },
+              items: [{ price: { id: 'pri_credits_1k' }, quantity: 1 }],
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_growth_1' && method === 'PATCH') {
+          patchedSeatPayloads.push(JSON.parse(String(init?.body || '{}')));
+          return jsonResponse({ data: { id: 'sub_growth_1', status: 'active' } });
+        }
+        throw new Error(`Unexpected security test URL: ${method} ${url}`);
+      },
+    });
+
+    const firstPlanSync = await secPaddleSvc.syncTransactionForTenant('tenant_sec_1', 'txn_sec_plan_1');
+    assert.equal(firstPlanSync.synced, true);
+    assert.equal(firstPlanSync.alreadyApplied, false);
+    assert.equal(dbSubState.planId, 'plan_starter');
+
+    // Simulate immediate local cancellation, then attacker replays txn_sec_plan_1
+    Object.assign(dbSubState, {
+      planId: 'plan_free',
+      plan: DEFAULT_SAAS_PLANS[0],
+      billingStatus: 'canceled',
+      billingSubscriptionId: null,
+    });
+    const replayBlockedRes = await secPaddleSvc.syncTransactionForTenant('tenant_sec_1', 'txn_sec_plan_1');
+    assert.equal(replayBlockedRes.alreadyApplied, true);
+    assert.equal(dbSubState.planId, 'plan_free');
+    assert.equal(dbSubState.billingStatus, 'canceled');
+
+    // Syncing transaction whose subscription on Paddle is canceled or period already expired fails closed
+    replaySubStatus = 'canceled';
+    const cancelledRemoteSync = await secPaddleSvc.syncTransactionForTenant('tenant_sec_1', 'txn_sec_plan_1');
+    assert.equal(cancelledRemoteSync.synced, false);
+    assert.equal(cancelledRemoteSync.cancelled, true);
+
+    await assert.rejects(
+      () => secPaddleSvc.syncTransactionForTenant('tenant_sec_1', 'txn_sec_expired_1'),
+      (err: any) => err?.statusCode === 400
+    );
+
+    // 6c. Stockpiled upgrade discount transaction cannot consume same source subscription credit twice
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS[1],
+      billingStatus: 'active',
+      billingSubscriptionId: 'sub_sec_active_src',
+      billingCurrentPeriodEnd: new Date(secFutureEnd),
+      purchasedExtraSeats: 0,
+    });
+    const firstUpg = await secPaddleSvc.syncTransactionForTenant('tenant_sec_1', 'txn_stockpile_1');
+    assert.equal(firstUpg.synced, true);
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_growth_1');
+
+    await assert.rejects(
+      () => secPaddleSvc.syncTransactionForTenant('tenant_sec_1', 'txn_stockpile_2'),
+      (err: any) => err?.statusCode === 409
+    );
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_growth_1');
+    assert.ok(cancelledSubUrls.some((u) => u.endsWith('/sub_growth_2/cancel')));
+
+    // 6d. Fail-closed updateExtraSeatsForTenant without an active matching gateway subscription
+    Object.assign(dbSubState, { billingProvider: 'dodopayments' });
+    await assert.rejects(
+      () => secPaddleSvc.updateExtraSeatsForTenant('tenant_sec_1', 2),
+      (err: any) => err?.statusCode === 403
+    );
+    Object.assign(dbSubState, { billingProvider: 'paddle' });
+
+    // 6e. Paddle adjustment.created refund reverts add-on extra seats cleanly AND claws back credit packs
+    Object.assign(dbSubState, { purchasedExtraSeats: 1 });
+    await secPaddleSvc.syncTransactionForTenant('tenant_sec_1', 'txn_sec_addon_1');
+    assert.equal(dbSubState.purchasedExtraSeats, 3);
+
+    const signPaddle = (raw: string, ts = 1_796_100_000) => ({
+      ts,
+      sig: `ts=${ts};h1=${crypto.createHmac('sha256', paddleSecret).update(`${ts}:${raw}`).digest('hex')}`,
+    });
+
+    const seatRefundRaw = JSON.stringify({
+      event_id: 'evt_pdl_adj_seat_1',
+      event_type: 'adjustment.created',
+      data: {
+        id: 'adj_seat_1',
+        action: 'refund',
+        status: 'approved',
+        type: 'partial',
+        transaction_id: 'txn_sec_addon_1',
+        subscription_id: 'sub_growth_1',
+        customer_id: 'ctm_sec_1',
+      },
+    });
+    const seatAdj = signPaddle(seatRefundRaw);
+    const seatRefundOutcome = await secPaddleSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: seatRefundRaw,
+      headers: { 'paddle-signature': seatAdj.sig },
+      nowSeconds: seatAdj.ts + 5,
+    });
+    assert.equal(seatRefundOutcome.action, 'refund_completed');
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.purchasedExtraSeats, 1);
+
+    purchaseLogs.length = 0;
+    dbSubState.purchasedCreditsBalance = 0;
+    await secPaddleSvc.syncTransactionForTenant('tenant_sec_1', 'txn_sec_cred_1');
+    assert.equal(dbSubState.purchasedCreditsBalance, 1000);
+    const chargebackRaw = JSON.stringify({
+      event_id: 'evt_pdl_adj_cb_1',
+      event_type: 'adjustment.created',
+      data: {
+        id: 'adj_cb_1',
+        action: 'chargeback',
+        status: 'pending_approval',
+        type: 'full',
+        transaction_id: 'txn_sec_cred_1',
+        customer_id: 'ctm_sec_1',
+      },
+    });
+    const cbSig = signPaddle(chargebackRaw);
+    const cbOutcome = await secPaddleSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: chargebackRaw,
+      headers: { 'paddle-signature': cbSig.sig },
+      nowSeconds: cbSig.ts + 5,
+    });
+    assert.equal(cbOutcome.action, 'refund_completed');
+    assert.equal(dbSubState.purchasedCreditsBalance, 0);
+    assert.equal(purchaseLogs[0].refundStatus, 'refunded');
+
+    // 6f. Active provider mismatch rejects rogue Dodo webhook when active server uses Paddle
+    const wrongProv = signPaddle(chargebackRaw);
+    await assert.rejects(
+      () =>
+        secPaddleSvc.handleWebhook({
+          providerParam: 'dodopayments',
+          rawBody: chargebackRaw,
+          headers: { 'paddle-signature': wrongProv.sig },
+          nowSeconds: wrongProv.ts + 5,
+        }),
+      (err: any) => err?.statusCode === 403
+    );
+
+    // 6g. Dodo dispute.opened holds active subscription and Dodo sync rejects cancelled subscription
+    let dodoSubStatusSec = 'cancelled';
+    const dodoSecSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'dodopayments',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        DODO_SANDBOX_API_KEY: 'dodo_sdbx_sec',
+        DODO_SANDBOX_WEBHOOK_SECRET: dodoWhsec,
+        DODO_SANDBOX_PRODUCT_STARTER_MONTHLY: 'pdt_dodo_starter_mo',
+        DODO_SANDBOX_PRODUCT_CREDITS_1000: 'pdt_dodo_cred_1k',
+      }),
+      fetchImpl: async (url) => {
+        if (url === 'https://test.dodopayments.com/payments/pay_dodo_cancelled_sub') {
+          return jsonResponse({
+            payment_id: 'pay_dodo_cancelled_sub',
+            status: 'succeeded',
+            subscription_id: 'sub_dodo_cancelled_sec',
+            product_cart: [{ product_id: 'pdt_dodo_starter_mo', quantity: 1 }],
+            customer: { customer_id: 'cus_dodo_sec_1' },
+            metadata: { workspace_id: 'tenant_sec_1', planCode: 'starter', billingInterval: 'monthly' },
+          });
+        }
+        if (url === 'https://test.dodopayments.com/subscriptions/sub_dodo_cancelled_sec') {
+          return jsonResponse({
+            subscription_id: 'sub_dodo_cancelled_sec',
+            status: dodoSubStatusSec,
+            product_id: 'pdt_dodo_starter_mo',
+            customer: { customer_id: 'cus_dodo_sec_1' },
+            metadata: { workspace_id: 'tenant_sec_1' },
+          });
+        }
+        throw new Error(`Unexpected Dodo security URL: ${url}`);
+      },
+    });
+
+    Object.assign(dbSubState, {
+      planId: 'plan_free',
+      plan: DEFAULT_SAAS_PLANS[0],
+      billingProvider: 'dodopayments',
+      billingStatus: 'canceled',
+      billingCustomerId: 'cus_dodo_sec_1',
+      billingSubscriptionId: null,
+    });
+    const dodoCancelledSync = await dodoSecSvc.syncTransactionForTenant(
+      'tenant_sec_1',
+      'pay_dodo_cancelled_sub'
+    );
+    assert.equal(dodoCancelledSync.synced, false);
+    assert.equal(dodoCancelledSync.cancelled, true);
+    assert.equal(dbSubState.planId, 'plan_free');
+
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS[1],
+      billingStatus: 'active',
+      billingSubscriptionId: 'sub_dodo_live_sec',
+    });
+    const disputeBody = JSON.stringify({
+      type: 'dispute.opened',
+      data: {
+        dispute_id: 'dsp_sec_1',
+        payment_id: 'pay_dodo_sub_dsp',
+        subscription_id: 'sub_dodo_live_sec',
+        customer: { customer_id: 'cus_dodo_sec_1' },
+        metadata: { workspace_id: 'tenant_sec_1' },
+      },
+    });
+    const dspId = 'msg_dodo_dispute_open_1';
+    const dspTs = 1_796_200_000;
+    const dspSig = crypto
+      .createHmac('sha256', dodoSecretBytes)
+      .update(`${dspId}.${dspTs}.${disputeBody}`)
+      .digest('base64');
+    const disputeRes = await dodoSecSvc.handleWebhook({
+      providerParam: 'dodopayments',
+      rawBody: disputeBody,
+      headers: {
+        'webhook-id': dspId,
+        'webhook-timestamp': String(dspTs),
+        'webhook-signature': `v1,${dspSig}`,
+      },
+      nowSeconds: dspTs + 5,
+    });
+    assert.equal(disputeRes.action, 'on_hold');
+    assert.equal(dbSubState.billingStatus, 'on_hold');
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

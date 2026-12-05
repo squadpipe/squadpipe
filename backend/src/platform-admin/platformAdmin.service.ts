@@ -354,7 +354,7 @@ export function buildPlatformTenantDirectoryRowPure(params: {
   const now = params.now || new Date();
   const baseConfig = resolveAiConfig();
   const sub = params.subscription || null;
-  const entitlement = resolveTenantPlanEntitlementPure(baseConfig, sub);
+  const entitlement = resolveTenantPlanEntitlementPure(baseConfig, sub, now);
   const ownership = resolvePlatformBillingOwnership(sub);
   const archiveMeta = extractArchiveMetaFromConfigPure(params.generalConfig);
   const archiveEligibility = evaluateWorkspaceArchiveEligibilityPure({

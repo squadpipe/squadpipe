@@ -21,7 +21,7 @@ import {
 import { isSmtpConfigured } from '../../src/config/smtp.config';
 import { DEFAULT_TAXONOMIES } from '../../src/config/taxonomies.config';
 import { MasterTaxonomyCategory } from '@prisma/client';
-import { getAllowedCorsOrigins } from '../../src/middlewares/security.middleware';
+import { getAllowedCorsOrigins, billingRateLimiter } from '../../src/middlewares/security.middleware';
 import { sanitizeErrorMessage, sanitizeThrownError } from '../../src/utils/errorSanitizer';
 import {
   buildUniqueCvObjectKey,
@@ -29,7 +29,7 @@ import {
   sanitizeTenantSegment,
 } from '../../src/services/cvStorage.service';
 import { parseCustomFields } from '../../src/utils/customFields';
-import { requireUnmaskedRates } from '../../src/middlewares/auth.middleware';
+import { authenticateJwt, requireUnmaskedRates } from '../../src/middlewares/auth.middleware';
 
 function withEnv(overrides: Record<string, string | undefined>, fn: () => void) {
   const previous: Record<string, string | undefined> = {};
@@ -54,7 +54,7 @@ function withEnv(overrides: Record<string, string | undefined>, fn: () => void) 
   }
 }
 
-export const runSecurityHardeningTests = () => {
+export const runSecurityHardeningTests = async () => {
   console.log('--- Running Security, Encryption, CORS & Storage Hardening Tests ---');
 
   // 1. JWT Secret production fail-fast checks
@@ -289,6 +289,51 @@ export const runSecurityHardeningTests = () => {
   assert.equal(prodHttpsCookieOpts.httpOnly, true);
   assert.equal(prodHttpsCookieOpts.secure, true);
   assert.equal(prodHttpsCookieOpts.sameSite, 'none');
+
+  // 12. Headerless dev auth fallback is strictly disabled outside local development/test
+  let stagingStatus = 0;
+  let stagingNext = false;
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevDevFallback = process.env.ALLOW_DEV_HEADERLESS_AUTH;
+  process.env.NODE_ENV = 'staging';
+  delete process.env.ALLOW_DEV_HEADERLESS_AUTH;
+  try {
+    await authenticateJwt(
+      { headers: {} } as any,
+      {
+        status(code: number) {
+          stagingStatus = code;
+          return { json: () => undefined };
+        },
+      } as any,
+      () => {
+        stagingNext = true;
+      }
+    );
+  } finally {
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevDevFallback === undefined) delete process.env.ALLOW_DEV_HEADERLESS_AUTH;
+    else process.env.ALLOW_DEV_HEADERLESS_AUTH = prevDevFallback;
+  }
+  assert.equal(stagingStatus, 401);
+  assert.equal(stagingNext, false);
+
+  let rateLimited = false;
+  for (let i = 0; i < 46; i += 1) {
+    billingRateLimiter(
+      { user: { id: 'usr_rate_test' }, headers: {}, socket: { remoteAddress: '127.0.0.1' } } as any,
+      {
+        setHeader: () => undefined,
+        status(code: number) {
+          if (code === 429) rateLimited = true;
+          return { json: () => undefined };
+        },
+      } as any,
+      () => undefined
+    );
+  }
+  assert.equal(rateLimited, true);
 
   console.log('✅ Security, Encryption, CORS & Storage Hardening: PASSED');
 };

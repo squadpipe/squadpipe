@@ -2,7 +2,11 @@ import express, { Request, Response } from 'express';
 import cors from 'cors';
 import routes from './routes';
 import { errorHandler } from './middlewares/errorHandler.middleware';
-import { createCorsOriginChecker, securityHeadersMiddleware } from './middlewares/security.middleware';
+import {
+  createCorsOriginChecker,
+  securityHeadersMiddleware,
+  webhookRateLimiter,
+} from './middlewares/security.middleware';
 import { sanitizeErrorMessage } from './utils/errorSanitizer';
 import { paymentGatewayService } from './services/billing/paymentGateway.service';
 import platformAdminRoutes from './platform-admin/platformAdmin.routes';
@@ -61,16 +65,19 @@ const paymentWebhookHandler =
 
 app.post(
   '/api/v1/webhooks/paddle',
+  webhookRateLimiter,
   express.raw({ type: 'application/json', limit: '1mb' }),
   paymentWebhookHandler('paddle')
 );
 app.post(
   '/api/v1/webhooks/dodopayments',
+  webhookRateLimiter,
   express.raw({ type: 'application/json', limit: '1mb' }),
   paymentWebhookHandler('dodopayments')
 );
 app.post(
   '/api/v1/webhooks/payments/:provider',
+  webhookRateLimiter,
   express.raw({ type: 'application/json', limit: '1mb' }),
   paymentWebhookHandler()
 );

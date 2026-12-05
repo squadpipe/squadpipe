@@ -36,8 +36,12 @@ declare global {
 export const authenticateJwt = async (req: Request, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    // Allow headerless dev convenience ONLY outside production
-    if (process.env.NODE_ENV !== 'production' && !authHeader) {
+    // Allow headerless dev convenience ONLY in local development/test unless explicitly disabled
+    const nodeEnv = String(process.env.NODE_ENV || '').trim().toLowerCase();
+    const isLocalDevOrTest = nodeEnv === 'development' || nodeEnv === 'test';
+    const devFallbackAllowed =
+      isLocalDevOrTest && String(process.env.ALLOW_DEV_HEADERLESS_AUTH ?? '').trim().toLowerCase() !== 'false';
+    if (devFallbackAllowed && !authHeader) {
       req.user = {
         id: 'usr_admin',
         email: 'j.miller@squadpipe.com',
