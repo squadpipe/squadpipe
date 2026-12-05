@@ -411,6 +411,21 @@ export function saveCheckoutContextCache(
   }
 }
 
+export interface BillingInvoiceRecord {
+  id: string;
+  invoiceNumber: string | null;
+  status: string;
+  description: string;
+  amountCents: number;
+  taxCents: number;
+  discountCents: number;
+  currencyCode: string;
+  createdAt: string;
+  billedAt: string | null;
+  downloadable: boolean;
+  provider: 'paddle' | 'dodopayments';
+}
+
 export function readCheckoutContextCache(transactionId: string): CheckoutSessionContext | null {
   const cleanId = String(transactionId || '').trim();
   if (!cleanId || typeof window === 'undefined') return null;

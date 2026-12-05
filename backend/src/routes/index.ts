@@ -2421,6 +2421,38 @@ router.post('/billing/portal', billingRateLimiter, requireBillingManager, async 
   }
 });
 
+router.get('/billing/invoices', billingRateLimiter, requireRole([UserRole.ADMINISTRATOR]), async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const result = await paymentGatewayService.listInvoicesForTenant(tenantId);
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to load billing invoices');
+  }
+});
+
+router.get('/billing/invoices/:invoiceId/download', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const result = await paymentGatewayService.downloadInvoiceForTenant(
+      tenantId,
+      String(req.params.invoiceId || '')
+    );
+    if (result.kind === 'buffer' && result.data) {
+      res.setHeader('Content-Type', result.contentType || 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${result.filename || 'squadpipe-invoice.pdf'}"`
+      );
+      res.send(result.data);
+      return;
+    }
+    res.json({ success: true, data: { url: result.url } });
+  } catch (error: any) {
+    sendControllerError(res, error, 500, 'Failed to download invoice PDF');
+  }
+});
+
 router.get('/billing/checkout-context', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';

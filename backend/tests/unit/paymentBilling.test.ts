@@ -2713,6 +2713,338 @@ export const runPaymentBillingTests = async () => {
     assert.equal(addressesEndpointCalled, false);
     assert.equal(addrTxnPayload?.customer_id, 'ctm_sec_1');
     assert.equal(addrTxnPayload?.address_id, undefined);
+
+    // 6k. Failed or incomplete upgrade payment MUST NEVER cancel current subscription;
+    //     only after new subscription is confirmed active should the previous subscription be canceled.
+    const upgSafetyCancelledUrls: string[] = [];
+    let txnMissingSubReturnedSubId: string | null = null;
+    const upgSafetySvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_safety',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_ENTERPRISE_MONTHLY: 'pri_ent_mo',
+        PADDLE_SANDBOX_PRICE_CREDITS_1000: 'pri_credits_1k',
+      }),
+      fetchImpl: async (url, init) => {
+        const method = String(init?.method || 'GET').toUpperCase();
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_upg_failed_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_upg_failed_1',
+              status: 'past_due',
+              customer_id: 'ctm_sec_1',
+              subscription_id: 'sub_ent_failed_1',
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                itemKind: 'plan',
+                planCode: 'enterprise',
+                billingInterval: 'monthly',
+                replaceSubscriptionId: 'sub_current_keep_1',
+                balanceAdjustmentCents: '19900',
+              },
+              items: [{ price: { id: 'pri_ent_mo' }, quantity: 1 }],
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_upg_paid_nosub') {
+          return jsonResponse({
+            data: {
+              id: 'txn_upg_paid_nosub',
+              status: 'paid',
+              customer_id: 'ctm_sec_1',
+              subscription_id: txnMissingSubReturnedSubId,
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                itemKind: 'plan',
+                planCode: 'enterprise',
+                billingInterval: 'monthly',
+                replaceSubscriptionId: 'sub_current_keep_1',
+                balanceAdjustmentCents: '19900',
+                upgradeQuotedAt: String(Date.now()),
+              },
+              items: [{ price: { id: 'pri_ent_mo' }, quantity: 1 }],
+              billing_period: { ends_at: secFutureEnd },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_ent_activated_1') {
+          return jsonResponse({ data: { id: 'sub_ent_activated_1', status: 'active' } });
+        }
+        if (url.endsWith('/cancel') && method === 'POST') {
+          upgSafetyCancelledUrls.push(url);
+          return jsonResponse({ data: { status: 'canceled' } });
+        }
+        throw new Error(`Unexpected upgrade-safety URL: ${method} ${url}`);
+      },
+    });
+
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS[1],
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_sec_1',
+      billingSubscriptionId: 'sub_current_keep_1',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 0,
+      billingCurrentPeriodEnd: futureCycleEnd,
+    });
+
+    // (i) Failed upgrade sync + past_due/canceled webhook on failed sub leaves current plan active
+    const failedSyncRes = await upgSafetySvc.syncTransactionForTenant('tenant_sec_1', 'txn_upg_failed_1');
+    assert.equal(failedSyncRes.synced, false);
+    assert.equal(dbSubState.planId, 'plan_starter');
+    assert.equal(dbSubState.billingStatus, 'active');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_current_keep_1');
+    assert.equal(upgSafetyCancelledUrls.length, 0);
+
+    const failedCancelBody = JSON.stringify({
+      event_id: 'evt_failed_upg_sub_cancel',
+      event_type: 'subscription.canceled',
+      data: {
+        id: 'sub_ent_failed_1',
+        customer_id: 'ctm_sec_1',
+        status: 'canceled',
+        custom_data: {
+          tenantId: 'tenant_sec_1',
+          replaceSubscriptionId: 'sub_current_keep_1',
+        },
+      },
+    });
+    const failedCancelSig = signPaddle(failedCancelBody, 1_700_002_000);
+    const failedCancelWebhookRes = await upgSafetySvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: failedCancelBody,
+      headers: { 'paddle-signature': failedCancelSig.sig },
+      nowSeconds: failedCancelSig.ts + 2,
+    });
+    assert.equal(failedCancelWebhookRes.action, 'ignore');
+    assert.equal(dbSubState.planId, 'plan_starter');
+    assert.equal(dbSubState.billingStatus, 'active');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_current_keep_1');
+
+    // (ii) Transaction status 'paid' with subscription_id=null MUST NOT cancel old sub or wipe DB
+    const processingSync = await upgSafetySvc.syncTransactionForTenant('tenant_sec_1', 'txn_upg_paid_nosub');
+    assert.equal(processingSync.synced, false);
+    assert.equal(processingSync.status, 'processing');
+    assert.equal(dbSubState.planId, 'plan_starter');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_current_keep_1');
+    assert.equal(upgSafetyCancelledUrls.length, 0);
+
+    // (iii) Once new subscription is active, transaction sync upgrades plan and cancels old sub;
+    //       follow-up subscription.activated for SAME new sub must succeed without self-cancelling!
+    txnMissingSubReturnedSubId = 'sub_ent_activated_1';
+    const completedUpgradeSync = await upgSafetySvc.syncTransactionForTenant(
+      'tenant_sec_1',
+      'txn_upg_paid_nosub'
+    );
+    assert.equal(completedUpgradeSync.synced, true);
+    assert.equal(dbSubState.planId, 'plan_enterprise');
+    assert.equal(dbSubState.billingStatus, 'active');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_ent_activated_1');
+    assert.equal(upgSafetyCancelledUrls.length, 1);
+    assert.ok(upgSafetyCancelledUrls[0].endsWith('/sub_current_keep_1/cancel'));
+
+    const oldReplacedCancelBody = JSON.stringify({
+      event_id: 'evt_old_replaced_cancel_1',
+      event_type: 'subscription.canceled',
+      data: {
+        id: 'sub_current_keep_1',
+        customer_id: 'ctm_sec_1',
+        status: 'canceled',
+        custom_data: { tenantId: 'tenant_sec_1' },
+      },
+    });
+    const oldReplacedSig = signPaddle(oldReplacedCancelBody, 1_700_002_000);
+    const oldCancelRes = await upgSafetySvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: oldReplacedCancelBody,
+      headers: { 'paddle-signature': oldReplacedSig.sig },
+      nowSeconds: oldReplacedSig.ts + 2,
+    });
+    assert.equal(oldCancelRes.action, 'ignore');
+    assert.equal(dbSubState.planId, 'plan_enterprise');
+    assert.equal(dbSubState.billingStatus, 'active');
+
+    // Follow-up subscription.activated webhook for same winning sub MUST NOT hit P2002 self-cancel
+    const followUpSubActivatedBody = JSON.stringify({
+      event_id: 'evt_new_sub_activated_followup',
+      event_type: 'subscription.activated',
+      data: {
+        id: 'sub_ent_activated_1',
+        customer_id: 'ctm_sec_1',
+        status: 'active',
+        custom_data: {
+          tenantId: 'tenant_sec_1',
+          itemKind: 'plan',
+          planCode: 'enterprise',
+          billingInterval: 'monthly',
+          replaceSubscriptionId: 'sub_current_keep_1',
+          balanceAdjustmentCents: '19900',
+          upgradeQuotedAt: String(Date.now()),
+        },
+        items: [{ price: { id: 'pri_ent_mo' }, quantity: 1 }],
+        current_billing_period: { ends_at: secFutureEnd },
+      },
+    });
+    const followUpSig = signPaddle(followUpSubActivatedBody, 1_700_002_000);
+    await upgSafetySvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: followUpSubActivatedBody,
+      headers: { 'paddle-signature': followUpSig.sig },
+      nowSeconds: followUpSig.ts + 2,
+    });
+    assert.equal(dbSubState.planId, 'plan_enterprise');
+    assert.equal(dbSubState.billingStatus, 'active');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_ent_activated_1');
+    assert.equal(
+      upgSafetyCancelledUrls.some((u) => u.endsWith('/sub_ent_activated_1/cancel')),
+      false
+    );
+    assert.equal(upgSafetyCancelledUrls.length, 1);
+
+    // (iv) Failed gateway checkout on a Custom/Manual plan (no billingSubscriptionId) must NEVER cancel it
+    Object.assign(dbSubState, {
+      planId: 'plan_custom',
+      plan: { id: 'plan_custom', code: 'custom', name: 'Custom' },
+      billingProvider: 'custom',
+      billingSubscriptionId: null,
+      billingStatus: 'active',
+    });
+    const customFailedCancelBody = JSON.stringify({
+      event_id: 'evt_custom_failed_sub_cancel',
+      event_type: 'subscription.canceled',
+      data: {
+        id: 'sub_custom_failed_attempt',
+        customer_id: 'ctm_sec_1',
+        status: 'canceled',
+        custom_data: { tenantId: 'tenant_sec_1' },
+      },
+    });
+    const customSig = signPaddle(customFailedCancelBody, 1_700_002_000);
+    const customFailedRes = await upgSafetySvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: customFailedCancelBody,
+      headers: { 'paddle-signature': customSig.sig },
+      nowSeconds: customSig.ts + 2,
+    });
+    assert.equal(customFailedRes.action, 'ignore');
+    assert.equal(dbSubState.planId, 'plan_custom');
+    assert.equal(dbSubState.billingStatus, 'active');
+
+    // 6l. Paginated invoice listing returns all pages of billing history & PDF download enforces tenant ownership
+    const invSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_inv',
+      }),
+      fetchImpl: async (url) => {
+        if (
+          url ===
+          'https://sandbox-api.paddle.com/transactions?customer_id=ctm_inv_1&per_page=100&order_by=created_at[DESC]'
+        ) {
+          return jsonResponse({
+            data: [
+              {
+                id: 'txn_inv_page1_completed',
+                status: 'completed',
+                invoice_number: 'INV-1002',
+                currency_code: 'USD',
+                billed_at: '2026-12-05T12:00:00.000Z',
+                created_at: '2026-12-05T11:59:00.000Z',
+                details: { totals: { subtotal: '39900', tax: '7182', grand_total: '47082', discount: '0' } },
+                custom_data: { planCode: 'growth', billingInterval: 'monthly' },
+                items: [],
+              },
+              {
+                id: 'txn_inv_draft_skip',
+                status: 'draft',
+                created_at: '2026-12-05T13:00:00.000Z',
+                items: [],
+              },
+            ],
+            meta: {
+              pagination: {
+                has_more: true,
+                next: 'https://sandbox-api.paddle.com/transactions?customer_id=ctm_inv_1&after=txn_inv_page1_completed',
+              },
+            },
+          });
+        }
+        if (
+          url ===
+          'https://sandbox-api.paddle.com/transactions?customer_id=ctm_inv_1&after=txn_inv_page1_completed'
+        ) {
+          return jsonResponse({
+            data: [
+              {
+                id: 'txn_inv_page2_pastdue',
+                status: 'past_due',
+                currency_code: 'USD',
+                created_at: '2026-11-20T10:00:00.000Z',
+                details: { totals: { grand_total: '19900', tax: '0', discount: '0' } },
+                custom_data: { planCode: 'starter', billingInterval: 'monthly' },
+                payments: [{ status: 'error' }],
+                items: [],
+              },
+            ],
+            meta: { pagination: { has_more: false, next: null } },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_inv_page1_completed') {
+          return jsonResponse({
+            data: {
+              id: 'txn_inv_page1_completed',
+              customer_id: 'ctm_inv_1',
+              custom_data: { tenantId: 'tenant_sec_1' },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_inv_page1_completed/invoice?disposition=attachment') {
+          return jsonResponse({ data: { url: 'https://billing.paddle.com/invoice/pdf/txn_inv_page1_completed' } });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_inv_other_tenant') {
+          return jsonResponse({
+            data: {
+              id: 'txn_inv_other_tenant',
+              customer_id: 'ctm_attacker',
+              custom_data: { tenantId: 'tenant_other' },
+            },
+          });
+        }
+        throw new Error(`Unexpected invoice URL: ${url}`);
+      },
+    });
+    Object.assign(dbSubState, {
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_inv_1',
+      billingSubscriptionId: 'sub_inv_1',
+    });
+    const invList = await invSvc.listInvoicesForTenant('tenant_sec_1');
+    assert.equal(invList.invoices.length, 2);
+    assert.equal(invList.invoices[0].id, 'txn_inv_page1_completed');
+    assert.equal(invList.invoices[0].invoiceNumber, 'INV-1002');
+    assert.equal(invList.invoices[0].amountCents, 47082);
+    assert.equal(invList.invoices[0].taxCents, 7182);
+    assert.equal(invList.invoices[0].downloadable, true);
+    assert.equal(invList.invoices[1].id, 'txn_inv_page2_pastdue');
+    assert.equal(invList.invoices[1].status, 'past_due');
+    assert.equal(invList.invoices[1].downloadable, false);
+
+    const dlRes = await invSvc.downloadInvoiceForTenant('tenant_sec_1', 'txn_inv_page1_completed');
+    assert.equal(dlRes.kind, 'url');
+    assert.ok(dlRes.url?.includes('txn_inv_page1_completed'));
+
+    await assert.rejects(
+      () => invSvc.downloadInvoiceForTenant('tenant_sec_1', 'txn_inv_other_tenant'),
+      (err: any) => err?.statusCode === 403
+    );
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

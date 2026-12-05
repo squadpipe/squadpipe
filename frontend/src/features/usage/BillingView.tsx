@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -6,6 +6,7 @@ import {
   Calendar,
   CheckCircle2,
   CreditCard,
+  Download,
   ExternalLink,
   FileText,
   HardDrive,
@@ -17,6 +18,7 @@ import {
   Plus,
   PlusCircle,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
   Tag,
@@ -28,6 +30,8 @@ import { apiClient } from '../../config/api.config';
 import { ModalPortal } from '../../components/shared/ModalPortal';
 import { PageHeader } from '../../components/shared/PageHeader';
 import { StatusBadge } from '../../components/shared/StatusBadge';
+import { TablePagination } from '../../components/shared/TablePagination';
+import { useClientPagination } from '../../utils/usePagination';
 import {
   DetailTabItem,
   DetailUnderlineTabs,
@@ -51,6 +55,7 @@ import {
   supportsExtraSeatsForPlan,
   type AccountRequestType,
   type AiUsageSummaryResponse,
+  type BillingInvoiceRecord,
   type CheckoutPreviewSummary,
   type CreditPackOption,
   type ExtraSeatAddOnPreviewSummary,
@@ -92,6 +97,32 @@ function formatUsdFromCents(cents: number | null | undefined, currencyCode = 'US
   } catch {
     return `$${value.toFixed(2)}`;
   }
+}
+
+const INVOICE_STATUS_META: Record<
+  string,
+  { label: string; tone: 'emerald' | 'brand' | 'amber' | 'rose' | 'slate'; bucket: 'paid' | 'open' | 'failed' }
+> = {
+  completed: { label: 'Paid', tone: 'emerald', bucket: 'paid' },
+  paid: { label: 'Paid', tone: 'emerald', bucket: 'paid' },
+  succeeded: { label: 'Paid', tone: 'emerald', bucket: 'paid' },
+  billed: { label: 'Billed', tone: 'brand', bucket: 'open' },
+  ready: { label: 'Open', tone: 'amber', bucket: 'open' },
+  processing: { label: 'Processing', tone: 'amber', bucket: 'open' },
+  past_due: { label: 'Past Due', tone: 'rose', bucket: 'failed' },
+  failed: { label: 'Failed', tone: 'rose', bucket: 'failed' },
+  canceled: { label: 'Canceled', tone: 'slate', bucket: 'failed' },
+  cancelled: { label: 'Canceled', tone: 'slate', bucket: 'failed' },
+};
+
+function getInvoiceStatusDisplay(rawStatus: string) {
+  const key = String(rawStatus || '').trim().toLowerCase();
+  if (INVOICE_STATUS_META[key]) return INVOICE_STATUS_META[key];
+  return {
+    label: key ? key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'Unknown',
+    tone: 'slate' as const,
+    bucket: 'open' as const,
+  };
 }
 
 export const BillingView: React.FC<BillingViewProps> = ({
@@ -149,6 +180,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [cancelImmediately, setCancelImmediately] = useState(false);
   const [cancellingPlan, setCancellingPlan] = useState(false);
 
+  // Invoices & History State
+  const [invoices, setInvoices] = useState<BillingInvoiceRecord[]>([]);
+  const [invoicesLoading, setInvoicesLoading] = useState(true);
+  const [invoicesError, setInvoicesError] = useState<string | null>(null);
+  const [invoiceSearch, setInvoiceSearch] = useState('');
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<'all' | 'paid' | 'open' | 'failed'>('all');
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
+
   const portalOpenedAtRef = useRef<number>(0);
   const plansSectionRef = useRef<HTMLDivElement | null>(null);
   const extraSeatsRef = useRef<HTMLDivElement | null>(null);
@@ -186,9 +225,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
           await apiClient.post('/billing/sync-subscription', {}).catch(() => null);
         }
 
-        const [aiRes, billingRes] = await Promise.allSettled([
+        setInvoicesError(null);
+        const [aiRes, billingRes, invoicesRes] = await Promise.allSettled([
           apiClient.get('/settings/ai-usage'),
           apiClient.get('/billing/config'),
+          apiClient.get('/billing/invoices'),
         ]);
 
         if (aiRes.status === 'fulfilled' && aiRes.value.data?.data) {
@@ -215,6 +256,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
             setCreditPacks(bData.creditPacks);
           }
         }
+        if (invoicesRes.status === 'fulfilled') {
+          const invList = invoicesRes.value.data?.data?.invoices;
+          setInvoices(Array.isArray(invList) ? invList : []);
+        } else {
+          const err: any = invoicesRes.reason;
+          setInvoicesError(
+            err?.response?.data?.message || err?.message || 'Unable to load invoices right now.'
+          );
+        }
+        setInvoicesLoading(false);
         if (manualRefresh) {
           showToastRef.current(
             'Billing Synced',
@@ -612,6 +663,53 @@ export const BillingView: React.FC<BillingViewProps> = ({
     }
   };
 
+  const handleDownloadInvoice = async (inv: BillingInvoiceRecord) => {
+    if (!requireBillingPermission('download billing invoices')) return;
+    setDownloadingInvoiceId(inv.id);
+    try {
+      const res = await apiClient.get(
+        `/billing/invoices/${encodeURIComponent(inv.id)}/download`,
+        { responseType: 'blob' }
+      );
+      const contentType = String(res.headers?.['content-type'] || '').toLowerCase();
+      if (contentType.includes('application/json')) {
+        const text = await (res.data as Blob).text();
+        const parsed = JSON.parse(text || '{}');
+        const downloadUrl = parsed?.data?.url;
+        if (downloadUrl) {
+          window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        throw new Error(parsed?.message || 'Invoice URL is unavailable.');
+      }
+
+      const blobUrl = window.URL.createObjectURL(res.data as Blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `squadpipe-invoice-${inv.invoiceNumber || inv.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1500);
+    } catch (err: any) {
+      let message = err?.message || 'Unable to download PDF invoice.';
+      if (err?.response?.data instanceof Blob) {
+        try {
+          const txt = await err.response.data.text();
+          const parsed = JSON.parse(txt);
+          if (parsed?.message) message = parsed.message;
+        } catch {
+          // Keep fallback error message
+        }
+      } else if (err?.response?.data?.message) {
+        message = err.response.data.message;
+      }
+      showToast('Invoice Download Unavailable', message, 'error');
+    } finally {
+      setDownloadingInvoiceId(null);
+    }
+  };
+
   const openSeatAddOnModal = async (targetExtraSeats: number) => {
     if (!requireBillingPermission('add extra team seats')) return;
     setSeatAddOnTarget(targetExtraSeats);
@@ -926,6 +1024,34 @@ export const BillingView: React.FC<BillingViewProps> = ({
       : 0;
   const creditHistoryCount = aiUsage?.purchaseHistory?.length ?? 0;
 
+  const filteredInvoices = useMemo(() => {
+    const query = invoiceSearch.trim().toLowerCase();
+    return invoices.filter((inv) => {
+      if (invoiceStatusFilter !== 'all') {
+        const meta = getInvoiceStatusDisplay(inv.status);
+        if (meta.bucket !== invoiceStatusFilter) return false;
+      }
+      if (!query) return true;
+      return (
+        inv.id.toLowerCase().includes(query) ||
+        (inv.invoiceNumber || '').toLowerCase().includes(query) ||
+        inv.description.toLowerCase().includes(query) ||
+        inv.status.toLowerCase().includes(query)
+      );
+    });
+  }, [invoices, invoiceSearch, invoiceStatusFilter]);
+
+  const invoicesPagination = useClientPagination(
+    filteredInvoices,
+    10,
+    `${invoiceSearch}:${invoiceStatusFilter}:${invoices.length}`
+  );
+  const purchasesPagination = useClientPagination(
+    aiUsage?.purchaseHistory ?? [],
+    10,
+    creditHistoryCount
+  );
+
   const billingTabs: Array<DetailTabItem<'plans' | 'addons' | 'history'>> = [
     {
       id: 'plans',
@@ -940,14 +1066,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
         ? { badge: `+${currentExtraSeats} seats`, badgeTone: 'brand' as const }
         : (aiUsage?.purchasedCreditsRemaining ?? 0) > 0
           ? { badge: 'Active', badgeTone: 'emerald' as const }
-          : {}),
+          : creditHistoryCount > 0
+            ? { badge: creditHistoryCount, badgeTone: 'neutral' as const }
+            : {}),
     },
     {
       id: 'history',
       label: 'Invoices & History',
       icon: FileText,
-      ...(creditHistoryCount > 0
-        ? { badge: creditHistoryCount, badgeTone: 'neutral' as const }
+      ...(invoices.length > 0
+        ? { badge: invoices.length, badgeTone: 'neutral' as const }
         : {}),
     },
   ];
@@ -2301,10 +2429,103 @@ export const BillingView: React.FC<BillingViewProps> = ({
         </div>
       </div>
           )}
+
+          {/* Purchased & Granted Add-on Credits Ledger inside Seats & Credits Tab */}
+          {aiUsage?.purchaseHistory && aiUsage.purchaseHistory.length > 0 ? (
+            <div className={`${STAFFING_GRID_FRAME_CLASS} text-xs`}>
+              <div className="px-4 py-2.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600">
+                <div className="flex items-center gap-2">
+                  <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Purchased &amp; Granted Add-on Credits</span>
+                </div>
+                <span className="text-slate-400 font-normal">
+                  {aiUsage.purchaseHistory.length} top-up{' '}
+                  {aiUsage.purchaseHistory.length === 1 ? 'record' : 'records'}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className={STAFFING_GRID_TABLE_CLASS}>
+                  <thead className={STAFFING_GRID_THEAD_CLASS}>
+                    <tr>
+                      <GridColumnHeader
+                        icon={<PlusCircle className="w-3 h-3" />}
+                        label="Credits Added"
+                        className={`${STAFFING_GRID_TH_CLASS} ${STAFFING_GRID_STICKY_TH_CLASS}`}
+                      />
+                      <GridColumnHeader icon={<Tag className="w-3 h-3" />} label="Status &amp; Usage" />
+                      <GridColumnHeader icon={<FileText className="w-3 h-3" />} label="Payment ID / Notes" />
+                      <GridColumnHeader
+                        icon={<Calendar className="w-3 h-3" />}
+                        label="Added On"
+                        align="right"
+                      />
+                    </tr>
+                  </thead>
+                  <tbody className="text-slate-700">
+                    {purchasesPagination.pagedItems.map((p) => (
+                      <tr key={p.id} className={STAFFING_GRID_ROW_STATIC_CLASS}>
+                        <td
+                          className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-mono font-semibold text-emerald-700 tabular-nums whitespace-nowrap`}
+                        >
+                          +{p.creditsAdded.toLocaleString()} credits
+                        </td>
+                        <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-medium text-[11px]">
+                              {p.source}
+                            </span>
+                            {p.refundStatus === 'refunded' ? (
+                              <span className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">
+                                Refunded
+                              </span>
+                            ) : p.source === 'PURCHASE' ? (
+                              <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium text-[10px]">
+                                {typeof p.creditsRemaining === 'number'
+                                  ? `${p.creditsRemaining.toLocaleString()} left`
+                                  : 'Active'}
+                                {p.refundEligible ? ' · Unused' : ''}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-600`}>
+                          <div>{p.notes || '—'}</div>
+                          {(p.paymentId || p.referenceId) && (
+                            <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                              {p.paymentId || p.referenceId}
+                            </div>
+                          )}
+                        </td>
+                        <td
+                          className={`${STAFFING_GRID_CELL_CLASS} text-right text-slate-500 tabular-nums whitespace-nowrap`}
+                        >
+                          {new Date(p.createdAt).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {aiUsage.purchaseHistory.length > 10 && (
+                <TablePagination
+                  page={purchasesPagination.page}
+                  limit={purchasesPagination.limit}
+                  total={purchasesPagination.total}
+                  onPageChange={purchasesPagination.setPage}
+                  onLimitChange={purchasesPagination.setLimit}
+                  itemLabel="credit entries"
+                />
+              )}
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-6 text-center text-[11px] text-slate-500">
+              No purchased or granted add-on AI credits recorded yet.
+            </div>
+          )}
         </div>
       )}
 
-      {/* TAB 3: Invoices, Billing Portal & Add-On Credit History */}
+      {/* TAB 3: Invoices, Payment History & Customer Portal */}
       {activeTab === 'history' && (
         <div className="space-y-5 text-xs">
           <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 flex flex-wrap items-center justify-between gap-4">
@@ -2344,87 +2565,209 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </div>
           </div>
 
-          {aiUsage?.purchaseHistory && aiUsage.purchaseHistory.length > 0 ? (
-        <div className={`${STAFFING_GRID_FRAME_CLASS} text-xs`}>
-          <div className="px-4 py-2.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600">
-            <div className="flex items-center gap-2">
-              <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Purchased &amp; Granted Add-on Credits</span>
-            </div>
-            <span className="text-slate-400 font-normal">
-              {aiUsage.purchaseHistory.length} top-up{' '}
-              {aiUsage.purchaseHistory.length === 1 ? 'record' : 'records'}
-            </span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className={STAFFING_GRID_TABLE_CLASS}>
-              <thead className={STAFFING_GRID_THEAD_CLASS}>
-                <tr>
-                  <GridColumnHeader
-                    icon={<PlusCircle className="w-3 h-3" />}
-                    label="Credits Added"
-                    className={`${STAFFING_GRID_TH_CLASS} ${STAFFING_GRID_STICKY_TH_CLASS}`}
-                  />
-                  <GridColumnHeader icon={<Tag className="w-3 h-3" />} label="Status &amp; Usage" />
-                  <GridColumnHeader icon={<FileText className="w-3 h-3" />} label="Payment ID / Notes" />
-                  <GridColumnHeader
-                    icon={<Calendar className="w-3 h-3" />}
-                    label="Added On"
-                    align="right"
-                  />
-                </tr>
-              </thead>
-              <tbody className="text-slate-700">
-                {aiUsage.purchaseHistory.map((p) => (
-                  <tr key={p.id} className={STAFFING_GRID_ROW_STATIC_CLASS}>
-                    <td
-                      className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-mono font-semibold text-emerald-700 tabular-nums whitespace-nowrap`}
+          <div className={`${STAFFING_GRID_FRAME_CLASS} text-xs`}>
+            <div className="px-4 py-3 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <FileText className="w-3.5 h-3.5 text-brand-600" />
+                <span className="text-[12px] font-bold text-slate-800">All Billing Invoices</span>
+                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold text-[11px] tabular-nums">
+                  {filteredInvoices.length}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px]">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'paid', label: 'Paid' },
+                      { id: 'open', label: 'Open' },
+                      { id: 'failed', label: 'Failed / Canceled' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setInvoiceStatusFilter(opt.id)}
+                      className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                        invoiceStatusFilter === opt.id
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
                     >
-                      +{p.creditsAdded.toLocaleString()} credits
-                    </td>
-                    <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-medium text-[11px]">
-                          {p.source}
-                        </span>
-                        {p.refundStatus === 'refunded' ? (
-                          <span className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">
-                            Refunded
-                          </span>
-                        ) : p.source === 'PURCHASE' ? (
-                          <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium text-[10px]">
-                            {typeof p.creditsRemaining === 'number'
-                              ? `${p.creditsRemaining.toLocaleString()} left`
-                              : 'Active'}
-                            {p.refundEligible ? ' · Unused' : ''}
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-600`}>
-                      <div>{p.notes || '—'}</div>
-                      {(p.paymentId || p.referenceId) && (
-                        <div className="text-[10px] font-mono text-slate-400 mt-0.5">
-                          {p.paymentId || p.referenceId}
-                        </div>
-                      )}
-                    </td>
-                    <td
-                      className={`${STAFFING_GRID_CELL_CLASS} text-right text-slate-500 tabular-nums whitespace-nowrap`}
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={invoiceSearch}
+                    onChange={(e) => setInvoiceSearch(e.target.value)}
+                    placeholder="Search invoice #, plan..."
+                    className="h-7 w-48 sm:w-56 pl-8 pr-7 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                  />
+                  {invoiceSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setInvoiceSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label="Clear invoice search"
                     >
-                      {new Date(p.createdAt).toLocaleString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-          ) : (
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-8 text-center text-[11px] text-slate-500">
-              No credit top-ups or bonus credit entries recorded yet.
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
-          )}
+
+            {invoicesLoading ? (
+              <div className="py-12 flex items-center justify-center gap-2 text-slate-500 text-xs">
+                <Loader2 className="w-4 h-4 animate-spin text-brand-600" />
+                <span>Loading billing invoices...</span>
+              </div>
+            ) : invoicesError ? (
+              <div className="p-6 text-center space-y-2.5">
+                <p className="text-xs text-rose-700 font-medium">{invoicesError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadBillingData({ manualRefresh: true })}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Retry</span>
+                </button>
+              </div>
+            ) : filteredInvoices.length === 0 ? (
+              <div className="p-8 text-center space-y-1.5 text-[11px] text-slate-500">
+                <div className="font-medium text-slate-700">
+                  {invoices.length === 0
+                    ? 'No billing invoices recorded yet'
+                    : 'No invoices match the current filter'}
+                </div>
+                <p>
+                  {invoices.length === 0
+                    ? isManualOrCustomAgreement
+                      ? 'Invoices for custom workspace agreements are issued directly by your Account Team.'
+                      : 'Completed subscription payments, upgrades, extra seats, and credit top-ups will appear here with downloadable PDFs.'
+                    : 'Try clearing the search query or switching to All.'}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className={STAFFING_GRID_TABLE_CLASS}>
+                    <thead className={STAFFING_GRID_THEAD_CLASS}>
+                      <tr>
+                        <GridColumnHeader
+                          icon={<FileText className="w-3 h-3" />}
+                          label="Invoice / ID"
+                          className={`${STAFFING_GRID_TH_CLASS} ${STAFFING_GRID_STICKY_TH_CLASS}`}
+                        />
+                        <GridColumnHeader icon={<Tag className="w-3 h-3" />} label="Description" />
+                        <GridColumnHeader icon={<CheckCircle2 className="w-3 h-3" />} label="Status" />
+                        <GridColumnHeader
+                          icon={<CreditCard className="w-3 h-3" />}
+                          label="Amount"
+                          align="right"
+                        />
+                        <GridColumnHeader
+                          icon={<Calendar className="w-3 h-3" />}
+                          label="Date"
+                          align="right"
+                        />
+                        <GridColumnHeader label="Invoice PDF" align="right" />
+                      </tr>
+                    </thead>
+                    <tbody className="text-slate-700">
+                      {invoicesPagination.pagedItems.map((inv) => {
+                        const statusMeta = getInvoiceStatusDisplay(inv.status);
+                        const dateIso = inv.billedAt || inv.createdAt;
+                        const isDownloading = downloadingInvoiceId === inv.id;
+                        return (
+                          <tr key={inv.id} className={STAFFING_GRID_ROW_STATIC_CLASS}>
+                            <td
+                              className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} whitespace-nowrap`}
+                            >
+                              <div className="font-semibold text-slate-900 font-mono">
+                                {inv.invoiceNumber || `#${inv.id.slice(0, 16)}${inv.id.length > 16 ? '…' : ''}`}
+                              </div>
+                              {inv.invoiceNumber && (
+                                <div className="text-[10px] font-mono text-slate-400 mt-0.5 truncate max-w-[160px]">
+                                  {inv.id}
+                                </div>
+                              )}
+                            </td>
+                            <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-700 font-medium`}>
+                              {inv.description}
+                            </td>
+                            <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
+                              <StatusBadge label={statusMeta.label} tone={statusMeta.tone} />
+                            </td>
+                            <td
+                              className={`${STAFFING_GRID_CELL_CLASS} text-right tabular-nums whitespace-nowrap`}
+                            >
+                              <div className="font-semibold text-slate-900">
+                                {formatUsdFromCents(inv.amountCents, inv.currencyCode)}
+                              </div>
+                              {inv.taxCents > 0 && (
+                                <div className="text-[10px] text-slate-400">
+                                  incl. {formatUsdFromCents(inv.taxCents, inv.currencyCode)} tax
+                                </div>
+                              )}
+                            </td>
+                            <td
+                              className={`${STAFFING_GRID_CELL_CLASS} text-right text-slate-500 tabular-nums whitespace-nowrap`}
+                            >
+                              {new Date(dateIso).toLocaleDateString('en-US', {
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                              })}
+                            </td>
+                            <td className={`${STAFFING_GRID_CELL_CLASS} text-right whitespace-nowrap`}>
+                              {inv.downloadable ? (
+                                <button
+                                  type="button"
+                                  disabled={!hasBillingPermission || isDownloading}
+                                  onClick={() => void handleDownloadInvoice(inv)}
+                                  title={
+                                    !hasBillingPermission
+                                      ? 'Super Admin billing permission required'
+                                      : 'Download PDF tax invoice'
+                                  }
+                                  className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                                >
+                                  {isDownloading ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <Download className="w-3 h-3" />
+                                  )}
+                                  <span>PDF</span>
+                                </button>
+                              ) : (
+                                <span className="text-slate-400 text-[11px]">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  page={invoicesPagination.page}
+                  limit={invoicesPagination.limit}
+                  total={invoicesPagination.total}
+                  onPageChange={invoicesPagination.setPage}
+                  onLimitChange={invoicesPagination.setLimit}
+                  itemLabel="invoices"
+                />
+              </>
+            )}
+          </div>
 
           {canCancelInApp && (
             <div className="rounded-xl border border-slate-200/80 bg-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[11px]">

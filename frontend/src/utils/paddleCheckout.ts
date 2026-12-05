@@ -32,6 +32,18 @@ export interface PaddleCheckoutEventData {
   transaction_id?: string;
   status?: string;
   currency_code?: string;
+  customer?: {
+    email?: string | null;
+  } | null;
+  payment?: {
+    method_details?: {
+      type?: string | null;
+      card?: {
+        type?: string | null;
+        last4?: string | null;
+      } | null;
+    } | null;
+  } | null;
   discount?: {
     id?: string;
     code?: string;

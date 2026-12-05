@@ -2222,7 +2222,7 @@ export class AiUsageService {
         prisma.aiCreditPurchase.findMany({
           where: { tenantId: key },
           orderBy: { createdAt: 'desc' },
-          take: 25,
+          take: 100,
         }),
       ]);
 

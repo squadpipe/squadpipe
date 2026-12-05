@@ -320,7 +320,7 @@ export const runSecurityHardeningTests = async () => {
   assert.equal(stagingNext, false);
 
   let rateLimited = false;
-  for (let i = 0; i < 46; i += 1) {
+  const hitBillingRateLimit = () => {
     billingRateLimiter(
       { user: { id: 'usr_rate_test' }, headers: {}, socket: { remoteAddress: '127.0.0.1' } } as any,
       {
@@ -332,7 +332,12 @@ export const runSecurityHardeningTests = async () => {
       } as any,
       () => undefined
     );
+  };
+  for (let i = 0; i < 100; i += 1) {
+    hitBillingRateLimit();
   }
+  assert.equal(rateLimited, false);
+  hitBillingRateLimit();
   assert.equal(rateLimited, true);
 
   console.log('✅ Security, Encryption, CORS & Storage Hardening: PASSED');
