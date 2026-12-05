@@ -391,6 +391,7 @@ export interface CheckoutSessionContext {
   discountPercent?: number | null;
   discountCode?: string;
   lockUpgradeCreditDiscount?: boolean;
+  quoteExpired?: boolean;
 }
 
 const CHECKOUT_CONTEXT_STORAGE_PREFIX = 'squadpipe:checkout:';
