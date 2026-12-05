@@ -245,7 +245,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       return;
     }
 
-    const renderKey = `${txnId}:${config.payment.paymentEnvironment}:${clientToken}`;
+    const renderKey = `${txnId}:${config.payment.paymentEnvironment}:${clientToken}:${queryParams.balanceCreditCents > 0 ? 'credit-locked' : 'std'}`;
     if (openedTxnRef.current === renderKey) return;
     openedTxnRef.current = renderKey;
 
@@ -253,6 +253,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       typeof window !== 'undefined'
         ? `${window.location.origin}/billing?checkout=success&txn=${encodeURIComponent(txnId)}`
         : undefined;
+    const lockUpgradeCreditDiscount = queryParams.balanceCreditCents > 0;
 
     void openPaddleInlineCheckout({
       transactionId: txnId,
@@ -263,6 +264,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       theme: 'light',
       variant: 'one-page',
       successUrl,
+      showAddDiscounts: lockUpgradeCreditDiscount ? false : true,
+      allowDiscountRemoval: lockUpgradeCreditDiscount ? false : true,
       onLoaded: (data) => {
         setCheckoutData(data || null);
         frameReadyRef.current = true;
@@ -274,6 +277,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         if (
           eventName === 'checkout.customer.updated' ||
           eventName === 'checkout.discount.applied' ||
+          eventName === 'checkout.discount.removed' ||
           eventName === 'checkout.items.updated' ||
           eventName === 'checkout.payment.selected' ||
           eventName === 'checkout.payment.initiated'
@@ -493,13 +497,17 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   const merchantOfRecordLabel = isDodoProvider ? 'Dodo Payments' : 'Paddle.com';
   const balanceAdjustmentUsd = queryParams.balanceCreditCents / 100;
   const addonDiscountUsd = queryParams.discountAmountCents / 100;
+  const hasLiveTotals = liveTotals !== undefined;
+  const liveDiscountAmount = hasLiveTotals ? Number(liveTotals?.discount || 0) : 0;
+  const hasLiveDiscount = hasLiveTotals && liveDiscountAmount > 0;
+  const showUpgradeCreditBanner =
+    queryParams.balanceCreditCents > 0 && (!hasLiveTotals || hasLiveDiscount);
   const fallbackDueTodayUsd = resolvedProductContext
     ? Math.max(0, resolvedProductContext.totalFallbackUsd - balanceAdjustmentUsd - addonDiscountUsd)
     : 0;
-  const hasBalanceAdjustment =
-    queryParams.balanceCreditCents > 0 ||
-    queryParams.discountAmountCents > 0 ||
-    (liveTotals?.discount !== undefined && liveTotals.discount > 0);
+  const hasBalanceAdjustment = hasLiveTotals
+    ? hasLiveDiscount
+    : queryParams.balanceCreditCents > 0 || queryParams.discountAmountCents > 0;
 
   const heroTitle = useMemo(() => {
     if (resolvedProductContext?.title) return resolvedProductContext.title;
@@ -672,7 +680,12 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                     {heroTitle}
                   </div>
                   <div className="text-xs text-slate-500 leading-snug">
-                    {resolvedProductContext?.kicker || 'Workspace Subscription'}
+                    {resolvedProductContext?.kind === 'plan' &&
+                    queryParams.balanceCreditCents > 0 &&
+                    hasLiveTotals &&
+                    !hasLiveDiscount
+                      ? `${resolvedProductContext.periodSuffix === '/yr' ? 'Annual' : 'Monthly'} Workspace Plan`
+                      : resolvedProductContext?.kicker || 'Workspace Subscription'}
                   </div>
                   <div className="text-xs text-slate-500 leading-snug">
                     {checkoutData?.formatted_recurring_totals?.total && resolvedProductContext?.periodSuffix
@@ -699,7 +712,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                 </ul>
               )}
 
-              {queryParams.balanceCreditCents > 0 && (
+              {showUpgradeCreditBanner && (
                 <div className="rounded-xl bg-[#EEF6F4]/70 border border-[#DCECE7] px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed">
                   Unused balance from <strong className="font-semibold">{queryParams.prevPlan || 'your current plan'}</strong> is deducted automatically below.
                 </div>
@@ -776,18 +789,18 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                 {hasBalanceAdjustment && (
                   <div className="flex items-center justify-between gap-3 text-brand-700 font-medium">
                     <span>
-                      {queryParams.balanceCreditCents > 0
-                        ? `Balance Credit${queryParams.prevPlan ? ` (${queryParams.prevPlan})` : ''}`
-                        : `Discount${
-                            checkoutData?.discount?.code || queryParams.discountCode
-                              ? ` (${checkoutData?.discount?.code || queryParams.discountCode})`
-                              : ''
-                          }${queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''}`}
+                      {checkoutData?.discount?.code || queryParams.discountCode
+                        ? `Discount (${checkoutData?.discount?.code || queryParams.discountCode})${
+                            queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''
+                          }`
+                        : queryParams.balanceCreditCents > 0
+                          ? `Balance Credit${queryParams.prevPlan ? ` (${queryParams.prevPlan})` : ''}`
+                          : `Discount${queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''}`}
                     </span>
                     <span className="tabular-nums">
                       -
-                      {liveTotals?.discount !== undefined && liveTotals.discount > 0
-                        ? formattedTotals?.discount || formatCurrencyAmount(liveTotals.discount, currencyCode)
+                      {hasLiveDiscount
+                        ? formattedTotals?.discount || formatCurrencyAmount(liveTotals?.discount, currencyCode)
                         : formatCurrencyAmount(
                             queryParams.balanceCreditCents > 0 ? balanceAdjustmentUsd : addonDiscountUsd,
                             currencyCode
