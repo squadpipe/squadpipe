@@ -1281,6 +1281,12 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
 
     const summary = res?.data?.update_summary;
     const creditObj = summary?.credit;
+    const hasExplicitCreditAmount =
+      creditObj !== null &&
+      creditObj !== undefined &&
+      creditObj.amount !== undefined &&
+      creditObj.amount !== null &&
+      String(creditObj.amount).trim() !== '';
     const unusedCreditCents = Math.max(0, parseOptionalInt(creditObj?.amount) ?? 0);
     const currencyCode = String(
       creditObj?.currency_code ||
@@ -1293,7 +1299,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     return {
       unusedCreditCents,
       currencyCode: currencyCode || 'USD',
-      authoritative: Boolean(summary && (creditObj !== undefined || summary?.result?.action === 'charge')),
+      authoritative: Boolean(summary && hasExplicitCreditAmount),
     };
   }
 
@@ -3173,6 +3179,37 @@ export class PaymentGatewayService {
     let currencyCode = 'USD';
     let creditSource: 'gateway_preview' | 'period_estimate' | 'none' = 'none';
     let authoritativeGatewayCredit = false;
+    let cachedActiveDiscount: { type: string; amount: number } | null | undefined;
+    const loadDiscountOnce = async () => {
+      if (cachedActiveDiscount !== undefined) return cachedActiveDiscount;
+      if (typeof params.adapter.getActiveSubscriptionDiscount === 'function') {
+        try {
+          cachedActiveDiscount = await params.adapter.getActiveSubscriptionDiscount(
+            params.sub.billingSubscriptionId
+          );
+        } catch {
+          cachedActiveDiscount = null;
+        }
+      } else {
+        cachedActiveDiscount = null;
+      }
+      return cachedActiveDiscount;
+    };
+    const applySubscriptionDiscount = (rawCents: number, seatsCount: number, discount: { type: string; amount: number } | null) => {
+      if (!discount || discount.amount <= 0 || rawCents <= 0) return rawCents;
+      const discountType = String(discount.type || '').trim().toLowerCase();
+      if (discountType === 'percentage') {
+        const pct = Math.min(100, discount.amount);
+        return Math.max(0, Math.round((rawCents * (100 - pct)) / 100));
+      }
+      if (discountType === 'flat') {
+        return Math.max(0, rawCents - Math.round(discount.amount));
+      }
+      if (discountType === 'flat_per_seat') {
+        return Math.max(0, rawCents - Math.round(discount.amount) * (1 + seatsCount));
+      }
+      return rawCents;
+    };
 
     if (typeof params.adapter.previewSubscriptionCredit === 'function') {
       try {
@@ -3204,36 +3241,12 @@ export class PaymentGatewayService {
     }
 
     if (!authoritativeGatewayCredit && unusedCreditCents === 0 && currentRecurringCents > 0) {
-      let effectiveRecurringCents = currentRecurringCents;
-      if (typeof params.adapter.getActiveSubscriptionDiscount === 'function') {
-        try {
-          const activeDiscount = await params.adapter.getActiveSubscriptionDiscount(
-            params.sub.billingSubscriptionId
-          );
-          if (activeDiscount && activeDiscount.amount > 0) {
-            const discountType = String(activeDiscount.type || '').trim().toLowerCase();
-            if (discountType === 'percentage') {
-              const pct = Math.min(100, activeDiscount.amount);
-              effectiveRecurringCents = Math.max(
-                0,
-                Math.round((currentRecurringCents * (100 - pct)) / 100)
-              );
-            } else if (discountType === 'flat') {
-              effectiveRecurringCents = Math.max(
-                0,
-                currentRecurringCents - Math.round(activeDiscount.amount)
-              );
-            } else if (discountType === 'flat_per_seat') {
-              effectiveRecurringCents = Math.max(
-                0,
-                currentRecurringCents - Math.round(activeDiscount.amount) * (1 + currentExtraSeats)
-              );
-            }
-          }
-        } catch {
-          // Ignore non-fatal discount lookup failures
-        }
-      }
+      const activeDiscount = await loadDiscountOnce();
+      const effectiveRecurringCents = applySubscriptionDiscount(
+        currentRecurringCents,
+        currentExtraSeats,
+        activeDiscount
+      );
 
       const estimated = computeRemainingPeriodCreditCents({
         recurringCents: effectiveRecurringCents,
@@ -3243,6 +3256,99 @@ export class PaymentGatewayService {
       if (estimated > 0) {
         unusedCreditCents = estimated;
         creditSource = 'period_estimate';
+      }
+    }
+
+    // One-time extra-seat add-ons paid during the current billing cycle are synced to Paddle with
+    // `do_not_bill`, so gateway subscription preview alone does not include their unused balance.
+    if (
+      creditSource === 'gateway_preview' &&
+      currentExtraSeats > 0 &&
+      params.sub?.billingCurrentPeriodEnd &&
+      typeof (prisma as any)?.paymentWebhookEvent?.findMany === 'function'
+    ) {
+      try {
+        const periodEnd = new Date(params.sub.billingCurrentPeriodEnd);
+        const cycleMs = (currentInterval === 'annual' ? 365 : 30) * 24 * 60 * 60 * 1000;
+        const cycleStart = new Date(periodEnd.getTime() - cycleMs);
+        const tenantIdForCredit = String(params.sub?.tenantId || '').trim();
+        if (tenantIdForCredit && periodEnd.getTime() > Date.now()) {
+          const seatEvents = await (prisma as any).paymentWebhookEvent
+            .findMany({
+              where: {
+                tenantId: tenantIdForCredit,
+                provider: params.config.provider,
+                processedAt: { gte: cycleStart },
+                OR: [
+                  { eventType: { startsWith: 'extra_seats_addon.applied:' } },
+                  { eventId: { startsWith: 'addon_refunded:' } },
+                ],
+              },
+              select: { eventId: true, eventType: true },
+            })
+            .catch(() => []);
+          const refundedPayIds = new Set<string>();
+          for (const ev of Array.isArray(seatEvents) ? seatEvents : []) {
+            const eid = String(ev?.eventId || '');
+            if (eid.startsWith('addon_refunded:')) {
+              refundedPayIds.add(eid.slice('addon_refunded:'.length).trim());
+            }
+          }
+          let oneTimeCycleSeats = 0;
+          for (const ev of Array.isArray(seatEvents) ? seatEvents : []) {
+            const etype = String(ev?.eventType || '');
+            const eid = String(ev?.eventId || '');
+            if (!etype.startsWith('extra_seats_addon.applied:')) continue;
+            const payId = eid.startsWith('addon_applied:')
+              ? eid.slice('addon_applied:'.length).trim()
+              : eid;
+            if (payId && refundedPayIds.has(payId)) continue;
+            const added = Math.max(
+              0,
+              parseOptionalInt(etype.slice('extra_seats_addon.applied:'.length)) ?? 0
+            );
+            oneTimeCycleSeats += added;
+          }
+          oneTimeCycleSeats = Math.min(currentExtraSeats, oneTimeCycleSeats);
+          if (oneTimeCycleSeats > 0) {
+            const seatKey: BillingCatalogKey =
+              currentInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+            const seatUnitCents = BILLING_CATALOG_META[seatKey]?.priceCents ?? 3500;
+            const activeDiscount = await loadDiscountOnce();
+            const rawAddonRecurringCents = oneTimeCycleSeats * seatUnitCents;
+            const effectiveAddonRecurringCents =
+              activeDiscount?.type === 'percentage' && activeDiscount.amount > 0
+                ? Math.max(
+                    0,
+                    Math.round(
+                      (rawAddonRecurringCents * (100 - Math.min(100, activeDiscount.amount))) / 100
+                    )
+                  )
+                : rawAddonRecurringCents;
+            const addonRemainingCredit = computeRemainingPeriodCreditCents({
+              recurringCents: effectiveAddonRecurringCents,
+              currentPeriodEnd: periodEnd,
+              billingInterval: currentInterval,
+            });
+            const fullRecurringEffective = applySubscriptionDiscount(
+              currentRecurringCents,
+              currentExtraSeats,
+              activeDiscount
+            );
+            const fullCycleCreditCap = computeRemainingPeriodCreditCents({
+              recurringCents: fullRecurringEffective,
+              currentPeriodEnd: periodEnd,
+              billingInterval: currentInterval,
+            });
+            if (addonRemainingCredit > 0) {
+              const combinedCredit = unusedCreditCents + addonRemainingCredit;
+              unusedCreditCents =
+                fullCycleCreditCap > 0 ? Math.min(fullCycleCreditCap, combinedCredit) : combinedCredit;
+            }
+          }
+        }
+      } catch {
+        // Non-fatal fallback to gateway preview credit alone
       }
     }
 

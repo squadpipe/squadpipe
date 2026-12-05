@@ -204,6 +204,7 @@ export const runPaymentBillingTests = async () => {
   const origPurchaseFindFirst = prisma.aiCreditPurchase.findFirst;
   const origPurchaseCreate = prisma.aiCreditPurchase.create;
   const origPurchaseUpdate = prisma.aiCreditPurchase.update;
+  const origWebhookEventFindMany = (prisma as any).paymentWebhookEvent?.findMany;
   const origUserCount = prisma.user.count;
   const origUserFindMany = prisma.user.findMany;
   const origTransaction = prisma.$transaction;
@@ -211,6 +212,9 @@ export const runPaymentBillingTests = async () => {
   try {
     (prisma.user as any).count = async () => 2;
     (prisma.user as any).findMany = async () => [];
+    if ((prisma as any).paymentWebhookEvent) {
+      (prisma as any).paymentWebhookEvent.findMany = async () => [];
+    }
     (prisma.subscriptionPlan as any).createMany = async () => ({ count: 5 });
     (prisma.subscriptionPlan as any).findUnique = async ({ where }: any) =>
       DEFAULT_SAAS_PLANS.find((p) => p.code === where?.code) || null;
@@ -3845,6 +3849,96 @@ export const runPaymentBillingTests = async () => {
     ]);
     assert.equal(seatCarryTxnPayload?.discount?.amount, '27450');
     assert.equal(seatCarryTxnPayload?.custom_data?.extraSeats, '10');
+
+    // (vi) Current-cycle one-time add-on seats ($350 via do_not_bill) are added when Paddle
+    //      preview only sees Starter ($199), AND credit: null falls back safely instead of $0.
+    let addonPreviewMode: 'starter_only_credit' | 'null_credit' = 'starter_only_credit';
+    const oneTimeAddonCreditSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_addoncred',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_CLIENT_TOKEN: 'tok_addoncred',
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
+        PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
+      }),
+      fetchImpl: async (url) => {
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_starter_addon_cred/preview') {
+          if (addonPreviewMode === 'null_credit') {
+            return jsonResponse({
+              data: {
+                update_summary: {
+                  credit: null,
+                  charge: { amount: '74900', currency_code: 'USD' },
+                  result: { action: 'charge', amount: '74900', currency_code: 'USD' },
+                },
+              },
+            });
+          }
+          return jsonResponse({
+            data: {
+              update_summary: {
+                credit: { amount: '19900', currency_code: 'USD' },
+                charge: { amount: '39900', currency_code: 'USD' },
+                result: { action: 'charge', amount: '20000', currency_code: 'USD' },
+              },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_starter_addon_cred') {
+          return jsonResponse({ data: { id: 'sub_starter_addon_cred', status: 'active' } });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions') {
+          return jsonResponse({
+            data: {
+              id: 'txn_addon_cred_upg',
+              checkout: { url: 'https://checkout.paddle.com/txn_addon_cred_upg' },
+            },
+          });
+        }
+        throw new Error(`Unexpected oneTimeAddonCredit URL: ${url}`);
+      },
+    });
+    if ((prisma as any).paymentWebhookEvent) {
+      (prisma as any).paymentWebhookEvent.findMany = async () => [
+        {
+          eventId: 'addon_applied:txn_seat_paid_today',
+          eventType: 'extra_seats_addon.applied:10',
+        },
+      ];
+    }
+    const nearlyFullCycleEnd = new Date(Date.now() + 29.5 * 24 * 60 * 60 * 1000);
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'starter') || DEFAULT_SAAS_PLANS[1],
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_loop_1',
+      billingSubscriptionId: 'sub_starter_addon_cred',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 10,
+      billingCurrentPeriodEnd: nearlyFullCycleEnd,
+    });
+
+    const combinedSeatAddonPreview = await oneTimeAddonCreditSvc.previewCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 10 },
+    });
+    assert.equal(combinedSeatAddonPreview.creditSource, 'gateway_preview');
+    assert.ok(combinedSeatAddonPreview.appliedCreditCents >= 50000);
+    assert.ok(combinedSeatAddonPreview.estimatedDueTodayCents <= 25000);
+
+    addonPreviewMode = 'null_credit';
+    const nullCreditFallbackPreview = await oneTimeAddonCreditSvc.previewCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 10 },
+    });
+    assert.equal(nullCreditFallbackPreview.creditSource, 'period_estimate');
+    assert.ok(nullCreditFallbackPreview.appliedCreditCents >= 50000);
+    assert.ok(nullCreditFallbackPreview.estimatedDueTodayCents <= 25000);
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;
@@ -3854,6 +3948,9 @@ export const runPaymentBillingTests = async () => {
     prisma.aiCreditPurchase.findFirst = origPurchaseFindFirst;
     prisma.aiCreditPurchase.create = origPurchaseCreate;
     prisma.aiCreditPurchase.update = origPurchaseUpdate;
+    if ((prisma as any).paymentWebhookEvent && origWebhookEventFindMany) {
+      (prisma as any).paymentWebhookEvent.findMany = origWebhookEventFindMany;
+    }
     prisma.user.count = origUserCount;
     prisma.user.findMany = origUserFindMany;
     prisma.$transaction = origTransaction;
