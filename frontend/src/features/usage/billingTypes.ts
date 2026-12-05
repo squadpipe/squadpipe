@@ -26,6 +26,18 @@ export interface AiCreditPurchaseEntry {
   createdAt: string;
 }
 
+export interface SeatPurchaseEntry {
+  id: string;
+  seatsAdded: number;
+  source: 'PURCHASE' | 'PLATFORM_GRANT';
+  paymentId?: string | null;
+  referenceId?: string | null;
+  provider?: string | null;
+  refundStatus?: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
 export interface SubscriptionPlanOption {
   id: string;
   code: string;
@@ -239,6 +251,7 @@ export interface AiUsageSummaryResponse {
   byFeature: Record<string, { credits: number; actions: number }>;
   creditHistory: AiCreditHistoryEntry[];
   purchaseHistory: AiCreditPurchaseEntry[];
+  seatPurchaseHistory?: SeatPurchaseEntry[];
   limits?: WorkspaceLimitsOverview;
   trial?: TrialLifecycleInfo;
   billing?: {

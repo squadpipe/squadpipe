@@ -5138,6 +5138,14 @@ export class PaymentGatewayService {
             where: { id: targetSub.id },
             data: { purchasedExtraSeats: nextExtraSeats },
           });
+          if (paymentId) {
+            await this.claimIdempotentWebhookMarker(tx, {
+              provider: normalized.provider,
+              eventId: `addon_refunded:${paymentId}`,
+              eventType: `extra_seats_addon.refunded:${revertCount}`,
+              tenantId: resolvedTenantId,
+            });
+          }
           const planCodeLower = String(targetSub.plan?.code || 'starter').trim().toLowerCase();
           const intervalNorm: 'monthly' | 'annual' =
             targetSub.billingInterval === 'annual' ? 'annual' : 'monthly';
