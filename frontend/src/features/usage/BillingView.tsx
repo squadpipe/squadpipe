@@ -47,6 +47,7 @@ import {
 import {
   DEFAULT_CREDIT_PACKS,
   PLAN_DISPLAY_LABELS,
+  saveCheckoutContextCache,
   supportsExtraSeatsForPlan,
   type AccountRequestType,
   type AiUsageSummaryResponse,
@@ -244,7 +245,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
         const params = new URLSearchParams(window.location.search);
         const ptxn = params.get('_ptxn');
         if (ptxn) {
-          window.location.replace(`/checkout?_ptxn=${encodeURIComponent(ptxn)}`);
+          window.location.replace(`/checkout?txn=${encodeURIComponent(ptxn)}`);
           return;
         }
 
@@ -415,22 +416,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
         return;
       }
 
-      const nextParams = new URLSearchParams({
-        txn: checkoutData.sessionId,
+      saveCheckoutContextCache(checkoutData.sessionId, {
+        catalog: options?.catalogKey || '',
+        extraSeats: Math.max(0, options?.extraSeats ?? 0),
+        balanceCreditCents: Math.max(0, checkoutData.balanceAdjustmentCents ?? 0),
+        prevPlan: options?.prevPlanName || '',
+        lockUpgradeCreditDiscount: Boolean(
+          checkoutData.balanceAdjustmentCents && checkoutData.balanceAdjustmentCents > 0
+        ),
       });
-      if (options?.catalogKey) {
-        nextParams.set('catalog', options.catalogKey);
-      }
-      if (options?.extraSeats && options.extraSeats > 0) {
-        nextParams.set('seats', String(options.extraSeats));
-      }
-      if (checkoutData.balanceAdjustmentCents && checkoutData.balanceAdjustmentCents > 0) {
-        nextParams.set('credit', String(checkoutData.balanceAdjustmentCents));
-      }
-      if (options?.prevPlanName) {
-        nextParams.set('prevPlan', options.prevPlanName);
-      }
-      window.location.assign(`/checkout?${nextParams.toString()}`);
+      window.location.assign(`/checkout?txn=${encodeURIComponent(checkoutData.sessionId)}`);
       return;
     }
 
@@ -651,33 +646,30 @@ export const BillingView: React.FC<BillingViewProps> = ({
         setSeatAddOnModalOpen(false);
         const activeProvider = resData.provider || paymentConfig?.provider;
         if (activeProvider === 'paddle' && resData.sessionId) {
-          const nextParams = new URLSearchParams({
-            txn: resData.sessionId,
+          const rawCents = seatAddOnSummary
+            ? seatAddOnSummary.rawImmediateSubtotalCents ??
+              seatAddOnSummary.immediateSubtotalCents
+            : 0;
+          saveCheckoutContextCache(resData.sessionId, {
             catalog: 'extra_seats',
-            seats: String(resData.addedSeats ?? seatAddOnSummary?.addedSeats ?? 1),
+            planParam: seatAddOnSummary
+              ? `${seatAddOnSummary.planCode}_${seatAddOnSummary.billingInterval}`
+              : '',
+            extraSeats: resData.addedSeats ?? seatAddOnSummary?.addedSeats ?? 1,
+            balanceCreditCents: 0,
+            rawCents: rawCents > 0 ? rawCents : 0,
+            discountAmountCents:
+              (seatAddOnSummary?.discountAmountCents ?? 0) > 0
+                ? seatAddOnSummary?.discountAmountCents
+                : 0,
+            discountPercent:
+              (seatAddOnSummary?.discountPercent ?? 0) > 0
+                ? seatAddOnSummary?.discountPercent ?? null
+                : null,
+            discountCode: seatAddOnSummary?.discountCode || '',
+            lockUpgradeCreditDiscount: false,
           });
-          if (seatAddOnSummary) {
-            nextParams.set(
-              'plan',
-              `${seatAddOnSummary.planCode}_${seatAddOnSummary.billingInterval}`
-            );
-            const rawCents =
-              seatAddOnSummary.rawImmediateSubtotalCents ??
-              seatAddOnSummary.immediateSubtotalCents;
-            if (rawCents > 0) {
-              nextParams.set('rawCents', String(rawCents));
-            }
-            if ((seatAddOnSummary.discountAmountCents ?? 0) > 0) {
-              nextParams.set('discountAmt', String(seatAddOnSummary.discountAmountCents));
-            }
-            if ((seatAddOnSummary.discountPercent ?? 0) > 0) {
-              nextParams.set('discountPct', String(seatAddOnSummary.discountPercent));
-            }
-            if (seatAddOnSummary.discountCode) {
-              nextParams.set('discountCode', seatAddOnSummary.discountCode);
-            }
-          }
-          window.location.assign(`/checkout?${nextParams.toString()}`);
+          window.location.assign(`/checkout?txn=${encodeURIComponent(resData.sessionId)}`);
           return;
         }
         window.location.assign(resData.checkoutUrl);

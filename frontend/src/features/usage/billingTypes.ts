@@ -378,3 +378,48 @@ export function formatBytes(bytes: number | null | undefined): string {
   const val = bytes / Math.pow(1024, idx);
   return `${val >= 10 || idx === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[idx]}`;
 }
+
+export interface CheckoutSessionContext {
+  transactionId?: string;
+  catalog: string;
+  planParam?: string;
+  extraSeats: number;
+  balanceCreditCents: number;
+  prevPlan?: string;
+  rawCents?: number;
+  discountAmountCents?: number;
+  discountPercent?: number | null;
+  discountCode?: string;
+  lockUpgradeCreditDiscount?: boolean;
+}
+
+const CHECKOUT_CONTEXT_STORAGE_PREFIX = 'squadpipe:checkout:';
+
+export function saveCheckoutContextCache(
+  transactionId: string,
+  context: CheckoutSessionContext
+): void {
+  const cleanId = String(transactionId || '').trim();
+  if (!cleanId || typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(
+      `${CHECKOUT_CONTEXT_STORAGE_PREFIX}${cleanId}`,
+      JSON.stringify(context)
+    );
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+export function readCheckoutContextCache(transactionId: string): CheckoutSessionContext | null {
+  const cleanId = String(transactionId || '').trim();
+  if (!cleanId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${CHECKOUT_CONTEXT_STORAGE_PREFIX}${cleanId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as CheckoutSessionContext) : null;
+  } catch {
+    return null;
+  }
+}

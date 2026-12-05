@@ -14,6 +14,10 @@ import {
   openPaddleInlineCheckout,
   type PaddleCheckoutEventData,
 } from '../../utils/paddleCheckout';
+import {
+  readCheckoutContextCache,
+  type CheckoutSessionContext,
+} from './billingTypes';
 
 interface BillingConfigPlan {
   code: string;
@@ -99,20 +103,11 @@ function formatStorageQuota(maxStorageMb?: number | null): string {
 export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   onBackToUsage,
 }) => {
-  const queryParams = useMemo(() => {
+  const urlParams = useMemo(() => {
     if (typeof window === 'undefined') {
       return {
         transactionId: '',
         paymentStatus: '',
-        catalog: '',
-        extraSeats: 0,
-        balanceCreditCents: 0,
-        prevPlan: '',
-        planParam: '',
-        rawCents: 0,
-        discountAmountCents: 0,
-        discountPercent: null as number | null,
-        discountCode: '',
       };
     }
     const params = new URLSearchParams(window.location.search);
@@ -124,34 +119,54 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         ''
     ).trim();
     const paymentStatus = String(params.get('status') || '').trim().toLowerCase();
-    const catalog = String(params.get('catalog') || '').trim();
-    const extraSeats = Math.max(0, Number.parseInt(params.get('seats') || '0', 10) || 0);
-    const balanceCreditCents = Math.max(0, Number.parseInt(params.get('credit') || '0', 10) || 0);
-    const prevPlan = String(params.get('prevPlan') || '').trim();
-    const planParam = String(params.get('plan') || '').trim();
-    const rawCents = Math.max(0, Number.parseInt(params.get('rawCents') || '0', 10) || 0);
-    const discountAmountCents = Math.max(
-      0,
-      Number.parseInt(params.get('discountAmt') || '0', 10) || 0
-    );
-    const discountPctParsed = Number.parseFloat(params.get('discountPct') || '');
-    const discountPercent =
-      Number.isFinite(discountPctParsed) && discountPctParsed > 0 ? discountPctParsed : null;
-    const discountCode = String(params.get('discountCode') || '').trim();
     return {
       transactionId,
       paymentStatus,
-      catalog,
-      extraSeats,
-      balanceCreditCents,
-      prevPlan,
-      planParam,
-      rawCents,
-      discountAmountCents,
-      discountPercent,
-      discountCode,
     };
   }, []);
+
+  const [sessionContext, setSessionContext] = useState<CheckoutSessionContext>(() => {
+    const cached = readCheckoutContextCache(urlParams.transactionId);
+    return (
+      cached || {
+        catalog: '',
+        planParam: '',
+        extraSeats: 0,
+        balanceCreditCents: 0,
+        prevPlan: '',
+        rawCents: 0,
+        discountAmountCents: 0,
+        discountPercent: null,
+        discountCode: '',
+        lockUpgradeCreditDiscount: false,
+      }
+    );
+  });
+
+  const queryParams = useMemo(
+    () => ({
+      transactionId: urlParams.transactionId,
+      paymentStatus: urlParams.paymentStatus,
+      catalog: sessionContext.catalog || '',
+      extraSeats: Math.max(0, sessionContext.extraSeats || 0),
+      balanceCreditCents: Math.max(0, sessionContext.balanceCreditCents || 0),
+      prevPlan: sessionContext.prevPlan || '',
+      planParam: sessionContext.planParam || '',
+      rawCents: Math.max(0, sessionContext.rawCents || 0),
+      discountAmountCents: Math.max(0, sessionContext.discountAmountCents || 0),
+      discountPercent:
+        typeof sessionContext.discountPercent === 'number' &&
+        Number.isFinite(sessionContext.discountPercent) &&
+        sessionContext.discountPercent > 0
+          ? sessionContext.discountPercent
+          : null,
+      discountCode: sessionContext.discountCode || '',
+      lockUpgradeCreditDiscount: Boolean(
+        sessionContext.lockUpgradeCreditDiscount || (sessionContext.balanceCreditCents || 0) > 0
+      ),
+    }),
+    [urlParams.transactionId, urlParams.paymentStatus, sessionContext]
+  );
 
   const [config, setConfig] = useState<BillingConfigData | null>(null);
   const [loadingConfig, setLoadingConfig] = useState(true);
@@ -173,14 +188,58 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   const lastTotalsRef = useRef<{ tax?: number; total?: number } | null>(null);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || !urlParams.transactionId || urlParams.paymentStatus) {
+      return;
+    }
+    const expectedSearch = `?txn=${encodeURIComponent(urlParams.transactionId)}`;
+    if (window.location.search !== expectedSearch) {
+      window.history.replaceState(null, '', `/checkout${expectedSearch}`);
+    }
+  }, [urlParams.transactionId, urlParams.paymentStatus]);
+
+  useEffect(() => {
     let active = true;
     const loadConfig = async () => {
       setLoadingConfig(true);
       setErrorMessage(null);
       try {
-        const res = await apiClient.get('/billing/config');
+        const shouldFetchContext = Boolean(urlParams.transactionId && !urlParams.paymentStatus);
+        const [configResult, contextResult] = await Promise.allSettled([
+          apiClient.get('/billing/config'),
+          shouldFetchContext
+            ? apiClient.get('/billing/checkout-context', {
+                params: { txn: urlParams.transactionId },
+              })
+            : Promise.resolve(null),
+        ]);
         if (!active) return;
-        setConfig(res.data?.data || null);
+
+        if (configResult.status === 'rejected') {
+          throw configResult.reason;
+        }
+        const loadedConfig = (configResult.value?.data?.data || null) as BillingConfigData | null;
+        setConfig(loadedConfig);
+
+        if (loadedConfig?.payment?.provider === 'paddle' && shouldFetchContext) {
+          if (contextResult.status === 'rejected') {
+            const err: any = contextResult.reason;
+            const errStatus = err?.response?.status;
+            // Block explicitly on invalid/unauthorized/missing transactions; allow graceful fallback on transient 5xx/rate-limit blips
+            if (errStatus === 400 || errStatus === 401 || errStatus === 403 || errStatus === 404) {
+              setErrorMessage(
+                err?.response?.data?.message ||
+                  err?.message ||
+                  'Unable to load checkout session.'
+              );
+              return;
+            }
+          } else {
+            const serverCtx = contextResult.value?.data?.data as CheckoutSessionContext | undefined;
+            if (serverCtx) {
+              setSessionContext(serverCtx);
+            }
+          }
+        }
       } catch (err: any) {
         if (!active) return;
         setErrorMessage(
@@ -203,7 +262,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         window.clearTimeout(taxPulseTimerRef.current);
       }
     };
-  }, []);
+  }, [urlParams.transactionId, urlParams.paymentStatus]);
 
   useEffect(() => {
     if (loadingConfig || !config || errorMessage) return;
@@ -252,7 +311,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       return;
     }
 
-    const renderKey = `${txnId}:${config.payment.paymentEnvironment}:${clientToken}:${queryParams.balanceCreditCents > 0 ? 'credit-locked' : 'std'}`;
+    const lockUpgradeCreditDiscount = queryParams.lockUpgradeCreditDiscount;
+    const renderKey = `${txnId}:${config.payment.paymentEnvironment}:${clientToken}:${lockUpgradeCreditDiscount ? 'credit-locked' : 'std'}`;
     if (openedTxnRef.current === renderKey) return;
     openedTxnRef.current = renderKey;
 
@@ -260,7 +320,6 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       typeof window !== 'undefined'
         ? `${window.location.origin}/billing?checkout=success&txn=${encodeURIComponent(txnId)}`
         : undefined;
-    const lockUpgradeCreditDiscount = queryParams.balanceCreditCents > 0;
 
     void openPaddleInlineCheckout({
       transactionId: txnId,
@@ -375,7 +434,14 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     }).catch((err: any) => {
       setErrorMessage(err?.message || 'Unable to load payment form.');
     });
-  }, [loadingConfig, config, queryParams.transactionId, errorMessage, onBackToUsage]);
+  }, [
+    loadingConfig,
+    config,
+    queryParams.transactionId,
+    queryParams.lockUpgradeCreditDiscount,
+    errorMessage,
+    onBackToUsage,
+  ]);
 
   const liveItems = Array.isArray(checkoutData?.items) ? checkoutData.items : [];
 

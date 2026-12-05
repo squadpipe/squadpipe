@@ -161,6 +161,35 @@ export interface CheckoutPreviewSummary {
   currentPeriodEnd: string | null;
 }
 
+export interface CheckoutSessionContextSummary {
+  transactionId: string;
+  catalog: string;
+  planParam: string;
+  extraSeats: number;
+  balanceCreditCents: number;
+  prevPlan: string;
+  rawCents: number;
+  discountAmountCents: number;
+  discountPercent: number | null;
+  discountCode: string;
+  lockUpgradeCreditDiscount: boolean;
+}
+
+interface AdapterCheckoutContextPayload {
+  tenantId: string | null;
+  customerId: string | null;
+  catalog: string;
+  planParam: string;
+  extraSeats: number;
+  balanceCreditCents: number;
+  prevPlan: string;
+  rawCents: number;
+  discountAmountCents: number;
+  discountPercent: number | null;
+  discountCode: string;
+  lockUpgradeCreditDiscount: boolean;
+}
+
 export interface NormalizedWebhookEvent {
   provider: Exclude<PaymentProviderName, 'none'>;
   eventId: string;
@@ -277,6 +306,10 @@ interface PaymentGatewayAdapter {
     targetExtraSeats: number;
     addedSeats: number;
     immediateSubtotalCents: number;
+    rawImmediateSubtotalCents?: number;
+    discountAmountCents?: number;
+    discountPercent?: number | null;
+    discountCode?: string | null;
     currencyCode?: string;
     returnUrl: string;
   }): Promise<{ checkoutUrl: string; sessionId: string }>;
@@ -310,6 +343,7 @@ interface PaymentGatewayAdapter {
     status: string;
     event: NormalizedWebhookEvent | null;
   }>;
+  fetchCheckoutSessionContext?(transactionId: string): Promise<AdapterCheckoutContextPayload | null>;
   enrichWebhookEvent?(normalized: NormalizedWebhookEvent): Promise<NormalizedWebhookEvent>;
   verifyAndNormalizeWebhook(params: {
     rawBody: string;
@@ -982,6 +1016,10 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     targetExtraSeats: number;
     addedSeats: number;
     immediateSubtotalCents: number;
+    rawImmediateSubtotalCents?: number;
+    discountAmountCents?: number;
+    discountPercent?: number | null;
+    discountCode?: string | null;
     currencyCode?: string;
     returnUrl: string;
   }): Promise<{ checkoutUrl: string; sessionId: string }> {
@@ -1040,6 +1078,16 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
           targetExtraSeats: String(params.targetExtraSeats),
           extraSeats: String(params.targetExtraSeats),
           addedSeats: String(params.addedSeats),
+          ...(params.rawImmediateSubtotalCents && params.rawImmediateSubtotalCents > 0
+            ? { rawCents: String(params.rawImmediateSubtotalCents) }
+            : {}),
+          ...(params.discountAmountCents && params.discountAmountCents > 0
+            ? { discountAmountCents: String(params.discountAmountCents) }
+            : {}),
+          ...(params.discountPercent && params.discountPercent > 0
+            ? { discountPercent: String(params.discountPercent) }
+            : {}),
+          ...(params.discountCode ? { discountCode: String(params.discountCode).trim() } : {}),
         },
       },
     });
@@ -1445,6 +1493,88 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         eventId: `sync_${txnId}`,
         data,
       }),
+    };
+  }
+
+  /**
+   * Fetches transaction metadata from Paddle so the frontend checkout page never relies on
+   * exposed URL query parameters to reconstruct plan summary, credits, or discount locks.
+   */
+  async fetchCheckoutSessionContext(
+    transactionId: string
+  ): Promise<AdapterCheckoutContextPayload | null> {
+    const res = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/transactions/${encodeURIComponent(transactionId)}`,
+      method: 'GET',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+    });
+
+    const data = res?.data;
+    if (!data?.id) return null;
+    const customData = data?.custom_data || {};
+    const tenantId =
+      String(customData?.tenantId || customData?.workspace_id || '').trim() || null;
+    const customerId = data?.customer_id ? String(data.customer_id).trim() : null;
+    const itemKind = String(customData?.itemKind || '').trim().toLowerCase();
+
+    if (itemKind === 'extra_seats_addon') {
+      const planCode = resolveMetadataPlanCode(customData?.planCode);
+      const billingInterval = resolveMetadataInterval(customData?.billingInterval);
+      const parsedPct = Number.parseFloat(String(customData?.discountPercent || ''));
+      return {
+        tenantId,
+        customerId,
+        catalog: 'extra_seats',
+        planParam: planCode && billingInterval ? `${planCode}_${billingInterval}` : '',
+        extraSeats: Math.max(
+          1,
+          parseOptionalInt(customData?.addedSeats ?? customData?.targetExtraSeats ?? customData?.extraSeats) ?? 1
+        ),
+        balanceCreditCents: 0,
+        prevPlan: '',
+        rawCents: parseOptionalInt(customData?.rawCents) ?? 0,
+        discountAmountCents: parseOptionalInt(customData?.discountAmountCents) ?? 0,
+        discountPercent: Number.isFinite(parsedPct) && parsedPct > 0 ? parsedPct : null,
+        discountCode: String(customData?.discountCode || '').trim(),
+        lockUpgradeCreditDiscount: false,
+      };
+    }
+
+    const normalized = this.normalizePaddleTransactionData({
+      eventType: 'transaction.completed',
+      eventId: `ctx_${transactionId}`,
+      data,
+    });
+    const catalog =
+      String(customData?.catalogKey || '').trim() ||
+      (normalized.creditsPackCode
+        ? normalized.creditsPackCode
+        : normalized.planCode && normalized.billingInterval
+          ? `${normalized.planCode}_${normalized.billingInterval}`
+          : '');
+    const balanceCreditCents =
+      parseOptionalInt(customData?.balanceAdjustmentCents ?? normalized.balanceAdjustmentCents) ??
+      0;
+    const isUpgradeReplace = Boolean(
+      balanceCreditCents > 0 || String(customData?.replaceSubscriptionId || '').trim()
+    );
+
+    return {
+      tenantId,
+      customerId,
+      catalog,
+      planParam: '',
+      extraSeats: normalized.creditsPackCode ? 0 : Math.max(0, normalized.extraSeats ?? 0),
+      balanceCreditCents,
+      prevPlan: String(customData?.prevPlanName || '').trim(),
+      rawCents: 0,
+      discountAmountCents: 0,
+      discountPercent: null,
+      discountCode: '',
+      lockUpgradeCreditDiscount: isUpgradeReplace && balanceCreditCents > 0,
     };
   }
 
@@ -3000,6 +3130,7 @@ export class PaymentGatewayService {
           ? {
               replaceSubscriptionId: resolved.sub.billingSubscriptionId,
               balanceAdjustmentCents: String(creditSummary.appliedCreditCents),
+              prevPlanName: creditSummary.currentPlanName,
               upgradeQuotedAt: String(Date.now()),
             }
           : {}),
@@ -3312,6 +3443,10 @@ export class PaymentGatewayService {
           targetExtraSeats,
           addedSeats: targetExtraSeats - currentExtraSeats,
           immediateSubtotalCents: preview.immediateSubtotalCents,
+          rawImmediateSubtotalCents: preview.rawImmediateSubtotalCents,
+          discountAmountCents: preview.discountAmountCents,
+          discountPercent: preview.discountPercent,
+          discountCode: preview.discountCode,
           currencyCode: preview.currencyCode,
           returnUrl: `${baseFrontend}/billing?checkout=success`,
         });
@@ -4445,6 +4580,86 @@ export class PaymentGatewayService {
     return { ok: true, applied: false, action: normalized.action, tenantId: resolvedTenantId };
   }
 
+  private isTransactionOwnedByTenant(
+    meta: { tenantId?: string | null; customerId?: string | null },
+    expectedTenantId: string,
+    sub: { billingCustomerId?: string | null } | null | undefined
+  ): boolean {
+    return Boolean(
+      (meta.tenantId && meta.tenantId === expectedTenantId) ||
+        (!meta.tenantId &&
+          Boolean(sub?.billingCustomerId && meta.customerId === sub.billingCustomerId))
+    );
+  }
+
+  /**
+   * Returns server-verified checkout display context and upgrade-credit lock state for a gateway transaction.
+   */
+  async getCheckoutContextForTenant(
+    tenantId: string,
+    transactionIdInput: string
+  ): Promise<CheckoutSessionContextSummary> {
+    const cleanTxnId = String(transactionIdInput || '').trim();
+    if (!cleanTxnId || cleanTxnId.length > 128) {
+      const err: any = new Error('Invalid transaction ID.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const { adapter } = this.resolveConfiguredGateway();
+    if (typeof adapter.fetchCheckoutSessionContext !== 'function') {
+      return {
+        transactionId: cleanTxnId,
+        catalog: '',
+        planParam: '',
+        extraSeats: 0,
+        balanceCreditCents: 0,
+        prevPlan: '',
+        rawCents: 0,
+        discountAmountCents: 0,
+        discountPercent: null,
+        discountCode: '',
+        lockUpgradeCreditDiscount: false,
+      };
+    }
+
+    const ctx = await adapter.fetchCheckoutSessionContext(cleanTxnId);
+    if (!ctx) {
+      const err: any = new Error('Checkout transaction not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const sub = await prisma.tenantSubscription.findUnique({
+      where: { tenantId },
+      include: { plan: true },
+    });
+    if (!this.isTransactionOwnedByTenant(ctx, tenantId, sub)) {
+      const err: any = new Error('Transaction does not belong to the active workspace.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const fallbackPrevPlan =
+      !ctx.prevPlan && ctx.balanceCreditCents > 0
+        ? String(sub?.customPlanName || sub?.plan?.name || '').trim()
+        : ctx.prevPlan;
+
+    return {
+      transactionId: cleanTxnId,
+      catalog: ctx.catalog,
+      planParam: ctx.planParam,
+      extraSeats: ctx.extraSeats,
+      balanceCreditCents: ctx.balanceCreditCents,
+      prevPlan: fallbackPrevPlan,
+      rawCents: ctx.rawCents,
+      discountAmountCents: ctx.discountAmountCents,
+      discountPercent: ctx.discountPercent,
+      discountCode: ctx.discountCode,
+      lockUpgradeCreditDiscount: ctx.lockUpgradeCreditDiscount,
+    };
+  }
+
   /**
    * Verifies a checkout transaction directly with the payment gateway after browser completion
    * so top-ups and upgrades reflect immediately without waiting for async webhooks, while staying
@@ -4477,11 +4692,7 @@ export class PaymentGatewayService {
     if (!fetched.completed || !fetched.event) {
       if (fetched.event) {
         const subCheck = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
-        const owned =
-          (fetched.event.tenantId && fetched.event.tenantId === tenantId) ||
-          (!fetched.event.tenantId &&
-            Boolean(subCheck?.billingCustomerId && fetched.event.customerId === subCheck.billingCustomerId));
-        if (owned) {
+        if (this.isTransactionOwnedByTenant(fetched.event, tenantId, subCheck)) {
           fetched.event.tenantId = tenantId;
           await prisma.$transaction((tx) =>
             this.applyNormalizedBillingEvent(tx, { config, normalized: fetched.event! })
@@ -4497,12 +4708,7 @@ export class PaymentGatewayService {
 
     const normalized = fetched.event;
     const sub = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
-    const ownedByTenant =
-      (normalized.tenantId && normalized.tenantId === tenantId) ||
-      (!normalized.tenantId &&
-        Boolean(sub?.billingCustomerId && normalized.customerId === sub.billingCustomerId));
-
-    if (!ownedByTenant) {
+    if (!this.isTransactionOwnedByTenant(normalized, tenantId, sub)) {
       const err: any = new Error('Transaction does not belong to the active workspace.');
       err.statusCode = 403;
       throw err;
