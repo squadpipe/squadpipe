@@ -1259,12 +1259,12 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
   }
 
   async previewSubscriptionCredit(params: ProviderPreviewCreditParams) {
+    // Full-plan replacement cancels sub_OLD and charges a new period for both the new plan and any
+    // carried extra seats on POST /transactions. Omit extra_seat here so Paddle credits all removed
+    // items on sub_OLD (base plan + existing extra seats) instead of treating overlapping seats as kept.
     const items: Array<{ price_id: string; quantity: number }> = [
       { price_id: params.planExternalId, quantity: 1 },
     ];
-    if (params.extraSeats > 0 && params.extraSeatExternalId) {
-      items.push({ price_id: params.extraSeatExternalId, quantity: params.extraSeats });
-    }
 
     const res = await requestProviderJson({
       fetchImpl: this.fetchImpl,
@@ -5138,6 +5138,14 @@ export class PaymentGatewayService {
             where: { id: targetSub.id },
             data: { purchasedExtraSeats: nextExtraSeats },
           });
+          if (paymentId) {
+            await this.claimIdempotentWebhookMarker(tx, {
+              provider: normalized.provider,
+              eventId: `addon_refunded:${paymentId}`,
+              eventType: `extra_seats_addon.refunded:${revertCount}`,
+              tenantId: resolvedTenantId,
+            });
+          }
           const planCodeLower = String(targetSub.plan?.code || 'starter').trim().toLowerCase();
           const intervalNorm: 'monthly' | 'annual' =
             targetSub.billingInterval === 'annual' ? 'annual' : 'monthly';

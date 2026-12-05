@@ -295,6 +295,7 @@ export const runAiUsageTests = async () => {
   const origLogGroupBy = prisma.aiUsageLog.groupBy;
   const origLogFindMany = prisma.aiUsageLog.findMany;
   const origPurchaseFindMany = prisma.aiCreditPurchase.findMany;
+  const origWebhookEventFindMany = (prisma as any).paymentWebhookEvent?.findMany;
   const origUserFindMany = prisma.user.findMany;
   const origTransaction = prisma.$transaction;
 
@@ -420,6 +421,42 @@ export const runAiUsageTests = async () => {
     (prisma.user as any).findMany = async () => [
       { id: 'user-1', fullName: 'Priya Sharma', email: 'priya@agency.com' },
     ];
+    if ((prisma as any).paymentWebhookEvent) {
+      (prisma as any).paymentWebhookEvent.findMany = async () => [
+        {
+          id: 'whe_seat_1',
+          provider: 'paddle',
+          eventId: 'addon_applied:txn_seat_paid_1',
+          eventType: 'extra_seats_addon.applied:10',
+          tenantId: 'tenant-credits-test',
+          processedAt: new Date('2026-11-19T10:00:00.000Z'),
+        },
+        {
+          id: 'whe_seat_2',
+          provider: 'paddle',
+          eventId: 'addon_applied:txn_seat_ref_1',
+          eventType: 'extra_seats_addon.applied:2',
+          tenantId: 'tenant-credits-test',
+          processedAt: new Date('2026-11-18T10:00:00.000Z'),
+        },
+        {
+          id: 'whe_seat_ref',
+          provider: 'paddle',
+          eventId: 'addon_refunded:txn_seat_ref_1',
+          eventType: 'extra_seats_addon.refunded:2',
+          tenantId: 'tenant-credits-test',
+          processedAt: new Date('2026-11-18T11:00:00.000Z'),
+        },
+        {
+          id: 'whe_seat_grant',
+          provider: 'manual',
+          eventId: 'seat_grant:sub-1:1',
+          eventType: 'seat_grant.applied:3',
+          tenantId: 'tenant-credits-test',
+          processedAt: new Date('2026-11-17T08:00:00.000Z'),
+        },
+      ];
+    }
 
     const summary = await aiUsageService.getMonthlyUsageSummary('tenant-credits-test');
     assert.equal(summary.plan.code, 'free');
@@ -442,6 +479,15 @@ export const runAiUsageTests = async () => {
     assert.equal(summary.quotaExceeded, false);
     assert.equal(summary.purchaseHistory.length, 1);
     assert.equal(summary.purchaseHistory[0].creditsAdded, 500);
+    assert.equal(summary.seatPurchaseHistory?.length, 3);
+    assert.equal(summary.seatPurchaseHistory?.[0].seatsAdded, 10);
+    assert.equal(summary.seatPurchaseHistory?.[0].source, 'PURCHASE');
+    assert.equal(summary.seatPurchaseHistory?.[0].paymentId, 'txn_seat_paid_1');
+    assert.equal(summary.seatPurchaseHistory?.[0].refundStatus, null);
+    assert.equal(summary.seatPurchaseHistory?.[1].seatsAdded, 2);
+    assert.equal(summary.seatPurchaseHistory?.[1].refundStatus, 'refunded');
+    assert.equal(summary.seatPurchaseHistory?.[2].seatsAdded, 3);
+    assert.equal(summary.seatPurchaseHistory?.[2].source, 'PLATFORM_GRANT');
     assert.equal(summary.creditHistory[0].creditSource, 'purchased');
     assert.equal(summary.creditHistory[0].userName, 'Priya Sharma');
     assert.equal(summary.creditHistory[1].userName, 'Workspace User');
@@ -477,6 +523,9 @@ export const runAiUsageTests = async () => {
     prisma.aiUsageLog.groupBy = origLogGroupBy;
     prisma.aiUsageLog.findMany = origLogFindMany;
     prisma.aiCreditPurchase.findMany = origPurchaseFindMany;
+    if ((prisma as any).paymentWebhookEvent && origWebhookEventFindMany) {
+      (prisma as any).paymentWebhookEvent.findMany = origWebhookEventFindMany;
+    }
     prisma.user.findMany = origUserFindMany;
     prisma.$transaction = origTransaction;
     for (const [k, v] of Object.entries(savedEnv)) {

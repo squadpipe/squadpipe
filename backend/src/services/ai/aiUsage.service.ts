@@ -465,6 +465,18 @@ export interface AiCreditPurchaseEntry {
   createdAt: string;
 }
 
+export interface SeatPurchaseEntry {
+  id: string;
+  seatsAdded: number;
+  source: 'PURCHASE' | 'PLATFORM_GRANT';
+  paymentId?: string | null;
+  referenceId?: string | null;
+  provider?: string | null;
+  refundStatus?: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
 export interface TenantAiUsageSummary {
   tenantId: string;
   monthStart: string;
@@ -500,6 +512,7 @@ export interface TenantAiUsageSummary {
   byFeature: Record<AiUsageFeature, { credits: number; actions: number }>;
   creditHistory: AiCreditHistoryEntry[];
   purchaseHistory: AiCreditPurchaseEntry[];
+  seatPurchaseHistory?: SeatPurchaseEntry[];
   byo: PublicTenantByoConfig;
   limits?: WorkspacePlanPolicySnapshot & { usage: WorkspaceUsageCounters };
   trial?: TrialLifecycleState;
@@ -1789,6 +1802,26 @@ export class AiUsageService {
       include: { plan: true },
     });
 
+    const previousExtraSeats = Math.max(0, Number(current?.purchasedExtraSeats ?? 0));
+    if (
+      extraSeatsInput !== undefined &&
+      extraSeatsInput > previousExtraSeats &&
+      typeof (prisma as any)?.paymentWebhookEvent?.create === 'function'
+    ) {
+      const addedSeatsDelta = extraSeatsInput - previousExtraSeats;
+      await (prisma as any).paymentWebhookEvent
+        .create({
+          data: {
+            provider: String(updated.billingProvider || 'manual').trim().toLowerCase() || 'manual',
+            eventId: `seat_grant:${updated.id}:${Date.now()}`,
+            eventType: `seat_grant.applied:${addedSeatsDelta}`,
+            tenantId: key,
+            payloadHash: input.auditContext?.actorEmail || null,
+          },
+        })
+        .catch(() => null);
+    }
+
     await complianceService.recordSecurityAuditEvent({
       tenantId: key,
       actorEmail: input.auditContext?.actorEmail || 'platform-admin',
@@ -2192,9 +2225,11 @@ export class AiUsageService {
     let purchasedCreditsUsedThisMonth = 0;
     let creditHistory: AiCreditHistoryEntry[] = [];
     let purchaseHistory: AiCreditPurchaseEntry[] = [];
+    let seatPurchaseHistory: SeatPurchaseEntry[] = [];
 
     try {
-      const [grouped, recentLogs, purchases] = await Promise.all([
+      const canQuerySeatEvents = typeof (prisma as any)?.paymentWebhookEvent?.findMany === 'function';
+      const [grouped, recentLogs, purchases, seatEvents] = await Promise.all([
         prisma.aiUsageLog.groupBy({
           by: ['feature', 'creditSource'],
           where: {
@@ -2224,6 +2259,22 @@ export class AiUsageService {
           orderBy: { createdAt: 'desc' },
           take: 100,
         }),
+        canQuerySeatEvents
+          ? (prisma as any).paymentWebhookEvent
+              .findMany({
+                where: {
+                  tenantId: key,
+                  OR: [
+                    { eventType: { startsWith: 'extra_seats_addon.applied:' } },
+                    { eventType: { startsWith: 'seat_grant.applied:' } },
+                    { eventId: { startsWith: 'addon_refunded:' } },
+                  ],
+                },
+                orderBy: { processedAt: 'desc' },
+                take: 150,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
       ]);
 
       for (const row of grouped) {
@@ -2296,6 +2347,66 @@ export class AiUsageService {
           createdAt: p.createdAt.toISOString(),
         };
       });
+
+      const refundedSeatPaymentIds = new Set<string>();
+      for (const ev of Array.isArray(seatEvents) ? seatEvents : []) {
+        const eid = String(ev?.eventId || '');
+        if (eid.startsWith('addon_refunded:')) {
+          const payId = eid.slice('addon_refunded:'.length).trim();
+          if (payId) refundedSeatPaymentIds.add(payId);
+        }
+      }
+
+      seatPurchaseHistory = (Array.isArray(seatEvents) ? seatEvents : [])
+        .map((ev: any): SeatPurchaseEntry | null => {
+          const etype = String(ev?.eventType || '');
+          const eid = String(ev?.eventId || '');
+          const processedAt = ev?.processedAt
+            ? new Date(ev.processedAt).toISOString()
+            : now.toISOString();
+          if (etype.startsWith('extra_seats_addon.applied:')) {
+            const seatsAdded = Math.max(
+              0,
+              Number.parseInt(etype.slice('extra_seats_addon.applied:'.length), 10) || 0
+            );
+            if (seatsAdded <= 0) return null;
+            const paymentId = eid.startsWith('addon_applied:')
+              ? eid.slice('addon_applied:'.length).trim()
+              : eid;
+            const providerLabel = String(ev?.provider || '').trim() || 'gateway';
+            return {
+              id: ev.id || eid,
+              seatsAdded,
+              source: 'PURCHASE',
+              paymentId: paymentId || null,
+              referenceId: paymentId ? `${providerLabel}:${paymentId}` : eid,
+              provider: providerLabel,
+              refundStatus: paymentId && refundedSeatPaymentIds.has(paymentId) ? 'refunded' : null,
+              notes: `Extra Team Seats Add-on (+${seatsAdded} ${seatsAdded === 1 ? 'seat' : 'seats'}) (${providerLabel})`,
+              createdAt: processedAt,
+            };
+          }
+          if (etype.startsWith('seat_grant.applied:')) {
+            const seatsAdded = Math.max(
+              0,
+              Number.parseInt(etype.slice('seat_grant.applied:'.length), 10) || 0
+            );
+            if (seatsAdded <= 0) return null;
+            return {
+              id: ev.id || eid,
+              seatsAdded,
+              source: 'PLATFORM_GRANT',
+              paymentId: null,
+              referenceId: eid,
+              provider: String(ev?.provider || 'manual').trim(),
+              refundStatus: null,
+              notes: `Extra Team Seats Granted (+${seatsAdded} ${seatsAdded === 1 ? 'seat' : 'seats'})`,
+              createdAt: processedAt,
+            };
+          }
+          return null;
+        })
+        .filter((item): item is SeatPurchaseEntry => item !== null);
     } catch {
       // Graceful zero usage if table/query is unavailable
     }
@@ -2365,6 +2476,7 @@ export class AiUsageService {
       byFeature,
       creditHistory,
       purchaseHistory,
+      seatPurchaseHistory,
       byo: sanitizeStoredTenantAiConfig(stored),
       ...(policySnapshot && usageCounters
         ? { limits: { ...policySnapshot, usage: usageCounters } }

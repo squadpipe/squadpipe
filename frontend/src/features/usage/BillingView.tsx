@@ -145,6 +145,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>('monthly');
   const [activeTab, setActiveTab] = useState<'plans' | 'addons' | 'history'>('plans');
   const [pendingExtraSeats, setPendingExtraSeats] = useState<number>(0);
+  const [dropCarriedSeatsByTier, setDropCarriedSeatsByTier] = useState<Record<string, boolean>>({});
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   // Upgrade & Balance Adjustment Preview Modal State
@@ -186,6 +187,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [invoicesError, setInvoicesError] = useState<string | null>(null);
   const [invoiceSearch, setInvoiceSearch] = useState('');
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<'all' | 'paid' | 'open' | 'failed'>('all');
+  const [addonLedgerFilter, setAddonLedgerFilter] = useState<'all' | 'credits' | 'seats'>('all');
   const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
 
   const portalOpenedAtRef = useRef<number>(0);
@@ -934,7 +936,102 @@ export const BillingView: React.FC<BillingViewProps> = ({
     }
   };
 
-  const creditHistoryCount = aiUsage?.purchaseHistory?.length ?? 0;
+  const combinedAddonHistory = useMemo(() => {
+    type AddonRow = {
+      id: string;
+      kind: 'credits' | 'seats';
+      quantity: number;
+      source: string;
+      refundStatus: string | null;
+      creditsRemaining?: number;
+      refundEligible?: boolean;
+      notes: string;
+      paymentRef: string | null;
+      amountCents?: number;
+      currencyCode?: string;
+      createdAt: string;
+    };
+
+    const invoiceById = new Map(invoices.map((inv) => [inv.id, inv]));
+    const rows: AddonRow[] = [];
+    const seenSeatPaymentIds = new Set<string>();
+
+    for (const p of aiUsage?.purchaseHistory ?? []) {
+      const matchedInv = p.paymentId ? invoiceById.get(p.paymentId) : undefined;
+      rows.push({
+        id: `credit:${p.id}`,
+        kind: 'credits',
+        quantity: p.creditsAdded,
+        source: p.source,
+        refundStatus: p.refundStatus ?? null,
+        creditsRemaining: p.creditsRemaining,
+        refundEligible: p.refundEligible,
+        notes: p.notes || 'SquadAI Credit Top-Up',
+        paymentRef: p.paymentId || p.referenceId || null,
+        amountCents: matchedInv?.amountCents,
+        currencyCode: matchedInv?.currencyCode,
+        createdAt: p.createdAt,
+      });
+    }
+
+    for (const s of aiUsage?.seatPurchaseHistory ?? []) {
+      if (s.paymentId) seenSeatPaymentIds.add(s.paymentId);
+      const matchedInv = s.paymentId ? invoiceById.get(s.paymentId) : undefined;
+      rows.push({
+        id: `seat:${s.id}`,
+        kind: 'seats',
+        quantity: s.seatsAdded,
+        source: s.source,
+        refundStatus: s.refundStatus ?? null,
+        notes:
+          matchedInv?.description ||
+          s.notes ||
+          `Extra Team Seats (+${s.seatsAdded} ${s.seatsAdded === 1 ? 'seat' : 'seats'})`,
+        paymentRef: s.paymentId || s.referenceId || null,
+        amountCents: matchedInv?.amountCents,
+        currencyCode: matchedInv?.currencyCode,
+        createdAt: s.createdAt,
+      });
+    }
+
+    for (const inv of invoices) {
+      if (seenSeatPaymentIds.has(inv.id)) continue;
+      const stLower = String(inv.status || '').trim().toLowerCase();
+      if (stLower !== 'paid' && stLower !== 'completed' && stLower !== 'billed' && stLower !== 'refunded') {
+        continue;
+      }
+      const addonMatch = inv.description.match(/\(\+(\d+)\s*seats?\)/i);
+      const planSeatMatch = inv.description.match(/\+\s*(\d+)\s*extra\s*seats?/i);
+      const seatCount = addonMatch?.[1]
+        ? Number.parseInt(addonMatch[1], 10)
+        : planSeatMatch?.[1]
+          ? Number.parseInt(planSeatMatch[1], 10)
+          : 0;
+      if (!Number.isFinite(seatCount) || seatCount <= 0) continue;
+
+      seenSeatPaymentIds.add(inv.id);
+      rows.push({
+        id: `seat-inv:${inv.id}`,
+        kind: 'seats',
+        quantity: seatCount,
+        source: 'PURCHASE',
+        refundStatus: stLower === 'refunded' ? 'refunded' : null,
+        notes: `${inv.description} (${inv.provider})`,
+        paymentRef: inv.invoiceNumber ? `${inv.invoiceNumber} · ${inv.id}` : inv.id,
+        amountCents: inv.amountCents,
+        currencyCode: inv.currencyCode,
+        createdAt: inv.billedAt || inv.createdAt,
+      });
+    }
+
+    rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return rows;
+  }, [aiUsage?.purchaseHistory, aiUsage?.seatPurchaseHistory, invoices]);
+
+  const filteredAddonHistory = useMemo(() => {
+    if (addonLedgerFilter === 'all') return combinedAddonHistory;
+    return combinedAddonHistory.filter((item) => item.kind === addonLedgerFilter);
+  }, [combinedAddonHistory, addonLedgerFilter]);
 
   const filteredInvoices = useMemo(() => {
     const query = invoiceSearch.trim().toLowerCase();
@@ -959,9 +1056,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
     `${invoiceSearch}:${invoiceStatusFilter}:${invoices.length}`
   );
   const purchasesPagination = useClientPagination(
-    aiUsage?.purchaseHistory ?? [],
+    filteredAddonHistory,
     10,
-    creditHistoryCount
+    `${addonLedgerFilter}:${filteredAddonHistory.length}`
   );
 
   if (loading) {
@@ -1036,6 +1133,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
     billingInfo?.interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
   const activeSeatAddOnComingSoon = isCatalogKeyMissing(activeSeatCatalogKey);
   const currentPlanRow = aiUsage?.availablePlans?.find((p) => p.code === currentPlanCode);
+  const getIncludedSeatsForPlanCode = (code?: string | null): number | null => {
+    const clean = String(code || '').trim().toLowerCase();
+    const matched = aiUsage?.availablePlans?.find((p) => p.code === clean);
+    if (matched?.includedUsers != null) return matched.includedUsers;
+    if (clean === 'starter') return 5;
+    if (clean === 'growth') return 15;
+    if (clean === 'enterprise') return 30;
+    return null;
+  };
   const activePlanPriceLabel =
     currentPlanCode === 'free'
       ? 'Free 14-day evaluation'
@@ -1067,8 +1173,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
         ? { badge: `+${currentExtraSeats} seats`, badgeTone: 'brand' as const }
         : (aiUsage?.purchasedCreditsRemaining ?? 0) > 0
           ? { badge: 'Active', badgeTone: 'emerald' as const }
-          : creditHistoryCount > 0
-            ? { badge: creditHistoryCount, badgeTone: 'neutral' as const }
+          : combinedAddonHistory.length > 0
+            ? { badge: combinedAddonHistory.length, badgeTone: 'neutral' as const }
             : {}),
     },
     {
@@ -1799,9 +1905,34 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 const tierIncludedSeats =
                   p.includedUsers ??
                   (tierCode === 'starter' ? 5 : tierCode === 'growth' ? 15 : 30);
+                const minNeededExtraSeats = Math.max(0, activeUsersCount - tierIncludedSeats);
+                const hasCarryableExtraSeats =
+                  !isCurrentPlan &&
+                  isSubscriptionActive &&
+                  currentExtraSeats > 0 &&
+                  supportsExtraSeatsForPlan(tierCode);
+                const canOptOutCarriedSeats =
+                  hasCarryableExtraSeats && minNeededExtraSeats < currentExtraSeats;
+                const tierCarryKey = `${tierCode}_${billingInterval}`;
+                const carryExtraSeatsSelected =
+                  hasCarryableExtraSeats &&
+                  (!canOptOutCarriedSeats || !dropCarriedSeatsByTier[tierCarryKey]);
                 const smartExtraSeatsForTier = isCurrentPlan
                   ? currentExtraSeats
-                  : Math.max(0, activeUsersCount - tierIncludedSeats);
+                  : carryExtraSeatsSelected
+                    ? Math.max(currentExtraSeats, minNeededExtraSeats)
+                    : minNeededExtraSeats;
+                const totalSeatsForTier = tierIncludedSeats + smartExtraSeatsForTier;
+                const seatUnitMonthlyUsd =
+                  billingInterval === 'annual'
+                    ? 29
+                    : Math.round(
+                        (paymentConfig?.extraSeatMonthlyCents ||
+                          p.extraUserMonthlyCents ||
+                          3500) / 100
+                      );
+                const extraSeatAnnualUnitCents =
+                  paymentConfig?.extraSeatAnnualCents || 34800;
 
                 const monthlyUsd =
                   billingInterval === 'annual' && p.priceAnnualCents
@@ -1821,8 +1952,21 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   : 'renewal';
 
                 const catalogKeyForCard = `${tierCode}_${billingInterval}`;
+                const seatCatalogKeyForCard =
+                  billingInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
                 const isPlanComingSoon =
-                  !isExactActiveSelection && isCatalogKeyMissing(catalogKeyForCard);
+                  !isExactActiveSelection &&
+                  (isCatalogKeyMissing(catalogKeyForCard) ||
+                    (smartExtraSeatsForTier > 0 && isCatalogKeyMissing(seatCatalogKeyForCard)));
+                const monthlyRecurringWithSeatsUsd =
+                  monthlyUsd + smartExtraSeatsForTier * seatUnitMonthlyUsd;
+                const annualRecurringWithSeatsUsd = p.priceAnnualCents
+                  ? Math.round(
+                      (p.priceAnnualCents +
+                        smartExtraSeatsForTier * extraSeatAnnualUnitCents) /
+                        100
+                    )
+                  : monthlyRecurringWithSeatsUsd * 12;
 
                 let buttonLabel = isManualOrCustomAgreement
                   ? `Switch to ${p.name}`
@@ -1945,10 +2089,33 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <div className="flex items-start gap-2">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>
-                            <strong>{p.includedUsers} seats included</strong>
-                            {p.maxUsers && p.maxUsers > (p.includedUsers || 0)
-                              ? ` (up to ${p.maxUsers})`
-                              : ` (+$${billingInterval === 'annual' ? 29 : Math.round((p.extraUserMonthlyCents || 3500) / 100)}/extra seat)`}
+                            {isSubscriptionActive &&
+                            !isExactActiveSelection &&
+                            smartExtraSeatsForTier > 0 ? (
+                              <>
+                                <strong>
+                                  {tierIncludedSeats} included + {smartExtraSeatsForTier} extra ={' '}
+                                  {totalSeatsForTier} total seats
+                                </strong>{' '}
+                                <span className="text-slate-500">
+                                  (+${seatUnitMonthlyUsd}/extra seat)
+                                </span>
+                              </>
+                            ) : hasCarryableExtraSeats && !carryExtraSeatsSelected ? (
+                              <>
+                                <strong>{p.includedUsers} seats included</strong>{' '}
+                                <span className="text-slate-500">
+                                  (0 extra · {currentExtraSeats} old seats dropped)
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <strong>{p.includedUsers} seats included</strong>
+                                {p.maxUsers && p.maxUsers > (p.includedUsers || 0)
+                                  ? ` (up to ${p.maxUsers})`
+                                  : ` (+$${billingInterval === 'annual' ? 29 : Math.round((p.extraUserMonthlyCents || 3500) / 100)}/extra seat)`}
+                              </>
+                            )}
                           </span>
                         </div>
                         <div className="flex items-start gap-2">
@@ -2007,7 +2174,42 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-1.5 min-h-[58px] flex flex-col justify-end">
+                      <div className="space-y-2 min-h-[58px] flex flex-col justify-end">
+                        {hasCarryableExtraSeats &&
+                          !isExactActiveSelection &&
+                          !isPlanComingSoon &&
+                          !isSubscriptionSuspended && (
+                            <label className="rounded-lg border border-brand-200/80 bg-brand-50/50 px-2.5 py-2 flex items-start gap-2 text-[10.5px] text-slate-700 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={carryExtraSeatsSelected}
+                                disabled={!canOptOutCarriedSeats}
+                                onChange={(e) =>
+                                  setDropCarriedSeatsByTier((prev) => ({
+                                    ...prev,
+                                    [tierCarryKey]: !e.target.checked,
+                                  }))
+                                }
+                                className="mt-0.5 rounded border-brand-300 text-brand-600 focus:ring-brand-500 cursor-pointer disabled:opacity-60"
+                              />
+                              <span className="leading-snug">
+                                <strong className="text-slate-900">
+                                  Keep {currentExtraSeats} existing extra seats
+                                </strong>{' '}
+                                ({currentExtraSeats} + {tierIncludedSeats} ={' '}
+                                <strong>
+                                  {tierIncludedSeats + Math.max(currentExtraSeats, minNeededExtraSeats)} total seats
+                                </strong>
+                                {carryExtraSeatsSelected && smartExtraSeatsForTier > 0
+                                  ? billingInterval === 'annual'
+                                    ? ` · $${annualRecurringWithSeatsUsd.toLocaleString()}/yr`
+                                    : ` · $${monthlyRecurringWithSeatsUsd.toLocaleString()}/mo`
+                                  : ''}
+                                )
+                                {!canOptOutCarriedSeats && ' (needed for team size)'}
+                              </span>
+                            </label>
+                          )}
                         <button
                           type="button"
                           disabled={
@@ -2446,18 +2648,40 @@ export const BillingView: React.FC<BillingViewProps> = ({
       </div>
           )}
 
-          {/* Purchased & Granted Add-on Credits Ledger inside Seats & Credits Tab */}
-          {aiUsage?.purchaseHistory && aiUsage.purchaseHistory.length > 0 ? (
+          {/* Purchased & Granted Add-on Credits & Team Seats Ledger inside Seats & Credits Tab */}
+          {combinedAddonHistory.length > 0 ? (
             <div className={`${STAFFING_GRID_FRAME_CLASS} text-xs`}>
-              <div className="px-4 py-2.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600">
+              <div className="px-4 py-2.5 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600">
                 <div className="flex items-center gap-2">
                   <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Purchased &amp; Granted Add-on Credits</span>
+                  <span>Purchased &amp; Granted AI Credits &amp; Extra Seats</span>
+                  <span className="text-slate-400 font-normal">
+                    ({filteredAddonHistory.length}{' '}
+                    {filteredAddonHistory.length === 1 ? 'record' : 'records'})
+                  </span>
                 </div>
-                <span className="text-slate-400 font-normal">
-                  {aiUsage.purchaseHistory.length} top-up{' '}
-                  {aiUsage.purchaseHistory.length === 1 ? 'record' : 'records'}
-                </span>
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px]">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'credits', label: 'AI Credits' },
+                      { id: 'seats', label: 'Team Seats' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAddonLedgerFilter(opt.id)}
+                      className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                        addonLedgerFilter === opt.id
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className={STAFFING_GRID_TABLE_CLASS}>
@@ -2465,10 +2689,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <tr>
                       <GridColumnHeader
                         icon={<PlusCircle className="w-3 h-3" />}
-                        label="Credits Added"
+                        label="Add-on Added"
                         className={`${STAFFING_GRID_TH_CLASS} ${STAFFING_GRID_STICKY_TH_CLASS}`}
                       />
-                      <GridColumnHeader icon={<Tag className="w-3 h-3" />} label="Status &amp; Usage" />
+                      <GridColumnHeader icon={<Tag className="w-3 h-3" />} label="Type &amp; Status" />
                       <GridColumnHeader icon={<FileText className="w-3 h-3" />} label="Payment ID / Notes" />
                       <GridColumnHeader
                         icon={<Calendar className="w-3 h-3" />}
@@ -2478,64 +2702,99 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="text-slate-700">
-                    {purchasesPagination.pagedItems.map((p) => (
-                      <tr key={p.id} className={STAFFING_GRID_ROW_STATIC_CLASS}>
+                    {purchasesPagination.pagedItems.length === 0 ? (
+                      <tr>
                         <td
-                          className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-mono font-semibold text-emerald-700 tabular-nums whitespace-nowrap`}
+                          colSpan={4}
+                          className="px-4 py-6 text-center text-[11px] text-slate-500 bg-white"
                         >
-                          +{p.creditsAdded.toLocaleString()} credits
-                        </td>
-                        <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-medium text-[11px]">
-                              {p.source}
-                            </span>
-                            {p.refundStatus === 'refunded' ? (
-                              <span className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">
-                                Refunded
-                              </span>
-                            ) : p.source === 'PURCHASE' ? (
-                              <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium text-[10px]">
-                                {typeof p.creditsRemaining === 'number'
-                                  ? `${p.creditsRemaining.toLocaleString()} left`
-                                  : 'Active'}
-                                {p.refundEligible ? ' · Unused' : ''}
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-600`}>
-                          <div>{p.notes || '—'}</div>
-                          {(p.paymentId || p.referenceId) && (
-                            <div className="text-[10px] font-mono text-slate-400 mt-0.5">
-                              {p.paymentId || p.referenceId}
-                            </div>
-                          )}
-                        </td>
-                        <td
-                          className={`${STAFFING_GRID_CELL_CLASS} text-right text-slate-500 tabular-nums whitespace-nowrap`}
-                        >
-                          {new Date(p.createdAt).toLocaleString()}
+                          No {addonLedgerFilter === 'seats' ? 'team seat' : 'AI credit'} add-on records match this filter.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      purchasesPagination.pagedItems.map((entry) => (
+                        <tr key={entry.id} className={STAFFING_GRID_ROW_STATIC_CLASS}>
+                          <td
+                            className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-mono font-semibold tabular-nums whitespace-nowrap ${
+                              entry.kind === 'seats' ? 'text-brand-700' : 'text-emerald-700'
+                            }`}
+                          >
+                            {entry.kind === 'seats'
+                              ? `+${entry.quantity.toLocaleString()} ${entry.quantity === 1 ? 'team seat' : 'team seats'}`
+                              : `+${entry.quantity.toLocaleString()} AI credits`}
+                          </td>
+                          <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`px-2 py-0.5 rounded border font-semibold text-[10px] ${
+                                  entry.kind === 'seats'
+                                    ? 'bg-brand-50 border-brand-200 text-brand-700'
+                                    : 'bg-emerald-50/70 border-emerald-200 text-emerald-700'
+                                }`}
+                              >
+                                {entry.kind === 'seats' ? 'SEATS' : 'AI CREDITS'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-medium text-[10px]">
+                                {entry.source}
+                              </span>
+                              {entry.refundStatus === 'refunded' ? (
+                                <span className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">
+                                  Refunded
+                                </span>
+                              ) : entry.kind === 'credits' && entry.source === 'PURCHASE' ? (
+                                <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium text-[10px]">
+                                  {typeof entry.creditsRemaining === 'number'
+                                    ? `${entry.creditsRemaining.toLocaleString()} left`
+                                    : 'Active'}
+                                  {entry.refundEligible ? ' · Unused' : ''}
+                                </span>
+                              ) : entry.kind === 'seats' ? (
+                                <span className="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-700 font-medium text-[10px]">
+                                  Applied
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-600`}>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span>{entry.notes}</span>
+                              {typeof entry.amountCents === 'number' && entry.amountCents > 0 && (
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-semibold">
+                                  {formatUsdFromCents(entry.amountCents, entry.currencyCode || 'USD')}
+                                </span>
+                              )}
+                            </div>
+                            {entry.paymentRef && (
+                              <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                                {entry.paymentRef}
+                              </div>
+                            )}
+                          </td>
+                          <td
+                            className={`${STAFFING_GRID_CELL_CLASS} text-right text-slate-500 tabular-nums whitespace-nowrap`}
+                          >
+                            {new Date(entry.createdAt).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
-              {aiUsage.purchaseHistory.length > 10 && (
+              {filteredAddonHistory.length > 10 && (
                 <TablePagination
                   page={purchasesPagination.page}
                   limit={purchasesPagination.limit}
                   total={purchasesPagination.total}
                   onPageChange={purchasesPagination.setPage}
                   onLimitChange={purchasesPagination.setLimit}
-                  itemLabel="credit entries"
+                  itemLabel="add-on entries"
                 />
               )}
             </div>
           ) : (
             <div className="bg-white rounded-2xl border border-slate-200/90 p-6 text-center text-[11px] text-slate-500">
-              No purchased or granted add-on AI credits recorded yet.
+              No purchased or granted AI credits or extra seats recorded yet.
             </div>
           )}
         </div>
@@ -2884,7 +3143,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         {previewSummary.currentPlanName} (
                         {previewSummary.currentBillingInterval === 'annual' ? 'Annual' : 'Monthly'}
                         {previewSummary.currentExtraSeats > 0
-                          ? ` + ${previewSummary.currentExtraSeats} seats`
+                          ? ` · ${(getIncludedSeatsForPlanCode(previewSummary.currentPlanCode) ?? 0) + previewSummary.currentExtraSeats} seats (${getIncludedSeatsForPlanCode(previewSummary.currentPlanCode) ?? 0} + ${previewSummary.currentExtraSeats} extra)`
                           : ''}
                         )
                       </span>
@@ -2895,7 +3154,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         {PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} (
                         {previewSummary.targetBillingInterval === 'annual' ? 'Annual' : 'Monthly'}
                         {previewSummary.targetExtraSeats > 0
-                          ? ` + ${previewSummary.targetExtraSeats} seats`
+                          ? ` · ${(getIncludedSeatsForPlanCode(previewSummary.targetPlanCode) ?? 0) + previewSummary.targetExtraSeats} seats (${getIncludedSeatsForPlanCode(previewSummary.targetPlanCode) ?? 0} + ${previewSummary.targetExtraSeats} extra)`
                           : ''}
                         )
                       </span>
@@ -3449,7 +3708,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <span>Active Through Period End:</span>
                   <span className="font-semibold text-slate-900">
                     {currentPlanName} ({billingInfo?.interval === 'annual' ? 'Annual' : 'Monthly'}
-                    {currentExtraSeats > 0 ? ` + ${currentExtraSeats} seats` : ''})
+                    {currentExtraSeats > 0
+                      ? ` · ${(getIncludedSeatsForPlanCode(currentPlanCode) ?? 0) + currentExtraSeats} seats`
+                      : ''}
+                    )
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-600">
@@ -3458,7 +3720,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (
                     {downgradeTarget.billingInterval === 'annual' ? 'Annual' : 'Monthly'}
                     {downgradeTarget.extraSeats > 0
-                      ? ` + ${downgradeTarget.extraSeats} seats`
+                      ? ` · ${(getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0) + downgradeTarget.extraSeats} seats (${getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0} + ${downgradeTarget.extraSeats} extra)`
                       : ''}
                     )
                   </span>

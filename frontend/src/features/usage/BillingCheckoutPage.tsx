@@ -570,11 +570,18 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
     const features: string[] = [];
     if (plan.includedUsers) {
-      features.push(
-        plan.maxUsers && plan.maxUsers > plan.includedUsers
-          ? `${plan.includedUsers} user seats included (expandable up to ${plan.maxUsers})`
-          : `${plan.includedUsers} team member seats included (+$${Math.round(seatUnitCents / (isAnnual ? 1200 : 100))}/extra seat)`
-      );
+      if (queryParams.extraSeats > 0) {
+        const totalSeats = plan.includedUsers + queryParams.extraSeats;
+        features.push(
+          `${totalSeats} total team seats (${plan.includedUsers} ${plan.name} included + ${queryParams.extraSeats} extra)`
+        );
+      } else {
+        features.push(
+          plan.maxUsers && plan.maxUsers > plan.includedUsers
+            ? `${plan.includedUsers} user seats included (expandable up to ${plan.maxUsers})`
+            : `${plan.includedUsers} team member seats included (+$${Math.round(seatUnitCents / (isAnnual ? 1200 : 100))}/extra seat)`
+        );
+      }
     }
     if (plan.maxCandidates) {
       features.push(
@@ -614,6 +621,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       periodSuffix: isAnnual ? '/yr' : '/mo',
       intervalLabel: isAnnual ? 'Billed annually · cancel anytime' : 'Billed monthly · cancel anytime',
       baseAmountUsd: baseCents / 100,
+      includedSeatCount: plan.includedUsers || 0,
       extraSeatCount: queryParams.extraSeats,
       extraSeatSubtotalUsd: extraSeatCents / 100,
       extraSeatUnitUsd: seatUnitCents / 100,
@@ -745,6 +753,20 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                     {heroTitle}
                   </span>
                 </div>
+
+                {resolvedProductContext?.kind === 'plan' &&
+                  resolvedProductContext.extraSeatCount > 0 &&
+                  'includedSeatCount' in resolvedProductContext && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-slate-500">Total Seats</span>
+                      <span className="font-semibold text-slate-800 text-right">
+                        {resolvedProductContext.includedSeatCount +
+                          resolvedProductContext.extraSeatCount}{' '}
+                        total ({resolvedProductContext.includedSeatCount} plan +{' '}
+                        {resolvedProductContext.extraSeatCount} extra)
+                      </span>
+                    </div>
+                  )}
 
                 {isUpgradeSuccess && queryParams.prevPlan && (
                   <div className="flex items-center justify-between gap-3">
@@ -971,6 +993,21 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   Unused balance from <strong className="font-semibold">{queryParams.prevPlan || 'your current plan'}</strong> is deducted automatically below.
                 </div>
               )}
+
+              {resolvedProductContext?.kind === 'plan' &&
+                resolvedProductContext.extraSeatCount > 0 &&
+                'includedSeatCount' in resolvedProductContext && (
+                  <div className="rounded-xl bg-brand-50/60 border border-brand-200/80 px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed">
+                    Seat total after upgrade:{' '}
+                    <strong className="font-semibold text-slate-900">
+                      {resolvedProductContext.includedSeatCount +
+                        resolvedProductContext.extraSeatCount}{' '}
+                      total seats
+                    </strong>{' '}
+                    ({resolvedProductContext.includedSeatCount} included +{' '}
+                    {resolvedProductContext.extraSeatCount} extra seats).
+                  </div>
+                )}
 
               {/* Order Line Items & Subtotal */}
               <div className="border-t border-slate-200 pt-4 space-y-2.5 text-[13px]">
