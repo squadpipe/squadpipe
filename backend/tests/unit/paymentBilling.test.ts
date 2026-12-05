@@ -3070,6 +3070,320 @@ export const runPaymentBillingTests = async () => {
       () => invSvc.downloadInvoiceForTenant('tenant_sec_1', 'txn_inv_other_tenant'),
       (err: any) => err?.statusCode === 403
     );
+
+    // 6m. Regression: Starter -> Growth concurrent webhook + sync-transaction race under strict PostgreSQL
+    //     advisory-lock serialization and 25P02 transaction-abort semantics must NEVER self-cancel sub_growth_new.
+    seenEvents.clear();
+    Object.assign(dbSubState, {
+      id: 'sub_pg_race_row_1',
+      tenantId: 'tenant_sec_1',
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'starter') || DEFAULT_SAAS_PLANS[1],
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_pg_race_1',
+      billingSubscriptionId: 'sub_starter_pg_old',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      billingCancelAtPeriodEnd: false,
+      billingCurrentPeriodEnd: futureCycleEnd,
+      purchasedExtraSeats: 0,
+    });
+
+    const pgRaceCancelledUrls: string[] = [];
+    const pgRaceEmails: UpgradeConfirmationNotice[] = [];
+    let p2002InsideApplyCount = 0;
+    let aborted25P02Count = 0;
+    let lockAcquiredBeforeSubReadCount = 0;
+    let advisoryQueue: Promise<void> = Promise.resolve();
+
+    (prisma as any).$transaction = async (fn: (tx: any) => Promise<any>) => {
+      let releaseLock: () => void = () => {};
+      let hasAdvisoryLock = false;
+      let outerEventCreated = false;
+      let txAborted = false;
+      const pendingEvents = new Map<string, any>();
+      const pendingSubPatch: Record<string, any> = {};
+
+      const assertNotAborted = () => {
+        if (txAborted) {
+          aborted25P02Count += 1;
+          const err: any = new Error('current transaction is aborted, commands ignored until end of transaction block');
+          err.code = '25P02';
+          throw err;
+        }
+      };
+
+      const stagedEventLookup = (provider: string, eventId: string) => {
+        const k = `${provider}:${eventId}`;
+        return pendingEvents.get(k) || seenEvents.get(k) || null;
+      };
+
+      const stagedSubSnapshot = () => {
+        const snap = { ...dbSubState, ...pendingSubPatch };
+        if (pendingSubPatch.planId) {
+          const matchedPlan = DEFAULT_SAAS_PLANS.find((p) => p.id === pendingSubPatch.planId);
+          if (matchedPlan) snap.plan = matchedPlan;
+        }
+        return snap;
+      };
+
+      const strictPgTx = {
+        $executeRaw: async () => {
+          assertNotAborted();
+          if (hasAdvisoryLock) return 1;
+          const prev = advisoryQueue;
+          let unlocked = false;
+          const gate = new Promise<void>((resolve) => {
+            releaseLock = () => {
+              if (!unlocked) {
+                unlocked = true;
+                resolve();
+              }
+            };
+          });
+          advisoryQueue = prev.then(() => gate);
+          await prev;
+          hasAdvisoryLock = true;
+          return 1;
+        },
+        paymentWebhookEvent: {
+          findFirst: async ({ where }: any) => {
+            assertNotAborted();
+            if (where?.provider && where?.eventId) {
+              return stagedEventLookup(where.provider, where.eventId);
+            }
+            return null;
+          },
+          create: async ({ data }: any) => {
+            assertNotAborted();
+            const isOuterWebhookRow =
+              !String(data.eventId || '').includes(':') && String(data.eventId || '').startsWith('evt_');
+            if (stagedEventLookup(data.provider, data.eventId)) {
+              if (!isOuterWebhookRow || outerEventCreated) {
+                p2002InsideApplyCount += 1;
+              }
+              txAborted = true;
+              const dup: any = new Error('Unique constraint');
+              dup.code = 'P2002';
+              throw dup;
+            }
+            if (isOuterWebhookRow) outerEventCreated = true;
+            const row = { id: `whe_pg_${seenEvents.size + pendingEvents.size + 1}`, ...data };
+            pendingEvents.set(`${data.provider}:${data.eventId}`, row);
+            return row;
+          },
+        },
+        tenantSubscription: {
+          findUnique: async () => {
+            assertNotAborted();
+            if (hasAdvisoryLock) lockAcquiredBeforeSubReadCount += 1;
+            return stagedSubSnapshot();
+          },
+          findFirst: async () => {
+            assertNotAborted();
+            return stagedSubSnapshot();
+          },
+          update: async ({ data }: any) => {
+            assertNotAborted();
+            for (const [k, v] of Object.entries(data || {})) {
+              if (v !== undefined) pendingSubPatch[k] = v;
+            }
+            return stagedSubSnapshot();
+          },
+        },
+        subscriptionPlan: {
+          findUnique: async ({ where }: any) => {
+            assertNotAborted();
+            return DEFAULT_SAAS_PLANS.find((p) => p.code === where?.code) || null;
+          },
+        },
+        aiCreditPurchase: {
+          findFirst: async () => {
+            assertNotAborted();
+            return null;
+          },
+          create: async () => {
+            assertNotAborted();
+            return null;
+          },
+          update: async () => {
+            assertNotAborted();
+            return null;
+          },
+        },
+      };
+
+      try {
+        const res = await fn(strictPgTx);
+        if (!txAborted) {
+          for (const [k, v] of pendingEvents.entries()) seenEvents.set(k, v);
+          Object.assign(dbSubState, pendingSubPatch);
+          if (pendingSubPatch.planId) {
+            const matchedPlan = DEFAULT_SAAS_PLANS.find((p) => p.id === pendingSubPatch.planId);
+            if (matchedPlan) dbSubState.plan = matchedPlan;
+          }
+        }
+        return res;
+      } finally {
+        releaseLock();
+      }
+    };
+
+    const pgRaceQuotedAt = String(Date.now());
+    const pgRaceSvc = new PaymentGatewayService({
+      sendUpgradeConfirmationEmail: (notice) => {
+        pgRaceEmails.push(notice);
+      },
+      getEnv: () => ({
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_pgrace',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
+      }),
+      fetchImpl: async (url, init) => {
+        const method = String(init?.method || 'GET').toUpperCase();
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_growth_pg_1') {
+          return jsonResponse({
+            data: {
+              id: 'txn_growth_pg_1',
+              status: 'completed',
+              customer_id: 'ctm_pg_race_1',
+              subscription_id: 'sub_growth_pg_new',
+              custom_data: {
+                tenantId: 'tenant_sec_1',
+                itemKind: 'plan',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                replaceSubscriptionId: 'sub_starter_pg_old',
+                balanceAdjustmentCents: '19900',
+                upgradeQuotedAt: pgRaceQuotedAt,
+              },
+              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+              billing_period: { ends_at: secFutureEnd },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_growth_pg_new') {
+          return jsonResponse({
+            data: {
+              id: 'sub_growth_pg_new',
+              status: 'active',
+              current_billing_period: { ends_at: secFutureEnd },
+              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+            },
+          });
+        }
+        if (method === 'POST' && url.endsWith('/cancel')) {
+          pgRaceCancelledUrls.push(url);
+          return jsonResponse({ data: { id: url.split('/').slice(-2)[0], status: 'canceled' } });
+        }
+        throw new Error(`Unexpected pgRace URL: ${url}`);
+      },
+    });
+
+    const pgTxnWebhookBody = JSON.stringify({
+      event_id: 'evt_pg_race_txn_completed',
+      event_type: 'transaction.completed',
+      data: {
+        id: 'txn_growth_pg_1',
+        status: 'completed',
+        customer_id: 'ctm_pg_race_1',
+        subscription_id: 'sub_growth_pg_new',
+        custom_data: {
+          tenantId: 'tenant_sec_1',
+          itemKind: 'plan',
+          planCode: 'growth',
+          billingInterval: 'monthly',
+          replaceSubscriptionId: 'sub_starter_pg_old',
+          balanceAdjustmentCents: '19900',
+          upgradeQuotedAt: pgRaceQuotedAt,
+        },
+        items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+        billing_period: { ends_at: secFutureEnd },
+      },
+    });
+    const pgSubActivatedWebhookBody = JSON.stringify({
+      event_id: 'evt_pg_race_sub_activated',
+      event_type: 'subscription.activated',
+      data: {
+        id: 'sub_growth_pg_new',
+        customer_id: 'ctm_pg_race_1',
+        status: 'active',
+        custom_data: {
+          tenantId: 'tenant_sec_1',
+          itemKind: 'plan',
+          planCode: 'growth',
+          billingInterval: 'monthly',
+          replaceSubscriptionId: 'sub_starter_pg_old',
+          balanceAdjustmentCents: '19900',
+          upgradeQuotedAt: pgRaceQuotedAt,
+        },
+        items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
+        current_billing_period: { ends_at: secFutureEnd },
+      },
+    });
+    const pgTxnSig = signPaddle(pgTxnWebhookBody, 1_700_002_100);
+    const pgSubSig = signPaddle(pgSubActivatedWebhookBody, 1_700_002_100);
+
+    const [whTxnRes, whSubRes, syncTxnRes] = await Promise.all([
+      pgRaceSvc.handleWebhook({
+        providerParam: 'paddle',
+        rawBody: pgTxnWebhookBody,
+        headers: { 'paddle-signature': pgTxnSig.sig },
+        nowSeconds: pgTxnSig.ts + 2,
+      }),
+      pgRaceSvc.handleWebhook({
+        providerParam: 'paddle',
+        rawBody: pgSubActivatedWebhookBody,
+        headers: { 'paddle-signature': pgSubSig.sig },
+        nowSeconds: pgSubSig.ts + 2,
+      }),
+      pgRaceSvc.syncTransactionForTenant('tenant_sec_1', 'txn_growth_pg_1'),
+    ]);
+
+    assert.equal(whTxnRes.ok, true);
+    assert.equal(whSubRes.ok, true);
+    assert.equal(syncTxnRes.synced, true);
+    assert.equal(p2002InsideApplyCount, 0);
+    assert.equal(aborted25P02Count, 0);
+    assert.ok(lockAcquiredBeforeSubReadCount >= 3);
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.billingStatus, 'active');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_growth_pg_new');
+    assert.equal(pgRaceCancelledUrls.length, 1);
+    assert.ok(pgRaceCancelledUrls[0].endsWith('/sub_starter_pg_old/cancel'));
+    assert.equal(
+      pgRaceCancelledUrls.some((u) => u.includes('sub_growth_pg_new')),
+      false
+    );
+    assert.equal(pgRaceEmails.length, 1);
+    assert.equal(pgRaceEmails[0].previousPlanLabel, 'Starter');
+    assert.equal(pgRaceEmails[0].newPlanLabel, 'Growth');
+
+    const pgOldCancelBody = JSON.stringify({
+      event_id: 'evt_pg_race_old_canceled',
+      event_type: 'subscription.canceled',
+      data: {
+        id: 'sub_starter_pg_old',
+        customer_id: 'ctm_pg_race_1',
+        status: 'canceled',
+        custom_data: { tenantId: 'tenant_sec_1' },
+      },
+    });
+    const pgOldCancelSig = signPaddle(pgOldCancelBody, 1_700_002_105);
+    const pgOldCancelRes = await pgRaceSvc.handleWebhook({
+      providerParam: 'paddle',
+      rawBody: pgOldCancelBody,
+      headers: { 'paddle-signature': pgOldCancelSig.sig },
+      nowSeconds: pgOldCancelSig.ts + 2,
+    });
+    assert.equal(pgOldCancelRes.action, 'ignore');
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.billingStatus, 'active');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_growth_pg_new');
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;
