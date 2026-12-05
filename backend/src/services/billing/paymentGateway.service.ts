@@ -161,6 +161,29 @@ export interface CheckoutPreviewSummary {
   currentPeriodEnd: string | null;
 }
 
+export interface BillingInvoiceRecord {
+  id: string;
+  invoiceNumber: string | null;
+  status: string;
+  description: string;
+  amountCents: number;
+  taxCents: number;
+  discountCents: number;
+  currencyCode: string;
+  createdAt: string;
+  billedAt: string | null;
+  downloadable: boolean;
+  provider: Exclude<PaymentProviderName, 'none'>;
+}
+
+export interface BillingInvoiceDownloadResult {
+  kind: 'url' | 'buffer';
+  url?: string;
+  filename?: string;
+  contentType?: string;
+  data?: Buffer;
+}
+
 export interface CheckoutSessionContextSummary {
   transactionId: string;
   catalog: string;
@@ -344,6 +367,15 @@ interface PaymentGatewayAdapter {
     event: NormalizedWebhookEvent | null;
   }>;
   fetchCheckoutSessionContext?(transactionId: string): Promise<AdapterCheckoutContextPayload | null>;
+  listInvoices?(params: {
+    customerId?: string | null;
+    subscriptionId?: string | null;
+  }): Promise<BillingInvoiceRecord[]>;
+  getInvoiceDownload?(params: {
+    transactionId: string;
+    expectedTenantId: string;
+    sub: { billingCustomerId?: string | null; billingSubscriptionId?: string | null } | null;
+  }): Promise<BillingInvoiceDownloadResult>;
   enrichWebhookEvent?(normalized: NormalizedWebhookEvent): Promise<NormalizedWebhookEvent>;
   verifyAndNormalizeWebhook(params: {
     rawBody: string;
@@ -591,6 +623,67 @@ function parseOptionalInt(val: unknown): number | null {
   return Number.isFinite(num) && num >= 0 ? Math.floor(num) : null;
 }
 
+async function requestProviderBinary(params: {
+  fetchImpl: FetchLike;
+  url: string;
+  apiKey: string;
+  timeoutMs: number;
+  providerLabel: string;
+}): Promise<{ buffer: Buffer; contentType: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+  try {
+    const response = await params.fetchImpl(params.url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${params.apiKey}`,
+        Accept: 'application/pdf, application/octet-stream',
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const err: any = new Error(
+        `${params.providerLabel} invoice download failed (${response.status}).`
+      );
+      err.statusCode = response.status === 404 ? 404 : 503;
+      throw err;
+    }
+    const contentType = response.headers?.get?.('content-type') || 'application/pdf';
+    const arrBuf = await response.arrayBuffer();
+    return {
+      buffer: Buffer.from(arrBuf),
+      contentType,
+    };
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      const timeoutErr: any = new Error(`${params.providerLabel} gateway timed out.`);
+      timeoutErr.statusCode = 504;
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function isInvoiceOwnedByTenant(
+  meta: {
+    tenantId?: string | null;
+    customerId?: string | null;
+    subscriptionId?: string | null;
+  },
+  expectedTenantId: string,
+  sub: { billingCustomerId?: string | null; billingSubscriptionId?: string | null } | null | undefined
+): boolean {
+  if (meta.tenantId) {
+    return meta.tenantId === expectedTenantId;
+  }
+  return Boolean(
+    (sub?.billingCustomerId && meta.customerId === sub.billingCustomerId) ||
+      (sub?.billingSubscriptionId && meta.subscriptionId === sub.billingSubscriptionId)
+  );
+}
+
 function parseOptionalDate(val: unknown): Date | null {
   if (!val) return null;
   const d = new Date(String(val));
@@ -625,6 +718,39 @@ const SELF_SERVE_PLAN_LABELS: Record<SelfServePlanCode, string> = {
   growth: 'Growth',
   enterprise: 'Enterprise',
 };
+
+function formatGatewayInvoiceDescription(params: {
+  itemKind?: string | null;
+  planCode?: SelfServePlanCode | null;
+  billingInterval?: 'monthly' | 'annual' | null;
+  creditsPackCode?: 'credits_1000' | 'credits_5000' | null;
+  creditsToAdd?: number | null;
+  extraSeats?: number | null;
+  addedSeats?: number | null;
+  fallbackLabel?: string | null;
+}): string {
+  if (params.creditsPackCode && BILLING_CATALOG_META[params.creditsPackCode]) {
+    return BILLING_CATALOG_META[params.creditsPackCode].label;
+  }
+  if (params.creditsToAdd && params.creditsToAdd > 0) {
+    return `${params.creditsToAdd.toLocaleString()} SquadAI Credits`;
+  }
+  if (params.itemKind === 'extra_seats_addon') {
+    const count = params.addedSeats ?? params.extraSeats ?? 1;
+    const planLabel = params.planCode ? `${SELF_SERVE_PLAN_LABELS[params.planCode]} ` : '';
+    return `${planLabel}Extra Seats (+${count} ${count === 1 ? 'seat' : 'seats'})`;
+  }
+  if (params.planCode && SELF_SERVE_PLAN_LABELS[params.planCode]) {
+    const intervalLabel = params.billingInterval === 'annual' ? 'Annual' : 'Monthly';
+    const seatSuffix =
+      params.extraSeats && params.extraSeats > 0
+        ? ` + ${params.extraSeats} extra ${params.extraSeats === 1 ? 'seat' : 'seats'}`
+        : '';
+    return `SquadPipe ${SELF_SERVE_PLAN_LABELS[params.planCode]} (${intervalLabel})${seatSuffix}`;
+  }
+  const cleanFallback = String(params.fallbackLabel || '').trim();
+  return cleanFallback || 'SquadPipe Billing Payment';
+}
 
 /**
  * Classifies a workspace billing change into new subscription, upgrade (checkout + balance credit),
@@ -1265,16 +1391,23 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     if (
       eventType === 'subscription.created' ||
       eventType === 'subscription.activated' ||
-      eventType === 'subscription.updated'
+      eventType === 'subscription.updated' ||
+      eventType === 'subscription.resumed'
     ) {
       action =
         rawStatus === 'past_due'
           ? 'past_due'
-          : rawStatus === 'canceled' || rawStatus === 'paused'
+          : rawStatus === 'canceled'
             ? 'cancel_subscription'
-            : 'sync_subscription';
-    } else if (eventType === 'subscription.canceled' || eventType === 'subscription.paused') {
+            : rawStatus === 'paused'
+              ? 'pause_subscription'
+              : rawStatus === 'active' || rawStatus === 'trialing' || !rawStatus
+                ? 'sync_subscription'
+                : 'subscription_failed';
+    } else if (eventType === 'subscription.canceled') {
       action = 'cancel_subscription';
+    } else if (eventType === 'subscription.paused') {
+      action = 'pause_subscription';
     } else if (eventType === 'subscription.past_due') {
       action = 'past_due';
     } else if (eventType === 'transaction.completed') {
@@ -1427,6 +1560,45 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         }
       }
     }
+
+    if (
+      normalized.action === 'payment_completed' &&
+      normalized.planCode &&
+      !normalized.creditsToAdd &&
+      normalized.itemKind !== 'extra_seats_addon' &&
+      !normalized.subscriptionId &&
+      normalized.paymentReferenceId?.startsWith('txn_') &&
+      this.config.apiKey
+    ) {
+      try {
+        const txnRes = await requestProviderJson({
+          fetchImpl: this.fetchImpl,
+          url: `${this.config.apiBaseUrl}/transactions/${encodeURIComponent(normalized.paymentReferenceId)}`,
+          method: 'GET',
+          apiKey: this.config.apiKey,
+          timeoutMs: this.config.timeoutMs,
+          providerLabel: 'Paddle',
+        });
+        const txData = txnRes?.data || {};
+        const recoveredSubId = txData?.subscription_id ? String(txData.subscription_id).trim() : null;
+        if (recoveredSubId) {
+          return {
+            ...normalized,
+            subscriptionId: recoveredSubId,
+            customerId:
+              normalized.customerId ||
+              (txData?.customer_id ? String(txData.customer_id).trim() : null),
+            currentPeriodEnd:
+              normalized.currentPeriodEnd ||
+              parseOptionalDate(
+                txData?.current_billing_period?.ends_at || txData?.billing_period?.ends_at
+              ),
+          };
+        }
+      } catch {
+        // Ignore non-fatal transaction lookup failures; subscription.activated webhook will still sync
+      }
+    }
     return normalized;
   }
 
@@ -1447,6 +1619,18 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
 
     const data = res?.data || {};
     const status = String(data?.status || '').trim().toLowerCase();
+    const txnId = String(data?.id || transactionId).trim();
+    const preNormalized = this.normalizePaddleTransactionData({
+      eventType: 'transaction.completed',
+      eventId: `sync_${txnId}`,
+      data,
+    });
+    const isRecurringPlanTxn = Boolean(
+      preNormalized.planCode &&
+        !preNormalized.creditsToAdd &&
+        preNormalized.itemKind !== 'extra_seats_addon'
+    );
+
     const isCompleted = status === 'completed' || status === 'paid';
     const isCancelled = status === 'canceled';
     if (!isCompleted) {
@@ -1455,7 +1639,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         cancelled: isCancelled,
         status: status || 'unknown',
         event:
-          status === 'past_due' && data?.subscription_id
+          status === 'past_due' && data?.subscription_id && !preNormalized.replaceSubscriptionId
             ? this.normalizePaddleTransactionData({
                 eventType: 'transaction.payment_failed',
                 eventId: `sync_${transactionId}`,
@@ -1465,15 +1649,49 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       };
     }
 
-    const txnId = String(data?.id || transactionId).trim();
     const linkedSubId = data?.subscription_id ? String(data.subscription_id).trim() : '';
+    if (isRecurringPlanTxn) {
+      if (!linkedSubId) {
+        return {
+          completed: false,
+          cancelled: false,
+          status: 'processing',
+          event: null,
+        };
+      }
+      const subState = await this.fetchSubscriptionStatus(linkedSubId);
+      if (!subState || subState.action !== 'sync_subscription') {
+        return {
+          completed: false,
+          cancelled: subState?.action === 'cancel_subscription',
+          status: subState?.billingStatus || 'failed',
+          event: preNormalized.replaceSubscriptionId
+            ? null
+            : subState?.action === 'past_due'
+              ? subState
+              : null,
+        };
+      }
+      return {
+        completed: true,
+        cancelled: false,
+        status,
+        event: {
+          ...preNormalized,
+          currentPeriodEnd: preNormalized.currentPeriodEnd || subState.currentPeriodEnd,
+          billingInterval: preNormalized.billingInterval || subState.billingInterval,
+        },
+      };
+    }
+
     if (linkedSubId) {
       const subState = await this.fetchSubscriptionStatus(linkedSubId);
       if (
         subState &&
         (subState.action === 'cancel_subscription' ||
           subState.action === 'pause_subscription' ||
-          subState.action === 'past_due')
+          subState.action === 'past_due' ||
+          subState.action === 'subscription_failed')
       ) {
         return {
           completed: false,
@@ -1488,11 +1706,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       completed: true,
       cancelled: false,
       status,
-      event: this.normalizePaddleTransactionData({
-        eventType: 'transaction.completed',
-        eventId: `sync_${txnId}`,
-        data,
-      }),
+      event: preNormalized,
     };
   }
 
@@ -1601,6 +1815,174 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     const eventId = String(payload?.event_id || data?.id || '').trim();
 
     return this.normalizePaddleTransactionData({ eventType, eventId, data });
+  }
+
+  async listInvoices(params: {
+    customerId?: string | null;
+    subscriptionId?: string | null;
+  }): Promise<BillingInvoiceRecord[]> {
+    const filterParam = params.customerId
+      ? `customer_id=${encodeURIComponent(params.customerId)}`
+      : params.subscriptionId
+        ? `subscription_id=${encodeURIComponent(params.subscriptionId)}`
+        : '';
+    if (!filterParam) return [];
+
+    let nextUrl: string | null =
+      `${this.config.apiBaseUrl}/transactions?${filterParam}&per_page=100&order_by=created_at[DESC]`;
+    const rawItems: any[] = [];
+    let pagesFetched = 0;
+
+    while (nextUrl && pagesFetched < 5) {
+      const res = await requestProviderJson({
+        fetchImpl: this.fetchImpl,
+        url: nextUrl,
+        method: 'GET',
+        apiKey: this.config.apiKey,
+        timeoutMs: this.config.timeoutMs,
+        providerLabel: 'Paddle',
+      });
+      const batch = Array.isArray(res?.data) ? res.data : [];
+      rawItems.push(...batch);
+      pagesFetched += 1;
+      const candidateNext = String(res?.meta?.pagination?.next || '').trim();
+      nextUrl =
+        res?.meta?.pagination?.has_more &&
+        candidateNext &&
+        candidateNext.startsWith(this.config.apiBaseUrl)
+          ? candidateNext
+          : null;
+    }
+
+    const records: BillingInvoiceRecord[] = [];
+    for (const tx of rawItems) {
+      const id = String(tx?.id || '').trim();
+      if (!id) continue;
+      const status = String(tx?.status || '').trim().toLowerCase();
+      const hasPaymentAttempt = Array.isArray(tx?.payments) && tx.payments.length > 0;
+      const isInvoiceWorthy =
+        status === 'completed' ||
+        status === 'paid' ||
+        status === 'billed' ||
+        status === 'past_due' ||
+        Boolean(tx?.invoice_number) ||
+        Boolean(tx?.billed_at) ||
+        hasPaymentAttempt;
+      if (!isInvoiceWorthy) continue;
+
+      const parsed = this.normalizePaddleTransactionData({
+        eventType: 'transaction.completed',
+        eventId: `inv_${id}`,
+        data: tx,
+      });
+      const firstItem = Array.isArray(tx?.items) ? tx.items[0] : null;
+      const fallbackItemLabel = String(
+        firstItem?.price?.name || firstItem?.price?.description || firstItem?.product?.name || ''
+      ).trim();
+      const totals = tx?.details?.totals || {};
+      const amountCents =
+        parseOptionalInt(totals?.grand_total ?? totals?.total ?? totals?.subtotal) ?? 0;
+      const taxCents = parseOptionalInt(totals?.tax) ?? 0;
+      const discountCents = parseOptionalInt(totals?.discount) ?? 0;
+      const currencyCode =
+        String(tx?.currency_code || totals?.currency_code || 'USD')
+          .trim()
+          .toUpperCase() || 'USD';
+      const billedAt = tx?.billed_at ? new Date(String(tx.billed_at)).toISOString() : null;
+      const createdAt = tx?.created_at
+        ? new Date(String(tx.created_at)).toISOString()
+        : billedAt || new Date().toISOString();
+
+      records.push({
+        id,
+        invoiceNumber: tx?.invoice_number ? String(tx.invoice_number).trim() : null,
+        status: status || 'unknown',
+        description: formatGatewayInvoiceDescription({
+          itemKind: parsed.itemKind,
+          planCode: parsed.planCode,
+          billingInterval: parsed.billingInterval,
+          creditsPackCode: parsed.creditsPackCode,
+          creditsToAdd: parsed.creditsToAdd,
+          extraSeats: parsed.extraSeats,
+          addedSeats: parsed.addedSeats,
+          fallbackLabel: fallbackItemLabel,
+        }),
+        amountCents,
+        taxCents,
+        discountCents,
+        currencyCode,
+        createdAt,
+        billedAt,
+        downloadable: Boolean(
+          status === 'completed' ||
+            status === 'paid' ||
+            status === 'billed' ||
+            tx?.invoice_number
+        ),
+        provider: 'paddle',
+      });
+    }
+
+    records.sort(
+      (a, b) =>
+        new Date(b.billedAt || b.createdAt).getTime() -
+        new Date(a.billedAt || a.createdAt).getTime()
+    );
+    return records;
+  }
+
+  async getInvoiceDownload(params: {
+    transactionId: string;
+    expectedTenantId: string;
+    sub: { billingCustomerId?: string | null; billingSubscriptionId?: string | null } | null;
+  }): Promise<BillingInvoiceDownloadResult> {
+    const txRes = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/transactions/${encodeURIComponent(params.transactionId)}`,
+      method: 'GET',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+    });
+    const txData = txRes?.data;
+    if (!txData?.id) {
+      const err: any = new Error('Invoice transaction not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const customData = txData?.custom_data || {};
+    const owned = isInvoiceOwnedByTenant(
+      {
+        tenantId:
+          String(customData?.tenantId || customData?.workspace_id || '').trim() || null,
+        customerId: txData?.customer_id ? String(txData.customer_id).trim() : null,
+        subscriptionId: txData?.subscription_id ? String(txData.subscription_id).trim() : null,
+      },
+      params.expectedTenantId,
+      params.sub
+    );
+    if (!owned) {
+      const err: any = new Error('Invoice does not belong to the active workspace.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const invRes = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/transactions/${encodeURIComponent(params.transactionId)}/invoice?disposition=attachment`,
+      method: 'GET',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Paddle',
+    });
+    const url = String(invRes?.data?.url || '').trim();
+    if (!url) {
+      const err: any = new Error('PDF invoice is not available for this transaction yet.');
+      err.statusCode = 404;
+      throw err;
+    }
+    return { kind: 'url', url };
   }
 }
 
@@ -2135,18 +2517,24 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
         : Array.isArray(payment?.subscription_ids) && payment.subscription_ids[0]
           ? String(payment.subscription_ids[0]).trim()
           : '';
+      let failedEvent: NormalizedWebhookEvent | null = null;
+      if (status === 'failed' && subId) {
+        const remoteSub = await this.fetchSubscriptionStatus(subId).catch(() => null);
+        // Only propagate failure if the underlying subscription itself is no longer active
+        // (prevents failed change-plan payments from marking an intact active plan past_due).
+        if (!remoteSub || remoteSub.action !== 'sync_subscription') {
+          failedEvent = this.normalizeDodoEventData({
+            eventType: 'payment.failed',
+            eventId: `sync_${paymentId}`,
+            data: payment,
+          });
+        }
+      }
       return {
         completed: false,
         cancelled: isCancelled,
         status: status || 'unknown',
-        event:
-          status === 'failed' && subId
-            ? this.normalizeDodoEventData({
-                eventType: 'payment.failed',
-                eventId: `sync_${paymentId}`,
-                data: payment,
-              })
-            : null,
+        event: failedEvent,
       };
     }
 
@@ -2479,6 +2867,145 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
       String(data?.refund_id || data?.payment_id || data?.subscription_id || payload?.timestamp || '').trim();
 
     return this.normalizeDodoEventData({ eventType, eventId, data });
+  }
+
+  async listInvoices(params: {
+    customerId?: string | null;
+    subscriptionId?: string | null;
+  }): Promise<BillingInvoiceRecord[]> {
+    const filterParam = params.customerId
+      ? `customer_id=${encodeURIComponent(params.customerId)}`
+      : params.subscriptionId
+        ? `subscription_id=${encodeURIComponent(params.subscriptionId)}`
+        : '';
+    if (!filterParam) return [];
+
+    const rawItems: any[] = [];
+    for (let page = 0; page < 5; page += 1) {
+      const res = await requestProviderJson({
+        fetchImpl: this.fetchImpl,
+        url: `${this.config.apiBaseUrl}/payments?${filterParam}&page_size=100&page_number=${page}`,
+        method: 'GET',
+        apiKey: this.config.apiKey,
+        timeoutMs: this.config.timeoutMs,
+        providerLabel: 'Dodo Payments',
+      });
+      const batch = Array.isArray(res?.items)
+        ? res.items
+        : Array.isArray(res?.data)
+          ? res.data
+          : [];
+      rawItems.push(...batch);
+      if (batch.length < 100) break;
+    }
+
+    const records: BillingInvoiceRecord[] = [];
+    for (const payment of rawItems) {
+      const id = String(payment?.payment_id || '').trim();
+      if (!id) continue;
+      const status = String(payment?.status || 'unknown').trim().toLowerCase();
+      const parsed = this.normalizeDodoEventData({
+        eventType: 'payment.succeeded',
+        eventId: `inv_${id}`,
+        data: payment,
+      });
+      const createdAt = payment?.created_at
+        ? new Date(String(payment.created_at)).toISOString()
+        : new Date().toISOString();
+
+      records.push({
+        id,
+        invoiceNumber: payment?.invoice_id ? String(payment.invoice_id).trim() : null,
+        status,
+        description: formatGatewayInvoiceDescription({
+          itemKind: parsed.itemKind,
+          planCode: parsed.planCode,
+          billingInterval: parsed.billingInterval,
+          creditsPackCode: parsed.creditsPackCode,
+          creditsToAdd: parsed.creditsToAdd,
+          extraSeats: parsed.extraSeats,
+          addedSeats: parsed.addedSeats,
+        }),
+        amountCents: parseOptionalInt(payment?.total_amount) ?? 0,
+        taxCents: parseOptionalInt(payment?.tax) ?? 0,
+        discountCents: parseOptionalInt(payment?.discount_amount) ?? 0,
+        currencyCode:
+          String(payment?.currency || 'USD')
+            .trim()
+            .toUpperCase() || 'USD',
+        createdAt,
+        billedAt: createdAt,
+        downloadable: status === 'succeeded',
+        provider: 'dodopayments',
+      });
+    }
+
+    records.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    return records;
+  }
+
+  async getInvoiceDownload(params: {
+    transactionId: string;
+    expectedTenantId: string;
+    sub: { billingCustomerId?: string | null; billingSubscriptionId?: string | null } | null;
+  }): Promise<BillingInvoiceDownloadResult> {
+    const payment = await requestProviderJson({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/payments/${encodeURIComponent(params.transactionId)}`,
+      method: 'GET',
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Dodo Payments',
+    });
+    const cleanPayId = String(payment?.payment_id || '').trim();
+    if (!cleanPayId) {
+      const err: any = new Error('Invoice payment not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const metadata = payment?.metadata || {};
+    const custId = payment?.customer?.customer_id
+      ? String(payment.customer.customer_id).trim()
+      : payment?.customer_id
+        ? String(payment.customer_id).trim()
+        : null;
+    const subId = payment?.subscription_id
+      ? String(payment.subscription_id).trim()
+      : Array.isArray(payment?.subscription_ids) && payment.subscription_ids[0]
+        ? String(payment.subscription_ids[0]).trim()
+        : null;
+    const owned = isInvoiceOwnedByTenant(
+      {
+        tenantId:
+          String(metadata?.tenantId || metadata?.workspace_id || '').trim() || null,
+        customerId: custId,
+        subscriptionId: subId,
+      },
+      params.expectedTenantId,
+      params.sub
+    );
+    if (!owned) {
+      const err: any = new Error('Invoice does not belong to the active workspace.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const pdf = await requestProviderBinary({
+      fetchImpl: this.fetchImpl,
+      url: `${this.config.apiBaseUrl}/invoices/payments/${encodeURIComponent(cleanPayId)}`,
+      apiKey: this.config.apiKey,
+      timeoutMs: this.config.timeoutMs,
+      providerLabel: 'Dodo Payments',
+    });
+    return {
+      kind: 'buffer',
+      filename: `squadpipe-invoice-${cleanPayId}.pdf`,
+      contentType: pdf.contentType || 'application/pdf',
+      data: pdf.buffer,
+    };
   }
 }
 
@@ -4266,6 +4793,21 @@ export class PaymentGatewayService {
       normalized.action === 'sync_subscription' ||
       (normalized.action === 'payment_completed' && normalized.planCode)
     ) {
+      const isRecurringPlanEvent = Boolean(
+        normalized.planCode && !normalized.creditsToAdd && normalized.itemKind !== 'extra_seats_addon'
+      );
+      if (isRecurringPlanEvent && !normalized.subscriptionId) {
+        // Never activate a subscription plan or cancel the previous subscription until a confirmed
+        // active subscriptionId exists from the gateway (e.g. avoid clearing sub on paid/incomplete tx).
+        return {
+          ok: true,
+          applied: false,
+          action: 'ignore',
+          tenantId: resolvedTenantId,
+          planCode: targetSub.plan?.code || null,
+        };
+      }
+
       if (normalized.action === 'payment_completed') {
         const txnRef = normalized.paymentReferenceId || normalized.eventId;
         const dedupeKey = `plan_tx_applied:${txnRef}`;
@@ -4320,26 +4862,51 @@ export class PaymentGatewayService {
         const quoteFresh =
           quoteAgeMs === null || (quoteAgeMs >= 0 && quoteAgeMs <= UPGRADE_CHECKOUT_MAX_AGE_MS);
 
-        let creditLockAcquired = sourceMatches && quoteFresh;
-        if (creditLockAcquired && typeof tx.paymentWebhookEvent?.create === 'function') {
-          const creditLockId = `upgrade_credit_consumed:${replaceSubId}`;
+        let creditLockAcquired = false;
+        const creditLockId = `upgrade_credit_consumed:${replaceSubId}`;
+        if (typeof tx.paymentWebhookEvent?.create === 'function') {
           try {
+            if (!sourceMatches || !quoteFresh) {
+              throw Object.assign(new Error('Invalid upgrade credit source'), { code: 'INVALID_SOURCE' });
+            }
             await tx.paymentWebhookEvent.create({
               data: {
                 provider: normalized.provider,
                 eventId: creditLockId,
-                eventType: 'upgrade_credit.consumed',
+                eventType: normalized.subscriptionId
+                  ? `upgrade_credit.consumed:${normalized.subscriptionId}`
+                  : 'upgrade_credit.consumed',
                 tenantId: resolvedTenantId,
                 payloadHash: crypto.createHash('sha256').update(creditLockId).digest('hex'),
               },
             });
+            creditLockAcquired = true;
           } catch (err: any) {
             if (err?.code === 'P2002') {
+              // Follow-up events (e.g. subscription.activated) for the SAME winning subscription must succeed
+              const existingLock =
+                typeof tx.paymentWebhookEvent?.findFirst === 'function'
+                  ? await tx.paymentWebhookEvent
+                      .findFirst({
+                        where: { provider: normalized.provider, eventId: creditLockId },
+                        select: { eventType: true },
+                      })
+                      .catch(() => null)
+                  : null;
+              const lockedSubId = existingLock?.eventType?.startsWith('upgrade_credit.consumed:')
+                ? existingLock.eventType.slice('upgrade_credit.consumed:'.length).trim()
+                : '';
+              creditLockAcquired = Boolean(
+                lockedSubId && normalized.subscriptionId && lockedSubId === normalized.subscriptionId
+              );
+            } else if (err?.code === 'INVALID_SOURCE') {
               creditLockAcquired = false;
             } else {
               throw err;
             }
           }
+        } else {
+          creditLockAcquired = sourceMatches && quoteFresh;
         }
 
         if (!creditLockAcquired) {
@@ -4381,6 +4948,25 @@ export class PaymentGatewayService {
         priorProvider === normalized.provider
       ) {
         previousSubscriptionIdToCancel = priorSubId;
+      }
+
+      if (
+        previousSubscriptionIdToCancel &&
+        alreadyActiveOnSameSubscription &&
+        typeof tx.paymentWebhookEvent?.findFirst === 'function'
+      ) {
+        const alreadyReplaced = await tx.paymentWebhookEvent
+          .findFirst({
+            where: {
+              provider: normalized.provider,
+              eventId: `replaced_sub:${previousSubscriptionIdToCancel}`,
+            },
+            select: { id: true },
+          })
+          .catch(() => null);
+        if (alreadyReplaced) {
+          previousSubscriptionIdToCancel = null;
+        }
       }
 
       const pendingEffectiveMs = targetSub.scheduledChangeEffectiveAt
@@ -4455,9 +5041,7 @@ export class PaymentGatewayService {
           ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
           ...(normalized.subscriptionId
             ? { billingSubscriptionId: normalized.subscriptionId }
-            : previousSubscriptionIdToCancel
-              ? { billingSubscriptionId: null }
-              : {}),
+            : {}),
           billingStatus: 'active',
           ...(normalized.billingInterval ? { billingInterval: normalized.billingInterval } : {}),
           ...(normalized.currentPeriodEnd
@@ -4474,6 +5058,20 @@ export class PaymentGatewayService {
               }),
         },
       });
+      if (previousSubscriptionIdToCancel && typeof tx.paymentWebhookEvent?.create === 'function') {
+        const replacedKey = `replaced_sub:${previousSubscriptionIdToCancel}`;
+        await tx.paymentWebhookEvent
+          .create({
+            data: {
+              provider: normalized.provider,
+              eventId: replacedKey,
+              eventType: 'subscription.replaced',
+              tenantId: resolvedTenantId,
+              payloadHash: crypto.createHash('sha256').update(replacedKey).digest('hex'),
+            },
+          })
+          .catch(() => null);
+      }
       return {
         ok: true,
         applied: true,
@@ -4491,12 +5089,30 @@ export class PaymentGatewayService {
       };
     }
 
-    // Ignore stale cancellation or past_due events originating from an older replaced subscription
-    const staleReplacedSubEvent =
-      targetSub.billingProvider === normalized.provider &&
-      Boolean(targetSub.billingSubscriptionId) &&
+    // Ignore stale/unlinked failure or cancellation events so an unsuccessful upgrade checkout
+    // or a previously replaced subscription can NEVER cancel or suspend the active workspace plan.
+    const isReplacedSubscription =
       Boolean(normalized.subscriptionId) &&
-      targetSub.billingSubscriptionId !== normalized.subscriptionId;
+      typeof tx.paymentWebhookEvent?.findFirst === 'function'
+        ? Boolean(
+            await tx.paymentWebhookEvent
+              .findFirst({
+                where: {
+                  provider: normalized.provider,
+                  eventId: `replaced_sub:${normalized.subscriptionId}`,
+                },
+                select: { id: true },
+              })
+              .catch(() => null)
+          )
+        : false;
+    const staleReplacedSubEvent =
+      isReplacedSubscription ||
+      (Boolean(targetSub.billingSubscriptionId) &&
+        normalized.subscriptionId !== targetSub.billingSubscriptionId) ||
+      (Boolean(normalized.replaceSubscriptionId) &&
+        normalized.subscriptionId !== targetSub.billingSubscriptionId) ||
+      (!targetSub.billingSubscriptionId && Boolean(normalized.subscriptionId));
 
     if (staleReplacedSubEvent) {
       return {
@@ -4973,6 +5589,92 @@ export class PaymentGatewayService {
         ? new Date(updated.billingCurrentPeriodEnd).toISOString()
         : null,
     };
+  }
+
+  async listInvoicesForTenant(tenantId: string): Promise<{
+    provider: PaymentProviderName;
+    paymentEnvironment: PaymentEnvironmentName;
+    invoices: BillingInvoiceRecord[];
+  }> {
+    const config = resolvePaymentConfig(this.getEnv());
+    if (!config.configured || config.provider === 'none') {
+      return {
+        provider: config.provider,
+        paymentEnvironment: config.paymentEnvironment,
+        invoices: [],
+      };
+    }
+
+    const sub = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
+    if (
+      !sub ||
+      (!sub.billingCustomerId && !sub.billingSubscriptionId) ||
+      sub.billingProvider !== config.provider ||
+      sub.billingEnvironment !== config.paymentEnvironment
+    ) {
+      return {
+        provider: config.provider,
+        paymentEnvironment: config.paymentEnvironment,
+        invoices: [],
+      };
+    }
+
+    const adapter = this.buildAdapter(config);
+    if (typeof adapter.listInvoices !== 'function') {
+      return {
+        provider: config.provider,
+        paymentEnvironment: config.paymentEnvironment,
+        invoices: [],
+      };
+    }
+
+    const invoices = await adapter.listInvoices({
+      customerId: sub.billingCustomerId,
+      subscriptionId: sub.billingSubscriptionId,
+    });
+    return {
+      provider: config.provider,
+      paymentEnvironment: config.paymentEnvironment,
+      invoices,
+    };
+  }
+
+  async downloadInvoiceForTenant(
+    tenantId: string,
+    invoiceIdInput: string
+  ): Promise<BillingInvoiceDownloadResult> {
+    const cleanId = String(invoiceIdInput || '').trim();
+    if (!cleanId || cleanId.length > 128) {
+      const err: any = new Error('Invalid invoice ID.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const { config, adapter } = this.resolveConfiguredGateway();
+    if (typeof adapter.getInvoiceDownload !== 'function') {
+      const err: any = new Error('Direct invoice download is not supported by this provider.');
+      err.statusCode = 501;
+      throw err;
+    }
+
+    const sub = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
+    if (
+      !sub ||
+      sub.billingProvider !== config.provider ||
+      sub.billingEnvironment !== config.paymentEnvironment
+    ) {
+      const err: any = new Error(
+        'No active billing profile exists for this payment environment yet.'
+      );
+      err.statusCode = 404;
+      throw err;
+    }
+
+    return adapter.getInvoiceDownload({
+      transactionId: cleanId,
+      expectedTenantId: tenantId,
+      sub,
+    });
   }
 
   async handleWebhook(params: {

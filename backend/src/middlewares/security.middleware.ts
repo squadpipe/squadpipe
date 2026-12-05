@@ -205,7 +205,7 @@ export const platformAdminRateLimiter = createRateLimiter({
 
 export const billingRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: Number(process.env.BILLING_RATE_LIMIT_MAX || 45),
+  max: Number(process.env.BILLING_RATE_LIMIT_MAX || 100),
   keyPrefix: 'billing-api',
   message: 'Too many billing requests in a short window. Please wait and try again.',
 });

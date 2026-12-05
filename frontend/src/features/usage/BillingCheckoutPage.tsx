@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Check,
   CheckCircle2,
   Loader2,
   Lock,
+  Mail,
   X,
 } from 'lucide-react';
 import { BrandLogo, BrandMark } from '../../components/shared/BrandMark';
@@ -179,11 +181,13 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   } | null>(null);
   const [checkoutData, setCheckoutData] = useState<PaddleCheckoutEventData | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [completedTxnId, setCompletedTxnId] = useState('');
+  const [completedAt, setCompletedAt] = useState<Date | null>(null);
+  const [redirectSecondsLeft, setRedirectSecondsLeft] = useState(5);
   const [recalculatingTax, setRecalculatingTax] = useState(false);
   const [submittingPayment, setSubmittingPayment] = useState(false);
   const frameReadyRef = useRef(false);
   const openedTxnRef = useRef<string | null>(null);
-  const completionTimerRef = useRef<number | null>(null);
   const taxPulseTimerRef = useRef<number | null>(null);
   const lastTotalsRef = useRef<{ tax?: number; total?: number } | null>(null);
 
@@ -255,14 +259,30 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
     return () => {
       active = false;
-      if (completionTimerRef.current) {
-        window.clearTimeout(completionTimerRef.current);
-      }
       if (taxPulseTimerRef.current) {
         window.clearTimeout(taxPulseTimerRef.current);
       }
     };
   }, [urlParams.transactionId, urlParams.paymentStatus]);
+
+  useEffect(() => {
+    if (!completed) return;
+    let remaining = 5;
+    setRedirectSecondsLeft(remaining);
+    const targetTxnId = completedTxnId || queryParams.transactionId;
+    const intervalId = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        window.clearInterval(intervalId);
+        onBackToUsage('success', targetTxnId);
+        return;
+      }
+      setRedirectSecondsLeft(remaining);
+    }, 1000);
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [completed, completedTxnId, queryParams.transactionId, onBackToUsage]);
 
   useEffect(() => {
     if (loadingConfig || !config || errorMessage) return;
@@ -284,13 +304,14 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         apiClient
           .post('/billing/sync-transaction', { transactionId: txnId })
           .then(() => {
+            setCompletedTxnId(txnId);
+            setCompletedAt(new Date());
             setCompleted(true);
-            completionTimerRef.current = window.setTimeout(() => {
-              onBackToUsage('success', txnId);
-            }, 600);
           })
           .catch(() => {
-            onBackToUsage('success', txnId);
+            setCompletedTxnId(txnId);
+            setCompletedAt(new Date());
+            setCompleted(true);
           });
       } else {
         onBackToUsage();
@@ -384,18 +405,17 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         }
       },
       onCompleted: async (data) => {
+        const resolvedCompletedTxnId = String(data?.transaction_id || txnId).trim();
         setCheckoutData(data || null);
         setSubmittingPayment(false);
         setRecalculatingTax(false);
         setPaymentWarning(null);
+        setCompletedTxnId(resolvedCompletedTxnId);
+        setCompletedAt(new Date());
         setCompleted(true);
-        const completedTxnId = String(data?.transaction_id || txnId).trim();
         await apiClient
-          .post('/billing/sync-transaction', { transactionId: completedTxnId })
+          .post('/billing/sync-transaction', { transactionId: resolvedCompletedTxnId })
           .catch(() => null);
-        completionTimerRef.current = window.setTimeout(() => {
-          onBackToUsage('success', completedTxnId);
-        }, 900);
       },
       onClosed: () => {
         setSubmittingPayment(false);
@@ -648,36 +668,132 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   }, [liveItems, resolvedProductContext, currencyCode]);
 
   if (completed) {
+    const finalTxnId = completedTxnId || queryParams.transactionId;
+    const paidAmountDisplay =
+      formattedTotals?.total ||
+      (liveTotals
+        ? formatCurrencyAmount(liveTotals.total, currencyCode)
+        : resolvedProductContext
+          ? formatCurrencyAmount(fallbackDueTodayUsd, currencyCode)
+          : '—');
+    const cardDetails = checkoutData?.payment?.method_details?.card;
+    const methodType = String(checkoutData?.payment?.method_details?.type || '').trim();
+    const paymentMethodDisplay = cardDetails?.last4
+      ? `${cardDetails.type ? `${cardDetails.type.toUpperCase()} ` : ''}•••• ${cardDetails.last4}`
+      : methodType
+        ? methodType.charAt(0).toUpperCase() + methodType.slice(1)
+        : '';
+    const receiptEmail = String(checkoutData?.customer?.email || '').trim();
+    const formattedPaidDate = new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(completedAt || new Date());
+
     return (
-      <div className="min-h-screen bg-white flex flex-col text-slate-900">
-        <header className="w-full border-b border-slate-100">
-          <div className="max-w-6xl mx-auto px-6 sm:px-10 h-16 flex items-center justify-between">
-            <span className="w-16" aria-hidden="true" />
+      <div className="min-h-screen bg-slate-50/70 flex flex-col text-slate-900">
+        <header className="w-full bg-white/90 backdrop-blur border-b border-slate-100">
+          <div className="max-w-6xl mx-auto px-6 sm:px-10 h-14 flex items-center justify-between">
+            <span className="w-24 hidden sm:inline-block" aria-hidden="true" />
             <BrandLogo size="sm" surface="light" />
             <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
-              <Lock className="w-3 h-3 text-brand-600" />
-              <span>Encrypted</span>
+              <Lock className="w-3 h-3 text-emerald-600" />
+              <span>Encrypted receipt</span>
             </span>
           </div>
         </header>
+
         <main className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-brand-50 border border-brand-200 text-brand-600 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-6 h-6" />
+          <div className="max-w-[430px] w-full bg-white border border-slate-200/80 rounded-2xl shadow-sm px-6 py-8 sm:px-8 text-center space-y-5">
+            {/* Green Tick Header */}
+            <div className="space-y-3">
+              <div className="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center mx-auto shadow-2xs">
+                <CheckCircle2 className="w-7 h-7 stroke-[2.2]" />
+              </div>
+              <div className="space-y-1">
+                <h1 className="text-xl font-bold tracking-tight text-emerald-600">
+                  Payment Successful!
+                </h1>
+                <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
+                  Your payment has been processed successfully. Your workspace plan and quotas are now being updated.
+                </p>
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <h1 className="text-lg font-bold text-slate-900">Payment Successful</h1>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Your transaction has been confirmed. Redirecting to Billing &amp; Plans to activate your updated workspace quotas...
+
+            {/* Clean Receipt Breakdown Card */}
+            <div className="rounded-xl border border-slate-200/70 bg-slate-50/80 p-4 text-left space-y-3">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
+                <span className="text-xs font-medium text-slate-500">Amount</span>
+                <span className="text-base font-bold text-slate-900 tabular-nums">
+                  {paidAmountDisplay}
+                </span>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-500">Plan / Item</span>
+                  <span className="font-medium text-slate-800 text-right truncate max-w-[210px]">
+                    {heroTitle}
+                  </span>
+                </div>
+
+                {finalTxnId && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500 shrink-0">Transaction ID</span>
+                    <span
+                      title={finalTxnId}
+                      className="px-2 py-0.5 rounded-md border border-slate-200 bg-white font-mono text-[11px] font-medium text-slate-700 truncate max-w-[190px]"
+                    >
+                      {finalTxnId}
+                    </span>
+                  </div>
+                )}
+
+                {paymentMethodDisplay && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500">Payment Method</span>
+                    <span className="font-medium text-slate-800 tabular-nums">
+                      {paymentMethodDisplay}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-500">Date</span>
+                  <span className="font-medium text-slate-800">{formattedPaidDate}</span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-500">Merchant</span>
+                  <span className="font-medium text-slate-800">{merchantOfRecordLabel}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Confirmation Email / Receipt Notice */}
+            <div className="rounded-xl bg-sky-50/80 border border-sky-100 px-3.5 py-2.5 flex items-center justify-center gap-2 text-[11px] text-slate-600">
+              <Mail className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+              <span className="truncate">
+                {receiptEmail
+                  ? `Receipt sent to ${receiptEmail}`
+                  : 'Receipt and invoice saved in Invoices & History'}
+              </span>
+            </div>
+
+            {/* Go to Billings CTA + 5s Auto-Redirect */}
+            <div className="space-y-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => onBackToUsage('success', finalTxnId)}
+                className="w-full h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs inline-flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+              >
+                <span>Go to Billing &amp; Plans</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <p className="text-[11px] text-slate-400 tabular-nums">
+                Redirecting automatically in {redirectSecondsLeft}s...
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onBackToUsage('success', queryParams.transactionId)}
-              className="w-full h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition-colors cursor-pointer"
-            >
-              Return to Billing &amp; Plans
-            </button>
           </div>
         </main>
       </div>
