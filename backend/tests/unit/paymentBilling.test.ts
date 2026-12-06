@@ -4196,6 +4196,23 @@ export const runPaymentBillingTests = async () => {
       });
     });
 
+    // With an active legacy separate seat sub, upgrading Starter -> Growth never duplicates pri_seat_mo onto the plan sub
+    sepCreditNullMode = false;
+    seatCarryPreviewItems = [];
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'starter') || DEFAULT_SAAS_PLANS[1],
+      billingSubscriptionId: 'sub_starter_10seats',
+      purchasedExtraSeats: 10,
+      billingCancelAtPeriodEnd: false,
+    });
+    const legacyUpgradePreview = await seatCarrySvc.previewCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 10 },
+    });
+    assert.deepEqual(seatCarryPreviewItems, [{ price_id: 'pri_growth_mo', quantity: 1 }]);
+    assert.equal(legacyUpgradePreview.targetExtraSeats, 10);
+
     Object.assign(dbSubState, {
       planId: 'plan_growth',
       plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'growth') || DEFAULT_SAAS_PLANS[2],

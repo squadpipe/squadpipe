@@ -3281,7 +3281,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <div className="flex items-center justify-between text-slate-600">
                           <span>
                             Prorated {previewSummary.targetPlanName} Charge (
-                            {previewSummary.targetBillingInterval === 'annual' ? 'Annual' : 'Monthly'})
+                            {previewSummary.targetBillingInterval === 'annual' ? 'Annual' : 'Monthly'}
+                            {previewSummary.targetExtraSeats > 0
+                              ? ` · incl. ${previewSummary.targetExtraSeats} extra ${previewSummary.targetExtraSeats === 1 ? 'seat' : 'seats'}`
+                              : ''}
+                            )
                           </span>
                           <span className="font-mono font-semibold text-slate-900">
                             {formatUsdFromCents(

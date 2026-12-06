@@ -995,7 +995,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                     {heroTitle}
                   </div>
                   <div className="text-xs text-slate-500 leading-snug">
-                    {resolvedProductContext?.kind === 'plan' &&
+                    {!isUpgrade3dsOneTime &&
+                    resolvedProductContext?.kind === 'plan' &&
                     queryParams.balanceCreditCents > 0 &&
                     hasLiveTotals &&
                     !hasLiveDiscount
@@ -1003,7 +1004,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                       : resolvedProductContext?.kicker || 'Workspace Subscription'}
                   </div>
                   <div className="text-xs text-slate-500 leading-snug">
-                    {checkoutData?.formatted_recurring_totals?.total && resolvedProductContext?.periodSuffix
+                    {!isUpgrade3dsOneTime &&
+                    checkoutData?.formatted_recurring_totals?.total &&
+                    resolvedProductContext?.periodSuffix
                       ? `Then ${checkoutData.formatted_recurring_totals.total}${resolvedProductContext.periodSuffix} · Cancel anytime`
                       : resolvedProductContext?.intervalLabel || 'Cancel anytime'}
                   </div>
@@ -1029,7 +1032,15 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
               {showUpgradeCreditBanner && (
                 <div className="rounded-xl bg-[#EEF6F4]/70 border border-[#DCECE7] px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed">
-                  Unused balance from <strong className="font-semibold">{queryParams.prevPlan || 'your current plan'}</strong> is deducted automatically below.
+                  {isUpgrade3dsOneTime ? (
+                    <>
+                      Prorated credit from <strong className="font-semibold">{queryParams.prevPlan || 'your current plan'}</strong> ({formatCurrencyAmount(balanceAdjustmentUsd, currencyCode)}) is already applied — amount below reflects net due today.
+                    </>
+                  ) : (
+                    <>
+                      Unused balance from <strong className="font-semibold">{queryParams.prevPlan || 'your current plan'}</strong> is deducted automatically below.
+                    </>
+                  )}
                 </div>
               )}
 
