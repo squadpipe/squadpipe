@@ -4,6 +4,8 @@ export type PaymentEnvironmentName = 'sandbox' | 'production';
 export type BillingCatalogKey =
   | 'starter_monthly'
   | 'starter_annual'
+  | 'team_monthly'
+  | 'team_annual'
   | 'growth_monthly'
   | 'growth_annual'
   | 'enterprise_monthly'
@@ -16,7 +18,7 @@ export type BillingCatalogKey =
 export interface BillingCatalogItemMeta {
   key: BillingCatalogKey;
   kind: 'plan' | 'extra_seat' | 'credits';
-  planCode?: 'starter' | 'growth' | 'enterprise';
+  planCode?: 'starter' | 'team' | 'growth' | 'enterprise';
   billingInterval?: 'monthly' | 'annual';
   credits?: number;
   priceCents: number;
@@ -55,48 +57,64 @@ export const BILLING_CATALOG_META: Record<BillingCatalogKey, BillingCatalogItemM
     kind: 'plan',
     planCode: 'starter',
     billingInterval: 'monthly',
-    priceCents: 19900,
-    label: 'Starter Monthly ($199/mo)',
+    priceCents: 17800,
+    label: 'Starter Monthly ($178/mo)',
   },
   starter_annual: {
     key: 'starter_annual',
     kind: 'plan',
     planCode: 'starter',
     billingInterval: 'annual',
-    priceCents: 198000,
-    label: 'Starter Annual ($1,980/yr)',
+    priceCents: 177600,
+    label: 'Starter Annual ($1,776/yr)',
+  },
+  team_monthly: {
+    key: 'team_monthly',
+    kind: 'plan',
+    planCode: 'team',
+    billingInterval: 'monthly',
+    priceCents: 28800,
+    label: 'Team Monthly ($288/mo)',
+  },
+  team_annual: {
+    key: 'team_annual',
+    kind: 'plan',
+    planCode: 'team',
+    billingInterval: 'annual',
+    priceCents: 285600,
+    label: 'Team Annual ($2,856/yr)',
   },
   growth_monthly: {
     key: 'growth_monthly',
     kind: 'plan',
     planCode: 'growth',
     billingInterval: 'monthly',
-    priceCents: 39900,
-    label: 'Growth Monthly ($399/mo)',
+    priceCents: 37200,
+    label: 'Growth Monthly ($372/mo)',
   },
   growth_annual: {
     key: 'growth_annual',
     kind: 'plan',
     planCode: 'growth',
     billingInterval: 'annual',
-    priceCents: 396000,
-    label: 'Growth Annual ($3,960/yr)',
+    priceCents: 374400,
+    label: 'Growth Annual ($3,744/yr)',
   },
   enterprise_monthly: {
     key: 'enterprise_monthly',
     kind: 'plan',
     planCode: 'enterprise',
     billingInterval: 'monthly',
-    priceCents: 69900,
-    label: 'Enterprise Monthly ($699/mo)',
+    priceCents: 58200,
+    label: 'Enterprise Monthly ($582/mo)',
   },
   enterprise_annual: {
     key: 'enterprise_annual',
     kind: 'plan',
     planCode: 'enterprise',
     billingInterval: 'annual',
-    priceCents: 696000,
-    label: 'Enterprise Annual ($6,960/yr)',
+    priceCents: 580800,
+    label: 'Enterprise Annual ($5,808/yr)',
   },
   extra_seat_monthly: {
     key: 'extra_seat_monthly',
@@ -116,15 +134,15 @@ export const BILLING_CATALOG_META: Record<BillingCatalogKey, BillingCatalogItemM
     key: 'credits_1000',
     kind: 'credits',
     credits: 1000,
-    priceCents: 5900,
-    label: '1,000 SquadAI Credits Pack ($59)',
+    priceCents: 5800,
+    label: '1,000 SquadAI Credits Pack ($58)',
   },
   credits_5000: {
     key: 'credits_5000',
     kind: 'credits',
     credits: 5000,
-    priceCents: 24900,
-    label: '5,000 SquadAI Credits Pack ($249)',
+    priceCents: 23800,
+    label: '5,000 SquadAI Credits Pack ($238)',
   },
 };
 
@@ -190,6 +208,8 @@ function buildPaddleCatalogIds(
   return {
     starter_monthly: pickEnv(env, `${prefix}_PRICE_STARTER_MONTHLY`, `${altPrefix}_PRICE_STARTER_MONTHLY`),
     starter_annual: pickEnv(env, `${prefix}_PRICE_STARTER_ANNUAL`, `${altPrefix}_PRICE_STARTER_ANNUAL`),
+    team_monthly: pickEnv(env, `${prefix}_PRICE_TEAM_MONTHLY`, `${altPrefix}_PRICE_TEAM_MONTHLY`),
+    team_annual: pickEnv(env, `${prefix}_PRICE_TEAM_ANNUAL`, `${altPrefix}_PRICE_TEAM_ANNUAL`),
     growth_monthly: pickEnv(env, `${prefix}_PRICE_GROWTH_MONTHLY`, `${altPrefix}_PRICE_GROWTH_MONTHLY`),
     growth_annual: pickEnv(env, `${prefix}_PRICE_GROWTH_ANNUAL`, `${altPrefix}_PRICE_GROWTH_ANNUAL`),
     enterprise_monthly: pickEnv(env, `${prefix}_PRICE_ENTERPRISE_MONTHLY`, `${altPrefix}_PRICE_ENTERPRISE_MONTHLY`),
@@ -221,6 +241,20 @@ function buildDodoCatalogIds(
       `${altPrefix}_PRODUCT_STARTER_ANNUAL`,
       'DODO_PAYMENTS_PRODUCT_STARTER_ANNUAL',
       'DODO_PRODUCT_STARTER_ANNUAL'
+    ),
+    team_monthly: pickEnv(
+      env,
+      `${prefix}_PRODUCT_TEAM_MONTHLY`,
+      `${altPrefix}_PRODUCT_TEAM_MONTHLY`,
+      'DODO_PAYMENTS_PRODUCT_TEAM_MONTHLY',
+      'DODO_PRODUCT_TEAM_MONTHLY'
+    ),
+    team_annual: pickEnv(
+      env,
+      `${prefix}_PRODUCT_TEAM_ANNUAL`,
+      `${altPrefix}_PRODUCT_TEAM_ANNUAL`,
+      'DODO_PAYMENTS_PRODUCT_TEAM_ANNUAL',
+      'DODO_PRODUCT_TEAM_ANNUAL'
     ),
     growth_monthly: pickEnv(
       env,
@@ -293,6 +327,8 @@ function hasAnySelfServePlanCatalogId(catalogIds: Record<BillingCatalogKey, stri
   return Boolean(
     catalogIds.starter_monthly ||
       catalogIds.starter_annual ||
+      catalogIds.team_monthly ||
+      catalogIds.team_annual ||
       catalogIds.growth_monthly ||
       catalogIds.growth_annual ||
       catalogIds.enterprise_monthly ||
@@ -436,6 +472,8 @@ export function resolvePaymentConfig(
     catalogIds: {
       starter_monthly: '',
       starter_annual: '',
+      team_monthly: '',
+      team_annual: '',
       growth_monthly: '',
       growth_annual: '',
       enterprise_monthly: '',
@@ -485,8 +523,8 @@ export function getPublicPaymentConfig(
     configured: config.configured,
     selfServeEnabled: config.selfServeEnabled,
     clientToken: config.clientToken,
-    extraSeatMonthlyCents: 3500,
-    extraSeatAnnualCents: 34800,
+    extraSeatMonthlyCents: 0,
+    extraSeatAnnualCents: 0,
     catalogAvailability,
     catalogLabelsByExternalId,
   };

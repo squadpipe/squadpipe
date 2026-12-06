@@ -208,7 +208,7 @@ export const runPlatformAdminPhase1Tests = async () => {
     (prisma.tenantSubscription as any).update = async (args: any) => {
       updateCallCount += 1;
       const plan =
-        DEFAULT_SAAS_PLANS.find((p) => p.id === args.data.planId) || DEFAULT_SAAS_PLANS[4];
+        DEFAULT_SAAS_PLANS.find((p) => p.id === args.data.planId) || DEFAULT_SAAS_PLANS[5];
       return {
         id: 'ts_custom_1',
         tenantId: 't_custom',

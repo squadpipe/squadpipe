@@ -2,42 +2,53 @@ import React from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, Lock, Sparkles } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 
-export type RequiredPlanTier = 'starter' | 'growth' | 'enterprise' | 'custom';
+export type RequiredPlanTier = 'starter' | 'team' | 'growth' | 'enterprise' | 'custom';
 
 const REQUIRED_PLAN_META: Record<
   RequiredPlanTier,
   { badgeLabel: string; heading: string; priceLabel: string; highlights: string[] }
 > = {
   starter: {
-    badgeLabel: 'Starter ($199/mo)+',
+    badgeLabel: 'Starter ($178/mo)+',
     heading: 'Starter Plan',
-    priceLabel: '$199/mo (or $165/mo billed annually)',
+    priceLabel: '$178/mo (or $148/mo billed annually)',
     highlights: [
       'Bulk CV / Resume Upload & CSV / Excel Import',
       'Workflow Automations (up to 3 rules) & 5 Custom Fields',
-      'Rate Masking controls & 2,000 SquadAI credits/mo',
-      'Up to 5 team users & 5,000 candidate profiles',
+      'Rate Masking controls & 1,500 SquadAI credits/mo',
+      '3 team users & 4,000 candidate profiles',
+    ],
+  },
+  team: {
+    badgeLabel: 'Team ($288/mo)+',
+    heading: 'Team Plan',
+    priceLabel: '$288/mo (or $238/mo billed annually)',
+    highlights: [
+      'Custom Candidate Intake Form Builder & branded forms',
+      'Workflow Automations (up to 10 rules) & 10 Custom Fields',
+      '6 team users, 12,000 candidates & 4,000 SquadAI credits/mo',
+      '25 GB CV storage & 60-day security audit log retention',
     ],
   },
   growth: {
-    badgeLabel: 'Growth ($399/mo)+',
+    badgeLabel: 'Growth ($372/mo)+',
     heading: 'Growth Plan (Recommended)',
-    priceLabel: '$399/mo (or $330/mo billed annually)',
+    priceLabel: '$372/mo (or $312/mo billed annually)',
     highlights: [
-      'Custom Candidate Intake Form Builder & branded forms',
       'Unlimited Workflow Automations & Custom Fields',
       'Role-based rate clearance & full compliance exports',
-      '15 team users, 25,000 candidates & 6,000 SquadAI credits/mo',
+      '12 team users, 30,000 candidates & 8,000 SquadAI credits/mo',
+      '60 GB CV storage & unlimited audit retention',
     ],
   },
   enterprise: {
-    badgeLabel: 'Enterprise ($699/mo)+',
+    badgeLabel: 'Enterprise ($582/mo)+',
     heading: 'Enterprise Plan',
-    priceLabel: '$699/mo (or $580/mo billed annually)',
+    priceLabel: '$582/mo (or $484/mo billed annually)',
     highlights: [
-      '30 included team seats (+ extra seats anytime)',
+      '24 team users included',
       '100,000 candidate profiles & 200 GB CV storage',
-      '15,000 monthly SquadAI credits',
+      '20,000 monthly SquadAI credits',
     ],
   },
   custom: {
@@ -45,7 +56,7 @@ const REQUIRED_PLAN_META: Record<
     heading: 'Custom Plan',
     priceLabel: 'Tailored Quote',
     highlights: [
-      'Custom user, candidate, and storage quotas',
+      '25+ team users with custom user, candidate, and storage quotas',
       'Custom or unlimited SquadAI credits & dedicated SLA',
     ],
   },

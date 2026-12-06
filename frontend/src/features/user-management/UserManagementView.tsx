@@ -528,7 +528,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                     code: 'PLAN_FEATURE_LOCKED',
                                     limitType: 'rate_masking',
                                     requiredPlan: 'starter',
-                                    message: `Rate Masking & C2C Margin Tracking is not available on ${planPolicy?.planName || '14-Day Starter Trial'}. Upgrade to Starter ($199/mo) to control rate visibility.`,
+                                    message: `Rate Masking & C2C Margin Tracking is not available on ${planPolicy?.planName || '14-Day Starter Trial'}. Upgrade to Starter ($178/mo) to control rate visibility.`,
                                   });
                                   return;
                                 }
@@ -536,18 +536,17 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                               }}
                               title={
                                 rateLockedByPlan
-                                  ? 'Rate Masking requires Starter ($199/mo)+ — Click to upgrade'
+                                  ? 'Rate Masking requires Starter ($178/mo)+ — Click to upgrade'
                                   : u.rateMasked
                                     ? 'Click to reveal rates'
                                     : 'Click to mask rates'
                               }
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
-                                rateLockedByPlan
-                                  ? 'bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100/70'
-                                  : u.rateMasked
-                                    ? 'bg-slate-100 text-slate-600 border-slate-200/90 hover:bg-slate-200/70'
-                                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                              }`}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${rateLockedByPlan
+                                ? 'bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100/70'
+                                : u.rateMasked
+                                  ? 'bg-slate-100 text-slate-600 border-slate-200/90 hover:bg-slate-200/70'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                                }`}
                             >
                               {rateLockedByPlan ? (
                                 <>
@@ -900,11 +899,10 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
 
           {newUser.role === 'Administrator' && (
             <label
-              className={`p-3 border rounded-lg flex items-center justify-between gap-3 ${
-                currentUserIsSuperAdmin
-                  ? 'bg-slate-50 border-slate-200 cursor-pointer'
-                  : 'bg-slate-50/60 border-slate-200/80 cursor-not-allowed opacity-85'
-              }`}
+              className={`p-3 border rounded-lg flex items-center justify-between gap-3 ${currentUserIsSuperAdmin
+                ? 'bg-slate-50 border-slate-200 cursor-pointer'
+                : 'bg-slate-50/60 border-slate-200/80 cursor-not-allowed opacity-85'
+                }`}
             >
               <div>
                 <div className="font-semibold text-slate-800 text-xs">
@@ -1095,11 +1093,10 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
 
               {(editingUser.role === 'Administrator' || editingUser.isSuperAdmin) && (
                 <label
-                  className={`p-3 border rounded-lg flex items-center justify-between gap-3 ${
-                    editingUser.isSuperAdmin || !currentUserIsSuperAdmin
-                      ? 'bg-slate-50/60 border-slate-200/80 cursor-not-allowed opacity-85'
-                      : 'bg-slate-50 border-slate-200 cursor-pointer'
-                  }`}
+                  className={`p-3 border rounded-lg flex items-center justify-between gap-3 ${editingUser.isSuperAdmin || !currentUserIsSuperAdmin
+                    ? 'bg-slate-50/60 border-slate-200/80 cursor-not-allowed opacity-85'
+                    : 'bg-slate-50 border-slate-200 cursor-pointer'
+                    }`}
                 >
                   <div>
                     <div className="font-semibold text-slate-800 text-xs">

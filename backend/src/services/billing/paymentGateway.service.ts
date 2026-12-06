@@ -14,7 +14,7 @@ import { CREDIT_TOPUP_PACKS, aiUsageService } from '../ai/aiUsage.service';
 import { smtpService } from '../smtp.service';
 import { renderUpgradeConfirmationEmail } from '../emailTemplate.service';
 import { getTenantSettings } from '../../config/smtp.config';
-import { createPlanUpgradeError, planEnforcementService } from './planLimits';
+import { createPlanUpgradeError, nextUpgradePlanForCode, planEnforcementService } from './planLimits';
 
 export interface UpgradeConfirmationNotice {
   tenantId: string;
@@ -30,12 +30,13 @@ const UPGRADE_CHECKOUT_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
-export type SelfServePlanCode = 'starter' | 'growth' | 'enterprise';
+export type SelfServePlanCode = 'starter' | 'team' | 'growth' | 'enterprise';
 
 const SELF_SERVE_PLAN_SEATS: Record<SelfServePlanCode, { included: number }> = {
-  starter: { included: 5 },
-  growth: { included: 15 },
-  enterprise: { included: 30 },
+  starter: { included: 3 },
+  team: { included: 6 },
+  growth: { included: 12 },
+  enterprise: { included: 24 },
 };
 
 const CLEAR_CUSTOM_PLAN_OVERRIDES = {
@@ -793,13 +794,15 @@ function resolveSelfServeRecurringCents(params: {
 const PLAN_TIER_RANK: Record<string, number> = {
   free: 0,
   starter: 1,
-  growth: 2,
-  enterprise: 3,
-  custom: 4,
+  team: 2,
+  growth: 3,
+  enterprise: 4,
+  custom: 5,
 };
 
 const SELF_SERVE_PLAN_LABELS: Record<SelfServePlanCode, string> = {
   starter: 'Starter',
+  team: 'Team',
   growth: 'Growth',
   enterprise: 'Enterprise',
 };
@@ -888,6 +891,7 @@ function computeRemainingPeriodCreditCents(params: {
 function resolveMetadataPlanCode(raw?: string | null): SelfServePlanCode | null {
   const clean = String(raw || '').trim().toLowerCase();
   if (clean === 'starter') return 'starter';
+  if (clean === 'team') return 'team';
   if (clean === 'growth') return 'growth';
   if (clean === 'enterprise') return 'enterprise';
   return null;
@@ -4096,8 +4100,15 @@ export class PaymentGatewayService {
     extraSeats?: number;
   }) {
     const planCode = params.planCode;
-    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
-      const err: any = new Error('Self-serve checkout supports starter, growth, or enterprise plans only.');
+    if (
+      planCode !== 'starter' &&
+      planCode !== 'team' &&
+      planCode !== 'growth' &&
+      planCode !== 'enterprise'
+    ) {
+      const err: any = new Error(
+        'Self-serve checkout supports starter, team, growth, or enterprise plans only.'
+      );
       err.statusCode = 400;
       throw err;
     }
@@ -4113,6 +4124,14 @@ export class PaymentGatewayService {
       params.billingInterval === 'annual' ? 'annual' : 'monthly';
     const rawExtra = parseOptionalInt(params.extraSeats) ?? 0;
     const ctx = this.getCurrentSubscriptionChangeContext(sub, params.config);
+    const currentLegacyExtra = ctx.isActivePaid ? Math.max(0, ctx.currentExtraSeats) : 0;
+    if (rawExtra > currentLegacyExtra) {
+      const err: any = new Error(
+        'Self-serve extra seat add-ons have been replaced by team-bucket plans: Starter (3 users), Team (6 users), Growth (12 users), Enterprise (24 users), or Custom (25+ users). Select a higher team tier instead.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
     const isSamePlanAndIntervalSeatBump = Boolean(
       ctx.isActivePaid &&
         ctx.currentPlanCode === planCode &&
@@ -4482,7 +4501,7 @@ export class PaymentGatewayService {
           limitType: 'top_ups',
           requiredPlan: 'starter',
           message:
-            'Add-on SquadAI credit top-ups require an active Starter ($199/mo), Growth ($399/mo), Enterprise ($699/mo), or Custom subscription.',
+            'Add-on SquadAI credit top-ups require an active Starter ($178/mo), Team ($288/mo), Growth ($372/mo), Enterprise ($582/mo), or Custom subscription.',
         });
       }
 
@@ -4883,15 +4902,24 @@ export class PaymentGatewayService {
 
     const planChanged = Boolean(
       scheduledPlan &&
-        (scheduledPlan === 'starter' || scheduledPlan === 'growth' || scheduledPlan === 'enterprise') &&
+        (scheduledPlan === 'starter' ||
+          scheduledPlan === 'team' ||
+          scheduledPlan === 'growth' ||
+          scheduledPlan === 'enterprise') &&
         scheduledPlan !== currentPlanCode
     );
     const intervalChanged = Boolean(sub?.scheduledBillingInterval && scheduledInterval !== currentInterval);
     const hasDowngrade = isFuture && (planChanged || intervalChanged);
     const targetPlanCode: SelfServePlanCode | null =
-      scheduledPlan === 'starter' || scheduledPlan === 'growth' || scheduledPlan === 'enterprise'
+      scheduledPlan === 'starter' ||
+      scheduledPlan === 'team' ||
+      scheduledPlan === 'growth' ||
+      scheduledPlan === 'enterprise'
         ? scheduledPlan
-        : currentPlanCode === 'starter' || currentPlanCode === 'growth' || currentPlanCode === 'enterprise'
+        : currentPlanCode === 'starter' ||
+            currentPlanCode === 'team' ||
+            currentPlanCode === 'growth' ||
+            currentPlanCode === 'enterprise'
           ? (currentPlanCode as SelfServePlanCode)
           : null;
 
@@ -4916,7 +4944,7 @@ export class PaymentGatewayService {
         })
       : 'the end of your billing period';
     const err: any = new Error(
-      `You have a scheduled change to ${pending.targetPlanLabel} (${pending.targetInterval}) taking effect on ${effectiveDateLabel}. Cancel that scheduled change before adding extra team seats.`
+      `You have a scheduled change to ${pending.targetPlanLabel} (${pending.targetInterval}) taking effect on ${effectiveDateLabel}. Cancel that scheduled change before adjusting extra team seats.`
     );
     err.statusCode = 409;
     err.code = 'SCHEDULED_DOWNGRADE_CONFLICT';
@@ -4924,223 +4952,25 @@ export class PaymentGatewayService {
   }
 
   /**
-   * Previews ONLY the add-on seat delta (+N extra seats) without repeating the base plan
-   * or applying full-plan balance adjustments.
+   * Extra seat add-on purchasing has been retired in favor of fixed team-bucket tiers.
    */
   async previewExtraSeatAddOnForTenant(
     tenantId: string,
-    targetExtraSeatsInput: number
+    _targetExtraSeatsInput: number
   ): Promise<ExtraSeatAddOnPreviewSummary> {
     const sub = await prisma.tenantSubscription.findUnique({
       where: { tenantId },
       include: { plan: true },
     });
-    if (!sub || !sub.plan) {
-      const err: any = new Error('Subscription not found.');
-      err.statusCode = 404;
-      throw err;
-    }
-
-    const planCode = sub.plan.code;
-    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
-      throw createPlanUpgradeError({
-        code: 'PLAN_FEATURE_LOCKED',
-        statusCode: 403,
-        limitType: 'extra_seats',
-        requiredPlan: 'starter',
-        message: 'Extra seats ($35/mo) can be added on active Starter, Growth, or Enterprise subscriptions.',
-      });
-    }
-
-    const config = resolvePaymentConfig(this.getEnv());
-    this.assertGatewaySubscriptionMutable(sub, config);
-
-    const seatMeta = SELF_SERVE_PLAN_SEATS[planCode];
-    const includedSeats = sub.plan.includedUsers ?? seatMeta.included;
-    const currentExtraSeats = Math.max(0, sub.purchasedExtraSeats ?? 0);
-    const targetExtraSeats = Math.max(0, Math.floor(Number(targetExtraSeatsInput) || 0));
-
-    if (targetExtraSeats <= currentExtraSeats) {
-      const err: any = new Error('Select more extra seats than currently active to add seats.');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const seatSub =
-      config.provider === 'paddle'
-        ? await this.getSeatSubscriptionRecord(prisma, config.provider, tenantId)
-        : null;
-    const hasActiveSeatSub = Boolean(
-      seatSub?.subscriptionId && seatSub.status !== 'canceled'
-    );
-
-    if (!hasActiveSeatSub) {
-      this.assertNoPendingPlanDowngradeForSeatAdd(sub);
-    }
-
-    const interval: 'monthly' | 'annual' = hasActiveSeatSub
-      ? seatSub!.billingInterval
-      : sub.billingInterval === 'annual'
-        ? 'annual'
-        : 'monthly';
-    const seatKey: BillingCatalogKey =
-      interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
-    const seatUnitRecurringCents = BILLING_CATALOG_META[seatKey]?.priceCents ?? 3500;
-    const addedSeats = targetExtraSeats - currentExtraSeats;
-    const addedRecurringCents = addedSeats * seatUnitRecurringCents;
-
-    let immediateSubtotalCents = computeRemainingPeriodCreditCents({
-      recurringCents: addedRecurringCents,
-      currentPeriodEnd:
-        hasActiveSeatSub && seatSub?.currentPeriodEnd
-          ? new Date(seatSub.currentPeriodEnd)
-          : sub.billingCurrentPeriodEnd
-            ? new Date(sub.billingCurrentPeriodEnd)
-            : null,
-      billingInterval: interval,
+    const planCode = sub?.plan?.code || 'free';
+    throw createPlanUpgradeError({
+      code: 'PLAN_FEATURE_LOCKED',
+      statusCode: 400,
+      limitType: 'extra_seats',
+      requiredPlan: nextUpgradePlanForCode(planCode),
+      message:
+        'Self-serve extra seat add-ons have been replaced by team-bucket plans: Starter (3 users), Team (6 users), Growth (12 users), Enterprise (24 users), or Custom (25+ users). Upgrade your plan to add more users.',
     });
-    if (immediateSubtotalCents <= 0) {
-      immediateSubtotalCents = addedRecurringCents;
-    }
-    let immediateTaxCents = 0;
-    let immediateTotalCents = immediateSubtotalCents;
-    let rawImmediateSubtotalCents: number | undefined;
-    let discountAmountCents: number | undefined;
-    let discountPercent: number | null | undefined;
-    let discountCode: string | null | undefined;
-    let discountedAddedRecurringCents: number | undefined;
-    let currencyCode = 'USD';
-    let previewSource: 'gateway_preview' | 'period_estimate' = 'period_estimate';
-
-    if (
-      this.isGatewaySubscriptionActive(sub, config) &&
-      config.provider !== 'none' &&
-      config.configured
-    ) {
-      const adapter = this.buildAdapter(config);
-      const extraSeatExternalId = config.catalogIds[seatKey];
-
-      if (hasActiveSeatSub && seatSub?.subscriptionId && extraSeatExternalId && typeof adapter.previewExtraSeatAddOn === 'function') {
-        try {
-          const preview = await adapter.previewExtraSeatAddOn({
-            subscriptionId: seatSub.subscriptionId,
-            extraSeatExternalId,
-            extraSeats: seatSub.seats + addedSeats,
-            addedSeats,
-            fallbackAddedRecurringCents: addedRecurringCents,
-            currentPeriodEnd: seatSub.currentPeriodEnd ? new Date(seatSub.currentPeriodEnd) : null,
-            billingInterval: interval,
-          });
-          if (preview) {
-            immediateSubtotalCents = preview.immediateSubtotalCents;
-            immediateTaxCents = preview.immediateTaxCents;
-            immediateTotalCents = preview.immediateTotalCents;
-            rawImmediateSubtotalCents = preview.rawImmediateSubtotalCents;
-            discountAmountCents = preview.discountAmountCents;
-            discountPercent = preview.discountPercent;
-            discountCode = preview.discountCode;
-            if (
-              typeof preview.recurringDiscountPercent === 'number' &&
-              preview.recurringDiscountPercent > 0
-            ) {
-              const pct = Math.min(100, preview.recurringDiscountPercent);
-              discountedAddedRecurringCents = Math.max(
-                0,
-                Math.round((addedRecurringCents * (100 - pct)) / 100)
-              );
-            }
-            currencyCode = preview.currencyCode || 'USD';
-            previewSource = 'gateway_preview';
-          }
-        } catch (err: any) {
-          console.warn(
-            '[PaymentGateway] Extra seat subscription preview fell back to cycle estimate:',
-            err?.message || err
-          );
-        }
-      } else {
-        const planCatalogKey: BillingCatalogKey = `${planCode}_${interval}`;
-        const planExternalId = config.catalogIds[planCatalogKey];
-        if (planExternalId && extraSeatExternalId && typeof adapter.previewExtraSeatAddOn === 'function') {
-          try {
-            const preview = await adapter.previewExtraSeatAddOn({
-              subscriptionId: sub.billingSubscriptionId!,
-              planExternalId,
-              extraSeatExternalId,
-              extraSeats: targetExtraSeats,
-              addedSeats,
-              fallbackAddedRecurringCents: addedRecurringCents,
-              currentPeriodEnd: sub.billingCurrentPeriodEnd
-                ? new Date(sub.billingCurrentPeriodEnd)
-                : null,
-              billingInterval: interval,
-            });
-            if (preview) {
-              immediateSubtotalCents = preview.immediateSubtotalCents;
-              immediateTaxCents = preview.immediateTaxCents;
-              immediateTotalCents = preview.immediateTotalCents;
-              rawImmediateSubtotalCents = preview.rawImmediateSubtotalCents;
-              discountAmountCents = preview.discountAmountCents;
-              discountPercent = preview.discountPercent;
-              discountCode = preview.discountCode;
-              if (
-                typeof preview.recurringDiscountPercent === 'number' &&
-                preview.recurringDiscountPercent > 0
-              ) {
-                const pct = Math.min(100, preview.recurringDiscountPercent);
-                discountedAddedRecurringCents = Math.max(
-                  0,
-                  Math.round((addedRecurringCents * (100 - pct)) / 100)
-                );
-              }
-              currencyCode = preview.currencyCode || 'USD';
-              previewSource = 'gateway_preview';
-            }
-          } catch (err: any) {
-            console.warn(
-              '[PaymentGateway] Extra seat add-on preview fell back to cycle estimate:',
-              err?.message || err
-            );
-          }
-        }
-      }
-    }
-
-    return {
-      provider: (config.provider === 'none' ? 'dodopayments' : config.provider) as Exclude<
-        PaymentProviderName,
-        'none'
-      >,
-      paymentEnvironment: config.paymentEnvironment,
-      planCode,
-      planName: SELF_SERVE_PLAN_LABELS[planCode],
-      billingInterval: interval,
-      currentExtraSeats,
-      targetExtraSeats,
-      addedSeats,
-      seatUnitRecurringCents,
-      addedRecurringCents,
-      ...(discountedAddedRecurringCents !== undefined ? { discountedAddedRecurringCents } : {}),
-      ...(rawImmediateSubtotalCents !== undefined ? { rawImmediateSubtotalCents } : {}),
-      ...(discountAmountCents !== undefined ? { discountAmountCents } : {}),
-      ...(discountPercent !== undefined ? { discountPercent } : {}),
-      ...(discountCode !== undefined ? { discountCode } : {}),
-      immediateSubtotalCents,
-      immediateTaxCents,
-      immediateTotalCents,
-      currencyCode,
-      previewSource,
-      currentPeriodEnd: hasActiveSeatSub
-        ? seatSub?.currentPeriodEnd || null
-        : sub.billingCurrentPeriodEnd
-          ? new Date(sub.billingCurrentPeriodEnd).toISOString()
-          : null,
-      ...(hasActiveSeatSub
-        ? {
-            seatSubscriptionActive: true,
-          }
-        : {}),
-    };
   }
 
   async updateExtraSeatsForTenant(
@@ -5173,13 +5003,19 @@ export class PaymentGatewayService {
     }
 
     const planCode = sub.plan.code;
-    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
+    if (
+      planCode !== 'starter' &&
+      planCode !== 'team' &&
+      planCode !== 'growth' &&
+      planCode !== 'enterprise'
+    ) {
       throw createPlanUpgradeError({
         code: 'PLAN_FEATURE_LOCKED',
         statusCode: 403,
         limitType: 'extra_seats',
-        requiredPlan: 'starter',
-        message: 'Extra seats ($35/mo) can be added on active Starter, Growth, or Enterprise subscriptions.',
+        requiredPlan: nextUpgradePlanForCode(planCode),
+        message:
+          'Self-serve extra seat add-ons are no longer sold separately. Upgrade to Starter (3), Team (6), Growth (12), Enterprise (24), or Custom (25+).',
       });
     }
 
@@ -5208,7 +5044,7 @@ export class PaymentGatewayService {
       seatSub?.subscriptionId && seatSub.status !== 'canceled'
     );
 
-    // Reducing extra seats: scheduled at cycle end (default) OR immediate proration credit when requested
+    // Reducing legacy extra seats: scheduled at cycle end (default) OR immediate proration credit when requested
     if (targetExtraSeats < currentExtraSeats) {
       const immediately = Boolean(options?.immediately);
 
@@ -5486,198 +5322,22 @@ export class PaymentGatewayService {
       };
     }
 
-    if (config.provider === 'none' || !config.configured) {
-      const err: any = new Error(
-        'Payment gateway is not enabled in server configuration yet. Cannot update extra seats.'
-      );
-      err.statusCode = 503;
-      throw err;
+    if (targetExtraSeats === currentExtraSeats) {
+      return {
+        purchasedExtraSeats: currentExtraSeats,
+        effectiveSeatsAllowed: includedSeats + currentExtraSeats,
+        scheduled: false,
+      };
     }
 
-    if (!this.isGatewaySubscriptionActive(sub, config)) {
-      throw createPlanUpgradeError({
-        code: 'SUBSCRIPTION_SUSPENDED',
-        statusCode: 403,
-        limitType: 'extra_seats',
-        requiredPlan: planCode,
-        message:
-          'An active paid subscription in the current payment gateway is required to add extra team seats.',
-      });
-    }
-
-    if (!hasActiveSeatSub) {
-      this.assertNoPendingPlanDowngradeForSeatAdd(sub);
-    }
-
-    {
-      const interval: 'monthly' | 'annual' = hasActiveSeatSub
-        ? seatSub!.billingInterval
-        : sub.billingInterval === 'annual'
-          ? 'annual'
-          : 'monthly';
-      const planCatalogKey: BillingCatalogKey = `${planCode}_${interval}`;
-      const seatCatalogKey: BillingCatalogKey =
-        interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
-      const planExternalId = config.catalogIds[planCatalogKey];
-      const extraSeatExternalId = config.catalogIds[seatCatalogKey];
-
-      if (!extraSeatExternalId && targetExtraSeats > 0) {
-        const err: any = new Error(
-          `Catalog ID missing to update seats for ${seatCatalogKey} (${config.paymentEnvironment}).`
-        );
-        err.statusCode = 503;
-        throw err;
-      }
-
-      const adapter = this.buildAdapter(config);
-      const getCustomerAuthTokenSafe = async () =>
-        sub.billingCustomerId && typeof adapter.createCustomerAuthToken === 'function'
-          ? await adapter.createCustomerAuthToken(sub.billingCustomerId)
-          : null;
-
-      if (hasActiveSeatSub && seatSub?.subscriptionId && typeof adapter.createExtraSeatAddOnCheckoutSession === 'function') {
-        if (seatSub.status === 'paused' || seatSub.status === 'on_hold' || seatSub.status === 'past_due') {
-          throw createPlanUpgradeError({
-            code: 'SUBSCRIPTION_SUSPENDED',
-            statusCode: 403,
-            limitType: 'extra_seats',
-            requiredPlan: planCode,
-            message:
-              'Your Extra Team Seats subscription requires attention. Update payment details under Manage Billing & Invoices before adding seats.',
-          });
-        }
-        const preview = await this.previewExtraSeatAddOnForTenant(tenantId, targetExtraSeats);
-        const baseFrontend = (this.getEnv().FRONTEND_URL || 'https://app.squadpipe.com').replace(
-          /\/+$/,
-          ''
-        );
-        const addedSeats = targetExtraSeats - currentExtraSeats;
-        const nextSeatSubQty = seatSub.seats + addedSeats;
-        const createdAddon = await adapter.createExtraSeatAddOnCheckoutSession({
-          tenantId,
-          customerId: sub.billingCustomerId,
-          subscriptionId: seatSub.subscriptionId,
-          billingInterval: interval,
-          extraSeatExternalId: extraSeatExternalId!,
-          currentExtraSeats: seatSub.seats,
-          targetExtraSeats: nextSeatSubQty,
-          addedSeats,
-          immediateSubtotalCents: preview.immediateSubtotalCents,
-          rawImmediateSubtotalCents: preview.rawImmediateSubtotalCents,
-          discountAmountCents: preview.discountAmountCents,
-          discountPercent: preview.discountPercent,
-          discountCode: preview.discountCode,
-          currencyCode: preview.currencyCode,
-          returnUrl: `${baseFrontend}/billing?checkout=success`,
-        });
-        const customerAuthToken = await getCustomerAuthTokenSafe();
-        return {
-          provider: config.provider as Exclude<PaymentProviderName, 'none'>,
-          purchasedExtraSeats: currentExtraSeats,
-          effectiveSeatsAllowed: includedSeats + currentExtraSeats,
-          scheduled: false,
-          requiresCheckout: true,
-          checkoutUrl: createdAddon.checkoutUrl,
-          sessionId: createdAddon.sessionId,
-          ...(customerAuthToken ? { customerAuthToken } : {}),
-          addedSeats,
-        };
-      }
-
-      if (!planExternalId || (targetExtraSeats > 0 && !extraSeatExternalId)) {
-        const err: any = new Error(
-          `Catalog ID missing to update seats for ${planCatalogKey} (${config.paymentEnvironment}).`
-        );
-        err.statusCode = 503;
-        throw err;
-      }
-
-      if (typeof adapter.createExtraSeatAddOnCheckoutSession === 'function') {
-        const preview = await this.previewExtraSeatAddOnForTenant(tenantId, targetExtraSeats);
-        const baseFrontend = (this.getEnv().FRONTEND_URL || 'https://app.squadpipe.com').replace(
-          /\/+$/,
-          ''
-        );
-        const createdAddon = await adapter.createExtraSeatAddOnCheckoutSession({
-          tenantId,
-          customerId: sub.billingCustomerId,
-          subscriptionId: sub.billingSubscriptionId!,
-          planCode,
-          billingInterval: interval,
-          planExternalId,
-          extraSeatExternalId: extraSeatExternalId!,
-          currentExtraSeats,
-          targetExtraSeats,
-          addedSeats: targetExtraSeats - currentExtraSeats,
-          immediateSubtotalCents: preview.immediateSubtotalCents,
-          rawImmediateSubtotalCents: preview.rawImmediateSubtotalCents,
-          discountAmountCents: preview.discountAmountCents,
-          discountPercent: preview.discountPercent,
-          discountCode: preview.discountCode,
-          currencyCode: preview.currencyCode,
-          returnUrl: `${baseFrontend}/billing?checkout=success`,
-        });
-        const customerAuthToken = await getCustomerAuthTokenSafe();
-        return {
-          provider: config.provider as Exclude<PaymentProviderName, 'none'>,
-          purchasedExtraSeats: currentExtraSeats,
-          effectiveSeatsAllowed: includedSeats + currentExtraSeats,
-          scheduled: false,
-          requiresCheckout: true,
-          checkoutUrl: createdAddon.checkoutUrl,
-          sessionId: createdAddon.sessionId,
-          ...(customerAuthToken ? { customerAuthToken } : {}),
-          addedSeats: targetExtraSeats - currentExtraSeats,
-        };
-      }
-
-      const seatUpdateOutcome = await adapter.updateExtraSeats({
-        subscriptionId: sub.billingSubscriptionId!,
-        planExternalId,
-        extraSeatExternalId,
-        extraSeats: targetExtraSeats,
-        prorationMode: 'prorated_immediately',
-      });
-      if (seatUpdateOutcome && seatUpdateOutcome.checkoutUrl) {
-        return {
-          provider: config.provider as Exclude<PaymentProviderName, 'none'>,
-          purchasedExtraSeats: currentExtraSeats,
-          effectiveSeatsAllowed: includedSeats + currentExtraSeats,
-          scheduled: false,
-          requiresCheckout: true,
-          checkoutUrl: seatUpdateOutcome.checkoutUrl,
-          sessionId: seatUpdateOutcome.sessionId,
-          addedSeats: targetExtraSeats - currentExtraSeats,
-        };
-      }
-    }
-
-    // Clear a same-plan pending seat reduction if we just added seats cleanly; preserve any pending plan downgrade
-    const onlySeatReductionPending =
-      Boolean(sub.scheduledChangeEffectiveAt) &&
-      (!sub.scheduledPlanCode || sub.scheduledPlanCode === planCode) &&
-      (!sub.scheduledBillingInterval || sub.scheduledBillingInterval === (sub.billingInterval || 'monthly'));
-
-    await prisma.tenantSubscription.update({
-      where: { tenantId },
-      data: {
-        purchasedExtraSeats: targetExtraSeats,
-        ...(onlySeatReductionPending
-          ? {
-              scheduledPlanCode: null,
-              scheduledBillingInterval: null,
-              scheduledExtraSeats: null,
-              scheduledChangeEffectiveAt: null,
-            }
-          : {}),
-      },
+    throw createPlanUpgradeError({
+      code: 'PLAN_FEATURE_LOCKED',
+      statusCode: 400,
+      limitType: 'extra_seats',
+      requiredPlan: nextUpgradePlanForCode(planCode),
+      message:
+        'Self-serve extra seat add-ons have been replaced by team-bucket plans: Starter (3 users), Team (6 users), Growth (12 users), Enterprise (24 users), or Custom (25+ users). Upgrade your plan to add more users.',
     });
-
-    return {
-      purchasedExtraSeats: targetExtraSeats,
-      effectiveSeatsAllowed: includedSeats + targetExtraSeats,
-      scheduled: false,
-    };
   }
 
   /**
@@ -5706,7 +5366,7 @@ export class PaymentGatewayService {
     this.assertGatewaySubscriptionMutable(sub, config);
     const ctx = this.getCurrentSubscriptionChangeContext(sub, config);
     if (ctx.currentPlanCode === 'free' || ctx.currentPlanCode === 'custom') {
-      const err: any = new Error('Scheduled downgrades apply to active paid Starter, Growth, or Enterprise plans.');
+      const err: any = new Error('Scheduled downgrades apply to active paid Starter, Team, Growth, or Enterprise plans.');
       err.statusCode = 400;
       throw err;
     }
@@ -5715,10 +5375,11 @@ export class PaymentGatewayService {
       ctx.currentPlanCode) as SelfServePlanCode;
     if (
       targetPlanCode !== 'starter' &&
+      targetPlanCode !== 'team' &&
       targetPlanCode !== 'growth' &&
       targetPlanCode !== 'enterprise'
     ) {
-      const err: any = new Error('Target downgrade plan must be starter, growth, or enterprise.');
+      const err: any = new Error('Target downgrade plan must be starter, team, growth, or enterprise.');
       err.statusCode = 400;
       throw err;
     }
@@ -5980,7 +5641,10 @@ export class PaymentGatewayService {
       (config.provider === 'paddle' || config.provider === 'dodopayments') &&
       this.isGatewaySubscriptionActive(sub, config) &&
       config.configured &&
-      (currentPlanCode === 'starter' || currentPlanCode === 'growth' || currentPlanCode === 'enterprise')
+      (currentPlanCode === 'starter' ||
+        currentPlanCode === 'team' ||
+        currentPlanCode === 'growth' ||
+        currentPlanCode === 'enterprise')
     ) {
       const adapter = this.buildAdapter(config);
       if (cancelSeatScheduleOnly && seatSub?.subscriptionId && seatSub.status !== 'canceled') {

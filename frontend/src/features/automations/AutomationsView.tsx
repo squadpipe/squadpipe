@@ -357,7 +357,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
     return (
       <PlanRestrictedView
         moduleName="Smart Reminders & Workflow Automations"
-        description="Automated follow-up reminders for client feedback delays, unsourced job orders, interview prep, and expiring SOW contracts unlock on Starter ($199/mo, up to 3 rules) and Growth ($399/mo, unlimited rules)."
+        description="Automated follow-up reminders for client feedback delays, unsourced job orders, interview prep, and expiring SOW contracts unlock on Starter ($178/mo, up to 3 rules), Team ($288/mo, up to 10 rules), and Growth ($372/mo, unlimited rules)."
         currentPlanName={planPolicy.planName}
         requiredPlan="starter"
         isAdmin={canManageRules}
@@ -407,9 +407,13 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
         planPolicy.maxAutomationRules > 0 &&
         activeRules.length >= planPolicy.maxAutomationRules && (
           <PlanLimitBanner
-            title={`${planPolicy.maxAutomationRules}-Rule Starter Plan Limit`}
-            description={`Your ${planPolicy.planName} supports up to ${planPolicy.maxAutomationRules} automation rules. Upgrade to Growth ($399/mo) for unlimited workflow rules.`}
-            requiredPlan="growth"
+            title={`${planPolicy.maxAutomationRules}-Rule ${planPolicy.planName} Plan Limit`}
+            description={
+              planPolicy.planCode === 'starter'
+                ? `Your Starter plan supports up to ${planPolicy.maxAutomationRules} automation rules. Upgrade to Team ($288/mo, 10 rules) or Growth ($372/mo, unlimited rules).`
+                : `Your ${planPolicy.planName} plan supports up to ${planPolicy.maxAutomationRules} automation rules. Upgrade to Growth ($372/mo) for unlimited workflow rules.`
+            }
+            requiredPlan={planPolicy.planCode === 'starter' ? 'team' : 'growth'}
             isAdmin={canManageRules}
             onUpgradePlan={onUpgradePlan}
           />

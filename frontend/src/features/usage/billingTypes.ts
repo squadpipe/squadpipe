@@ -99,7 +99,7 @@ export interface PublicPaymentConfig {
 export interface ExtraSeatAddOnPreviewSummary {
   provider: 'paddle' | 'dodopayments';
   paymentEnvironment: 'sandbox' | 'production';
-  planCode: 'starter' | 'growth' | 'enterprise';
+  planCode: 'starter' | 'team' | 'growth' | 'enterprise';
   planName: string;
   billingInterval: 'monthly' | 'annual';
   currentExtraSeats: number;
@@ -152,7 +152,7 @@ export interface CheckoutPreviewSummary {
   currentBillingInterval: 'monthly' | 'annual';
   currentExtraSeats: number;
   currentRecurringCents: number;
-  targetPlanCode: 'starter' | 'growth' | 'enterprise';
+  targetPlanCode: 'starter' | 'team' | 'growth' | 'enterprise';
   targetPlanName: string;
   targetBillingInterval: 'monthly' | 'annual';
   targetExtraSeats: number;
@@ -338,14 +338,15 @@ export const CREDIT_SOURCE_META: Record<string, { label: string; badgeClass: str
   },
 };
 
-export const PLAN_DISPLAY_LABELS: Record<'starter' | 'growth' | 'enterprise', string> = {
+export const PLAN_DISPLAY_LABELS: Record<'starter' | 'team' | 'growth' | 'enterprise', string> = {
   starter: 'Starter',
+  team: 'Team',
   growth: 'Growth',
   enterprise: 'Enterprise',
 };
 
-export function supportsExtraSeatsForPlan(planCode?: string | null): boolean {
-  return planCode === 'starter' || planCode === 'growth' || planCode === 'enterprise';
+export function supportsExtraSeatsForPlan(_planCode?: string | null): boolean {
+  return false;
 }
 
 export const AI_FEATURE_LABELS: Record<string, string> = {
@@ -358,8 +359,8 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
 };
 
 export const DEFAULT_CREDIT_PACKS: readonly CreditPackOption[] = [
-  { code: 'credits_1000', name: '1,000 SquadAI Credits Pack', credits: 1000, priceCents: 5900 },
-  { code: 'credits_5000', name: '5,000 SquadAI Credits Pack', credits: 5000, priceCents: 24900 },
+  { code: 'credits_1000', name: '1,000 SquadAI Credits Pack', credits: 1000, priceCents: 5800 },
+  { code: 'credits_5000', name: '5,000 SquadAI Credits Pack', credits: 5000, priceCents: 23800 },
 ];
 
 export type AccountRequestType =

@@ -457,7 +457,7 @@ router.get('/candidates/:id/export', requireRole(LEADERSHIP_ROLES), async (req: 
         statusCode: 403,
         limitType: 'compliance_exports',
         requiredPlan: 'growth',
-        message: 'Candidate DSAR & compliance exports require Growth ($399/mo) or higher.',
+        message: 'Candidate DSAR & compliance exports require Growth ($372/mo) or higher.',
       });
     }
     const netMeta = extractRequestNetworkMeta(req);
@@ -2094,11 +2094,16 @@ router.patch('/automations/rules/:id/toggle', requireRole([UserRole.ADMINISTRATO
             limitType: 'automationRules',
             current: activeCount,
             limit: policy.maxAutomationRules,
-            requiredPlan: policy.planCode === 'free' ? 'starter' : 'growth',
+            requiredPlan:
+              policy.planCode === 'free'
+                ? 'starter'
+                : policy.planCode === 'starter'
+                  ? 'team'
+                  : 'growth',
             message:
               policy.maxAutomationRules === 0
-                ? 'Automation & SLA alert rules are not available on 14-Day Starter Trial. Upgrade to Starter ($199/mo).'
-                : `Active automation rule limit reached (${activeCount}/${policy.maxAutomationRules}). Upgrade to Growth ($399/mo) for unlimited rules.`,
+                ? 'Automation & SLA alert rules are not available on 14-Day Starter Trial. Upgrade to Starter ($178/mo).'
+                : `Active automation rule limit reached (${activeCount}/${policy.maxAutomationRules}). Upgrade to ${policy.planCode === 'starter' ? 'Team ($288/mo) for 10 rules or Growth ($372/mo)' : 'Growth ($372/mo)'} for unlimited rules.`,
           });
         }
       }
@@ -2702,7 +2707,7 @@ router.get('/compliance/audit-logs', requireRole([UserRole.ADMINISTRATOR]), asyn
         statusCode: 403,
         limitType: 'audit_logs',
         requiredPlan: 'starter',
-        message: 'Security audit logs require Starter ($199/mo, 30-day history) or Growth ($399/mo, full history).',
+        message: 'Security audit logs require Starter ($178/mo, 30-day history), Team ($288/mo, 60-day history), or Growth ($372/mo, full history).',
       });
     }
     const logs = await complianceService.getSecurityAuditLogs(tenantId, {
@@ -2739,7 +2744,7 @@ router.get(
           statusCode: 403,
           limitType: 'compliance_exports',
           requiredPlan: 'growth',
-          message: 'Full database & GDPR compliance exports require Growth ($399/mo) or higher.',
+          message: 'Full database & GDPR compliance exports require Growth ($372/mo) or higher.',
         });
       }
       const netMeta = extractRequestNetworkMeta(req);

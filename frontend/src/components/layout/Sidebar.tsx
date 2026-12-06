@@ -262,7 +262,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           activeIconClass: 'text-amber-400',
           tooltip:
             planPolicy?.maxAutomationRules === 0
-              ? 'Requires Starter Plan ($199/mo)+ to activate reminders'
+              ? 'Requires Starter Plan ($178/mo)+ to activate reminders'
               : undefined,
           badge:
             planPolicy?.maxAutomationRules === 0 ? (
@@ -290,11 +290,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               tooltip: !isAdmin
                 ? 'Restricted to Administrators'
                 : planPolicy && !planPolicy.customFormsEnabled
-                  ? 'Custom Application Form Builder requires Growth ($399/mo)'
+                  ? 'Custom Application Form Builder requires Team ($288/mo)+'
                   : 'Public Job Application Form Templates',
               badge:
                 isAdmin && planPolicy && !planPolicy.customFormsEnabled ? (
-                  <PlanLockBadge tier="Growth+" />
+                  <PlanLockBadge tier="Team+" />
                 ) : undefined,
             },
             {
@@ -305,7 +305,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               tooltip: !isAdmin
                 ? 'Restricted to Administrators'
                 : planPolicy?.maxCustomFields === 0
-                  ? 'Custom Form Fields require Starter ($199/mo)+'
+                  ? 'Custom Form Fields require Starter ($178/mo)+'
                   : 'Manage Custom Entity Form Attributes',
               badge:
                 isAdmin && planPolicy?.maxCustomFields === 0 ? (
@@ -329,7 +329,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           tooltip: !canImportData
             ? 'Restricted to Administrators, Senior Recruiters, Account Executives, and Bench Sales Leads'
             : planPolicy && !planPolicy.csvImportEnabled && !planPolicy.bulkUploadEnabled
-              ? 'CSV & Bulk Resume Import require Starter ($199/mo)+'
+              ? 'CSV & Bulk Resume Import require Starter ($178/mo)+'
               : 'Import Candidates & Resumes',
           badge: !canImportData ? (
             <RestrictedBadge />
@@ -417,9 +417,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Header with Brand + Search & Collapse Controls */}
       <div
-        className={`h-14 flex items-center border-b border-white/[0.06] bg-[#141615] flex-shrink-0 ${
-          compact ? 'px-2 justify-center' : 'px-4 justify-between gap-2'
-        }`}
+        className={`h-14 flex items-center border-b border-white/[0.06] bg-[#141615] flex-shrink-0 ${compact ? 'px-2 justify-center' : 'px-4 justify-between gap-2'
+          }`}
       >
         <div
           className="flex items-center cursor-pointer group min-w-0 hover:opacity-95 transition-opacity"
@@ -556,23 +555,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onClick={() => handleSelectNav(child.view)}
                             title={child.tooltip || child.label}
                             aria-label={child.label}
-                            className={`w-[calc(100%-1rem)] mx-2 flex items-center justify-center px-0 py-2.5 relative cursor-pointer transition-all text-xs rounded-lg font-medium ${
-                              isChildActive
-                                ? 'bg-[#1F2422] text-white font-semibold'
-                                : child.restricted
-                                  ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
-                                  : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
-                            }`}
+                            className={`w-[calc(100%-1rem)] mx-2 flex items-center justify-center px-0 py-2.5 relative cursor-pointer transition-all text-xs rounded-lg font-medium ${isChildActive
+                              ? 'bg-[#1F2422] text-white font-semibold'
+                              : child.restricted
+                                ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
+                                : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                              }`}
                           >
                             <ChildIcon
                               weight={isChildActive ? 'duotone' : 'regular'}
-                              className={`w-4 h-4 flex-shrink-0 transition-colors ${
-                                isChildActive
-                                  ? activeIconClass
-                                  : child.restricted
-                                    ? 'text-slate-500'
-                                    : 'text-slate-400'
-                              }`}
+                              className={`w-4 h-4 flex-shrink-0 transition-colors ${isChildActive
+                                ? activeIconClass
+                                : child.restricted
+                                  ? 'text-slate-500'
+                                  : 'text-slate-400'
+                                }`}
                             />
                             {child.restricted && (
                               <span
@@ -597,33 +594,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         title={item.tooltip || item.label}
                         aria-label={item.label}
                         aria-expanded={isSubmenuExpanded}
-                        className={`w-[calc(100%-1rem)] mx-2 flex items-center justify-between px-3 py-2 text-left cursor-pointer transition-all text-xs rounded-lg font-medium ${
-                          childActive
-                            ? 'bg-white/[0.05] text-white font-semibold'
-                            : item.restricted
-                              ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
-                              : 'text-slate-300 hover:bg-white/[0.04] hover:text-white'
-                        }`}
+                        className={`w-[calc(100%-1rem)] mx-2 flex items-center justify-between px-3 py-2 text-left cursor-pointer transition-all text-xs rounded-lg font-medium ${childActive
+                          ? 'bg-white/[0.05] text-white font-semibold'
+                          : item.restricted
+                            ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
+                            : 'text-slate-300 hover:bg-white/[0.04] hover:text-white'
+                          }`}
                       >
                         <div className="flex items-center min-w-0 gap-2.5">
                           <Icon
                             weight={childActive ? 'duotone' : 'regular'}
-                            className={`w-4 h-4 flex-shrink-0 transition-colors ${
-                              childActive
-                                ? activeIconClass
-                                : item.restricted
-                                  ? 'text-slate-500'
-                                  : 'text-slate-400'
-                            }`}
+                            className={`w-4 h-4 flex-shrink-0 transition-colors ${childActive
+                              ? activeIconClass
+                              : item.restricted
+                                ? 'text-slate-500'
+                                : 'text-slate-400'
+                              }`}
                           />
                           <span className="truncate">{item.label}</span>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {item.badge}
                           <CaretDown
-                            className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
-                              isSubmenuExpanded ? 'rotate-180' : ''
-                            }`}
+                            className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${isSubmenuExpanded ? 'rotate-180' : ''
+                              }`}
                           />
                         </div>
                       </button>
@@ -640,24 +634,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 onClick={() => handleSelectNav(child.view)}
                                 title={child.tooltip || child.label}
                                 aria-label={child.label}
-                                className={`w-full flex items-center justify-between px-2.5 py-1.5 text-left cursor-pointer transition-all text-[12px] rounded-md font-medium ${
-                                  isChildActive
-                                    ? 'bg-[#1F2422] text-white font-semibold'
-                                    : child.restricted
-                                      ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
-                                      : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
-                                }`}
+                                className={`w-full flex items-center justify-between px-2.5 py-1.5 text-left cursor-pointer transition-all text-[12px] rounded-md font-medium ${isChildActive
+                                  ? 'bg-[#1F2422] text-white font-semibold'
+                                  : child.restricted
+                                    ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
+                                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                                  }`}
                               >
                                 <div className="flex items-center min-w-0 gap-2">
                                   <ChildIcon
                                     weight={isChildActive ? 'duotone' : 'regular'}
-                                    className={`w-3.5 h-3.5 flex-shrink-0 transition-colors ${
-                                      isChildActive
-                                        ? activeIconClass
-                                        : child.restricted
-                                          ? 'text-slate-500'
-                                          : 'text-slate-400'
-                                    }`}
+                                    className={`w-3.5 h-3.5 flex-shrink-0 transition-colors ${isChildActive
+                                      ? activeIconClass
+                                      : child.restricted
+                                        ? 'text-slate-500'
+                                        : 'text-slate-400'
+                                      }`}
                                   />
                                   <span className="truncate">{child.label}</span>
                                 </div>
@@ -678,26 +670,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onClick={() => handleSelectNav(item.view)}
                     title={item.tooltip || item.label}
                     aria-label={item.label}
-                    className={`w-[calc(100%-1rem)] mx-2 flex items-center cursor-pointer transition-all text-xs rounded-lg font-medium ${
-                      compact ? 'justify-center px-0 py-2.5 relative' : 'justify-between px-3 py-2 text-left'
-                    } ${
-                      active
+                    className={`w-[calc(100%-1rem)] mx-2 flex items-center cursor-pointer transition-all text-xs rounded-lg font-medium ${compact ? 'justify-center px-0 py-2.5 relative' : 'justify-between px-3 py-2 text-left'
+                      } ${active
                         ? 'bg-[#1F2422] text-white font-semibold'
                         : item.restricted
                           ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
                           : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
-                    }`}
+                      }`}
                   >
                     <div className={`flex items-center min-w-0 ${compact ? 'justify-center' : 'gap-2.5'}`}>
                       <Icon
                         weight={active ? 'duotone' : 'regular'}
-                        className={`w-4 h-4 flex-shrink-0 transition-colors ${
-                          active
-                            ? activeIconClass
-                            : item.restricted
-                              ? 'text-slate-500 group-hover:text-slate-300'
-                              : 'text-slate-400 group-hover:text-slate-200'
-                        }`}
+                        className={`w-4 h-4 flex-shrink-0 transition-colors ${active
+                          ? activeIconClass
+                          : item.restricted
+                            ? 'text-slate-500 group-hover:text-slate-300'
+                            : 'text-slate-400 group-hover:text-slate-200'
+                          }`}
                       />
                       {!compact && <span className="truncate">{item.label}</span>}
                     </div>
@@ -728,9 +717,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {showProfileMenu && (
             <AnimatedPopover
               key="sidebar-profile-menu"
-              className={`absolute bottom-full mb-2 bg-[#1A1D1B] border border-white/10 rounded-xl shadow-2xl p-2 z-50 text-xs space-y-1 ${
-                compact ? 'left-0 w-60' : 'left-0 right-0'
-              }`}
+              className={`absolute bottom-full mb-2 bg-[#1A1D1B] border border-white/10 rounded-xl shadow-2xl p-2 z-50 text-xs space-y-1 ${compact ? 'left-0 w-60' : 'left-0 right-0'
+                }`}
             >
               <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/[0.06]">
                 <div className="font-bold text-white text-xs truncate">
@@ -782,13 +770,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <div
           onClick={() => setShowProfileMenu(!showProfileMenu)}
-          className={`rounded-lg flex items-center cursor-pointer transition-all group ${
-            compact ? 'p-1.5 justify-center' : 'px-2.5 py-2 justify-between'
-          } ${
-            showProfileMenu
+          className={`rounded-lg flex items-center cursor-pointer transition-all group ${compact ? 'p-1.5 justify-center' : 'px-2.5 py-2 justify-between'
+            } ${showProfileMenu
               ? 'bg-white/[0.08]'
               : 'hover:bg-white/[0.05]'
-          }`}
+            }`}
           title={`${currentUser?.name || 'Administrator'} (${displayRole})`}
         >
           <div className={`flex items-center overflow-hidden ${compact ? 'justify-center' : 'gap-2.5'}`}>
@@ -821,9 +807,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Desktop / Tablet Static Sidebar (Collapsible Rail <-> Full Width) */}
       <aside
-        className={`hidden md:flex flex-col flex-shrink-0 z-20 bg-[#141615] text-slate-300 border-r border-white/[0.08] select-none h-screen transition-[width] duration-200 ${
-          isCollapsed ? 'w-[72px]' : 'w-64'
-        }`}
+        className={`hidden md:flex flex-col flex-shrink-0 z-20 bg-[#141615] text-slate-300 border-r border-white/[0.08] select-none h-screen transition-[width] duration-200 ${isCollapsed ? 'w-[72px]' : 'w-64'
+          }`}
       >
         {renderSidebarBody(isCollapsed, false)}
       </aside>

@@ -66,8 +66,8 @@ export const runPlanLimitsTests = async () => {
   assert.deepEqual(
     CREDIT_TOPUP_PACKS.map((p) => ({ code: p.code, credits: p.credits, priceCents: p.priceCents })),
     [
-      { code: 'credits_1000', credits: 1000, priceCents: 5900 },
-      { code: 'credits_5000', credits: 5000, priceCents: 24900 },
+      { code: 'credits_1000', credits: 1000, priceCents: 5800 },
+      { code: 'credits_5000', credits: 5000, priceCents: 23800 },
     ]
   );
 
@@ -167,66 +167,80 @@ export const runPlanLimitsTests = async () => {
   assert.equal(trialSeatBlocked.canAddExtraSeat, false);
   assert.equal(trialSeatBlocked.requiredPlan, 'starter');
 
-  const starterNeedsExtraSeat = evaluateSeatQuotaPure({
+  const starterNeedsUpgradeToTeam = evaluateSeatQuotaPure({
     planCode: 'starter',
-    currentUsers: 5,
-    includedUsers: 5,
-    maxUsers: null,
+    currentUsers: 3,
+    includedUsers: 3,
+    maxUsers: 3,
     purchasedExtraSeats: 0,
-    extraUserMonthlyCents: 3500,
+    extraUserMonthlyCents: 0,
   });
-  assert.equal(starterNeedsExtraSeat.allowed, false);
-  assert.equal(starterNeedsExtraSeat.canAddExtraSeat, true);
-  assert.equal(starterNeedsExtraSeat.extraSeatMonthlyCents, 3500);
-  assert.equal(starterNeedsExtraSeat.requiredPlan, 'growth');
-  assert.equal(starterNeedsExtraSeat.reason?.includes('null'), false);
+  assert.equal(starterNeedsUpgradeToTeam.allowed, false);
+  assert.equal(starterNeedsUpgradeToTeam.canAddExtraSeat, false);
+  assert.equal(starterNeedsUpgradeToTeam.extraSeatMonthlyCents, 0);
+  assert.equal(starterNeedsUpgradeToTeam.requiredPlan, 'team');
+  assert.ok(starterNeedsUpgradeToTeam.reason?.includes('Team ($288/mo)'));
 
-  const starterWithExtraSeatOk = evaluateSeatQuotaPure({
-    planCode: 'starter',
-    currentUsers: 5,
-    includedUsers: 5,
-    maxUsers: null,
-    purchasedExtraSeats: 1,
-    extraUserMonthlyCents: 3500,
+  const teamAtCapacityNeedsGrowth = evaluateSeatQuotaPure({
+    planCode: 'team',
+    currentUsers: 6,
+    includedUsers: 6,
+    maxUsers: 6,
+    purchasedExtraSeats: 0,
+    extraUserMonthlyCents: 0,
   });
-  assert.equal(starterWithExtraSeatOk.allowed, true);
-  assert.equal(starterWithExtraSeatOk.effectiveSeatsAllowed, 6);
+  assert.equal(teamAtCapacityNeedsGrowth.allowed, false);
+  assert.equal(teamAtCapacityNeedsGrowth.canAddExtraSeat, false);
+  assert.equal(teamAtCapacityNeedsGrowth.requiredPlan, 'growth');
+  assert.ok(teamAtCapacityNeedsGrowth.reason?.includes('Growth ($372/mo)'));
 
-  // Paid plans allow unlimited extra seats beyond includedUsers when maxUsers is null
-  const starterUnlimitedExtraOk = evaluateSeatQuotaPure({
-    planCode: 'starter',
-    currentUsers: 24,
-    includedUsers: 5,
-    maxUsers: null,
-    purchasedExtraSeats: 20,
-    extraUserMonthlyCents: 3500,
-  });
-  assert.equal(starterUnlimitedExtraOk.allowed, true);
-  assert.equal(starterUnlimitedExtraOk.effectiveSeatsAllowed, 25);
-
-  const growthNeedsExtraSeatUnlimited = evaluateSeatQuotaPure({
+  const growthAtCapacityNeedsEnterprise = evaluateSeatQuotaPure({
     planCode: 'growth',
-    currentUsers: 20,
-    includedUsers: 15,
-    maxUsers: null,
-    purchasedExtraSeats: 5,
-    extraUserMonthlyCents: 3500,
+    currentUsers: 12,
+    includedUsers: 12,
+    maxUsers: 12,
+    purchasedExtraSeats: 0,
+    extraUserMonthlyCents: 0,
   });
-  assert.equal(growthNeedsExtraSeatUnlimited.allowed, false);
-  assert.equal(growthNeedsExtraSeatUnlimited.canAddExtraSeat, true);
-  assert.equal(growthNeedsExtraSeatUnlimited.requiredPlan, 'enterprise');
-  assert.ok(growthNeedsExtraSeatUnlimited.reason?.includes('Enterprise'));
+  assert.equal(growthAtCapacityNeedsEnterprise.allowed, false);
+  assert.equal(growthAtCapacityNeedsEnterprise.canAddExtraSeat, false);
+  assert.equal(growthAtCapacityNeedsEnterprise.requiredPlan, 'enterprise');
+  assert.ok(growthAtCapacityNeedsEnterprise.reason?.includes('Enterprise ($582/mo)'));
 
-  const enterpriseUnlimitedExtraOk = evaluateSeatQuotaPure({
+  const enterpriseOkWithin24 = evaluateSeatQuotaPure({
     planCode: 'enterprise',
-    currentUsers: 64,
-    includedUsers: 30,
-    maxUsers: null,
-    purchasedExtraSeats: 35,
-    extraUserMonthlyCents: 3500,
+    currentUsers: 23,
+    includedUsers: 24,
+    maxUsers: 24,
+    purchasedExtraSeats: 0,
+    extraUserMonthlyCents: 0,
   });
-  assert.equal(enterpriseUnlimitedExtraOk.allowed, true);
-  assert.equal(enterpriseUnlimitedExtraOk.effectiveSeatsAllowed, 65);
+  assert.equal(enterpriseOkWithin24.allowed, true);
+  assert.equal(enterpriseOkWithin24.effectiveSeatsAllowed, 24);
+
+  const enterpriseAt24NeedsCustom = evaluateSeatQuotaPure({
+    planCode: 'enterprise',
+    currentUsers: 24,
+    includedUsers: 24,
+    maxUsers: 24,
+    purchasedExtraSeats: 0,
+    extraUserMonthlyCents: 0,
+  });
+  assert.equal(enterpriseAt24NeedsCustom.allowed, false);
+  assert.equal(enterpriseAt24NeedsCustom.requiredPlan, 'custom');
+  assert.ok(enterpriseAt24NeedsCustom.reason?.includes('Custom Plan'));
+
+  // Grandfathered workspaces with customMaxUsers=null keep honoring legacy purchasedExtraSeats
+  const legacyGrandfatheredExtraOk = evaluateSeatQuotaPure({
+    planCode: 'starter',
+    currentUsers: 6,
+    includedUsers: 3,
+    maxUsers: null,
+    purchasedExtraSeats: 4,
+    extraUserMonthlyCents: 0,
+  });
+  assert.equal(legacyGrandfatheredExtraOk.allowed, true);
+  assert.equal(legacyGrandfatheredExtraOk.effectiveSeatsAllowed, 7);
 
   // Explicit custom maxUsers override still enforces ceiling when specified
   const customCapped = evaluateSeatQuotaPure({
@@ -235,7 +249,7 @@ export const runPlanLimitsTests = async () => {
     includedUsers: 30,
     maxUsers: 50,
     purchasedExtraSeats: 20,
-    extraUserMonthlyCents: 3500,
+    extraUserMonthlyCents: 0,
   });
   assert.equal(customCapped.allowed, false);
   assert.equal(customCapped.canAddExtraSeat, false);
@@ -254,8 +268,8 @@ export const runPlanLimitsTests = async () => {
 
   const candAllowedGrowth = evaluateResourceQuotaPure({
     planCode: 'growth',
-    currentCount: 24999,
-    limit: 25000,
+    currentCount: 29999,
+    limit: 30000,
     limitType: 'candidates',
     unitLabel: 'candidates',
   });
@@ -273,7 +287,7 @@ export const runPlanLimitsTests = async () => {
   });
   assert.equal(oneTimeExhausted.exceeded, true);
   assert.ok(oneTimeExhausted.reason?.includes('one-time'));
-  assert.ok(oneTimeExhausted.reason?.includes('Starter ($199/mo)'));
+  assert.ok(oneTimeExhausted.reason?.includes('Starter ($178/mo)'));
 
   // 7. DB checkQuota omits `createdAt` month boundary when plan uses one-time AI credits
   const origSubFind = prisma.tenantSubscription.findUnique;
@@ -588,14 +602,14 @@ export const runPlanLimitsTests = async () => {
     code: 'PLAN_FEATURE_LOCKED',
     limitType: 'bulk_upload',
     requiredPlan: 'starter',
-    message: 'Bulk Resume Upload is not available on 14-Day Starter Trial. Upgrade to Starter ($199/mo) to unlock this feature.',
+    message: 'Bulk Resume Upload is not available on 14-Day Starter Trial. Upgrade to Starter ($178/mo) to unlock this feature.',
   });
   sendControllerError(mockRes as any, upgradeErr, 400, 'Fallback message');
   assert.equal(capturedStatus, 403);
   assert.equal(capturedBody?.code, 'PLAN_FEATURE_LOCKED');
   assert.equal(
     capturedBody?.message,
-    'Bulk Resume Upload is not available on 14-Day Starter Trial. Upgrade to Starter ($199/mo) to unlock this feature.'
+    'Bulk Resume Upload is not available on 14-Day Starter Trial. Upgrade to Starter ($178/mo) to unlock this feature.'
   );
 
   console.log('✅ SaaS Plan Limits, One-Time Trial Credits & Seat Policy Tests: PASSED');
