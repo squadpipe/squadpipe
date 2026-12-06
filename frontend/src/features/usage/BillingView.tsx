@@ -423,6 +423,63 @@ export const BillingView: React.FC<BillingViewProps> = ({
     return () => window.removeEventListener('focus', handleReturnFromPortal);
   }, [loadBillingData]);
 
+  const cleanSeatsToAdd = Math.max(1, Math.floor(Number.isFinite(seatsToAdd) ? seatsToAdd : 1));
+  const currentExtraSeatsFromUsage = aiUsage?.limits?.purchasedExtraSeats ?? 0;
+  const activeSeatIntervalFromUsage: 'monthly' | 'annual' =
+    aiUsage?.billing?.seatSubscription?.billingInterval ||
+    (aiUsage?.billing?.interval === 'annual' ? 'annual' : 'monthly');
+  const activeSeatCatalogKeyFromUsage =
+    activeSeatIntervalFromUsage === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+  const activeSeatAddOnComingSoonFromUsage = Boolean(
+    paymentConfig?.configured &&
+      paymentConfig?.provider &&
+      paymentConfig.provider !== 'none' &&
+      paymentConfig.catalogAvailability &&
+      paymentConfig.catalogAvailability[activeSeatCatalogKeyFromUsage] === false
+  );
+
+  // Live preview of Add Extra Seats modal pricing whenever modal is open or seat count changes.
+  // Declared unconditionally before early `loading` return so React hook order never changes.
+  useEffect(() => {
+    if (!seatAddOnModalOpen) return;
+    if (activeSeatAddOnComingSoonFromUsage) {
+      setSeatAddOnLoading(false);
+      setSeatAddOnSummary(null);
+      setSeatAddOnError('Additional seats for this billing cycle are coming soon.');
+      return;
+    }
+    const targetExtra = currentExtraSeatsFromUsage + cleanSeatsToAdd;
+    const reqId = ++seatPreviewSeqRef.current;
+    setSeatAddOnError(null);
+    setSeatAddOnLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await apiClient.post('/billing/preview-extra-seats', {
+          extraSeats: targetExtra,
+        });
+        if (reqId !== seatPreviewSeqRef.current) return;
+        setSeatAddOnSummary(res.data?.data || null);
+      } catch (err: any) {
+        if (reqId !== seatPreviewSeqRef.current) return;
+        setSeatAddOnError(
+          err?.response?.data?.message ||
+            err?.message ||
+            'Unable to calculate add-on seat pricing.'
+        );
+      } finally {
+        if (reqId === seatPreviewSeqRef.current) {
+          setSeatAddOnLoading(false);
+        }
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [
+    seatAddOnModalOpen,
+    cleanSeatsToAdd,
+    currentExtraSeatsFromUsage,
+    activeSeatAddOnComingSoonFromUsage,
+  ]);
+
   const hasBillingPermission = Boolean(
     paymentConfig?.canManageBilling !== undefined
       ? paymentConfig.canManageBilling
@@ -1241,7 +1298,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
         (scheduledSeatTarget !== null && scheduledSeatTarget < currentExtraSeats))
   );
 
-  const cleanSeatsToAdd = Math.max(1, Math.floor(Number.isFinite(seatsToAdd) ? seatsToAdd : 1));
   const cleanSeatsToRemove =
     currentExtraSeats > 0
       ? Math.min(currentExtraSeats, Math.max(1, Math.floor(Number.isFinite(seatsToRemove) ? seatsToRemove : 1)))
@@ -1251,41 +1307,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const partialReductionCapacity = includedUsersCount + targetPartialExtraSeats;
   const excessUsersForReduction = Math.max(0, activeUsersCount - partialReductionCapacity);
   const excessUsersForPlanCancel = Math.max(0, activeUsersCount - 1);
-
-  useEffect(() => {
-    if (!seatAddOnModalOpen) return;
-    if (activeSeatAddOnComingSoon) {
-      setSeatAddOnLoading(false);
-      setSeatAddOnSummary(null);
-      setSeatAddOnError('Additional seats for this billing cycle are coming soon.');
-      return;
-    }
-    const targetExtra = currentExtraSeats + cleanSeatsToAdd;
-    const reqId = ++seatPreviewSeqRef.current;
-    setSeatAddOnError(null);
-    setSeatAddOnLoading(true);
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await apiClient.post('/billing/preview-extra-seats', {
-          extraSeats: targetExtra,
-        });
-        if (reqId !== seatPreviewSeqRef.current) return;
-        setSeatAddOnSummary(res.data?.data || null);
-      } catch (err: any) {
-        if (reqId !== seatPreviewSeqRef.current) return;
-        setSeatAddOnError(
-          err?.response?.data?.message ||
-            err?.message ||
-            'Unable to calculate add-on seat pricing.'
-        );
-      } finally {
-        if (reqId === seatPreviewSeqRef.current) {
-          setSeatAddOnLoading(false);
-        }
-      }
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [seatAddOnModalOpen, cleanSeatsToAdd, currentExtraSeats, activeSeatAddOnComingSoon]);
 
   const usesSeparateSeatsModel =
     paymentConfig?.provider === 'paddle' || Boolean(seatSubscription?.active);
