@@ -3708,6 +3708,7 @@ export class PaymentGatewayService {
     targetPlanCode: SelfServePlanCode;
     targetInterval: 'monthly' | 'annual';
     targetExtraSeats: number;
+    hasActiveLegacySeatSub?: boolean;
     planExternalId: string;
     extraSeatExternalId?: string;
     targetSubtotalCents: number;
@@ -3733,9 +3734,10 @@ export class PaymentGatewayService {
     const currentInterval: 'monthly' | 'annual' =
       params.sub?.billingInterval === 'annual' ? 'annual' : 'monthly';
     const currentExtraSeats = Math.max(0, Number(params.sub?.purchasedExtraSeats ?? 0) || 0);
-    const seatsIncludedInPlanCredit = this.usesSeparateSeatSubscriptionModel(params.config)
-      ? 0
-      : currentExtraSeats;
+    const seatsIncludedInPlanCredit =
+      this.usesSeparateSeatSubscriptionModel(params.config) || params.hasActiveLegacySeatSub
+        ? 0
+        : currentExtraSeats;
     const currentRecurringCents = resolveSelfServeRecurringCents({
       planCode: currentPlanCode,
       billingInterval: currentInterval,
@@ -3898,6 +3900,7 @@ export class PaymentGatewayService {
     // Legacy single-subscription add-on fallback (when targetExtraSeats are carried on the same sub)
     if (
       !this.usesSeparateSeatSubscriptionModel(params.config) &&
+      !params.hasActiveLegacySeatSub &&
       params.targetExtraSeats > 0 &&
       creditSource === 'gateway_preview' &&
       currentExtraSeats > 0 &&
@@ -3989,11 +3992,19 @@ export class PaymentGatewayService {
       }
     }
 
-    const appliedCreditCents = Math.min(unusedCreditCents, params.targetSubtotalCents);
-    const estimatedDueTodayCents = Math.max(0, params.targetSubtotalCents - appliedCreditCents);
     const isDirectSubUpdate =
       params.config.provider === 'paddle' &&
       typeof params.adapter.applySubscriptionUpdate === 'function';
+    const proratedTargetFallbackCents =
+      isDirectSubUpdate && currentInterval === params.targetInterval
+        ? computeRemainingPeriodCreditCents({
+            recurringCents: params.targetSubtotalCents,
+            currentPeriodEnd: params.sub?.billingCurrentPeriodEnd,
+            billingInterval: currentInterval,
+          }) || params.targetSubtotalCents
+        : params.targetSubtotalCents;
+    const appliedCreditCents = Math.min(unusedCreditCents, proratedTargetFallbackCents);
+    const estimatedDueTodayCents = Math.max(0, proratedTargetFallbackCents - appliedCreditCents);
 
     return {
       isUpgradeFromActive: true,
@@ -4007,7 +4018,7 @@ export class PaymentGatewayService {
       estimatedDueTodayCents,
       ...(isDirectSubUpdate
         ? {
-            proratedNewPlanChargeCents: params.targetSubtotalCents,
+            proratedNewPlanChargeCents: proratedTargetFallbackCents,
             immediateTaxCents: 0,
             immediateTotalCents: estimatedDueTodayCents,
             isDirectSubscriptionUpdate: true,
@@ -4108,6 +4119,17 @@ export class PaymentGatewayService {
       billingInterval: interval,
       extraSeats,
     });
+    const legacySeatSub =
+      params.config.provider === 'paddle'
+        ? await this.getSeatSubscriptionRecord(prisma, params.config.provider, params.tenantId)
+        : null;
+    const hasActiveLegacySeatSub = Boolean(
+      legacySeatSub?.subscriptionId && legacySeatSub.status !== 'canceled'
+    );
+    const gatewayExtraSeats = hasActiveLegacySeatSub ? 0 : extraSeats;
+    const gatewayTargetSubtotalCents = hasActiveLegacySeatSub
+      ? resolveSelfServeRecurringCents({ planCode, billingInterval: interval, extraSeats: 0 })
+      : targetSubtotalCents;
 
     return {
       policy,
@@ -4115,10 +4137,12 @@ export class PaymentGatewayService {
       planCode,
       interval,
       extraSeats,
+      gatewayExtraSeats,
+      hasActiveLegacySeatSub,
       catalogKey,
       externalId,
       extraSeatExternalId,
-      targetSubtotalCents,
+      targetSubtotalCents: gatewayTargetSubtotalCents,
     };
   }
 
@@ -4295,7 +4319,8 @@ export class PaymentGatewayService {
       sub: resolved.sub,
       targetPlanCode: resolved.planCode,
       targetInterval: resolved.interval,
-      targetExtraSeats: resolved.extraSeats,
+      targetExtraSeats: resolved.gatewayExtraSeats,
+      hasActiveLegacySeatSub: resolved.hasActiveLegacySeatSub,
       planExternalId: resolved.externalId,
       extraSeatExternalId: resolved.extraSeatExternalId,
       targetSubtotalCents: resolved.targetSubtotalCents,
@@ -4496,7 +4521,8 @@ export class PaymentGatewayService {
       sub: resolved.sub,
       targetPlanCode: resolved.planCode,
       targetInterval: resolved.interval,
-      targetExtraSeats: resolved.extraSeats,
+      targetExtraSeats: resolved.gatewayExtraSeats,
+      hasActiveLegacySeatSub: resolved.hasActiveLegacySeatSub,
       planExternalId: resolved.externalId,
       extraSeatExternalId: resolved.extraSeatExternalId,
       targetSubtotalCents: resolved.targetSubtotalCents,
@@ -4562,8 +4588,8 @@ export class PaymentGatewayService {
           subscriptionId: resolved.sub!.billingSubscriptionId!,
           planExternalId: resolved.externalId,
           extraSeatExternalId:
-            resolved.extraSeats > 0 ? resolved.extraSeatExternalId : undefined,
-          extraSeats: resolved.extraSeats,
+            resolved.gatewayExtraSeats > 0 ? resolved.extraSeatExternalId : undefined,
+          extraSeats: resolved.gatewayExtraSeats,
           prorationMode: 'prorated_immediately',
           onPaymentFailure: 'prevent_change',
           clearScheduledChange: Boolean(
@@ -4646,8 +4672,8 @@ export class PaymentGatewayService {
           billingInterval: resolved.interval,
           planExternalId: resolved.externalId,
           extraSeatExternalId:
-            resolved.extraSeats > 0 ? resolved.extraSeatExternalId : undefined,
-          extraSeats: resolved.extraSeats,
+            resolved.gatewayExtraSeats > 0 ? resolved.extraSeatExternalId : undefined,
+          extraSeats: resolved.gatewayExtraSeats,
           prevPlanName: creditSummary.currentPlanName,
           immediateSubtotalCents: dueTodayCents,
           rawChargeSubtotalCents: rawChargeCents,
@@ -5539,11 +5565,19 @@ export class PaymentGatewayService {
       : ctx.currentInterval;
 
     const usesSeparate = this.usesSeparateSeatSubscriptionModel(config);
+    const legacySeatSub =
+      config.provider === 'paddle'
+        ? await this.getSeatSubscriptionRecord(prisma, config.provider, tenantId)
+        : null;
+    const hasActiveLegacySeatSub = Boolean(
+      legacySeatSub?.subscriptionId && legacySeatSub.status !== 'canceled'
+    );
+    const keepLegacySeatsSeparate = usesSeparate || hasActiveLegacySeatSub;
     const isPlanOrIntervalDowngrade =
       targetPlanCode !== ctx.currentPlanCode || targetInterval !== ctx.currentInterval;
     const seatMeta = SELF_SERVE_PLAN_SEATS[targetPlanCode];
     const requestedExtraSeats =
-      usesSeparate && isPlanOrIntervalDowngrade
+      keepLegacySeatsSeparate && isPlanOrIntervalDowngrade
         ? 0
         : input.extraSeats !== undefined
           ? Number(input.extraSeats)
@@ -5572,7 +5606,7 @@ export class PaymentGatewayService {
     }
 
     const preservedSeatsOnPlanDowngrade =
-      usesSeparate && isPlanOrIntervalDowngrade ? ctx.currentExtraSeats : targetExtraSeats;
+      keepLegacySeatsSeparate && isPlanOrIntervalDowngrade ? ctx.currentExtraSeats : targetExtraSeats;
     const targetSeatCap = seatMeta.included + preservedSeatsOnPlanDowngrade;
     await this.assertActiveUsersWithinTargetSeats({
       tenantId,
@@ -5640,7 +5674,7 @@ export class PaymentGatewayService {
             : null,
         // Keep purchasedExtraSeats untouched when plan downgrade leaves separate extra seats active
         scheduledExtraSeats:
-          usesSeparate && isPlanOrIntervalDowngrade ? null : targetExtraSeats,
+          keepLegacySeatsSeparate && isPlanOrIntervalDowngrade ? null : targetExtraSeats,
         scheduledChangeEffectiveAt: effectiveAt,
         billingCurrentPeriodEnd: sub.billingCurrentPeriodEnd || effectiveAt,
         billingCancelAtPeriodEnd: false,
@@ -5659,7 +5693,7 @@ export class PaymentGatewayService {
         effectiveIntervalForSchedule === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
       const planExternalId = config.catalogIds[planCatalogKey];
       const gatewayScheduledExtraSeats =
-        usesSeparate && isPlanOrIntervalDowngrade ? 0 : targetExtraSeats;
+        keepLegacySeatsSeparate && isPlanOrIntervalDowngrade ? 0 : targetExtraSeats;
       const extraSeatExternalId = config.catalogIds[seatCatalogKey];
 
       if (!planExternalId || (gatewayScheduledExtraSeats > 0 && !extraSeatExternalId)) {
@@ -5826,11 +5860,14 @@ export class PaymentGatewayService {
             sub.scheduledExtraSeats !== undefined &&
             sub.scheduledExtraSeats < currentExtraSeats
         );
-        const gatewayPlanExtraSeats = cancelSeatScheduleOnly
-          ? currentExtraSeats
-          : requestedScope === 'plan' && hasPendingSeatReduction
-            ? Math.max(0, sub.scheduledExtraSeats!)
-            : currentExtraSeats;
+        const hasActiveLegacySeatSub = Boolean(seatSub?.subscriptionId && seatSub.status !== 'canceled');
+        const gatewayPlanExtraSeats = hasActiveLegacySeatSub
+          ? 0
+          : cancelSeatScheduleOnly
+            ? currentExtraSeats
+            : requestedScope === 'plan' && hasPendingSeatReduction
+              ? Math.max(0, sub.scheduledExtraSeats!)
+              : currentExtraSeats;
         const planCatalogKey: BillingCatalogKey = `${gatewayTargetPlan}_${gatewayTargetInterval}`;
         const seatCatalogKey: BillingCatalogKey =
           gatewayTargetInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
