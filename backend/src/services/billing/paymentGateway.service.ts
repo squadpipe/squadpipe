@@ -4580,10 +4580,17 @@ export class PaymentGatewayService {
       where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
     });
     if (activeUsersCount > includedSeats + targetExtraSeats) {
+      const overflowUsers = activeUsersCount - (includedSeats + targetExtraSeats);
+      const targetCap = includedSeats + targetExtraSeats;
+      const actionLabel =
+        targetExtraSeats === 0
+          ? 'cancel extra seats'
+          : `reduce total seats to ${targetCap}`;
       const err: any = new Error(
-        `Cannot reduce seats to ${includedSeats + targetExtraSeats} while ${activeUsersCount} users remain active/invited.`
+        `Cannot ${actionLabel}: ${activeUsersCount} active/invited users are currently in the system. Remove or suspend at least ${overflowUsers} user${overflowUsers === 1 ? '' : 's'} from Team Management first.`
       );
       err.statusCode = 400;
+      err.code = 'ACTIVE_USERS_EXCEED_SEAT_LIMIT';
       throw err;
     }
 
@@ -5151,7 +5158,10 @@ export class PaymentGatewayService {
    * Cancels a pending end-of-cycle downgrade and restores the gateway subscription items
    * back to the workspace's active tier/seats with zero charge.
    */
-  async cancelScheduledDowngradeForTenant(tenantId: string): Promise<{ cancelled: true }> {
+  async cancelScheduledDowngradeForTenant(
+    tenantId: string,
+    params?: { scope?: 'plan' | 'seats' | 'all' }
+  ): Promise<{ cancelled: true; scope?: 'plan' | 'seats' | 'all' }> {
     const sub = await prisma.tenantSubscription.findUnique({
       where: { tenantId },
       include: { plan: true },
@@ -5159,12 +5169,6 @@ export class PaymentGatewayService {
     if (!sub || !sub.plan) {
       const err: any = new Error('Subscription not found.');
       err.statusCode = 404;
-      throw err;
-    }
-
-    if (!sub.scheduledChangeEffectiveAt && !sub.scheduledPlanCode) {
-      const err: any = new Error('No scheduled downgrade exists on this workspace.');
-      err.statusCode = 400;
       throw err;
     }
 
@@ -5183,6 +5187,35 @@ export class PaymentGatewayService {
       (sub.scheduledPlanCode && sub.scheduledPlanCode !== currentPlanCode) ||
         (sub.scheduledBillingInterval && sub.scheduledBillingInterval !== currentInterval)
     );
+    const hasPendingSeparateSeatChange = Boolean(
+      seatSub &&
+        seatSub.status !== 'canceled' &&
+        (seatSub.cancelAtPeriodEnd ||
+          (seatSub.scheduledSeats !== null && seatSub.scheduledSeats !== undefined))
+    );
+    const hasPendingLegacySeatOnlyChange = Boolean(
+      !hasPendingPlanOrIntervalChange &&
+        sub.scheduledChangeEffectiveAt &&
+        sub.scheduledExtraSeats !== null &&
+        sub.scheduledExtraSeats !== undefined
+    );
+
+    const requestedScope = params?.scope || 'all';
+    if (
+      !sub.scheduledChangeEffectiveAt &&
+      !sub.scheduledPlanCode &&
+      !hasPendingSeparateSeatChange
+    ) {
+      const err: any = new Error('No scheduled downgrade exists on this workspace.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cancelSeatScheduleOnly =
+      requestedScope === 'seats' ||
+      (requestedScope === 'all' &&
+        !hasPendingPlanOrIntervalChange &&
+        (hasPendingSeparateSeatChange || hasPendingLegacySeatOnlyChange));
 
     if (
       (config.provider === 'paddle' || config.provider === 'dodopayments') &&
@@ -5191,12 +5224,7 @@ export class PaymentGatewayService {
       (currentPlanCode === 'starter' || currentPlanCode === 'growth' || currentPlanCode === 'enterprise')
     ) {
       const adapter = this.buildAdapter(config);
-      if (
-        usesSeparate &&
-        !hasPendingPlanOrIntervalChange &&
-        seatSub?.subscriptionId &&
-        seatSub.status !== 'canceled'
-      ) {
+      if (cancelSeatScheduleOnly && usesSeparate && seatSub?.subscriptionId && seatSub.status !== 'canceled') {
         const seatInterval: 'monthly' | 'annual' = seatSub.billingInterval;
         const seatCatalogKey: BillingCatalogKey =
           seatInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
@@ -5223,7 +5251,7 @@ export class PaymentGatewayService {
             },
           })
         );
-      } else {
+      } else if (requestedScope === 'plan' || hasPendingPlanOrIntervalChange || !usesSeparate) {
         const planCatalogKey: BillingCatalogKey = `${currentPlanCode}_${currentInterval}`;
         const seatCatalogKey: BillingCatalogKey =
           currentInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
@@ -5262,6 +5290,39 @@ export class PaymentGatewayService {
           }
         }
       }
+    } else if (cancelSeatScheduleOnly && usesSeparate && seatSub?.subscriptionId && config.provider !== 'none') {
+      await prisma.$transaction((tx) =>
+        this.saveSeatSubscriptionRecord(tx, {
+          provider: config.provider as Exclude<PaymentProviderName, 'none'>,
+          tenantId,
+          record: {
+            ...seatSub,
+            cancelAtPeriodEnd: false,
+            scheduledSeats: null,
+            scheduledEffectiveAt: null,
+          },
+        })
+      );
+    }
+
+    if (cancelSeatScheduleOnly) {
+      if (!hasPendingPlanOrIntervalChange) {
+        await prisma.tenantSubscription.update({
+          where: { tenantId },
+          data: {
+            scheduledPlanCode: null,
+            scheduledBillingInterval: null,
+            scheduledExtraSeats: null,
+            scheduledChangeEffectiveAt: null,
+          },
+        });
+      } else {
+        await prisma.tenantSubscription.update({
+          where: { tenantId },
+          data: { scheduledExtraSeats: null },
+        });
+      }
+      return { cancelled: true, scope: 'seats' };
     }
 
     await prisma.tenantSubscription.update({
@@ -5269,12 +5330,12 @@ export class PaymentGatewayService {
       data: {
         scheduledPlanCode: null,
         scheduledBillingInterval: null,
-        scheduledExtraSeats: null,
+        ...(usesSeparate ? {} : { scheduledExtraSeats: null }),
         scheduledChangeEffectiveAt: null,
       },
     });
 
-    return { cancelled: true };
+    return { cancelled: true, scope: requestedScope };
   }
 
   /**

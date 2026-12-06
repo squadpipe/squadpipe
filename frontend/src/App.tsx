@@ -5346,6 +5346,7 @@ export const App: React.FC = () => {
                   showToast={showToast}
                   canManageBilling={canManageBilling}
                   onOpenUsage={() => handleNavigateView('usage')}
+                  onOpenUsers={() => handleNavigateView('user_management')}
                   onOpenSupport={() => handleNavigateView('help_support')}
                   scrollToPlansNonce={billingPlansScrollNonce}
                   onConsumedPlansScroll={() => setBillingPlansScrollNonce(0)}

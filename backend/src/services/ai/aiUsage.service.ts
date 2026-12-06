@@ -402,6 +402,10 @@ export interface ResolvedPlanEntitlement {
     extraSeats: number;
     effectiveAt: string;
   } | null;
+  scheduledSeatChange: {
+    targetExtraSeats: number;
+    effectiveAt: string;
+  } | null;
 }
 
 export interface StoredTenantAiConfig {
@@ -526,6 +530,7 @@ export interface TenantAiUsageSummary {
     purchasedExtraSeats: number;
     topUpsEnabled: boolean;
     scheduledChange?: ResolvedPlanEntitlement['scheduledChange'];
+    scheduledSeatChange?: ResolvedPlanEntitlement['scheduledSeatChange'];
     seatSubscription?: {
       active: boolean;
       subscriptionId: string;
@@ -841,26 +846,57 @@ export function resolveTenantPlanEntitlementPure(
       ? new Date(snap.billingCurrentPeriodEnd).toISOString()
       : null,
     billingCancelAtPeriodEnd: Boolean(snap.billingCancelAtPeriodEnd),
-    scheduledChange:
-      snap.scheduledChangeEffectiveAt &&
-      (snap.scheduledPlanCode ||
-        snap.scheduledBillingInterval ||
-        (snap.scheduledExtraSeats !== null && snap.scheduledExtraSeats !== undefined))
-        ? (() => {
-            const targetCode = String(snap.scheduledPlanCode || planCode).trim().toLowerCase();
-            const targetDef = DEFAULT_SAAS_PLANS.find((p) => p.code === targetCode);
-            return {
-              planCode: targetCode,
-              planName: targetDef?.name || targetCode,
-              billingInterval: String(snap.scheduledBillingInterval || snap.billingInterval || 'monthly'),
-              extraSeats:
-                snap.scheduledExtraSeats !== null && snap.scheduledExtraSeats !== undefined
-                  ? Math.max(0, Math.floor(snap.scheduledExtraSeats))
-                  : Math.max(0, Math.floor(snap.purchasedExtraSeats || 0)),
-              effectiveAt: new Date(snap.scheduledChangeEffectiveAt).toISOString(),
-            };
-          })()
-        : null,
+    scheduledChange: (() => {
+      if (!snap.scheduledChangeEffectiveAt) return null;
+      const targetPlanCode = snap.scheduledPlanCode
+        ? String(snap.scheduledPlanCode).trim().toLowerCase()
+        : null;
+      const currentIntervalNorm = String(snap.billingInterval || 'monthly').trim().toLowerCase();
+      const targetIntervalNorm = snap.scheduledBillingInterval
+        ? String(snap.scheduledBillingInterval).trim().toLowerCase()
+        : currentIntervalNorm;
+      const planChanged = Boolean(targetPlanCode && targetPlanCode !== planCode);
+      const intervalChanged = Boolean(
+        snap.scheduledBillingInterval && targetIntervalNorm !== currentIntervalNorm
+      );
+      if (!planChanged && !intervalChanged) {
+        return null;
+      }
+      const resolvedCode = targetPlanCode || planCode;
+      const targetDef = DEFAULT_SAAS_PLANS.find((p) => p.code === resolvedCode);
+      return {
+        planCode: resolvedCode,
+        planName: targetDef?.name || resolvedCode,
+        billingInterval: targetIntervalNorm,
+        extraSeats:
+          snap.scheduledExtraSeats !== null && snap.scheduledExtraSeats !== undefined
+            ? Math.max(0, Math.floor(snap.scheduledExtraSeats))
+            : Math.max(0, Math.floor(snap.purchasedExtraSeats || 0)),
+        effectiveAt: new Date(snap.scheduledChangeEffectiveAt).toISOString(),
+      };
+    })(),
+    scheduledSeatChange: (() => {
+      if (!snap.scheduledChangeEffectiveAt) return null;
+      if (snap.scheduledExtraSeats === null || snap.scheduledExtraSeats === undefined) {
+        return null;
+      }
+      const targetPlanCode = snap.scheduledPlanCode
+        ? String(snap.scheduledPlanCode).trim().toLowerCase()
+        : null;
+      const currentIntervalNorm = String(snap.billingInterval || 'monthly').trim().toLowerCase();
+      const targetIntervalNorm = snap.scheduledBillingInterval
+        ? String(snap.scheduledBillingInterval).trim().toLowerCase()
+        : currentIntervalNorm;
+      const planOrIntervalChanged = Boolean(
+        (targetPlanCode && targetPlanCode !== planCode) ||
+          (snap.scheduledBillingInterval && targetIntervalNorm !== currentIntervalNorm)
+      );
+      if (planOrIntervalChanged) return null;
+      return {
+        targetExtraSeats: Math.max(0, Math.floor(snap.scheduledExtraSeats)),
+        effectiveAt: new Date(snap.scheduledChangeEffectiveAt).toISOString(),
+      };
+    })(),
   };
 }
 
@@ -2551,6 +2587,18 @@ export class AiUsageService {
         purchasedExtraSeats: entitlement.purchasedExtraSeats,
         topUpsEnabled: entitlement.topUpsEnabled,
         scheduledChange: entitlement.scheduledChange,
+        scheduledSeatChange:
+          seatSubscription &&
+          seatSubscription.scheduledSeats !== null &&
+          seatSubscription.scheduledSeats !== undefined
+            ? {
+                targetExtraSeats: seatSubscription.scheduledSeats,
+                effectiveAt:
+                  seatSubscription.scheduledEffectiveAt ||
+                  seatSubscription.currentPeriodEnd ||
+                  new Date().toISOString(),
+              }
+            : entitlement.scheduledSeatChange,
         seatSubscription,
       },
     };
