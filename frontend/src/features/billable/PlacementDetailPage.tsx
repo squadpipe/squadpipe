@@ -345,7 +345,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold cursor-pointer"
+          className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-xs font-semibold cursor-pointer"
         >
           {backLabel}
         </button>
@@ -519,250 +519,261 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
         title={placement.resourceName}
       />
 
-      {/* Bare Canvas Entity Title & Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
-              {placement.resourceName}
-            </h1>
-            <StatusBadge
-              label={statusMeta.label}
-              tone={statusMeta.tone}
-              size="xs"
-            />
-          </div>
-          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
-            <span className="font-medium text-[#555958]">{placement.skillRole}</span>
-            {placement.vendorName && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
-                <span>via {placement.vendorName}</span>
-              </span>
-            )}
-            {(ended || daysLeft !== null) && (
-              <span className="inline-flex items-center gap-1.5 text-[11px]">
-                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isCompleted
-                      ? 'bg-emerald-500'
-                      : isTerminated
-                        ? 'bg-rose-500'
-                        : daysLeft !== null && daysLeft < 0
-                          ? 'bg-rose-500'
-                          : daysLeft !== null && daysLeft <= 30
-                            ? 'bg-amber-500'
-                            : 'bg-emerald-500'
-                  }`}
-                />
-                <span
-                  className={
-                    !ended && daysLeft !== null && daysLeft <= 30
-                      ? 'font-medium text-amber-700'
-                      : ''
-                  }
-                >
-                  {ended
-                    ? `Contract Ended (${effectiveStatus})`
-                    : daysLeft !== null
-                      ? daysLeft < 0
-                        ? `Past end date by ${Math.abs(daysLeft)}d`
-                        : daysLeft === 0
-                          ? 'Contract ends today'
-                          : `${daysLeft} days remaining`
-                      : placement.deployment || 'Active Contract'}
-                </span>
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-          {onUpdatePlacement && (
-            <button
-              type="button"
-              onClick={() => setEditingPlacement({ ...placement })}
-              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Pencil className="w-3 h-3" />
-              <span>Edit Placement</span>
-            </button>
-          )}
-          {!ended && onUpdatePlacement && (
-            <button
-              type="button"
-              onClick={() => setEndingPlacement(placement)}
-              title="End consultant placement"
-              className="h-9 px-4 rounded-full border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <CalendarX className="w-3 h-3" />
-              <span>End Placement</span>
-            </button>
-          )}
-          {onExtendContract && (
-            <button
-              type="button"
-              onClick={() => setExtendingPlacement(placement)}
-              className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <CalendarPlus className="w-3.5 h-3.5" />
-              <span>{ended ? 'Renew SOW' : 'Extend SOW'}</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Standalone 4-Column Summary Card */}
+      {/* Unified Architectural Header Card (Option 2: 8/4 Split + Attached Tabs) */}
       <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
-          {/* 1. Client & Engagement Model */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Client &amp; model
+        {/* Top Header Row */}
+        <div className="px-6 py-5 border-b border-[#eeede7] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
+                {placement.resourceName}
+              </h1>
+              <StatusBadge
+                label={statusMeta.label}
+                tone={statusMeta.tone}
+                size="xs"
+              />
             </div>
-            <div className="font-semibold text-[#0e100f] leading-snug flex items-start gap-1.5">
-              <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0 mt-0.5" />
-              {linkedClient && onOpenClient ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenClient(linkedClient)}
-                  className="break-words hover:text-[#0f5c56] cursor-pointer text-left"
-                >
-                  {placement.customer}
-                </button>
-              ) : (
-                <span className="break-words">{placement.customer}</span>
+            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
+              <span className="font-medium text-[#555958]">{placement.skillRole}</span>
+              {placement.vendorName && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
+                  <span>via {placement.vendorName}</span>
+                </span>
+              )}
+              {(ended || daysLeft !== null) && (
+                <span className="inline-flex items-center gap-1.5 text-[11px]">
+                  <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isCompleted
+                        ? 'bg-emerald-500'
+                        : isTerminated
+                          ? 'bg-rose-500'
+                          : daysLeft !== null && daysLeft < 0
+                            ? 'bg-rose-500'
+                            : daysLeft !== null && daysLeft <= 30
+                              ? 'bg-amber-500'
+                              : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span
+                    className={
+                      !ended && daysLeft !== null && daysLeft <= 30
+                        ? 'font-medium text-amber-700'
+                        : ''
+                    }
+                  >
+                    {ended
+                      ? `Contract Ended (${effectiveStatus})`
+                      : daysLeft !== null
+                        ? daysLeft < 0
+                          ? `Past end date by ${Math.abs(daysLeft)}d`
+                          : daysLeft === 0
+                            ? 'Contract ends today'
+                            : `${daysLeft} days remaining`
+                        : placement.deployment || 'Active Contract'}
+                  </span>
+                </span>
               )}
             </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
-              {placement.placementType || 'C2C Subcontractor'} &middot;{' '}
-              {placement.deployment || 'Onshore'}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+            {onUpdatePlacement && (
+              <button
+                type="button"
+                onClick={() => setEditingPlacement({ ...placement })}
+                className="h-9 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit</span>
+              </button>
+            )}
+            {!ended && onUpdatePlacement && (
+              <button
+                type="button"
+                onClick={() => setEndingPlacement(placement)}
+                title="End consultant placement"
+                className="h-9 px-3.5 rounded-full border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <CalendarX className="w-3 h-3" />
+                <span>End Placement</span>
+              </button>
+            )}
+            {onExtendContract && (
+              <button
+                type="button"
+                onClick={() => setExtendingPlacement(placement)}
+                className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <CalendarPlus className="w-3.5 h-3.5" />
+                <span>{ended ? 'Renew SOW' : 'Extend SOW'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 8 / 4 Split Body: Client & Owner Left | Warm Alabaster Commercials & Timeline Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 text-xs">
+          <div className="lg:col-span-8 p-6 flex flex-col justify-between gap-4 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* 1. Client & Engagement Model */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                  Client &amp; model
+                </div>
+                <div className="font-semibold text-[#0e100f] leading-snug flex items-start gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0 mt-0.5" />
+                  {linkedClient && onOpenClient ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenClient(linkedClient)}
+                      className="break-words hover:text-[#0f5c56] cursor-pointer text-left"
+                    >
+                      {placement.customer}
+                    </button>
+                  ) : (
+                    <span className="break-words">{placement.customer}</span>
+                  )}
+                </div>
+                <div className="text-[11px] text-[#7c817f] leading-snug break-words">
+                  {placement.placementType || 'C2C Subcontractor'} &middot;{' '}
+                  {placement.deployment || 'Onshore'}
+                </div>
+              </div>
+
+              {/* 2. Owner & PO Reference */}
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
+                  {recruiterInitials}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                    Owner &amp; PO
+                  </div>
+                  <div className="font-semibold text-[#0e100f] leading-snug break-words mt-0.5">
+                    {placement.recruiter || 'Unassigned'}
+                  </div>
+                  <div className="text-[11px] text-[#7c817f] font-mono truncate mt-0.5">
+                    {placement.purchaseOrderNumber || 'No PO / SOW #'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[#eeede7] flex items-center justify-between gap-3 flex-wrap text-[11px] text-[#7c817f]">
+              <span>
+                Contract window:{' '}
+                <strong className="font-semibold text-[#555958] tabular-nums">
+                  {placement.startDate || '—'} &rarr; {placement.endDate || '—'}
+                </strong>
+              </span>
+              <span>
+                Readiness:{' '}
+                <strong className="font-semibold text-[#0f5c56] tabular-nums">
+                  {readyCheckCount}/{agreementChecks.length} checks complete
+                </strong>
+              </span>
             </div>
           </div>
 
-          {/* 2. Owner & PO Reference */}
-          <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Owner &amp; PO
-            </div>
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
-                {recruiterInitials}
+          {/* Right 4 Columns: Warm Alabaster Commercial Rates & Timeline */}
+          <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[#eeede7] bg-[#fafaf8] p-6 flex flex-col justify-between gap-4 min-w-0">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                Commercial rates
               </div>
-              <div className="min-w-0">
-                <div className="font-semibold text-[#0e100f] leading-snug break-words">
-                  {placement.recruiter || 'Unassigned'}
+              {rateMasked ? (
+                <div className="mt-1.5 space-y-1">
+                  <MaskedValue value="" isMasked={true} className="text-base font-bold block" />
+                  <div className="text-[11px] text-[#7c817f]">Rate protected for your role</div>
                 </div>
-                <div className="text-[11px] text-[#7c817f] font-mono truncate mt-0.5">
-                  {placement.purchaseOrderNumber || 'No PO / SOW #'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Commercial Rates */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Commercial rates
-            </div>
-            {rateMasked ? (
-              <>
-                <MaskedValue value="" isMasked={true} className="text-base font-bold block" />
-                <div className="text-[11px] text-[#7c817f]">Rate protected for your role</div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-baseline gap-1 flex-wrap leading-none">
-                  <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
-                    {formatRate(placement.billing) || '—'}
-                  </span>
-                  <span className="text-xs text-[#7c817f] font-medium">/hr billed</span>
-                </div>
-                <div className="text-[11px] text-[#7c817f] flex items-center gap-3 flex-wrap">
-                  <span>
-                    Pay{' '}
-                    <strong className="font-semibold text-[#555958] font-mono">
-                      {formatRate(placement.payRate) || '—'}
-                    </strong>
-                  </span>
-                  <span>
-                    Spread{' '}
-                    <strong
-                      className={`font-semibold font-mono ${
-                        spreadNum < 0 ? 'text-rose-600' : 'text-emerald-700'
+              ) : (
+                <div className="mt-1 space-y-1">
+                  <div className="flex items-baseline gap-1 flex-wrap leading-none">
+                    <span className="text-2xl font-bold text-[#0e100f] tabular-nums tracking-[-0.025em]">
+                      {formatRate(placement.billing) || '—'}
+                    </span>
+                    <span className="text-xs text-[#7c817f] font-medium">/hr billed</span>
+                  </div>
+                  <div className="text-xs text-[#555958] flex items-center gap-2 flex-wrap">
+                    <span className="tabular-nums">
+                      Pay {formatRate(placement.payRate) || '—'}
+                    </span>
+                    <span
+                      className={`font-semibold tabular-nums ${
+                        spreadNum < 0 ? 'text-rose-600' : 'text-[#0f5c56]'
                       }`}
                     >
-                      {formatSpread(placement.hourlySpread, currencySymbol)}
-                    </strong>
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* 4. Contract Timeline Progress */}
-          <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Timeline
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="leading-none">
-                <AnimatedPercentText
-                  pct={timelinePct}
-                  hasTimeline={Boolean(timeline)}
-                  replayKey={`${placement.id}-${timelinePct}`}
-                  className="text-lg font-bold font-mono text-[#0e100f] tabular-nums"
-                />
-                <span className="text-[11px] text-[#7c817f] ml-1.5">elapsed</span>
-              </div>
-              <span className="text-[11px] font-mono text-[#7c817f] truncate tabular-nums">
-                {placement.endDate || '—'}
-              </span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-[#f5f4f0] overflow-hidden relative">
-              {timeline && timelinePct > 0 && (
-                <div
-                  className="relative h-full overflow-hidden rounded-full"
-                  style={{ width: `${Math.min(100, Math.max(0, timelinePct))}%` }}
-                >
-                  <motion.div
-                    key={`hero-bar-${placement.id}-${timelinePct}`}
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={{ duration: 0.9, delay: 0.08, ease: PROGRESS_EASE }}
-                    style={{ transformOrigin: 'left center', willChange: 'transform' }}
-                    className={`h-full w-full rounded-full ${progressBarClass}`}
-                  />
-                  <motion.span
-                    key={`hero-sheen-${placement.id}-${timelinePct}`}
-                    aria-hidden="true"
-                    initial={{ x: '-120%', opacity: 0 }}
-                    animate={{ x: '240%', opacity: [0, 0.85, 0.85, 0] }}
-                    transition={{
-                      duration: 1.5,
-                      delay: 1.05,
-                      ease: 'easeInOut',
-                      repeat: Infinity,
-                      repeatDelay: 2.8,
-                    }}
-                    style={{ willChange: 'transform, opacity' }}
-                    className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/45 to-transparent pointer-events-none"
-                  />
+                      &middot; Spread {formatSpread(placement.hourlySpread, currencySymbol)}
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
+
+            <div className="pt-3 border-t border-[#e8e7e2] space-y-2">
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="text-[#555958] font-medium inline-flex items-baseline gap-1">
+                  <span>Elapsed:</span>
+                  <AnimatedPercentText
+                    pct={timelinePct}
+                    hasTimeline={Boolean(timeline)}
+                    replayKey={`${placement.id}-${timelinePct}`}
+                    className="font-bold text-[#0e100f] tabular-nums"
+                  />
+                </span>
+                <span className="text-[11px] font-mono text-[#7c817f] truncate tabular-nums">
+                  {placement.endDate || '—'}
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-[#e8e7e2] overflow-hidden relative">
+                {timeline && timelinePct > 0 && (
+                  <div
+                    className="relative h-full overflow-hidden rounded-full"
+                    style={{ width: `${Math.min(100, Math.max(0, timelinePct))}%` }}
+                  >
+                    <motion.div
+                      key={`hero-bar-${placement.id}-${timelinePct}`}
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 0.9, delay: 0.08, ease: PROGRESS_EASE }}
+                      style={{ transformOrigin: 'left center', willChange: 'transform' }}
+                      className={`h-full w-full rounded-full ${progressBarClass}`}
+                    />
+                    <motion.span
+                      key={`hero-sheen-${placement.id}-${timelinePct}`}
+                      aria-hidden="true"
+                      initial={{ x: '-120%', opacity: 0 }}
+                      animate={{ x: '240%', opacity: [0, 0.85, 0.85, 0] }}
+                      transition={{
+                        duration: 1.5,
+                        delay: 1.05,
+                        ease: 'easeInOut',
+                        repeat: Infinity,
+                        repeatDelay: 2.8,
+                      }}
+                      style={{ willChange: 'transform, opacity' }}
+                      className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/45 to-transparent pointer-events-none"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Floating Underline Workspace Tabs */}
-      <DetailUnderlineTabs
-        ariaLabel="Placement workspace sections"
-        tabs={placementTabs}
-        activeTab={workspaceTab}
-        onChange={setWorkspaceTab}
-      />
+        {/* Attached Underline Workspace Tabs */}
+        <DetailUnderlineTabs
+          variant="attached"
+          ariaLabel="Placement workspace sections"
+          tabs={placementTabs}
+          activeTab={workspaceTab}
+          onChange={setWorkspaceTab}
+        />
+      </div>
 
       {/* TAB 1: Billing & Contract */}
       {workspaceTab === 'billing' && (

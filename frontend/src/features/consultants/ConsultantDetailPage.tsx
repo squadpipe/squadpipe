@@ -71,7 +71,7 @@ import { isHtmlContent } from '../../utils/richText';
 import { EditConsultantModal } from '../../components/modals/edit/EditConsultantModal';
 import {
   DetailBreadcrumb,
-  DetailExpandableSkillsBar,
+  DetailInlineSkillsRow,
   DetailTabItem,
   DetailUnderlineTabs,
 } from '../../components/shared/DetailPageShell';
@@ -260,7 +260,7 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0f5c56] text-white text-xs font-semibold hover:bg-[#0b4641] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -410,47 +410,48 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
         title={candidate.fullName}
       />
 
-      {/* Bare Canvas Entity Title & Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
-              {candidate.fullName}
-            </h1>
-            {candidate.pipelineStage && (
-              <StatusBadge
-                label={candidate.pipelineStage}
-                dotClass={getStageDotClass(candidate.pipelineStage)}
-                size="xs"
-              />
-            )}
-          </div>
-          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
-            <span className="font-medium text-[#555958]">
-              {candidate.currentTitle || 'Technology Consultant'}
-            </span>
-            {candidate.workAuth && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
-                <span>{candidate.workAuth}</span>
+      {/* Unified Architectural Header Card (Option 2: 8/4 Split + Attached Tabs) */}
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        {/* Top Row: Title, Stage & Actions */}
+        <div className="px-6 py-5 border-b border-[#eeede7] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
+                {candidate.fullName}
+              </h1>
+              {candidate.pipelineStage && (
+                <StatusBadge
+                  label={candidate.pipelineStage}
+                  dotClass={getStageDotClass(candidate.pipelineStage)}
+                  size="xs"
+                />
+              )}
+            </div>
+            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
+              <span className="font-medium text-[#555958]">
+                {candidate.currentTitle || 'Technology Consultant'}
               </span>
-            )}
-            {hasStoredOriginalCv && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
-                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                <span>Original CV stored</span>
-              </span>
-            )}
+              {candidate.workAuth && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
+                  <span>{candidate.workAuth}</span>
+                </span>
+              )}
+              {hasStoredOriginalCv && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
+                  <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <span>Original CV stored</span>
+                </span>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
             {(onEditCandidate || onUpdateCandidate) && (
               <button
                 type="button"
                 title="Edit Profile"
-                aria-label="Edit Profile"
                 onClick={() => {
                   if (onEditCandidate) {
                     onEditCandidate(candidate);
@@ -458,9 +459,10 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
                   }
                   setIsEditing(true);
                 }}
-                className="h-9 w-9 rounded-full border border-[#d5d4ce] bg-white text-[#555958] hover:text-[#0e100f] hover:bg-[#fafaf8] inline-flex items-center justify-center transition-colors cursor-pointer"
+                className="h-9 px-3.5 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#fafaf8] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Pencil className="w-3.5 h-3.5" />
+                <Pencil className="w-3 h-3 text-[#555958]" />
+                <span>Edit</span>
               </button>
             )}
 
@@ -470,7 +472,7 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
                 disabled={isDownloadingCv}
                 onClick={handleDownloadOriginalCv}
                 title={`Download original stored CV${candidate.resumeName ? ` (${candidate.resumeName})` : ''}`}
-                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                className="h-9 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
               >
                 {isDownloadingCv ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
@@ -493,7 +495,7 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
                 type="button"
                 onClick={downloadProfileBriefPdf}
                 title={`Download formatted ${brandName} candidate summary PDF for client sharing`}
-                className="h-full px-3.5 rounded-r-full bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-full px-3.5 rounded-r-full bg-white hover:bg-[#fafaf8] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Download className="w-3 h-3 text-[#555958]" />
                 <span>{isMaskedPdf ? 'Masked Profile PDF' : 'Profile PDF'}</span>
@@ -505,7 +507,7 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => setShowQuickSubmitDropdown((prev) => !prev)}
-                className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Send className="w-3 h-3" />
                 <span>Submit to Req</span>
@@ -606,105 +608,112 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
               )}
             </div>
           </div>
-      </div>
+        </div>
 
-      {/* Standalone 4-Column Summary Card + Embedded Core Skills */}
-      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
-          {/* 1. Contact & Relocation */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Contact &amp; relocation
-            </div>
-            <div className="font-semibold text-[#0e100f] leading-snug break-all">
-              {candidate.email ? (
-                <a href={`mailto:${candidate.email}`} className="hover:text-[#0f5c56]">
-                  {candidate.email}
-                </a>
-              ) : (
-                'Email not recorded'
-              )}
-            </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
-              {candidate.phone ? (
-                <a href={`tel:${candidate.phone}`} className="hover:text-[#0f5c56]">
-                  {candidate.phone}
-                </a>
-              ) : (
-                'No phone'
-              )}
-              {candidate.relocation
-                ? ` · Relocation: ${
-                    candidate.relocation === 'Yes' ? 'Open (Yes)' : candidate.relocation
-                  }`
-                : ''}
-            </div>
-          </div>
-
-          {/* 2. Work Auth & Partner Vendor */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Work auth &amp; sourcing
-            </div>
-            <div className="font-semibold text-[#0e100f] leading-snug flex items-start gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-              <span className="break-words">{candidate.workAuth || 'Work auth not specified'}</span>
-            </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
-              {vendorLabel ? (
-                matchedVendor && onOpenVendor ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenVendor(matchedVendor)}
-                    className="text-[#0f5c56] font-semibold hover:underline cursor-pointer text-left"
-                  >
-                    via {vendorLabel}
-                  </button>
-                ) : (
-                  <span className="text-amber-700 font-medium">via {vendorLabel}</span>
-                )
-              ) : (
-                'Direct / Own Bench'
-              )}
-            </div>
-          </div>
-
-          {/* 3. Target Rate & Credentials */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Target rate
-            </div>
-            {rateMasked ? (
-              <>
-                <MaskedValue value="" isMasked={true} className="text-base font-bold block" />
-                <div className="text-[11px] text-[#7c817f]">Rate protected for your role</div>
-              </>
-            ) : (
-              <>
-                <div className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em] leading-none break-words">
-                  {formattedRate || 'Rate on request'}
+        {/* 8 / 4 Split Body: Contact & Auth Left | Warm Alabaster Rate & Pipeline Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 text-xs">
+          <div className="lg:col-span-8 p-6 flex flex-col justify-between gap-5 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* 1. Contact & Relocation */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                  Contact &amp; relocation
+                </div>
+                <div className="font-semibold text-[#0e100f] leading-snug break-all">
+                  {candidate.email ? (
+                    <a href={`mailto:${candidate.email}`} className="hover:text-[#0f5c56]">
+                      {candidate.email}
+                    </a>
+                  ) : (
+                    'Email not recorded'
+                  )}
                 </div>
                 <div className="text-[11px] text-[#7c817f] leading-snug break-words">
-                  {resolvedEducation}
+                  {candidate.phone ? (
+                    <a href={`tel:${candidate.phone}`} className="hover:text-[#0f5c56]">
+                      {candidate.phone}
+                    </a>
+                  ) : (
+                    'No phone'
+                  )}
+                  {candidate.relocation
+                    ? ` · Relocation: ${
+                        candidate.relocation === 'Yes' ? 'Open (Yes)' : candidate.relocation
+                      }`
+                    : ''}
                 </div>
-              </>
+              </div>
+
+              {/* 2. Work Auth & Partner Vendor */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                  Work auth &amp; sourcing
+                </div>
+                <div className="font-semibold text-[#0e100f] leading-snug flex items-start gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span className="break-words">{candidate.workAuth || 'Work auth not specified'}</span>
+                </div>
+                <div className="text-[11px] text-[#7c817f] leading-snug break-words">
+                  {vendorLabel ? (
+                    matchedVendor && onOpenVendor ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenVendor(matchedVendor)}
+                        className="text-[#0f5c56] font-semibold hover:underline cursor-pointer text-left"
+                      >
+                        via {vendorLabel}
+                      </button>
+                    ) : (
+                      <span className="text-amber-700 font-medium">via {vendorLabel}</span>
+                    )
+                  ) : (
+                    'Direct / Own Bench'
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {skills.length > 0 && (
+              <DetailInlineSkillsRow
+                label="CORE SKILLS"
+                skills={skills}
+                initialVisibleCount={4}
+              />
             )}
           </div>
 
-          {/* 4. Owner & Pipeline Activity */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Owner &amp; pipeline
+          {/* Right 4 Columns: Warm Alabaster Target Rate & Pipeline */}
+          <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[#eeede7] bg-[#fafaf8] p-6 flex flex-col justify-between gap-4 min-w-0">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                Target rate
+              </div>
+              {rateMasked ? (
+                <div className="mt-1.5 space-y-1">
+                  <MaskedValue value="" isMasked={true} className="text-base font-bold block" />
+                  <div className="text-[11px] text-[#7c817f]">Rate protected for your role</div>
+                </div>
+              ) : (
+                <div className="mt-1 space-y-1">
+                  <div className="text-2xl font-bold text-[#0e100f] tabular-nums tracking-[-0.025em] leading-none break-words">
+                    {formattedRate || 'Rate on request'}
+                  </div>
+                  <div className="text-[11px] text-[#7c817f] leading-snug break-words">
+                    {resolvedEducation}
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
+
+            <div className="pt-3 border-t border-[#e8e7e2] flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-full bg-white border border-[#e8e7e2] text-[#0e100f] font-semibold text-[10px] flex items-center justify-center shrink-0">
                 {recruiterInitials}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-[#0e100f] leading-snug break-words">
+                <div className="font-semibold text-[#0e100f] leading-snug truncate">
                   {candidate.assignedRecruiter || 'Unassigned'}
                 </div>
-                <div className="text-[11px] text-[#7c817f] leading-snug mt-0.5 tabular-nums">
+                <div className="text-[11px] text-[#7c817f] leading-snug tabular-nums">
                   {linkedSubmissions.length} submissions &middot;{' '}
                   <span className="font-semibold text-[#0f5c56]">
                     {activeLinkedPlacements.length} active
@@ -715,23 +724,15 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
           </div>
         </div>
 
-        {skills.length > 0 && (
-          <DetailExpandableSkillsBar
-            embedded
-            label="CORE SKILLS"
-            skills={skills}
-            initialVisibleCount={4}
-          />
-        )}
+        {/* Attached Underline Tabs */}
+        <DetailUnderlineTabs
+          variant="attached"
+          ariaLabel="Consultant workspace sections"
+          tabs={consultantTabs}
+          activeTab={workspaceTab}
+          onChange={setWorkspaceTab}
+        />
       </div>
-
-      {/* Floating Underline Workspace Tabs */}
-      <DetailUnderlineTabs
-        ariaLabel="Consultant workspace sections"
-        tabs={consultantTabs}
-        activeTab={workspaceTab}
-        onChange={setWorkspaceTab}
-      />
 
       {/* TAB 1: Overview & Resume */}
       {workspaceTab === 'resume' && (

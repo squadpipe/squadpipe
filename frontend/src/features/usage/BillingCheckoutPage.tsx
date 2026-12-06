@@ -511,8 +511,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     if (pack) {
       return {
         kind: 'credits' as const,
-        kicker: 'One-Time AI Credit Top-Up',
-        title: `SquadPipe ${pack.name}`,
+        kicker: 'AI Credit Top-Up',
+        title: pack.name,
         tagline: 'Non-expiring SquadAI credits added immediately to your workspace wallet.',
         periodSuffix: 'one-time',
         intervalLabel: 'One-time purchase · Never expires',
@@ -546,8 +546,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       return {
         kind: 'extra_seats' as const,
         kicker: isBrandNewSeparateSub
-          ? 'Separate Extra Team Seats Subscription'
-          : 'Extra Team Seats Subscription Update',
+          ? 'Separate Seat Subscription'
+          : 'Team Seat Add-On',
         title: `+${addedSeats} Extra Team Seat${addedSeats === 1 ? '' : 's'}`,
         tagline: isBrandNewSeparateSub
           ? `Dedicated ${isAnnual ? 'Annual' : 'Monthly'} seat subscription — completely independent from plan upgrades.`
@@ -555,8 +555,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         periodSuffix: isBrandNewSeparateSub ? (isAnnual ? '/yr' : '/mo') : 'one-time prorated',
         intervalLabel: isBrandNewSeparateSub
           ? isAnnual
-            ? 'Billed annually separately · cancel anytime'
-            : 'Billed monthly separately · cancel anytime'
+            ? 'Billed annually separately · Cancel anytime'
+            : 'Billed monthly separately · Cancel anytime'
           : 'Prorated today · Syncs with existing billing cycle',
         baseAmountUsd: fallbackSubtotalCents / 100,
         extraSeatCount: addedSeats,
@@ -642,11 +642,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
     return {
       kind: 'plan' as const,
-      kicker: isUpgrade3dsFallback
-        ? `Prorated Plan Upgrade · ${isAnnual ? 'Annual' : 'Monthly'}`
-        : queryParams.balanceCreditCents > 0
-          ? `Prorated Plan Upgrade · ${isAnnual ? 'Annual' : 'Monthly'}`
-          : `${isAnnual ? 'Annual' : 'Monthly'} Workspace Plan`,
+      kicker: isUpgrade3dsFallback || queryParams.balanceCreditCents > 0
+        ? 'Prorated Plan Upgrade'
+        : 'Workspace Subscription',
       title: `SquadPipe ${plan.name} (${isAnnual ? 'Annual' : 'Monthly'})`,
       tagline: isUpgrade3dsFallback
         ? 'Review your final total and complete payment to apply your prorated plan upgrade.'
@@ -656,8 +654,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       intervalLabel: isUpgrade3dsFallback
         ? `Updates your existing subscription · Renews ${isAnnual ? 'annually' : 'monthly'}`
         : isAnnual
-          ? 'Billed annually · cancel anytime'
-          : 'Billed monthly · cancel anytime',
+          ? 'Billed annually · Cancel anytime'
+          : 'Billed monthly · Cancel anytime',
       baseAmountUsd: fallbackRawUpgradeCents / 100,
       includedSeatCount: plan.includedUsers || 0,
       extraSeatCount: queryParams.extraSeats,
@@ -713,23 +711,15 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     const mapped = firstItem?.price_id
       ? config?.payment?.catalogLabelsByExternalId?.[firstItem.price_id]
       : undefined;
-    if (mapped?.title) return `SquadPipe ${mapped.title}`;
+    if (mapped?.title) {
+      return /squadai|credits|seat/i.test(mapped.title)
+        ? mapped.title
+        : `SquadPipe ${mapped.title}`;
+    }
     const rawProd = String(firstItem?.product?.name || '').trim();
     if (rawProd && rawProd.toLowerCase() !== 'squadpipe') return rawProd;
     return 'SquadPipe Subscription';
   }, [resolvedProductContext, liveItems, config]);
-
-  const heroPriceText = useMemo(() => {
-    const firstItem = liveItems[0];
-    if (firstItem?.formatted_totals?.subtotal) return firstItem.formatted_totals.subtotal;
-    if (typeof firstItem?.totals?.subtotal === 'number') {
-      return formatCurrencyAmount(firstItem.totals.subtotal, currencyCode);
-    }
-    if (resolvedProductContext) {
-      return formatCurrencyAmount(resolvedProductContext.baseAmountUsd, currencyCode);
-    }
-    return null;
-  }, [liveItems, resolvedProductContext, currencyCode]);
 
   if (completed) {
     const finalTxnId = completedTxnId || queryParams.transactionId;
@@ -895,7 +885,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               <button
                 type="button"
                 onClick={() => onBackToUsage('success', finalTxnId)}
-                className="w-full h-10 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full h-10 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <span>Go to Billing &amp; Plans</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -944,7 +934,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         <div className="max-w-[1140px] mx-auto px-6 sm:px-10 pt-6 pb-12 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           {/* Left Column: Pay with (Inline Hosted Checkout Form) */}
           <section className="lg:col-span-6 order-2 lg:order-1 space-y-3">
-            <h2 className="text-base font-medium tracking-tight text-[#0e100f]">Pay with</h2>
+            <h2 className="text-[15px] font-semibold tracking-tight text-[#0e100f]">Pay with</h2>
 
             {paymentWarning && !errorMessage && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900">
@@ -1007,34 +997,40 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
             )}
           </section>
 
-          {/* Right Column: Plan Details Summary Card */}
+          {/* Right Column: Plan / Order Details Summary Card */}
           <aside className="lg:col-span-6 order-1 lg:order-2 lg:sticky lg:top-6 space-y-3">
-            <h2 className="text-base font-medium tracking-tight text-[#0e100f]">Plan details</h2>
+            <h2 className="text-[15px] font-semibold tracking-tight text-[#0e100f]">
+              {resolvedProductContext?.kind === 'credits'
+                ? 'Order details'
+                : resolvedProductContext?.kind === 'extra_seats'
+                  ? 'Add-on details'
+                  : 'Plan details'}
+            </h2>
 
             <div className="rounded-2xl border border-[#e8e7e2] bg-white card-shadow p-6 sm:p-7 space-y-5">
-              {/* Plan Identity Lockup */}
-              <div className="flex items-center gap-3.5">
+              {/* Plan / Product Identity Lockup */}
+              <div className="flex items-start sm:items-center gap-4 pb-4 border-b border-[#eeede7]">
                 <BrandMark className="w-12 h-12 rounded-xl shrink-0" surface="light" />
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-sm font-medium text-[#0e100f] truncate">
-                    {heroTitle}
-                  </div>
-                  <div className="text-xs text-[#555958] leading-snug">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0f5c56] leading-none">
                     {!isUpgrade3dsOneTime &&
                       resolvedProductContext?.kind === 'plan' &&
                       queryParams.balanceCreditCents > 0 &&
                       hasLiveTotals &&
                       !hasLiveDiscount
-                      ? `${resolvedProductContext.periodSuffix === '/yr' ? 'Annual' : 'Monthly'} Workspace Plan`
+                      ? 'Workspace Subscription'
                       : resolvedProductContext?.kicker || 'Workspace Subscription'}
                   </div>
-                  <div className="text-xs text-[#555958] leading-snug">
+                  <h3 className="text-[17px] sm:text-[18px] font-bold tracking-tight text-[#0e100f] leading-snug">
+                    {heroTitle}
+                  </h3>
+                  <p className="text-xs text-[#555958] leading-snug">
                     {!isUpgrade3dsOneTime &&
                       checkoutData?.formatted_recurring_totals?.total &&
                       resolvedProductContext?.periodSuffix
                       ? `Then ${checkoutData.formatted_recurring_totals.total}${resolvedProductContext.periodSuffix} · Cancel anytime`
                       : resolvedProductContext?.intervalLabel || 'Cancel anytime'}
-                  </div>
+                  </p>
                 </div>
               </div>
 

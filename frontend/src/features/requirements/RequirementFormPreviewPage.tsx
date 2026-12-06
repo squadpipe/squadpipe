@@ -183,7 +183,7 @@ export const RequirementFormPreviewPage: React.FC<RequirementFormPreviewPageProp
                 href={publicUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Open Live Link</span>

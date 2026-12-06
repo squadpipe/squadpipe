@@ -89,7 +89,7 @@ export function DetailUnderlineTabs<T extends string>({
       aria-label={ariaLabel}
       className={
         variant === 'attached'
-          ? 'px-6 border-t border-[#eeede7] bg-white flex items-center gap-7 overflow-x-auto no-scrollbar'
+          ? 'px-6 border-t border-[#eeede7] bg-[#fafaf8]/60 flex items-center gap-7 overflow-x-auto no-scrollbar'
           : 'border-b border-[#e8e7e2] flex items-center gap-7 overflow-x-auto no-scrollbar'
       }
     >
@@ -206,6 +206,54 @@ export const DetailExpandableSkillsBar: React.FC<DetailExpandableSkillsBarProps>
           <Pencil className="w-3 h-3" />
           <span>{editLabel}</span>
         </button>
+      )}
+    </div>
+  );
+};
+
+export interface DetailInlineSkillsRowProps {
+  label?: string;
+  skills: string[];
+  initialVisibleCount?: number;
+  emptyLabel?: string;
+}
+
+/**
+ * Compact skills row used inside Unified Architectural Header cards (Option 2 left panel).
+ */
+export const DetailInlineSkillsRow: React.FC<DetailInlineSkillsRowProps> = ({
+  label = 'Skills',
+  skills,
+  initialVisibleCount = 4,
+  emptyLabel = 'No skills listed yet',
+}) => {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? skills : skills.slice(0, initialVisibleCount);
+  const hiddenCount = skills.length - initialVisibleCount;
+  const formattedLabel = label.replace(/:+$/, '');
+
+  return (
+    <div className="pt-4 border-t border-[#eeede7] flex items-center gap-2 flex-wrap">
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f] mr-1 shrink-0">
+        {formattedLabel}
+      </span>
+      {skills.length === 0 ? (
+        <span className="text-[11px] text-[#a8aba9]">{emptyLabel}</span>
+      ) : (
+        <>
+          {visible.map((skill, idx) => (
+            <SkillTag key={`${skill}_${idx}`} skill={skill} />
+          ))}
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+              className="text-xs font-semibold text-[#0f5c56] hover:text-[#0b4641] hover:underline px-1 cursor-pointer transition-colors whitespace-nowrap"
+            >
+              {expanded ? 'Show less' : `+${hiddenCount} more`}
+            </button>
+          )}
+        </>
       )}
     </div>
   );

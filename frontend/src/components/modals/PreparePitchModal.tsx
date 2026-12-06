@@ -884,7 +884,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                 }
                 void persistEditsIfDirty();
               }}
-              className={`h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`h-9 px-5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 controlsDisabled ? 'opacity-60 pointer-events-none' : ''
               }`}
             >
@@ -898,7 +898,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
             type="button"
             disabled={controlsDisabled}
             onClick={() => void loadDraft(purpose, pitchTone)}
-            className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-60"
+            className="h-9 px-5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-60"
           >
             {isLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />

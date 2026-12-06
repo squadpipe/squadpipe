@@ -299,7 +299,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
-                    className="h-7 px-3.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold cursor-pointer"
+                    className="h-7 px-3.5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold cursor-pointer"
                   >
                     Done
                   </button>

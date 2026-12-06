@@ -974,7 +974,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-2.5 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isSubmitting ? 'Submitting application...' : 'Submit application'}</span>

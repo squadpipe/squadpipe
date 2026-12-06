@@ -19,7 +19,7 @@ export interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButton
 }
 
 const VARIANT_CLASSES: Record<ActionButtonVariant, string> = {
-  primary: 'rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] active:bg-[#060707] text-white font-semibold',
+  primary: 'rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white font-semibold',
   secondary: 'rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold',
   spruce: 'rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold',
   danger: 'rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold',

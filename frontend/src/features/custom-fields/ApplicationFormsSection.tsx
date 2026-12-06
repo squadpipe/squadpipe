@@ -230,7 +230,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
           <button
             type="button"
             onClick={() => (customFormsLocked ? triggerCustomFormsUpgrade() : onCreateForm())}
-            className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Application Form</span>
@@ -579,7 +579,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                   setPreviewForm(null);
                   onEditForm(target);
                 }}
-                className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Pencil className="w-3 h-3" />
                 <span>Edit Form</span>

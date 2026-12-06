@@ -1523,7 +1523,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 disabled={!hasBillingPermission || busyAction === 'portal'}
                 onClick={() => void handleOpenBillingPortal()}
                 title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 {busyAction === 'portal' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1570,7 +1570,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     ? 'bg-amber-600 hover:bg-amber-700 text-white'
                     : priorityBanner.actionTone === 'secondary'
                       ? 'border border-amber-300 bg-white hover:bg-amber-100 text-amber-900'
-                      : 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white'
+                      : 'bg-[#0f5c56] hover:bg-[#0b4641] text-white'
                 }`}
             >
               {priorityBanner.actionBusy && <Loader2 className="w-3 h-3 animate-spin" />}
@@ -1629,7 +1629,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <button
                   type="button"
                   onClick={() => navigateToBillingTab('plans')}
-                  className="px-4 py-1.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-4 py-1.5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <span>Choose a Plan</span>
                   <ArrowRight className="w-3 h-3" />
@@ -1870,7 +1870,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       disabled={!hasBillingPermission}
                       onClick={() => openAccountRequestModal('PLAN_ADJUSTMENT')}
                       title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                      className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
                       <span>Contact Account Team</span>
@@ -1937,7 +1937,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       disabled={!hasBillingPermission}
                       onClick={() => openAccountRequestModal('CUSTOM_QUOTE')}
                       title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                      className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
                       <span>Contact Account Team</span>
@@ -2378,7 +2378,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                             ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
                                             : isDowngradeSelection
                                               ? 'bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer'
-                                              : 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white cursor-pointer'
+                                              : 'bg-[#0f5c56] hover:bg-[#0b4641] text-white cursor-pointer'
                                       }`}
                                   >
                                     {(isExactActiveSelection && isCancelScheduled && busyAction === 'revoke_cancel') ||
@@ -2633,7 +2633,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   openAccountRequestModal(isManualOrCustomAgreement ? 'PLAN_ADJUSTMENT' : 'CUSTOM_QUOTE')
                 }
                 title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-50 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>Request Seats or Credits</span>
@@ -2671,7 +2671,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <button
                       type="button"
                       onClick={() => navigateToBillingTab('plans')}
-                      className="px-3.5 py-1.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                      className="px-3.5 py-1.5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                     >
                       <span>Choose a Plan</span>
                       <ArrowRight className="w-3 h-3" />
@@ -2739,7 +2739,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               ? 'bg-[#f5f4f0] text-[#a8aba9] border border-[#e8e7e2] cursor-not-allowed'
                               : disabledOnTrial
                                 ? 'bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#d5d4ce] cursor-pointer'
-                                : 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white cursor-pointer disabled:opacity-60'
+                                : 'bg-[#0f5c56] hover:bg-[#0b4641] text-white cursor-pointer disabled:opacity-60'
                           }`}
                         >
                           {!disabledOnTrial && busyAction === `pack_${pack.code}` ? (
@@ -2829,7 +2829,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             ? openAccountRequestModal('CUSTOM_QUOTE')
                             : navigateToBillingTab('plans')
                         }
-                        className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="px-4 py-2 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <ArrowRight className="w-3.5 h-3.5" />
                         <span>Upgrade Plan Bucket</span>
@@ -3105,7 +3105,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   disabled={!hasBillingPermission || busyAction === 'portal'}
                   onClick={() => void handleOpenBillingPortal()}
                   title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                  className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-4 py-2 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   {busyAction === 'portal' ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -3583,7 +3583,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       (isManualOrCustomAgreement && !confirmCustomSwitch)
                     }
                     onClick={() => void handleConfirmPreviewCheckout()}
-                    className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="px-4 py-2 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
                     {busyAction === 'confirm_checkout' ? (
                       <>
@@ -4152,7 +4152,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     type="button"
                     disabled={seatModalSubmitting || seatAddOnLoading}
                     onClick={() => void handleConfirmManageSeats()}
-                    className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="px-4 py-2 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
                     {seatModalSubmitting ? (
                       <>
@@ -4189,7 +4189,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     className={`px-4 py-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       isFullSeatCancelSelection && seatReductionImmediately
                         ? 'bg-rose-600 hover:bg-rose-700'
-                        : 'bg-[#0e100f] hover:bg-[#1c1f1e]'
+                        : 'bg-[#0f5c56] hover:bg-[#0b4641]'
                     }`}
                   >
                     {seatModalSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -4353,7 +4353,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     Boolean(downgradeServerError)
                   }
                   onClick={() => void handleConfirmScheduleDowngrade()}
-                  className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {schedulingDowngrade && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Schedule Downgrade</span>

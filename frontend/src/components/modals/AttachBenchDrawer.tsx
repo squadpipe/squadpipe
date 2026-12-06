@@ -1760,7 +1760,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                                 }}
                                 className={`h-7 px-3 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${attachingCandId === con.id
                                     ? 'bg-[#eef7f5] border-[#cde6df] text-[#0f5c56]'
-                                    : 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white border-[#0e100f]'
+                                    : 'bg-[#0f5c56] hover:bg-[#0b4641] text-white border-[#0f5c56]'
                                   }`}
                               >
                                 {latestDup ? 'Attach Anyway' : 'Quick Attach'}
@@ -1987,7 +1987,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="h-9 px-5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       Done
                     </button>
@@ -2028,7 +2028,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                       onClick={handleBatchAttach}
                       className={`h-9 px-5 rounded-full disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center ${selectedDupCount > 0
                         ? 'bg-amber-600 hover:bg-amber-700'
-                        : 'bg-[#0e100f] hover:bg-[#1c1f1e]'
+                        : 'bg-[#0f5c56] hover:bg-[#0b4641]'
                         }`}
                     >
                       {selectedDupCount > 0

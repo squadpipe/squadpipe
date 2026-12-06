@@ -396,7 +396,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
           type="button"
           onClick={handleEvaluateAll}
           disabled={isEvaluating}
-          className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-60 text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isEvaluating ? 'animate-spin' : ''}`} />
           <span>{isEvaluating ? 'Checking...' : 'Check Now'}</span>

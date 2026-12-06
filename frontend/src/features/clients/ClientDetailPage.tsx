@@ -168,7 +168,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0f5c56] text-white text-xs font-semibold hover:bg-[#0b4641] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -238,166 +238,167 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
         title={client.name}
       />
 
-      {/* Bare Canvas Entity Title & Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
-              {client.name}
-            </h1>
-            {activeClientPlacements.length > 0 && (
-              <StatusBadge
-                label={`${activeClientPlacements.length} Active Placement${activeClientPlacements.length === 1 ? '' : 's'
-                  }`}
-                tone="emerald"
-                size="xs"
-              />
-            )}
-          </div>
-          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#555958]">
-              <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
-              <span>{client.location || 'Enterprise Client Account'}</span>
-            </span>
-            {primaryContactName && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
-                <span>Primary: {primaryContactName}</span>
-              </span>
-            )}
-          </div>
-        </div>
-
-        {onEditClient && (
-          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-            <button
-              type="button"
-              onClick={() => onEditClient(client, 'contacts')}
-              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Users className="w-3.5 h-3.5 text-[#555958]" />
-              <span>Manage Contacts</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onEditClient(client, 'account')}
-              className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Pencil className="w-3 h-3" />
-              <span>Edit Client</span>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Standalone 4-Column Summary Card */}
+      {/* Unified Architectural Header Card (Option 2: 8/4 Split + Attached Tabs) */}
       <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
-          {/* 1. HQ & Channels */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              HQ &amp; website
+        {/* Top Header Row */}
+        <div className="px-6 py-5 border-b border-[#eeede7] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
+                {client.name}
+              </h1>
+              {activeClientPlacements.length > 0 && (
+                <StatusBadge
+                  label={`${activeClientPlacements.length} Active Placement${activeClientPlacements.length === 1 ? '' : 's'
+                    }`}
+                  tone="emerald"
+                  size="xs"
+                />
+              )}
             </div>
-            <div className="font-semibold text-[#0e100f] flex items-start gap-1.5 leading-snug">
-              <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0 mt-0.5" />
-              <span className="break-words">{client.location || 'Location not set'}</span>
-            </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
-              {cleanWebsite && cleanWebsite !== 'https://' ? (
-                <a
-                  href={websiteHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#0f5c56] hover:underline font-medium break-all"
-                >
-                  <Globe className="w-3 h-3 shrink-0" />
-                  <span>{cleanWebsite}</span>
-                  <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                </a>
-              ) : client.boardNumber ? (
-                <span>Phone: {client.boardNumber}</span>
-              ) : (
-                'Website not listed'
+            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#555958]">
+                <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
+                <span>{client.location || 'Enterprise Client Account'}</span>
+              </span>
+              {primaryContactName && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
+                  <span>Primary: {primaryContactName}</span>
+                </span>
               )}
             </div>
           </div>
 
-          {/* 2. Primary Contact */}
-          <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Primary contact
+          {onEditClient && (
+            <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => onEditClient(client, 'contacts')}
+                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5 text-[#555958]" />
+                <span>Manage Contacts</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onEditClient(client, 'account')}
+                className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit Client</span>
+              </button>
             </div>
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
-                {primaryContactInitials}
-              </div>
-              <div className="min-w-0">
-                <div className="font-semibold text-[#0e100f] leading-snug break-words">
-                  {primaryContactName || 'No primary contact'}
+          )}
+        </div>
+
+        {/* 8 / 4 Split Body: Account Details Left | Warm Alabaster Metrics Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 text-xs">
+          <div className="lg:col-span-8 p-6 flex flex-col justify-between gap-4 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* 1. HQ & Channels */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                  HQ &amp; website
                 </div>
-                <div className="text-[11px] text-[#7c817f] leading-snug break-words mt-0.5">
-                  {primaryContact?.email ? (
-                    <a href={`mailto:${primaryContact.email}`} className="hover:text-[#0f5c56] break-all">
-                      {primaryContact.email}
+                <div className="font-semibold text-[#0e100f] flex items-start gap-1.5 leading-snug">
+                  <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0 mt-0.5" />
+                  <span className="break-words">{client.location || 'Location not set'}</span>
+                </div>
+                <div className="text-[11px] text-[#7c817f] leading-snug break-words">
+                  {cleanWebsite && cleanWebsite !== 'https://' ? (
+                    <a
+                      href={websiteHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[#0f5c56] hover:underline font-medium break-all"
+                    >
+                      <Globe className="w-3 h-3 shrink-0" />
+                      <span>{cleanWebsite}</span>
+                      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
                     </a>
                   ) : client.boardNumber ? (
-                    <span>Board: {client.boardNumber}</span>
+                    <span>Phone: {client.boardNumber}</span>
                   ) : (
-                    `${client.contacts.length} contact${client.contacts.length === 1 ? '' : 's'} on file`
+                    'Website not listed'
                   )}
                 </div>
               </div>
+
+              {/* 2. Primary Contact */}
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
+                  {primaryContactInitials}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                    Primary contact
+                  </div>
+                  <div className="font-semibold text-[#0e100f] leading-snug break-words mt-0.5">
+                    {primaryContactName || 'No primary contact'}
+                  </div>
+                  <div className="text-[11px] text-[#7c817f] leading-snug break-words mt-0.5">
+                    {primaryContact?.email ? (
+                      <a href={`mailto:${primaryContact.email}`} className="hover:text-[#0f5c56] break-all">
+                        {primaryContact.email}
+                      </a>
+                    ) : client.boardNumber ? (
+                      <span>Board: {client.boardNumber}</span>
+                    ) : (
+                      `${client.contacts.length} contact${client.contacts.length === 1 ? '' : 's'} on file`
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[#eeede7] flex items-center justify-between gap-3 flex-wrap text-[11px] text-[#7c817f]">
+              <span>MSA: <strong className="font-semibold text-[#555958]">Standard Corporate MSA (C2C / W2)</strong></span>
+              <span>{client.contacts.length} {client.contacts.length === 1 ? 'contact' : 'contacts'} registered</span>
             </div>
           </div>
 
-          {/* 3. Job Requisitions */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Job requisitions
+          {/* Right 4 Columns: Warm Alabaster Requisition & Placement KPIs */}
+          <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[#eeede7] bg-[#fafaf8] p-6 flex flex-col justify-between gap-4 min-w-0">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                Job requisitions
+              </div>
+              <div className="flex items-baseline gap-1.5 flex-wrap leading-none mt-1">
+                <span className="text-2xl font-bold text-[#0e100f] tabular-nums tracking-[-0.025em]">
+                  {openClientReqsCount}
+                </span>
+                <span className="text-xs text-[#7c817f] font-medium">
+                  open &middot; {clientReqs.length} total
+                </span>
+              </div>
+              <div className="text-[11px] text-[#7c817f] mt-1">
+                {closedClientReqsCount > 0
+                  ? `${closedClientReqsCount} closed / fulfilled`
+                  : 'Active client pipeline'}
+              </div>
             </div>
-            <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-              <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
-                {openClientReqsCount}
-              </span>
-              <span className="text-xs text-[#7c817f] font-medium">
-                open &middot; {clientReqs.length} total
-              </span>
-            </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug">
-              {closedClientReqsCount > 0
-                ? `${closedClientReqsCount} closed / fulfilled`
-                : 'Active client pipeline'}
-            </div>
-          </div>
 
-          {/* 4. Billable & MSA */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Billable &amp; MSA
-            </div>
-            <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-              <span className="text-xl font-bold text-[#0f5c56] tabular-nums tracking-[-0.02em]">
-                {activeClientPlacements.length}
+            <div className="pt-3 border-t border-[#e8e7e2] flex items-center justify-between gap-2 text-xs">
+              <span className="text-[#555958] font-medium">Billable placements</span>
+              <span className="tabular-nums">
+                <strong className="font-bold text-[#0f5c56]">{activeClientPlacements.length} active</strong>{' '}
+                <span className="text-[#7c817f]">&middot; {clientPlacements.length} total</span>
               </span>
-              <span className="text-xs text-[#7c817f] font-medium">
-                active &middot; {clientPlacements.length} placements
-              </span>
-            </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug">
-              Standard Corporate MSA (C2C / W2)
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Floating Underline Workspace Tabs */}
-      <DetailUnderlineTabs
-        ariaLabel="Client workspace sections"
-        tabs={clientTabs}
-        activeTab={workspaceTab}
-        onChange={setWorkspaceTab}
-      />
+        {/* Attached Underline Workspace Tabs */}
+        <DetailUnderlineTabs
+          variant="attached"
+          ariaLabel="Client workspace sections"
+          tabs={clientTabs}
+          activeTab={workspaceTab}
+          onChange={setWorkspaceTab}
+        />
+      </div>
 
       {/* TAB 1: Job Requisitions */}
       {workspaceTab === 'requisitions' && (

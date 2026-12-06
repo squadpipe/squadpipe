@@ -302,7 +302,7 @@ export const ConsultantsView: React.FC<ConsultantsViewProps> = ({
           {onOpenAddConsultant && (
             <button
               onClick={onOpenAddConsultant}
-              className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full bg-[#0f5c56] text-white text-xs font-semibold hover:bg-[#0b4641] flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={2} />
               <span>Add Consultant</span>
@@ -799,7 +799,7 @@ export const ConsultantsView: React.FC<ConsultantsViewProps> = ({
                         setCandidateToDelete(null);
                         onNavigateToBillable();
                       }}
-                      className="h-9 px-4 text-xs font-semibold bg-[#0e100f] hover:bg-[#1c1f1e] text-white rounded-full transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                      className="h-9 px-4 text-xs font-semibold bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white rounded-full transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <span>Go to Billable Consultants</span>
                       <ArrowRight className="w-3.5 h-3.5" />

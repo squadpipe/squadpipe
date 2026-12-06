@@ -178,7 +178,7 @@ export const ApplicationFormPreview: React.FC<ApplicationFormPreviewProps> = ({
 
         <button
           type="button"
-          className="w-full py-2.5 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold inline-flex items-center justify-center cursor-default"
+          className="w-full py-2.5 px-4 rounded-full bg-[#0f5c56] text-white text-xs font-semibold inline-flex items-center justify-center cursor-default"
         >
           Submit application
         </button>

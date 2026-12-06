@@ -435,7 +435,7 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="h-9 px-5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-60 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 {submitting ? (
                   <>
