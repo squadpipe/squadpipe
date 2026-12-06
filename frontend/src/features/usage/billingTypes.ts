@@ -118,6 +118,8 @@ export interface ExtraSeatAddOnPreviewSummary {
   currencyCode: string;
   previewSource: 'gateway_preview' | 'period_estimate';
   currentPeriodEnd: string | null;
+  isSeparateSubscription?: boolean;
+  seatSubscriptionActive?: boolean;
 }
 
 export interface ScheduledBillingChange {
@@ -264,6 +266,17 @@ export interface AiUsageSummaryResponse {
     purchasedExtraSeats: number;
     topUpsEnabled: boolean;
     scheduledChange?: ScheduledBillingChange | null;
+    seatSubscription?: {
+      active: boolean;
+      subscriptionId: string;
+      seats: number;
+      billingInterval: 'monthly' | 'annual';
+      status: string;
+      currentPeriodEnd: string | null;
+      cancelAtPeriodEnd: boolean;
+      scheduledSeats: number | null;
+      scheduledEffectiveAt: string | null;
+    } | null;
   };
 }
 
