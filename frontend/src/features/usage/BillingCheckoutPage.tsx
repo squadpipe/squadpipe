@@ -344,12 +344,14 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     }
 
     const lockUpgradeCreditDiscount = queryParams.lockUpgradeCreditDiscount;
-    const renderKey = `${txnId}:${config.payment.paymentEnvironment}:${clientToken}:${lockUpgradeCreditDiscount ? 'credit-locked' : 'std'}`;
+    const customerAuthToken = sessionContext.customerAuthToken || null;
+    const renderKey = `${txnId}:${config.payment.paymentEnvironment}:${clientToken}:${lockUpgradeCreditDiscount ? 'credit-locked' : 'std'}:${customerAuthToken ? 'auth' : 'anon'}`;
     if (openedTxnRef.current === renderKey) return;
     openedTxnRef.current = renderKey;
 
     void openPaddleInlineCheckout({
       transactionId: txnId,
+      customerAuthToken,
       environment: config.payment.paymentEnvironment || 'sandbox',
       clientToken,
       frameTarget: FRAME_TARGET_CLASS,
@@ -466,6 +468,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     config,
     queryParams.transactionId,
     queryParams.lockUpgradeCreditDiscount,
+    sessionContext.customerAuthToken,
     errorMessage,
   ]);
 
@@ -578,6 +581,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     if (!plan) return null;
 
     const isAnnual = interval === 'annual';
+    const isUpgrade3dsFallback = queryParams.planParam === 'upgrade_3ds';
     const baseCents = isAnnual
       ? plan.priceAnnualCents ?? (plan.priceMonthlyCents || 0) * 12
       : plan.priceMonthlyCents || 0;
@@ -626,24 +630,35 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         : 'Commercial rate masking & billable placement tracking'
     );
 
+    const fallbackRawUpgradeCents =
+      isUpgrade3dsFallback && queryParams.rawCents > 0 ? queryParams.rawCents : baseCents;
+
     return {
       kind: 'plan' as const,
-      kicker:
-        queryParams.balanceCreditCents > 0
+      kicker: isUpgrade3dsFallback
+        ? `3D Secure Verification · Prorated ${isAnnual ? 'Annual' : 'Monthly'} Upgrade`
+        : queryParams.balanceCreditCents > 0
           ? `Prorated Plan Upgrade · ${isAnnual ? 'Annual' : 'Monthly'}`
           : `${isAnnual ? 'Annual' : 'Monthly'} Workspace Plan`,
       title: `SquadPipe ${plan.name} (${isAnnual ? 'Annual' : 'Monthly'})`,
-      tagline:
-        PLAN_SUMMARY_TAGLINES[plan.code] ||
-        'Full IT recruitment pipeline, bench rosters & billable placements.',
-      periodSuffix: isAnnual ? '/yr' : '/mo',
-      intervalLabel: isAnnual ? 'Billed annually · cancel anytime' : 'Billed monthly · cancel anytime',
-      baseAmountUsd: baseCents / 100,
+      tagline: isUpgrade3dsFallback
+        ? 'Complete card bank authentication (3DS / OTP) for your prorated plan upgrade.'
+        : PLAN_SUMMARY_TAGLINES[plan.code] ||
+          'Full IT recruitment pipeline, bench rosters & billable placements.',
+      periodSuffix: isUpgrade3dsFallback ? 'prorated today' : isAnnual ? '/yr' : '/mo',
+      intervalLabel: isUpgrade3dsFallback
+        ? `Updates your existing subscription · Renews ${isAnnual ? 'annually' : 'monthly'}`
+        : isAnnual
+          ? 'Billed annually · cancel anytime'
+          : 'Billed monthly · cancel anytime',
+      baseAmountUsd: fallbackRawUpgradeCents / 100,
       includedSeatCount: plan.includedUsers || 0,
-      extraSeatCount: queryParams.extraSeats,
-      extraSeatSubtotalUsd: extraSeatCents / 100,
+      extraSeatCount: isUpgrade3dsFallback ? 0 : queryParams.extraSeats,
+      extraSeatSubtotalUsd: isUpgrade3dsFallback ? 0 : extraSeatCents / 100,
       extraSeatUnitUsd: seatUnitCents / 100,
-      totalFallbackUsd: (baseCents + extraSeatCents) / 100,
+      totalFallbackUsd: isUpgrade3dsFallback
+        ? fallbackRawUpgradeCents / 100
+        : (baseCents + extraSeatCents) / 100,
       features,
     };
   }, [
@@ -666,8 +681,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   const hasLiveTotals = liveTotals !== undefined;
   const liveDiscountAmount = hasLiveTotals ? Number(liveTotals?.discount || 0) : 0;
   const hasLiveDiscount = hasLiveTotals && liveDiscountAmount > 0;
+  const isUpgrade3dsOneTime = queryParams.planParam === 'upgrade_3ds';
   const showUpgradeCreditBanner =
-    queryParams.balanceCreditCents > 0 && (!hasLiveTotals || hasLiveDiscount);
+    queryParams.balanceCreditCents > 0 && (isUpgrade3dsOneTime || !hasLiveTotals || hasLiveDiscount);
   const fallbackDueTodayUsd = resolvedProductContext
     ? Math.max(0, resolvedProductContext.totalFallbackUsd - balanceAdjustmentUsd - addonDiscountUsd)
     : 0;
@@ -701,7 +717,10 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
   if (completed) {
     const finalTxnId = completedTxnId || queryParams.transactionId;
-    const isUpgradeSuccess = Boolean(queryParams.prevPlan || queryParams.balanceCreditCents > 0);
+    const isUpgrade3ds = queryParams.planParam === 'upgrade_3ds';
+    const isUpgradeSuccess = Boolean(
+      isUpgrade3ds || queryParams.prevPlan || queryParams.balanceCreditCents > 0
+    );
     const paidAmountDisplay =
       formattedTotals?.total ||
       (liveTotals
@@ -749,7 +768,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                 </h1>
                 <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
                   {isUpgradeSuccess
-                    ? 'Your new plan is active immediately. Your prior billing schedule was closed automatically so you will never be billed twice.'
+                    ? isUpgrade3ds
+                      ? 'Your existing subscription was upgraded immediately with zero duplicate billing.'
+                      : 'Your new plan is active immediately. Your prior billing schedule was closed automatically so you will never be billed twice.'
                     : 'Your payment has been processed successfully. Your workspace plan and quotas are now being updated.'}
                 </p>
               </div>
@@ -790,7 +811,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-slate-500">Previous Plan</span>
                     <span className="font-medium text-slate-600 text-right">
-                      {queryParams.prevPlan} (Replaced)
+                      {queryParams.prevPlan} ({isUpgrade3ds ? 'Upgraded' : 'Replaced'})
                     </span>
                   </div>
                 )}

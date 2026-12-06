@@ -244,9 +244,12 @@ export const runPaymentBillingTests = async () => {
       fetchImpl: async (url, init) => {
         if (url === 'https://sandbox-api.paddle.com/transactions') {
           const parsed = JSON.parse(String(init?.body || '{}'));
-          assert.equal(parsed.items.length, 1);
+          assert.equal(parsed.items.length, 2);
           assert.equal(parsed.items[0].price_id, 'pri_starter_mo');
           assert.equal(parsed.items[0].quantity, 1);
+          assert.equal(parsed.items[1].price_id, 'pri_seat_mo');
+          assert.equal(parsed.items[1].quantity, 2);
+          assert.equal(parsed.custom_data?.extraSeats, '2');
           return jsonResponse({
             data: { id: 'txn_sdbx_1', checkout: { url: 'https://sandbox-buy.paddle.com/checkout/txn_sdbx_1' } },
           });
@@ -576,10 +579,14 @@ export const runPaymentBillingTests = async () => {
     assert.equal(changePlanBody?.collect_via_payment_link, true);
     assert.equal(changePlanBody?.on_payment_failure, 'prevent_change');
 
-    // Paddle active upgrade: previews proration credit, applies flat discount on new checkout txn,
-    // keeps old sub until payment completes, then cancels old sub & ignores stale cancel webhook.
-    let paddleCreateTxnBody: any = null;
-    let paddleCancelledOldSubUrl = '';
+    // Paddle active single-subscription upgrade:
+    // (1) Previews exact PATCH /subscriptions/{id}/preview breakdown
+    // (2) Attempts direct PATCH /subscriptions/{id} (on_payment_failure: prevent_change) first -> zero checkout
+    // (3) If card requires 3DS / OTP, leaves subscription untouched and opens 1-time checkout + customerAuthToken,
+    //     applying DB upgrade & do_not_bill PATCH sync after payment completes.
+    let paddle3dsRequiredMode = false;
+    let paddleUpgradePatchPayloads: any[] = [];
+    let paddleFallbackTxnBody: any = null;
     Object.assign(dbSubState, {
       id: 'sub_pdl_active_row',
       tenantId: 'tenant_pdl_upg',
@@ -613,6 +620,8 @@ export const runPaymentBillingTests = async () => {
         PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
       }),
       fetchImpl: async (url, init) => {
+        const method = String(init?.method || 'GET').toUpperCase();
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined;
         if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_old/preview') {
           return jsonResponse({
             data: {
@@ -621,44 +630,78 @@ export const runPaymentBillingTests = async () => {
                 charge: { amount: '30000', currency_code: 'USD' },
                 result: { action: 'charge', amount: '15000', currency_code: 'USD' },
               },
+              immediate_transaction: {
+                details: {
+                  totals: {
+                    subtotal: '15000',
+                    tax: '2700',
+                    total: '17700',
+                    currency_code: 'USD',
+                  },
+                },
+              },
             },
           });
         }
-        if (url === 'https://sandbox-api.paddle.com/transactions') {
-          paddleCreateTxnBody = JSON.parse(String(init?.body || '{}'));
-          return jsonResponse({
-            data: { id: 'txn_upg_new', checkout: { url: 'https://checkout.paddle.com/txn_upg_new' } },
-          });
-        }
-        if (url === 'https://sandbox-api.paddle.com/transactions/txn_upg_new') {
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_old' && method === 'PATCH') {
+          paddleUpgradePatchPayloads.push(body);
+          if (paddle3dsRequiredMode && body?.proration_billing_mode === 'prorated_immediately') {
+            return jsonResponse(
+              {
+                error: {
+                  type: 'request_error',
+                  code: 'transaction_payment_failed',
+                  detail: '3D Secure authentication required by customer bank.',
+                },
+              },
+              400
+            );
+          }
           return jsonResponse({
             data: {
-              id: 'txn_upg_new',
-              status: 'completed',
+              id: 'sub_pdl_old',
               customer_id: 'ctm_pdl_upg',
-              subscription_id: 'sub_pdl_new',
-              custom_data: {
-                tenantId: 'tenant_pdl_upg',
-                itemKind: 'plan',
-                planCode: 'growth',
-                billingInterval: 'monthly',
-                extraSeats: '0',
-                replaceSubscriptionId: 'sub_pdl_old',
-                balanceAdjustmentCents: '15000',
-              },
+              status: 'active',
+              custom_data: { tenantId: 'tenant_pdl_upg' },
               items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
-              billing_period: { ends_at: '2027-02-01T00:00:00.000Z' },
+              current_billing_period: { ends_at: '2027-02-01T00:00:00.000Z' },
             },
           });
         }
-        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_new') {
-          return jsonResponse({ data: { id: 'sub_pdl_new', status: 'active' } });
+        if (url === 'https://sandbox-api.paddle.com/customers/ctm_pdl_upg/auth-token' && method === 'POST') {
+          return jsonResponse({ data: { customer_auth_token: 'cus_tok_pdl_upg_3ds' } });
         }
-        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_old/cancel') {
-          paddleCancelledOldSubUrl = url;
-          return jsonResponse({ data: { id: 'sub_pdl_old', status: 'canceled' } });
+        if (url === 'https://sandbox-api.paddle.com/prices/pri_growth_mo' && method === 'GET') {
+          return jsonResponse({ data: { id: 'pri_growth_mo', product_id: 'pro_growth_mo' } });
         }
-        throw new Error(`Unexpected Paddle upgrade URL: ${url}`);
+        if (url === 'https://sandbox-api.paddle.com/transactions' && method === 'POST') {
+          paddleFallbackTxnBody = body;
+          return jsonResponse({
+            data: { id: 'txn_upg_3ds_1', checkout: { url: 'https://checkout.paddle.com/txn_upg_3ds_1' } },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/transactions/txn_upg_3ds_1' && method === 'GET') {
+          return jsonResponse({
+            data: {
+              id: 'txn_upg_3ds_1',
+              status: 'completed',
+              customer_id: 'ctm_pdl_upg',
+              custom_data: paddleFallbackTxnBody?.custom_data || {
+                tenantId: 'tenant_pdl_upg',
+                itemKind: 'subscription_upgrade_3ds',
+                subscriptionId: 'sub_pdl_old',
+                planCode: 'growth',
+                billingInterval: 'monthly',
+                planExternalId: 'pri_growth_mo',
+                extraSeats: '0',
+                balanceAdjustmentCents: '15000',
+                rawCents: '30000',
+              },
+              items: paddleFallbackTxnBody?.items || [],
+            },
+          });
+        }
+        throw new Error(`Unexpected Paddle upgrade URL: ${method} ${url}`);
       },
     });
 
@@ -667,40 +710,75 @@ export const runPaymentBillingTests = async () => {
       input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
     });
     assert.equal(previewRes.isUpgradeFromActive, true);
+    assert.equal(previewRes.isDirectSubscriptionUpdate, true);
+    assert.equal(previewRes.proratedNewPlanChargeCents, 30000);
     assert.equal(previewRes.appliedCreditCents, 15000);
-    assert.equal(previewRes.estimatedDueTodayCents, 24900); // $399 - $150 = $249
+    assert.equal(previewRes.estimatedDueTodayCents, 15000);
+    assert.equal(previewRes.immediateTaxCents, 2700);
+    assert.equal(previewRes.immediateTotalCents, 17700);
 
-    const pdlUpgCheckout = await paddleUpgradeSvc.createCheckoutForTenant({
+    // Path 1: Saved card works cleanly -> direct PATCH upgrades in-place without checkout
+    const directUpgRes = await paddleUpgradeSvc.createCheckoutForTenant({
       tenantId: 'tenant_pdl_upg',
       userEmail: 'admin@agency.com',
       userName: 'Admin',
       input: { kind: 'plan', planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
     });
-    assert.equal(pdlUpgCheckout.sessionId, 'txn_upg_new');
-    assert.equal(pdlUpgCheckout.isPlanSwitch, true);
-    assert.equal(pdlUpgCheckout.balanceAdjustmentCents, 15000);
-    assert.equal(paddleCreateTxnBody.currency_code, 'USD');
-    assert.equal(paddleCreateTxnBody.discount.type, 'flat');
-    assert.equal(paddleCreateTxnBody.discount.amount, '15000');
-    assert.equal(paddleCreateTxnBody.discount.recur, false);
-    assert.equal(paddleCreateTxnBody.custom_data.replaceSubscriptionId, 'sub_pdl_old');
-    // Old subscription stays untouched BEFORE checkout completes!
-    assert.equal(dbSubState.planId, 'plan_starter');
+    assert.equal(directUpgRes.completedDirectly, true);
+    assert.equal(directUpgRes.checkoutUrl, null);
+    assert.equal(directUpgRes.sessionId, 'sub_pdl_old');
+    assert.equal(paddleUpgradePatchPayloads[0]?.proration_billing_mode, 'prorated_immediately');
+    assert.equal(paddleUpgradePatchPayloads[0]?.on_payment_failure, 'prevent_change');
+    assert.deepEqual(paddleUpgradePatchPayloads[0]?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
+    ]);
+    assert.equal(dbSubState.planId, 'plan_growth');
     assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_old');
 
-    // Completing upgrade checkout updates plan, replaces sub ID, and cancels old subscription immediately
-    const syncUpgRes = await paddleUpgradeSvc.syncTransactionForTenant('tenant_pdl_upg', 'txn_upg_new');
+    // Path 2: Card fails / requires 3DS OTP -> keeps Starter active & opens 1-time 3DS checkout with saved-card token
+    seenEvents.clear();
+    paddleUpgradePatchPayloads = [];
+    paddle3dsRequiredMode = true;
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS[1],
+      billingSubscriptionId: 'sub_pdl_old',
+    });
+
+    const fallbackUpgRes = await paddleUpgradeSvc.createCheckoutForTenant({
+      tenantId: 'tenant_pdl_upg',
+      userEmail: 'admin@agency.com',
+      userName: 'Admin',
+      input: { kind: 'plan', planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(fallbackUpgRes.completedDirectly, undefined);
+    assert.equal(fallbackUpgRes.sessionId, 'txn_upg_3ds_1');
+    assert.equal(fallbackUpgRes.customerAuthToken, 'cus_tok_pdl_upg_3ds');
+    assert.equal(paddleFallbackTxnBody?.items?.[0]?.price?.unit_price?.amount, '15000');
+    assert.equal(paddleFallbackTxnBody?.custom_data?.itemKind, 'subscription_upgrade_3ds');
+    // Subscription MUST stay safely untouched until 3DS transaction finishes!
+    assert.equal(dbSubState.planId, 'plan_starter');
+
+    const ctx3ds = await paddleUpgradeSvc.getCheckoutContextForTenant('tenant_pdl_upg', 'txn_upg_3ds_1');
+    assert.equal(ctx3ds.planParam, 'upgrade_3ds');
+    assert.equal(ctx3ds.customerAuthToken, 'cus_tok_pdl_upg_3ds');
+
+    paddle3dsRequiredMode = false;
+    const syncUpgRes = await paddleUpgradeSvc.syncTransactionForTenant('tenant_pdl_upg', 'txn_upg_3ds_1');
     assert.equal(syncUpgRes.synced, true);
     assert.equal(dbSubState.planId, 'plan_growth');
-    assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_new');
-    assert.equal(paddleCancelledOldSubUrl, 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_old/cancel');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_old');
+    assert.equal(paddleUpgradePatchPayloads[1]?.proration_billing_mode, 'do_not_bill');
+    assert.deepEqual(paddleUpgradePatchPayloads[1]?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
+    ]);
 
-    // Stale subscription.canceled webhook from old replaced subscription MUST NOT downgrade new Growth sub
+    // Stale subscription.canceled webhook from old unregistered subscription MUST NOT downgrade Growth
     const staleOldCancelBody = JSON.stringify({
       event_id: 'evt_stale_old_cancel',
       event_type: 'subscription.canceled',
       data: {
-        id: 'sub_pdl_old',
+        id: 'sub_pdl_unrelated_old',
         customer_id: 'ctm_pdl_upg',
         status: 'canceled',
         custom_data: { tenantId: 'tenant_pdl_upg' },
@@ -719,10 +797,11 @@ export const runPaymentBillingTests = async () => {
     });
     assert.equal(staleRes.action, 'ignore');
     assert.equal(dbSubState.planId, 'plan_growth');
-    assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_new');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_old');
 
     // 4e. Enterprise ($699/mo) self-serve checkout & unlimited extra seats (>20 extra seats allowed)
     let enterprisePayload: any = null;
+    let enterprisePatchPayload: any = null;
     const paddleEnterpriseSvc = new PaymentGatewayService({
       getEnv: () => ({
         PAYMENT_PROVIDER: 'paddle',
@@ -733,11 +812,17 @@ export const runPaymentBillingTests = async () => {
         PADDLE_SANDBOX_PRICE_EXTRA_SEAT_MONTHLY: 'pri_seat_mo',
       }),
       fetchImpl: async (url, init) => {
+        const method = String(init?.method || 'GET').toUpperCase();
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined;
         if (url.includes('/prices/pri_seat_mo')) {
           return jsonResponse({ data: { id: 'pri_seat_mo', product_id: 'pro_seat_mo' } });
         }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_ent_1' && method === 'PATCH') {
+          enterprisePatchPayload = body;
+          return jsonResponse({ data: { id: 'sub_pdl_ent_1', status: 'active' } });
+        }
         if (url.includes('/transactions')) {
-          enterprisePayload = JSON.parse(String(init?.body || '{}'));
+          enterprisePayload = body;
           return jsonResponse({
             data: {
               id: 'txn_ent_1',
@@ -763,12 +848,14 @@ export const runPaymentBillingTests = async () => {
       input: { kind: 'plan', planCode: 'enterprise', billingInterval: 'monthly', extraSeats: 10 },
     });
     assert.equal(entCheckout.checkoutUrl, 'https://checkout.paddle.com/txn_ent_1');
-    assert.equal(enterprisePayload.items.length, 1);
+    assert.equal(enterprisePayload.items.length, 2);
     assert.equal(enterprisePayload.items[0].price_id, 'pri_ent_mo');
-    assert.equal(enterprisePayload.custom_data?.extraSeats, '0');
+    assert.equal(enterprisePayload.items[1].price_id, 'pri_seat_mo');
+    assert.equal(enterprisePayload.items[1].quantity, 10);
+    assert.equal(enterprisePayload.custom_data?.extraSeats, '10');
 
-    // 21 extra seats on Enterprise (51 total seats) starts a separate recurring seat subscription with no ceiling
-    (prisma.tenantSubscription as any).findUnique = async () => ({
+    // 21 extra seats on Enterprise (51 total seats) updates the active Enterprise subscription directly
+    Object.assign(dbSubState, {
       id: 'sub_ent_1',
       tenantId: 'tenant_ent_1',
       planId: 'plan_enterprise',
@@ -780,13 +867,21 @@ export const runPaymentBillingTests = async () => {
       purchasedExtraSeats: 0,
       plan: DEFAULT_SAAS_PLANS[3],
     });
+    (prisma.tenantSubscription as any).findUnique = async () => ({ ...dbSubState });
+    (prisma.tenantSubscription as any).update = async ({ data }: any) => {
+      Object.assign(dbSubState, data);
+      return { ...dbSubState };
+    };
     const entAddSeats21 = await paddleEnterpriseSvc.updateExtraSeatsForTenant('tenant_ent_1', 21);
-    assert.equal(entAddSeats21.requiresCheckout, true);
+    assert.equal(entAddSeats21.completedDirectly, true);
+    assert.equal(entAddSeats21.requiresCheckout, false);
     assert.equal(entAddSeats21.addedSeats, 21);
-    assert.equal(enterprisePayload.items.length, 1);
-    assert.equal(enterprisePayload.items[0].price_id, 'pri_seat_mo');
-    assert.equal(enterprisePayload.items[0].quantity, 21);
-    assert.equal(enterprisePayload.custom_data?.itemKind, 'extra_seats_subscription');
+    assert.equal(enterprisePatchPayload?.proration_billing_mode, 'prorated_immediately');
+    assert.equal(enterprisePatchPayload?.on_payment_failure, 'prevent_change');
+    assert.deepEqual(enterprisePatchPayload?.items, [
+      { price_id: 'pri_ent_mo', quantity: 1 },
+      { price_id: 'pri_seat_mo', quantity: 21 },
+    ]);
 
     // 4f. Upstream 4xx from Paddle returns 400 (never raw 502) with clear actionable message
     const paddleMissingLinkSvc = new PaymentGatewayService({
@@ -1196,10 +1291,10 @@ export const runPaymentBillingTests = async () => {
     };
 
     const recordedPlanPatchPayloads: any[] = [];
-    const recordedSeatPatchPayloads: any[] = [];
     const recordedTransactionPayloads: any[] = [];
     let mockAddonPreviewMode: 'normal' | 'null_immediate_100pct' | 'unapplied_100pct' = 'normal';
     let mockSubDiscount: { id: string; status: string } | null = null;
+    let addon3dsRequired = false;
     const addOnDowngradeSvc = new PaymentGatewayService({
       getEnv: () => ({
         PAYMENT_PROVIDER: 'paddle',
@@ -1212,7 +1307,7 @@ export const runPaymentBillingTests = async () => {
       }),
       fetchImpl: async (url, init) => {
         const method = String(init?.method || 'GET').toUpperCase();
-        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_seats_addon_1/preview') {
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_addon_1/preview') {
           if (mockAddonPreviewMode === 'null_immediate_100pct') {
             return jsonResponse({
               data: {
@@ -1261,35 +1356,35 @@ export const runPaymentBillingTests = async () => {
             },
           });
         }
-        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_seats_addon_1') {
-          if (method === 'GET') {
-            return jsonResponse({
-              data: {
-                id: 'sub_seats_addon_1',
-                status: 'active',
-                discount: mockSubDiscount,
-                current_billing_period: { ends_at: futureCycleEnd.toISOString() },
-                items: [{ price: { id: 'pri_seat_mo' }, quantity: dbSubState.purchasedExtraSeats || 3 }],
-              },
-            });
-          }
-          const parsedBody = JSON.parse(String(init?.body || '{}'));
-          recordedSeatPatchPayloads.push(parsedBody);
-          return jsonResponse({ data: { id: 'sub_seats_addon_1', status: 'active' } });
-        }
         if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_addon_1') {
           if (method === 'GET') {
             return jsonResponse({
               data: {
                 id: 'sub_pdl_addon_1',
                 status: 'active',
+                discount: mockSubDiscount,
                 current_billing_period: { ends_at: futureCycleEnd.toISOString() },
               },
             });
           }
           const parsedBody = JSON.parse(String(init?.body || '{}'));
           recordedPlanPatchPayloads.push(parsedBody);
+          if (addon3dsRequired && parsedBody?.proration_billing_mode === 'prorated_immediately') {
+            return jsonResponse(
+              {
+                error: {
+                  type: 'request_error',
+                  code: 'transaction_payment_failed',
+                  detail: '3DS OTP authentication required',
+                },
+              },
+              400
+            );
+          }
           return jsonResponse({ data: { id: 'sub_pdl_addon_1', status: 'active' } });
+        }
+        if (url === 'https://sandbox-api.paddle.com/customers/ctm_addon_1/auth-token' && method === 'POST') {
+          return jsonResponse({ data: { customer_auth_token: 'cus_tok_addon_1' } });
         }
         if (url === 'https://sandbox-api.paddle.com/discounts/dsc_100_off') {
           return jsonResponse({
@@ -1334,16 +1429,16 @@ export const runPaymentBillingTests = async () => {
               id: txnId,
               status: 'completed',
               customer_id: 'ctm_addon_1',
-              subscription_id: 'sub_seats_addon_1',
+              subscription_id: 'sub_pdl_addon_1',
               custom_data: lastReq.custom_data || {
                 tenantId: 'tenant_addon_1',
-                itemKind: 'extra_seats_subscription',
+                itemKind: 'extra_seats_addon',
+                planCode: 'growth',
                 billingInterval: 'monthly',
-                seatCount: '3',
-                addedSeats: '3',
+                targetExtraSeats: '5',
+                addedSeats: '2',
               },
               items: lastReq.items || [],
-              billing_period: { ends_at: futureCycleEnd.toISOString() },
             },
           });
         }
@@ -1363,35 +1458,22 @@ export const runPaymentBillingTests = async () => {
       (err: any) => err?.statusCode === 400
     );
 
-    // First-time extra seats (0 -> 3): starts a brand-new standalone recurring seat subscription (zero Growth sub mix)
-    const firstSeatPreview = await addOnDowngradeSvc.previewExtraSeatAddOnForTenant('tenant_addon_1', 3);
-    assert.equal(firstSeatPreview.isSeparateSubscription, true);
-    assert.equal(firstSeatPreview.addedSeats, 3);
-    assert.equal(firstSeatPreview.immediateSubtotalCents, 10500);
-
-    const firstSeatCheckout = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 3);
-    assert.equal(firstSeatCheckout.requiresCheckout, true);
-    assert.equal(firstSeatCheckout.sessionId, 'txn_addon_seats_1');
-    assert.deepEqual(recordedTransactionPayloads[0]?.items, [
+    // First-time extra seats (0 -> 3): patches sub_pdl_addon_1 directly with on_payment_failure: prevent_change
+    const firstSeatRes = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 3);
+    assert.equal(firstSeatRes.completedDirectly, true);
+    assert.equal(firstSeatRes.requiresCheckout, false);
+    assert.equal(dbSubState.purchasedExtraSeats, 3);
+    assert.equal(recordedPlanPatchPayloads[0]?.proration_billing_mode, 'prorated_immediately');
+    assert.equal(recordedPlanPatchPayloads[0]?.on_payment_failure, 'prevent_change');
+    assert.deepEqual(recordedPlanPatchPayloads[0]?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
       { price_id: 'pri_seat_mo', quantity: 3 },
     ]);
-    assert.equal(recordedTransactionPayloads[0]?.custom_data?.itemKind, 'extra_seats_subscription');
 
-    const syncFirstSeatsRes = await addOnDowngradeSvc.syncTransactionForTenant(
-      'tenant_addon_1',
-      'txn_addon_seats_1'
-    );
-    assert.equal(syncFirstSeatsRes.synced, true);
-    assert.equal(dbSubState.purchasedExtraSeats, 3);
-    assert.equal(dbSubState.planId, 'plan_growth');
-    assert.equal(dbSubState.billingSubscriptionId, 'sub_pdl_addon_1');
-    assert.equal(recordedPlanPatchPayloads.length, 0);
-    assert.equal(recordedSeatPatchPayloads.length, 0);
-
-    // Increasing extra seats on active separate subscription (3 -> 5): previews & patches ONLY sub_seats_addon_1
+    // Increasing extra seats (3 -> 5) when bank requires 3DS: previews cleanly, PATCH rejects with prevent_change,
+    // falls back to 1-time extra_seats_addon checkout + customerAuthToken, and syncs do_not_bill once completed
+    addon3dsRequired = true;
     const seatPreview = await addOnDowngradeSvc.previewExtraSeatAddOnForTenant('tenant_addon_1', 5);
-    assert.equal(seatPreview.isSeparateSubscription, false);
-    assert.equal(seatPreview.seatSubscriptionActive, true);
     assert.equal(seatPreview.addedSeats, 2);
     assert.equal(seatPreview.addedRecurringCents, 7000);
     assert.equal(seatPreview.immediateSubtotalCents, 4200);
@@ -1402,34 +1484,32 @@ export const runPaymentBillingTests = async () => {
     const addSeatsRes = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 5);
     assert.equal(addSeatsRes.scheduled, false);
     assert.equal(addSeatsRes.requiresCheckout, true);
-    assert.equal(addSeatsRes.sessionId, 'txn_addon_seats_2');
+    assert.equal(addSeatsRes.sessionId, 'txn_addon_seats_1');
+    assert.equal(addSeatsRes.customerAuthToken, 'cus_tok_addon_1');
     assert.equal(addSeatsRes.addedSeats, 2);
-    assert.equal(addSeatsRes.checkoutUrl, 'https://pay.paddle.io/txn_addon_seats_2');
-    assert.equal(addSeatsRes.purchasedExtraSeats, 3);
+    assert.equal(addSeatsRes.checkoutUrl, 'https://pay.paddle.io/txn_addon_seats_1');
     assert.equal(dbSubState.purchasedExtraSeats, 3);
     assert.equal(
-      recordedTransactionPayloads[1]?.items?.[0]?.price?.unit_price?.amount,
+      recordedTransactionPayloads[0]?.items?.[0]?.price?.unit_price?.amount,
       '4200'
     );
-    assert.equal(recordedSeatPatchPayloads.length, 0);
 
-    // Completing the add-on checkout syncs target seats and patches ONLY sub_seats_addon_1 with do_not_bill
     const syncAddonSeatsRes = await addOnDowngradeSvc.syncTransactionForTenant(
       'tenant_addon_1',
-      'txn_addon_seats_2'
+      'txn_addon_seats_1'
     );
     assert.equal(syncAddonSeatsRes.synced, true);
     assert.equal(syncAddonSeatsRes.status, 'completed');
     assert.equal(dbSubState.purchasedExtraSeats, 5);
     assert.equal(dbSubState.planId, 'plan_growth');
-    assert.equal(recordedSeatPatchPayloads.length, 1);
-    assert.equal(recordedSeatPatchPayloads[0]?.proration_billing_mode, 'do_not_bill');
-    assert.deepEqual(recordedSeatPatchPayloads[0]?.items, [
+    const lastSyncPatch = recordedPlanPatchPayloads[recordedPlanPatchPayloads.length - 1];
+    assert.equal(lastSyncPatch?.proration_billing_mode, 'do_not_bill');
+    assert.deepEqual(lastSyncPatch?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
       { price_id: 'pri_seat_mo', quantity: 5 },
     ]);
-    assert.equal(recordedPlanPatchPayloads.length, 0);
 
-    // 100% discount code active on separate seat subscription -> $0 add-on preview & $0 checkout
+    // 100% discount code active on subscription -> $0 add-on preview & $0 fallback checkout
     dbSubState.purchasedExtraSeats = 3;
     mockSubDiscount = { id: 'dsc_100_off', status: 'active' };
     mockAddonPreviewMode = 'null_immediate_100pct';
@@ -1456,8 +1536,9 @@ export const runPaymentBillingTests = async () => {
 
     const zeroAddonCheckout = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 4);
     assert.equal(zeroAddonCheckout.requiresCheckout, true);
-    assert.equal(zeroAddonCheckout.sessionId, 'txn_addon_seats_3');
-    assert.equal(recordedTransactionPayloads[2]?.items?.[0]?.price?.unit_price?.amount, '0');
+    assert.equal(zeroAddonCheckout.sessionId, 'txn_addon_seats_2');
+    assert.equal(recordedTransactionPayloads[1]?.items?.[0]?.price?.unit_price?.amount, '0');
+    addon3dsRequired = false;
     dbSubState.purchasedExtraSeats = 5;
     mockSubDiscount = null;
     mockAddonPreviewMode = 'normal';
@@ -1492,25 +1573,27 @@ export const runPaymentBillingTests = async () => {
       true
     );
 
-    // Seat reduction is scheduled ONLY on sub_seats_addon_1 (keeps 5 seats until period end; sub_pdl_addon_1 untouched)
+    // Seat reduction is scheduled on sub_pdl_addon_1 with do_not_bill (keeps 5 seats until period end)
+    recordedPlanPatchPayloads.length = 0;
     const seatReduceRes = await addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 2);
     assert.equal(seatReduceRes.scheduled, true);
     assert.equal(seatReduceRes.scheduledExtraSeats, 2);
     assert.equal(dbSubState.purchasedExtraSeats, 5);
     assert.equal(dbSubState.scheduledPlanCode, null);
     assert.equal(dbSubState.scheduledExtraSeats, 2);
-    assert.equal(recordedSeatPatchPayloads.length, 2);
-    assert.equal(recordedSeatPatchPayloads[1]?.proration_billing_mode, 'do_not_bill');
-    assert.deepEqual(recordedSeatPatchPayloads[1]?.items, [
+    assert.equal(recordedPlanPatchPayloads.length, 1);
+    assert.equal(recordedPlanPatchPayloads[0]?.proration_billing_mode, 'do_not_bill');
+    assert.deepEqual(recordedPlanPatchPayloads[0]?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
       { price_id: 'pri_seat_mo', quantity: 2 },
     ]);
-    assert.equal(recordedPlanPatchPayloads.length, 0);
 
     // Clear seat reduction back to 5 before scheduling tier downgrade test
     await addOnDowngradeSvc.cancelScheduledDowngradeForTenant('tenant_addon_1');
     assert.equal(dbSubState.scheduledExtraSeats, null);
 
-    // Scheduling a tier downgrade to Starter keeps Growth active until futureCycleEnd AND leaves separate extra seats untouched
+    // Scheduling a tier downgrade to Starter keeps Growth active until futureCycleEnd AND carries extra seats (or explicit 0)
+    recordedPlanPatchPayloads.length = 0;
     const tierDowngradeRes = await addOnDowngradeSvc.scheduleDowngradeForTenant('tenant_addon_1', {
       planCode: 'starter',
       billingInterval: 'monthly',
@@ -1520,7 +1603,7 @@ export const runPaymentBillingTests = async () => {
     assert.equal(tierDowngradeRes.targetPlanCode, 'starter');
     assert.equal(dbSubState.planId, 'plan_growth');
     assert.equal(dbSubState.scheduledPlanCode, 'starter');
-    assert.equal(dbSubState.scheduledExtraSeats, null);
+    assert.equal(dbSubState.scheduledExtraSeats, 0);
     assert.equal(recordedPlanPatchPayloads.length, 1);
     assert.equal(recordedPlanPatchPayloads[0]?.proration_billing_mode, 'do_not_bill');
     assert.deepEqual(recordedPlanPatchPayloads[0]?.items, [
@@ -1581,17 +1664,18 @@ export const runPaymentBillingTests = async () => {
     assert.equal(dbSubState.planId, 'plan_growth');
     assert.equal(dbSubState.scheduledPlanCode, 'starter');
 
-    // Canceling scheduled downgrade restores Paddle items to Growth plan ONLY (separate extra seats stay untouched)
+    // Canceling scheduled downgrade restores Paddle items to Growth plan + 5 extra seats cleanly
     await addOnDowngradeSvc.cancelScheduledDowngradeForTenant('tenant_addon_1');
     assert.equal(dbSubState.scheduledPlanCode, null);
     assert.equal(dbSubState.scheduledChangeEffectiveAt, null);
     assert.equal(recordedPlanPatchPayloads[1]?.proration_billing_mode, 'do_not_bill');
     assert.deepEqual(recordedPlanPatchPayloads[1]?.items, [
       { price_id: 'pri_growth_mo', quantity: 1 },
+      { price_id: 'pri_seat_mo', quantity: 5 },
     ]);
 
     // Once current period ends (effectiveAt <= now), materializeDueScheduledDowngrade transitions DB plan to Starter
-    // while keeping separate purchasedExtraSeats (5) intact!
+    // while keeping scheduledExtraSeats null (or preserving 5 extra seats)!
     dbSubState.scheduledPlanCode = 'starter';
     dbSubState.scheduledBillingInterval = 'monthly';
     dbSubState.scheduledExtraSeats = null;
@@ -2760,6 +2844,9 @@ export const runPaymentBillingTests = async () => {
           addressesEndpointCalled = true;
           return jsonResponse({ data: [{ id: 'add_01saved_in', country_code: 'US', postal_code: '35037' }] });
         }
+        if (url === 'https://sandbox-api.paddle.com/customers/ctm_sec_1/auth-token') {
+          return jsonResponse({ data: { customer_auth_token: 'cus_tok_addr_1' } });
+        }
         if (url === 'https://sandbox-api.paddle.com/transactions') {
           addrTxnPayload = JSON.parse(String(init?.body || '{}'));
           return jsonResponse({
@@ -2786,15 +2873,16 @@ export const runPaymentBillingTests = async () => {
       purchasedExtraSeats: 0,
       billingCurrentPeriodEnd: futureCycleEnd,
     });
-    await savedAddrSvc.createCheckoutForTenant({
+    const addrCheckoutRes = await savedAddrSvc.createCheckoutForTenant({
       tenantId: 'tenant_sec_1',
       userEmail: 'founder@agency.com',
       userName: 'Founder',
-      input: { kind: 'plan', planCode: 'enterprise', billingInterval: 'monthly', extraSeats: 0 },
+      input: { kind: 'credits', packCode: 'credits_1000' },
     });
     assert.equal(addressesEndpointCalled, false);
     assert.equal(addrTxnPayload?.customer_id, 'ctm_sec_1');
     assert.equal(addrTxnPayload?.address_id, undefined);
+    assert.equal(addrCheckoutRes.customerAuthToken, 'cus_tok_addr_1');
 
     // 6k. Failed or incomplete upgrade payment MUST NEVER cancel current subscription;
     //     only after new subscription is confirmed active should the previous subscription be canceled.
@@ -3676,7 +3764,8 @@ export const runPaymentBillingTests = async () => {
       },
     });
 
-    // (i) Adding extra seats does NOT conflict with scheduled plan downgrade when running separately
+    // (i) Adding extra seats while a plan downgrade is scheduled blocks cleanly with 409 conflict
+    //     until the scheduled downgrade is cancelled or completes.
     Object.assign(dbSubState, {
       planId: 'plan_growth',
       plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'growth') || DEFAULT_SAAS_PLANS[2],
@@ -3702,44 +3791,23 @@ export const runPaymentBillingTests = async () => {
       };
     }
 
-    const sepSeatPreviewWhileDowngrade = await loopSvc.previewExtraSeatAddOnForTenant('tenant_sec_1', 2);
-    assert.equal(sepSeatPreviewWhileDowngrade.isSeparateSubscription, true);
-    assert.equal(sepSeatPreviewWhileDowngrade.addedSeats, 2);
-    assert.equal(sepSeatPreviewWhileDowngrade.immediateSubtotalCents, 7000);
-    const sepSeatCheckoutWhileDowngrade = await loopSvc.updateExtraSeatsForTenant('tenant_sec_1', 2);
-    assert.equal(sepSeatCheckoutWhileDowngrade.requiresCheckout, true);
+    await assert.rejects(
+      () => loopSvc.previewExtraSeatAddOnForTenant('tenant_sec_1', 2),
+      (err: any) => err?.statusCode === 409 && err?.code === 'SCHEDULED_DOWNGRADE_CONFLICT'
+    );
+    await assert.rejects(
+      () => loopSvc.updateExtraSeatsForTenant('tenant_sec_1', 2),
+      (err: any) => err?.statusCode === 409 && err?.code === 'SCHEDULED_DOWNGRADE_CONFLICT'
+    );
     assert.equal(loopPatchCalls.length, 0);
 
-    // Activate standalone sub_loop_seat_1 (2 seats) via webhook — preserves Growth + scheduled Starter!
-    const sepSeatActBody = JSON.stringify({
-      event_id: 'evt_loop_sep_seat_act',
-      event_type: 'transaction.completed',
-      data: {
-        id: 'txn_loop_sep_seat_act',
-        subscription_id: 'sub_loop_seat_1',
-        status: 'completed',
-        customer_id: 'ctm_loop_1',
-        custom_data: {
-          tenantId: 'tenant_sec_1',
-          itemKind: 'extra_seats_subscription',
-          billingInterval: 'monthly',
-          seatCount: '2',
-          addedSeats: '2',
-        },
-        items: [{ price: { id: 'pri_seat_mo' }, quantity: 2 }],
-        billing_period: { ends_at: futureCycleEnd.toISOString() },
-      },
+    // Clear scheduled downgrade before running fallback credit & seat-sync retry tests
+    Object.assign(dbSubState, {
+      scheduledPlanCode: null,
+      scheduledBillingInterval: null,
+      scheduledExtraSeats: null,
+      scheduledChangeEffectiveAt: null,
     });
-    const sepSeatActSig = signPaddle(sepSeatActBody, 1_700_002_200);
-    await loopSvc.handleWebhook({
-      providerParam: 'paddle',
-      rawBody: sepSeatActBody,
-      headers: { 'paddle-signature': sepSeatActSig.sig },
-      nowSeconds: sepSeatActSig.ts + 2,
-    });
-    assert.equal(dbSubState.purchasedExtraSeats, 2);
-    assert.equal(dbSubState.scheduledPlanCode, 'starter');
-    assert.equal(dbSubState.billingSubscriptionId, 'sub_loop_active_1');
 
     // (ii) Authoritative $0 preview stays $0; fallback deducts 50% coupon discount
     Object.assign(dbSubState, {
@@ -3770,8 +3838,8 @@ export const runPaymentBillingTests = async () => {
     assert.ok(discountedFallbackPreview.unusedCreditCents > 0);
     assert.ok(discountedFallbackPreview.unusedCreditCents <= 10500);
 
-    // (iii) Failed extra-seat PATCH on separate seat subscription retries twice, persists pending_seat_sync,
-    //       preserves seats across a seat renewal webhook lacking target count, and self-heals sub_loop_seat_1.
+    // (iii) Failed extra-seat PATCH on sub_loop_active_1 retries twice, persists pending_seat_sync,
+    //       preserves seats across a seat sync lacking target count, and self-heals sub_loop_active_1.
     loopPatchCalls.length = 0;
     Object.assign(dbSubState, {
       planId: 'plan_growth',
@@ -3790,7 +3858,8 @@ export const runPaymentBillingTests = async () => {
         custom_data: {
           tenantId: 'tenant_sec_1',
           itemKind: 'extra_seats_addon',
-          subscriptionId: 'sub_loop_seat_1',
+          subscriptionId: 'sub_loop_active_1',
+          planCode: 'growth',
           billingInterval: 'monthly',
           targetExtraSeats: '3',
           addedSeats: '1',
@@ -3807,16 +3876,19 @@ export const runPaymentBillingTests = async () => {
     });
     assert.equal(loopPatchCalls.length, 2);
     assert.equal(dbSubState.purchasedExtraSeats, 3);
-    assert.ok(seenEvents.has('paddle:pending_seat_sync:sub_loop_seat_1:3'));
+    assert.ok(seenEvents.has('paddle:pending_seat_sync:sub_loop_active_1:3'));
 
-    // Next sync self-heals sub_loop_seat_1 from stale 2 -> 3 seats and clears pending marker while keeping Growth untouched
+    // Next sync self-heals sub_loop_active_1 from stale 2 -> 3 seats and clears pending marker while keeping Growth
     patchSeatFailRemaining = 0;
     loopPatchCalls.length = 0;
     await loopSvc.syncSubscriptionStatusForTenant('tenant_sec_1');
     assert.equal(dbSubState.purchasedExtraSeats, 3);
     assert.equal(loopPatchCalls.length, 1);
-    assert.deepEqual(loopPatchCalls[0]?.items, [{ price_id: 'pri_seat_mo', quantity: 3 }]);
-    assert.equal(seenEvents.has('paddle:pending_seat_sync:sub_loop_seat_1:3'), false);
+    assert.deepEqual(loopPatchCalls[0]?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
+      { price_id: 'pri_seat_mo', quantity: 3 },
+    ]);
+    assert.equal(seenEvents.has('paddle:pending_seat_sync:sub_loop_active_1:3'), false);
 
     // (iv) Duplicate upgrade rejection auto-refunds once & refund webhook never wipes active plan + expired context flag
     Object.assign(dbSubState, {
@@ -3908,11 +3980,12 @@ export const runPaymentBillingTests = async () => {
     const expiredCtxRes = await loopSvc.getCheckoutContextForTenant('tenant_sec_1', 'txn_loop_expired_ctx');
     assert.equal(expiredCtxRes.quoteExpired, true);
 
-    // (v) Decoupled Starter + 10 Separate Extra Seats -> Growth Upgrade:
-    //     Upgrading Starter -> Growth NEVER puts pri_seat_mo ($350) in Growth checkout, credits Starter only,
-    //     activates Growth ($399) while keeping 10 separate extra seats intact (15 + 10 = 25 total seats).
+    // (v) Single-Subscription Starter + 10 Extra Seats -> Growth Upgrade:
+    //     Preview & direct PATCH include BOTH [pri_growth_mo x 1, pri_seat_mo x 10] on sub_starter_10seats,
+    //     activating Growth ($399) directly in-place while keeping all 10 carried extra seats (15 + 10 = 25 total seats).
+    seenEvents.clear();
     let seatCarryPreviewItems: any[] = [];
-    let seatCarryTxnPayload: any = null;
+    let seatCarryPatchPayloads: any[] = [];
     let portalSubIdsRequested: string[] = [];
     const sepCancelledSubUrls: string[] = [];
     const sepRevokedSubUrls: string[] = [];
@@ -3964,47 +4037,6 @@ export const runPaymentBillingTests = async () => {
             },
           });
         }
-        if (url === 'https://sandbox-api.paddle.com/transactions' && method === 'POST') {
-          seatCarryTxnPayload = body;
-          return jsonResponse({
-            data: {
-              id: 'txn_growth_only_1',
-              checkout: { url: 'https://checkout.paddle.com/txn_growth_only_1' },
-            },
-          });
-        }
-        if (url === 'https://sandbox-api.paddle.com/transactions/txn_growth_only_1') {
-          return jsonResponse({
-            data: {
-              id: 'txn_growth_only_1',
-              status: 'completed',
-              customer_id: 'ctm_loop_1',
-              subscription_id: 'sub_growth_only_1',
-              custom_data: {
-                tenantId: 'tenant_sec_1',
-                itemKind: 'plan',
-                planCode: 'growth',
-                billingInterval: 'monthly',
-                extraSeats: '0',
-                replaceSubscriptionId: 'sub_starter_10seats',
-                balanceAdjustmentCents: '19356',
-                upgradeQuotedAt: String(Date.now()),
-              },
-              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
-              billing_period: { ends_at: sepFutureEnd.toISOString() },
-            },
-          });
-        }
-        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_growth_only_1' && method === 'GET') {
-          return jsonResponse({
-            data: {
-              id: 'sub_growth_only_1',
-              status: 'active',
-              current_billing_period: { ends_at: sepFutureEnd.toISOString() },
-              items: [{ price: { id: 'pri_growth_mo' }, quantity: 1 }],
-            },
-          });
-        }
         if (url === 'https://sandbox-api.paddle.com/customers/ctm_loop_1/portal-sessions') {
           portalSubIdsRequested = body?.subscription_ids || [];
           return jsonResponse({
@@ -4033,14 +4065,24 @@ export const runPaymentBillingTests = async () => {
           });
         }
         if (method === 'PATCH' && url.includes('/subscriptions/')) {
+          seatCarryPatchPayloads.push(body);
           sepRevokedSubUrls.push(url);
           const subId = url.split('/').pop()!;
           return jsonResponse({
             data: {
               id: subId,
+              customer_id: 'ctm_loop_1',
               status: 'active',
               scheduled_change: null,
               current_billing_period: { ends_at: sepFutureEnd.toISOString() },
+              items:
+                body?.items ||
+                (subId === 'sub_starter_10seats'
+                  ? [
+                      { price: { id: 'pri_growth_mo' }, quantity: 1 },
+                      { price: { id: 'pri_seat_mo' }, quantity: 10 },
+                    ]
+                  : []),
               custom_data: {
                 tenantId: 'tenant_sec_1',
                 ...(subId.startsWith('sub_sep_seats')
@@ -4053,7 +4095,63 @@ export const runPaymentBillingTests = async () => {
         throw new Error(`Unexpected seatCarry URL: ${method} ${url}`);
       },
     });
-    // Register active standalone separate seat subscription (10 seats, $350/mo)
+
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'starter') || DEFAULT_SAAS_PLANS[1],
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingCustomerId: 'ctm_loop_1',
+      billingSubscriptionId: 'sub_starter_10seats',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 10,
+      billingCurrentPeriodEnd: sepFutureEnd,
+    });
+    const carryCheckoutRes = await seatCarrySvc.createCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      userEmail: 'founder@agency.com',
+      userName: 'Founder',
+      input: {
+        kind: 'plan',
+        planCode: 'growth',
+        billingInterval: 'monthly',
+        extraSeats: 0,
+      },
+    });
+    assert.deepEqual(seatCarryPreviewItems, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
+      { price_id: 'pri_seat_mo', quantity: 10 },
+    ]);
+    assert.equal(carryCheckoutRes.completedDirectly, true);
+    assert.equal(carryCheckoutRes.balanceAdjustmentCents, 19356);
+    assert.equal(carryCheckoutRes.targetSubtotalCents, 74900); // $399 + 10 * $35
+    assert.equal(carryCheckoutRes.estimatedDueTodayCents, 20544);
+    assert.deepEqual(seatCarryPatchPayloads[0]?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
+      { price_id: 'pri_seat_mo', quantity: 10 },
+    ]);
+    assert.equal(dbSubState.planId, 'plan_growth');
+    assert.equal(dbSubState.billingSubscriptionId, 'sub_starter_10seats');
+    assert.equal(dbSubState.purchasedExtraSeats, 10);
+
+    // (vi) Credit fallback when gateway credit is null credits Starter + carried seats cleanly
+    sepCreditNullMode = true;
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'starter') || DEFAULT_SAAS_PLANS[1],
+      billingSubscriptionId: 'sub_starter_10seats',
+      purchasedExtraSeats: 10,
+    });
+    const sepNullFallbackPreview = await seatCarrySvc.previewCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(sepNullFallbackPreview.creditSource, 'gateway_preview');
+    assert.equal(sepNullFallbackPreview.unusedCreditCents, 0);
+    assert.equal(sepNullFallbackPreview.targetSubtotalCents, 74900);
+
+    // (vii) Portal + Legacy Separate Seat Sub Co-Cancellation & Revoke Support + Active-User Guard
     await prisma.$transaction(async (tx) => {
       await tx.paymentWebhookEvent.upsert({
         where: { provider_eventId: { provider: 'paddle', eventId: 'active_seat_sub:tenant_sec_1' } },
@@ -4098,61 +4196,6 @@ export const runPaymentBillingTests = async () => {
       });
     });
 
-    Object.assign(dbSubState, {
-      planId: 'plan_starter',
-      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'starter') || DEFAULT_SAAS_PLANS[1],
-      billingProvider: 'paddle',
-      billingEnvironment: 'sandbox',
-      billingCustomerId: 'ctm_loop_1',
-      billingSubscriptionId: 'sub_starter_10seats',
-      billingStatus: 'active',
-      billingInterval: 'monthly',
-      purchasedExtraSeats: 10,
-      billingCurrentPeriodEnd: sepFutureEnd,
-    });
-    const carryCheckoutRes = await seatCarrySvc.createCheckoutForTenant({
-      tenantId: 'tenant_sec_1',
-      userEmail: 'founder@agency.com',
-      userName: 'Founder',
-      input: {
-        kind: 'plan',
-        planCode: 'growth',
-        billingInterval: 'monthly',
-        extraSeats: 10,
-      },
-    });
-    assert.deepEqual(seatCarryPreviewItems, [{ price_id: 'pri_growth_mo', quantity: 1 }]);
-    assert.equal(carryCheckoutRes.balanceAdjustmentCents, 19356);
-    assert.equal(carryCheckoutRes.targetSubtotalCents, 39900);
-    assert.equal(carryCheckoutRes.estimatedDueTodayCents, 20544);
-    assert.deepEqual(seatCarryTxnPayload?.items, [{ price_id: 'pri_growth_mo', quantity: 1 }]);
-    assert.equal(seatCarryTxnPayload?.discount?.amount, '19356');
-    assert.equal(seatCarryTxnPayload?.custom_data?.extraSeats, '0');
-
-    // Syncing Growth upgrade activates Growth while keeping purchasedExtraSeats = 10 intact!
-    await seatCarrySvc.syncTransactionForTenant('tenant_sec_1', 'txn_growth_only_1');
-    assert.equal(dbSubState.planId, 'plan_growth');
-    assert.equal(dbSubState.billingSubscriptionId, 'sub_growth_only_1');
-    assert.equal(dbSubState.purchasedExtraSeats, 10);
-    assert.ok(sepCancelledSubUrls.some((u) => u === 'https://sandbox-api.paddle.com/subscriptions/sub_starter_10seats/cancel:immediately'));
-
-    // (vi) Credit fallback when gateway credit is null credits ONLY Starter plan (never $350 from sub_sep_seats_10)
-    sepCreditNullMode = true;
-    Object.assign(dbSubState, {
-      planId: 'plan_starter',
-      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'starter') || DEFAULT_SAAS_PLANS[1],
-      billingSubscriptionId: 'sub_starter_10seats',
-      purchasedExtraSeats: 10,
-    });
-    const sepNullFallbackPreview = await seatCarrySvc.previewCheckoutForTenant({
-      tenantId: 'tenant_sec_1',
-      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
-    });
-    assert.equal(sepNullFallbackPreview.creditSource, 'period_estimate');
-    assert.ok(sepNullFallbackPreview.appliedCreditCents <= 19900 && sepNullFallbackPreview.appliedCreditCents > 18000);
-    assert.equal(sepNullFallbackPreview.targetSubtotalCents, 39900);
-
-    // (vii) Multi-subscription Portal + Independent Seat Cancel + Main Plan Co-Cancellation & Revoke
     Object.assign(dbSubState, {
       planId: 'plan_growth',
       plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'growth') || DEFAULT_SAAS_PLANS[2],

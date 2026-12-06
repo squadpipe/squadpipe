@@ -253,6 +253,7 @@ function loadPaddleScript(): Promise<PaddleGlobal> {
  */
 export async function openPaddleInlineCheckout(params: {
   transactionId: string;
+  customerAuthToken?: string | null;
   environment: 'sandbox' | 'production';
   clientToken: string;
   frameTarget: string;
@@ -376,6 +377,7 @@ export async function openPaddleInlineCheckout(params: {
 
   paddle.Checkout.open({
     transactionId: params.transactionId,
+    ...(params.customerAuthToken ? { customerAuthToken: params.customerAuthToken } : {}),
     settings: inlineSettings,
   });
 }
