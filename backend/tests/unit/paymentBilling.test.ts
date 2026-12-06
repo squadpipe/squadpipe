@@ -212,7 +212,7 @@ export const runPaymentBillingTests = async () => {
   const origTransaction = prisma.$transaction;
 
   try {
-    (prisma.user as any).count = async () => 2;
+    (prisma.user as any).count = async () => 1;
     (prisma.user as any).findMany = async () => [];
     if ((prisma as any).paymentWebhookEvent) {
       (prisma as any).paymentWebhookEvent.findMany = async () => [];
@@ -4262,7 +4262,35 @@ export const runPaymentBillingTests = async () => {
     await seatCarrySvc.cancelScheduledDowngradeForTenant('tenant_sec_1', { scope: 'plan' });
     assert.equal(dbSubState.scheduledPlanCode, null);
     assert.equal(dbSubState.scheduledChangeEffectiveAt, null);
-    (prisma.user as any).count = async () => 2;
+
+    // Scheduling a plan downgrade (Growth 15 + 8 extra = 23 -> Starter 5 + 8 extra = 13) blocks if 16 users exist
+    (prisma.user as any).count = async () => 16;
+    await assert.rejects(
+      () =>
+        seatCarrySvc.scheduleDowngradeForTenant('tenant_sec_1', {
+          planCode: 'starter',
+          billingInterval: 'monthly',
+        }),
+      (err: any) =>
+        err?.statusCode === 400 &&
+        err?.code === 'ACTIVE_USERS_EXCEED_SEAT_LIMIT' &&
+        String(err?.message || '').includes('at least 3')
+    );
+
+    // Canceling the main plan blocks before calling gateway if > 1 user remains in workspace
+    (prisma.user as any).count = async () => 4;
+    sepCancelledSubUrls.length = 0;
+    await assert.rejects(
+      () => seatCarrySvc.cancelSubscriptionForTenant('tenant_sec_1', { immediately: false }),
+      (err: any) =>
+        err?.statusCode === 400 &&
+        err?.code === 'ACTIVE_USERS_EXCEED_SEAT_LIMIT' &&
+        String(err?.message || '').includes('at least 3')
+    );
+    assert.equal(sepCancelledSubUrls.length, 0);
+
+    // Once extra team members are removed (only 1 primary admin remains), cancellation proceeds cleanly
+    (prisma.user as any).count = async () => 1;
 
     sepCancelledSubUrls.length = 0;
     await seatCarrySvc.cancelSubscriptionForTenant('tenant_sec_1', { immediately: false });
@@ -4278,6 +4306,30 @@ export const runPaymentBillingTests = async () => {
     assert.ok(sepCancelledSubUrls.includes('https://sandbox-api.paddle.com/subscriptions/sub_growth_only_1/cancel:immediately'));
     assert.ok(sepCancelledSubUrls.includes('https://sandbox-api.paddle.com/subscriptions/sub_sep_seats_2/cancel:immediately'));
     assert.equal(dbSubState.purchasedExtraSeats, 0);
+
+    // Reactivating a canceled workspace onto Starter (5 seats) blocks if > 5 users exist
+    Object.assign(dbSubState, {
+      planId: 'plan_free',
+      plan: DEFAULT_SAAS_PLANS[0],
+      billingStatus: 'canceled',
+      billingSubscriptionId: null,
+      purchasedExtraSeats: 0,
+    });
+    (prisma.user as any).count = async () => 7;
+    await assert.rejects(
+      () =>
+        seatCarrySvc.createCheckoutForTenant({
+          tenantId: 'tenant_sec_1',
+          userEmail: 'founder@agency.com',
+          userName: 'Founder',
+          input: { kind: 'plan', planCode: 'starter', billingInterval: 'monthly', extraSeats: 0 },
+        }),
+      (err: any) =>
+        err?.statusCode === 400 &&
+        err?.code === 'ACTIVE_USERS_EXCEED_SEAT_LIMIT' &&
+        String(err?.message || '').includes('at least 2')
+    );
+    (prisma.user as any).count = async () => 1;
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;
