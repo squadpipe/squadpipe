@@ -636,13 +636,13 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     return {
       kind: 'plan' as const,
       kicker: isUpgrade3dsFallback
-        ? `3D Secure Verification · Prorated ${isAnnual ? 'Annual' : 'Monthly'} Upgrade`
+        ? `Prorated Plan Upgrade · ${isAnnual ? 'Annual' : 'Monthly'}`
         : queryParams.balanceCreditCents > 0
           ? `Prorated Plan Upgrade · ${isAnnual ? 'Annual' : 'Monthly'}`
           : `${isAnnual ? 'Annual' : 'Monthly'} Workspace Plan`,
       title: `SquadPipe ${plan.name} (${isAnnual ? 'Annual' : 'Monthly'})`,
       tagline: isUpgrade3dsFallback
-        ? 'Complete card bank authentication (3DS / OTP) for your prorated plan upgrade.'
+        ? 'Review your final total and complete payment to apply your prorated plan upgrade.'
         : PLAN_SUMMARY_TAGLINES[plan.code] ||
           'Full IT recruitment pipeline, bench rosters & billable placements.',
       periodSuffix: isUpgrade3dsFallback ? 'prorated today' : isAnnual ? '/yr' : '/mo',
