@@ -71,7 +71,7 @@ export const SkillTagInput: React.FC<SkillTagInputProps> = ({
           {skillTags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-slate-700 text-[11px] font-medium"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[#0e100f] text-[11px] font-medium"
             >
               <span>{tag}</span>
               <button
@@ -127,11 +127,11 @@ export const SkillTagInput: React.FC<SkillTagInputProps> = ({
               }
             }}
             placeholder={placeholder}
-            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-800 focus:border-brand-600 focus:outline-none"
+            className="w-full h-9 px-3 border border-[#e8e7e2] rounded-xl text-xs bg-white text-[#0e100f] placeholder:text-[#a8aba9] focus:border-[#0f5c56] focus:outline-none"
           />
           {showSuggestions && suggestions.length > 0 && (
-            <div className="absolute left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-xl popover-shadow p-2 max-h-48 overflow-y-auto">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1 pb-1.5">
+            <div className="absolute left-0 right-0 mt-1 z-30 bg-white border border-[#e8e7e2] rounded-2xl popover-shadow p-2.5 max-h-48 overflow-y-auto">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] px-1 pb-1.5">
                 Suggested Skills ({suggestions.length})
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -143,9 +143,9 @@ export const SkillTagInput: React.FC<SkillTagInputProps> = ({
                       e.preventDefault();
                       handleAdd(suggestion.label);
                     }}
-                    className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${idx === highlightedIdx
-                      ? 'bg-brand-600 text-white border-brand-600'
-                      : 'bg-white hover:bg-brand-50/40 text-slate-700 hover:text-brand-700 border-slate-300 hover:border-brand-300'
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${idx === highlightedIdx
+                      ? 'bg-[#0e100f] text-white border-[#0e100f]'
+                      : 'bg-[#fafaf8] hover:bg-[#eef7f5] text-[#555958] hover:text-[#0f5c56] border-[#e8e7e2] hover:border-[#cde6df]'
                       }`}
                   >
                     + {suggestion.label}
@@ -163,7 +163,7 @@ export const SkillTagInput: React.FC<SkillTagInputProps> = ({
         <button
           type="button"
           onClick={() => handleAdd(skillInput)}
-          className="px-3 py-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 cursor-pointer flex-shrink-0"
+          className="h-9 px-3.5 bg-white hover:bg-[#f5f4f0] border border-[#d5d4ce] rounded-full text-[11px] font-semibold text-[#0e100f] cursor-pointer flex-shrink-0 transition-colors"
         >
           + Add
         </button>
@@ -174,7 +174,7 @@ export const SkillTagInput: React.FC<SkillTagInputProps> = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Java, Spring Boot, Kafka, AWS..."
-        className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-[11px] bg-white/80 text-slate-600 focus:border-brand-600 focus:outline-none"
+        className="w-full px-3 py-1.5 border border-[#e8e7e2] rounded-xl text-[11px] bg-[#fafaf8] text-[#555958] focus:bg-white focus:border-[#0f5c56] focus:outline-none transition-colors"
       />
     </div>
   );

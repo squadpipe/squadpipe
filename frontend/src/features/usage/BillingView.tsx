@@ -1140,8 +1140,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-brand-600" />
+      <div className="max-w-6xl mx-auto py-16 text-center text-xs text-[#7c817f] flex items-center justify-center gap-2">
+        <Loader2 className="w-4 h-4 animate-spin text-[#0f5c56]" />
         <span>Loading your billing details and plans...</span>
       </div>
     );
@@ -1308,7 +1308,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               opts.onCloseModal?.();
               onOpenUsers();
             }}
-            className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="px-3.5 py-1.5 rounded-full bg-rose-700 hover:bg-rose-800 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Users className="w-3.5 h-3.5" />
             <span>Open Team Management</span>
@@ -1465,7 +1465,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   } else if (isSubscriptionCanceled && !isSubscriptionActive) {
     priorityBanner = {
       tone: 'slate',
-      icon: <Info className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />,
+      icon: <Info className="w-4 h-4 text-[#555958] shrink-0 mt-0.5" />,
       title: 'Previous Subscription Ended',
       message: 'No recurring charges are active. Select any plan below whenever you are ready to reactivate.',
       actionLabel: isSelfServeEnabled ? 'View Plans' : undefined,
@@ -1497,9 +1497,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenUsage}
-                className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-brand-600 hover:bg-slate-50 inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+                className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
               >
-                <HardDrive className="w-3.5 h-3.5" />
+                <HardDrive className="w-3.5 h-3.5 text-[#0f5c56]" />
                 <span>Usage &amp; Storage</span>
               </button>
             )}
@@ -1513,7 +1513,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   syncSubscriptionFirst: isSelfServeEnabled || isGatewayProvider,
                 })
               }
-              className="h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-brand-600 hover:bg-slate-50 disabled:opacity-60 inline-flex items-center justify-center transition-colors cursor-pointer"
+              className="h-8 w-8 rounded-full border border-[#d5d4ce] bg-white text-[#555958] hover:text-[#0f5c56] hover:bg-[#f5f4f0] disabled:opacity-60 inline-flex items-center justify-center transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
@@ -1523,7 +1523,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 disabled={!hasBillingPermission || busyAction === 'portal'}
                 onClick={() => void handleOpenBillingPortal()}
                 title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                className="h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 {busyAction === 'portal' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1540,13 +1540,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
       {/* Consolidated Single Priority Status Banner (Never stacks multiple top alerts) */}
       {priorityBanner && (
         <div
-          className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${priorityBanner.tone === 'rose'
+          className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${priorityBanner.tone === 'rose'
               ? 'border-rose-200 bg-rose-50/95 text-rose-900'
               : priorityBanner.tone === 'amber'
                 ? 'border-amber-200 bg-amber-50/90 text-amber-900'
                 : priorityBanner.tone === 'brand'
-                  ? 'border-brand-200 bg-brand-50/60 text-slate-800'
-                  : 'border-slate-200 bg-slate-50 text-slate-800'
+                  ? 'border-[#cde6df] bg-[#eef7f5] text-[#0e100f]'
+                  : 'border-[#e8e7e2] bg-[#fafaf8] text-[#0e100f]'
             }`}
         >
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -1564,13 +1564,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
               disabled={!hasBillingPermission || Boolean(priorityBanner.actionBusy)}
               onClick={priorityBanner.onAction}
               title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-              className={`px-3.5 py-1.5 rounded-lg font-semibold text-[11px] inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${priorityBanner.actionTone === 'danger'
+              className={`px-3.5 py-1.5 rounded-full font-semibold text-[11px] inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${priorityBanner.actionTone === 'danger'
                   ? 'bg-rose-600 hover:bg-rose-700 text-white'
                   : priorityBanner.actionTone === 'amber'
                     ? 'bg-amber-600 hover:bg-amber-700 text-white'
                     : priorityBanner.actionTone === 'secondary'
                       ? 'border border-amber-300 bg-white hover:bg-amber-100 text-amber-900'
-                      : 'bg-slate-900 hover:bg-slate-800 text-white'
+                      : 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white'
                 }`}
             >
               {priorityBanner.actionBusy && <Loader2 className="w-3 h-3 animate-spin" />}
@@ -1582,15 +1582,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
       {/* SECTION 1: Clean Current Plan Overview Card */}
       {lim && (
-        <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-brand-50 text-brand-600 border border-brand-100">
-                <CreditCard className="w-4 h-4" />
-              </div>
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-4 border-b border-[#eeede7] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <CreditCard className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-sm font-bold text-slate-900">{currentPlanName}</h2>
+                  <h2 className="text-sm font-bold text-[#0e100f]">{currentPlanName}</h2>
                   {isCancelScheduled ? (
                     <StatusBadge label="Cancels at Period End" tone="amber" size="xs" />
                   ) : isSubscriptionActive ? (
@@ -1616,7 +1614,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       <StatusBadge label="Test Mode" tone="amber" size="xs" />
                     )}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-0.5">{activePlanPriceLabel}</p>
+                <p className="text-[11px] text-[#555958] mt-0.5">{activePlanPriceLabel}</p>
               </div>
             </div>
 
@@ -1631,7 +1629,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <button
                   type="button"
                   onClick={() => navigateToBillingTab('plans')}
-                  className="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-4 py-1.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <span>Choose a Plan</span>
                   <ArrowRight className="w-3 h-3" />
@@ -1648,7 +1646,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     setCancelModalOpen(true);
                   }}
                   title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                  className="h-8 px-3 rounded-lg border border-rose-200/80 bg-white hover:bg-rose-50 hover:border-rose-300 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="h-8 px-3.5 rounded-full border border-rose-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <span>Cancel Subscription</span>
                 </button>
@@ -1658,35 +1656,35 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
           <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Tile 1: Team Seats */}
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 flex flex-col justify-between gap-2.5">
+            <div className="p-4 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex flex-col justify-between gap-2.5">
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                   <span>Team Seats</span>
-                  <Users className="w-3.5 h-3.5 text-slate-400" />
+                  <Users className="w-3.5 h-3.5 text-[#7c817f]" />
                 </div>
                 <div>
-                  <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+                  <div className="text-xl font-bold font-mono text-[#0e100f] tabular-nums">
                     {lim.usage.users.toLocaleString()}
                     {effectiveSeatCap !== null ? (
-                      <span className="text-xs font-semibold text-slate-500 font-sans">
+                      <span className="text-xs font-semibold text-[#555958] font-sans">
                         {' '}
                         of {effectiveSeatCap.toLocaleString()} used
                       </span>
                     ) : (
-                      <span className="text-xs font-semibold text-slate-500 font-sans"> · Unlimited</span>
+                      <span className="text-xs font-semibold text-[#555958] font-sans"> · Unlimited</span>
                     )}
                   </div>
                   {effectiveSeatCap !== null && (
-                    <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden mt-2">
+                    <div className="h-1.5 w-full rounded-full bg-[#eeede7] overflow-hidden mt-2">
                       <div
-                        className={`h-full rounded-full transition-all ${seatPercent >= 90 ? 'bg-amber-500' : 'bg-brand-600'
+                        className={`h-full rounded-full transition-all ${seatPercent >= 90 ? 'bg-amber-500' : 'bg-[#0f5c56]'
                           }`}
                         style={{ width: `${seatPercent}%` }}
                       />
                     </div>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-600">
+                <div className="text-[11px] text-[#555958]">
                   {effectiveSeatCap === null
                     ? 'Custom unlimited team seats enabled'
                     : currentExtraSeats > 0
@@ -1699,7 +1697,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <button
                     type="button"
                     onClick={() => navigateToBillingTab('addons')}
-                    className="text-left text-[11px] font-semibold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1 cursor-pointer"
+                    className="text-left text-[11px] font-semibold text-[#0f5c56] hover:text-[#0c4c47] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <span>Manage legacy extra seats</span>
                     <ArrowRight className="w-3 h-3" />
@@ -1712,7 +1710,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         ? openAccountRequestModal('CUSTOM_QUOTE')
                         : navigateToBillingTab('plans')
                     }
-                    className="text-left text-[11px] font-semibold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1 cursor-pointer"
+                    className="text-left text-[11px] font-semibold text-[#0f5c56] hover:text-[#0c4c47] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <span>
                       {currentPlanCode === 'enterprise'
@@ -1728,22 +1726,22 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </div>
 
             {/* Tile 2: AI Credits */}
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 flex flex-col justify-between gap-2.5">
+            <div className="p-4 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex flex-col justify-between gap-2.5">
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                   <span>AI Credits Left</span>
-                  <Wallet className="w-3.5 h-3.5 text-slate-400" />
+                  <Wallet className="w-3.5 h-3.5 text-[#7c817f]" />
                 </div>
-                <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+                <div className="text-xl font-bold font-mono text-[#0e100f] tabular-nums">
                   {aiUsage?.totalCreditsRemaining !== null && aiUsage?.totalCreditsRemaining !== undefined
                     ? aiUsage.totalCreditsRemaining.toLocaleString()
                     : 'Unlimited'}
-                  <span className="text-xs font-semibold text-slate-500 font-sans"> available</span>
+                  <span className="text-xs font-semibold text-[#555958] font-sans"> available</span>
                 </div>
-                <div className="text-[11px] text-slate-600 space-y-0.5">
+                <div className="text-[11px] text-[#555958] space-y-0.5">
                   <div>
                     Monthly plan:{' '}
-                    <strong className="font-mono">
+                    <strong className="font-mono text-[#0e100f]">
                       {aiUsage?.planCreditsRemaining !== null &&
                         aiUsage?.planCreditsRemaining !== undefined
                         ? `${aiUsage.planCreditsRemaining.toLocaleString()} / ${aiUsage.creditLimit.toLocaleString()}`
@@ -1759,7 +1757,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
                   <div>
                     Top-up wallet:{' '}
-                    <strong className="font-mono">
+                    <strong className="font-mono text-[#0e100f]">
                       {(aiUsage?.purchasedCreditsRemaining ?? 0).toLocaleString()}
                     </strong>{' '}
                     (never expires)
@@ -1770,7 +1768,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <button
                   type="button"
                   onClick={() => navigateToBillingTab('addons')}
-                  className="text-left text-[11px] font-semibold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1 cursor-pointer"
+                  className="text-left text-[11px] font-semibold text-[#0f5c56] hover:text-[#0c4c47] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <span>
                     {currentPlanCode === 'free' ? 'View credit top-up packs' : 'Buy credit top-ups'}
@@ -1781,22 +1779,22 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </div>
 
             {/* Tile 3: Capacity & Cycle */}
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="p-4 rounded-xl bg-[#fafaf8] border border-[#eeede7] space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                 <span>Workspace Capacity</span>
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                <Calendar className="w-3.5 h-3.5 text-[#7c817f]" />
               </div>
               <div className="space-y-1.5 pt-1 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Candidates:</span>
-                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                  <span className="text-[#555958]">Candidates:</span>
+                  <span className="font-mono font-semibold text-[#0e100f] tabular-nums">
                     {lim.usage.candidates.toLocaleString()}
                     {lim.maxCandidates !== null ? ` / ${lim.maxCandidates.toLocaleString()}` : ' / ∞'}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">CV Storage:</span>
-                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                  <span className="text-[#555958]">CV Storage:</span>
+                  <span className="font-mono font-semibold text-[#0e100f] tabular-nums">
                     {lim.usage.storageMb} MB
                     {lim.maxStorageMb !== null
                       ? ` / ${lim.maxStorageMb >= 1024
@@ -1807,10 +1805,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">
+                  <span className="text-[#555958]">
                     {isCancelScheduled ? 'Ends On:' : currentPlanCode === 'free' ? 'Trial Ends:' : 'Next Renewal:'}
                   </span>
-                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                  <span className="font-mono font-semibold text-[#0e100f] tabular-nums">
                     {billingInfo?.currentPeriodEnd
                       ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
                         month: 'short',
@@ -1848,19 +1846,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
           <div ref={plansSectionRef} id="billing-plans-section" className="scroll-mt-4 space-y-5">
             {/* SECTION 2A: Managed Custom Agreement Summary + Self-Serve Switch Opt-in */}
             {isManualOrCustomAgreement && (
-              <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 text-xs space-y-4">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 text-xs space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1.5 max-w-2xl">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <div className="p-1.5 rounded-lg bg-slate-900 text-white">
-                        <Building2 className="w-4 h-4" />
-                      </div>
-                      <h2 className="text-sm font-bold text-slate-900">Managed Custom Agreement</h2>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold">
+                      <Building2 className="w-4 h-4 text-[#0f5c56] shrink-0" />
+                      <h2 className="text-sm font-bold text-[#0e100f]">Managed Custom Agreement</h2>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] text-[10px] font-semibold">
                         {currentPlanName}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                    <p className="text-[11px] text-[#555958] leading-relaxed">
                       Your workspace quotas, AI credits, feature permissions, and invoicing ({billingInfo?.interval === 'annual' ? 'Annual' : billingInfo?.interval === 'custom' ? 'Custom' : 'Monthly'} term) are managed directly with your SquadPipe Account Team.
                       {isSelfServeEnabled
                         ? ' Standard self-serve tiers are hidden while your custom agreement is active.'
@@ -1874,7 +1870,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       disabled={!hasBillingPermission}
                       onClick={() => openAccountRequestModal('PLAN_ADJUSTMENT')}
                       title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                      className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
                       <span>Contact Account Team</span>
@@ -1882,14 +1878,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="text-slate-500">
+                <div className="pt-3 border-t border-[#eeede7] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-[#555958]">
                     Need more seats, higher candidate caps, invoice updates, or a renewal change?{' '}
                     {onOpenSupport && (
                       <button
                         type="button"
                         onClick={onOpenSupport}
-                        className="font-semibold text-slate-700 hover:text-brand-700 underline underline-offset-2 cursor-pointer ml-1"
+                        className="font-semibold text-[#0e100f] hover:text-[#0f5c56] underline underline-offset-2 cursor-pointer ml-1"
                       >
                         Track existing tickets in Help &amp; Support
                       </button>
@@ -1899,7 +1895,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowSelfServeSwitcher((prev) => !prev)}
-                      className="font-semibold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1 cursor-pointer"
+                      className="font-semibold text-[#0f5c56] hover:text-[#0c4c47] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <span>
                         {showSelfServeSwitcher
@@ -1915,16 +1911,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
             {/* SECTION 2A-ALT: Sales-Assisted Upgrade Card when Self-Serve Payments are disabled */}
             {paymentConfig !== null && !isSelfServeEnabled && !isManualOrCustomAgreement && (
-              <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 text-xs space-y-4">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 text-xs space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1.5 max-w-2xl">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <div className="p-1.5 rounded-lg bg-slate-900 text-white">
-                        <Building2 className="w-4 h-4" />
-                      </div>
-                      <h2 className="text-sm font-bold text-slate-900">Account-Managed Plan Upgrades</h2>
+                      <Building2 className="w-4 h-4 text-[#0f5c56] shrink-0" />
+                      <h2 className="text-sm font-bold text-[#0e100f]">Account-Managed Plan Upgrades</h2>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                    <p className="text-[11px] text-[#555958] leading-relaxed">
                       Self-serve card checkout is currently turned off. Submit a request to upgrade your workspace, adjust seat or candidate limits, request AI credit packs, or set up custom invoicing directly with our Account Team.
                     </p>
                   </div>
@@ -1933,7 +1927,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       <button
                         type="button"
                         onClick={onOpenSupport}
-                        className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <span>View Tickets</span>
                       </button>
@@ -1943,7 +1937,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       disabled={!hasBillingPermission}
                       onClick={() => openAccountRequestModal('CUSTOM_QUOTE')}
                       title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                      className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
                       <span>Contact Account Team</span>
@@ -1958,7 +1952,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               aiUsage?.availablePlans &&
               aiUsage.availablePlans.length > 0 &&
               (!isManualOrCustomAgreement || showSelfServeSwitcher) && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 text-xs space-y-5">
+                <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 text-xs space-y-5">
                   {isManualOrCustomAgreement && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-amber-950">
                       <div className="flex items-start gap-2.5 max-w-2xl">
@@ -1973,7 +1967,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowSelfServeSwitcher(false)}
-                        className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-semibold shrink-0 cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-full border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-semibold shrink-0 cursor-pointer"
                       >
                         Keep Custom Agreement
                       </button>
@@ -1982,20 +1976,20 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-sm font-bold text-slate-900">
+                      <h2 className="text-sm font-bold text-[#0e100f]">
                         {isManualOrCustomAgreement ? 'Switch to an Automatic Plan' : 'Choose or Upgrade Your Plan'}
                       </h2>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-[#555958] mt-0.5">
                         Clear seat-bucket pricing with instant prorated upgrades. Downgrades take effect cleanly at period end.
                       </p>
                     </div>
-                    <div className="inline-flex items-center rounded-xl bg-slate-100/90 border border-slate-200/80 p-1 text-[11px] font-semibold">
+                    <div className="inline-flex items-center rounded-full bg-[#f5f4f0] border border-[#e8e7e2] p-1 text-[11px] font-semibold">
                       <button
                         type="button"
                         onClick={() => setBillingInterval('monthly')}
-                        className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${billingInterval === 'monthly'
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                        className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${billingInterval === 'monthly'
+                            ? 'bg-[#0e100f] text-white'
+                            : 'text-[#555958] hover:text-[#0e100f]'
                           }`}
                       >
                         Monthly
@@ -2003,13 +1997,19 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setBillingInterval('annual')}
-                        className={`px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition-all cursor-pointer ${billingInterval === 'annual'
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                        className={`px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 transition-all cursor-pointer ${billingInterval === 'annual'
+                            ? 'bg-[#0e100f] text-white'
+                            : 'text-[#555958] hover:text-[#0e100f]'
                           }`}
                       >
                         <span>Annual</span>
-                        <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            billingInterval === 'annual'
+                              ? 'bg-[#0f5c56] text-white'
+                              : 'bg-[#eef7f5] text-[#0f5c56]'
+                          }`}
+                        >
                           Save ~17%
                         </span>
                       </button>
@@ -2017,11 +2017,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
 
                   {isSubscriptionActive && billingInfo?.interval === 'annual' && billingInterval === 'monthly' && (
-                    <div className="rounded-xl border border-brand-200/80 bg-brand-50/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-800">
+                    <div className="rounded-xl border border-[#cde6df] bg-[#eef7f5] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0e100f]">
                       <div className="flex items-start gap-2.5">
-                        <Info className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
+                        <Info className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                         <div>
-                          <div className="font-semibold text-slate-900">
+                          <div className="font-semibold text-[#0e100f]">
                             Monthly switches start after your Annual term ends (
                             {billingInfo?.currentPeriodEnd
                               ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
@@ -2032,7 +2032,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               : 'term end'}
                             )
                           </div>
-                          <p className="text-[11px] text-slate-600 mt-0.5">
+                          <p className="text-[11px] text-[#555958] mt-0.5">
                             You keep full {currentPlanName} Annual access until renewal with zero extra charge today. Need a different tier right away with prorated annual credit?
                           </p>
                         </div>
@@ -2040,14 +2040,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setBillingInterval('annual')}
-                        className="px-3 py-1.5 rounded-lg border border-brand-200 bg-white hover:bg-brand-50 text-brand-700 font-semibold text-[11px] shrink-0 cursor-pointer transition-colors"
+                        className="px-3.5 py-1.5 rounded-full border border-[#cde6df] bg-white hover:bg-[#fafaf8] text-[#0f5c56] font-semibold text-[11px] shrink-0 cursor-pointer transition-colors"
                       >
                         View Annual Plans
                       </button>
                     </div>
                   )}
 
-                  <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden divide-y divide-slate-200/80">
+                  <div className="rounded-2xl border border-[#e8e7e2] bg-white overflow-hidden divide-y divide-[#eeede7]">
                     {[...aiUsage.availablePlans]
                       .filter(
                         (p) =>
@@ -2066,7 +2066,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           isCurrentPlan &&
                           isSubscriptionActive &&
                           currentIntervalValue === billingInterval;
-                        const isRecommended = tierCode === 'growth';
+                        const isRecommended = tierCode === 'team';
                         const targetRank = PLAN_ORDER[tierCode] ?? 0;
 
                         const isMonthlyToAnnualSwitch =
@@ -2133,13 +2133,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           ? `Switch to ${p.name}`
                           : isSubscriptionCanceled
                             ? `Reactivate ${p.name}`
-                            : `Select ${p.name}`;
+                            : isSubscriptionActive && !isExactActiveSelection && targetRank > currentPlanRank
+                              ? 'Upgrade'
+                              : `Select ${p.name}`;
                         let buttonSubtext: string | null = isManualOrCustomAgreement
                           ? 'Replaces custom plan'
                           : isCancelScheduled
                             ? 'Revokes cancellation'
                             : isSubscriptionActive && !isExactActiveSelection
-                              ? 'Applies today · prorated'
+                              ? 'Starts today'
                               : null;
 
                         if (isPlanComingSoon) {
@@ -2157,28 +2159,25 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           buttonLabel = 'Current Plan';
                           buttonSubtext = `Renews ${renewalShortDate}`;
                         } else if (isAnnualToMonthlySwitch) {
-                          buttonLabel = isCurrentPlan ? 'Switch to Monthly' : `Schedule ${p.name}`;
-                          buttonSubtext = `Starts ${renewalShortDate}`;
+                          buttonLabel = isCurrentPlan ? 'Switch to Monthly' : 'Downgrade';
+                          buttonSubtext = `On ${renewalShortDate}`;
                         } else if (isMonthlyToAnnualSwitch && targetRank < currentPlanRank) {
-                          buttonLabel = `Switch to Annual`;
+                          buttonLabel = 'Switch to Annual';
                           buttonSubtext = isCancelScheduled
                             ? 'Starts today · revokes cancel'
-                            : '1-yr cycle · prorated today';
+                            : '1-yr cycle · starts today';
                         } else if (isMonthlyToAnnualSwitch && isCurrentPlan) {
                           buttonLabel = 'Switch to Annual';
                           buttonSubtext = isCancelScheduled
                             ? 'Save ~17% · revokes cancel'
                             : `Save $${annualSavingsUsd.toLocaleString()}/yr`;
                         } else if (isDowngradeTier) {
-                          buttonLabel = `Schedule ${p.name}`;
-                          buttonSubtext = isCancelScheduled
-                            ? `Starts ${renewalShortDate}`
-                            : `Starts ${renewalShortDate}`;
+                          buttonLabel = 'Downgrade';
+                          buttonSubtext = `On ${renewalShortDate}`;
                         }
 
                         const checkoutSeatsForCard = keepsSeparateExtraSeats ? currentExtraSeats : 0;
                         const standardMonthlyUsd = Math.round((p.priceMonthlyCents || 0) / 100);
-                        const perUserUsd = Math.round(monthlyUsd / Math.max(1, totalSeatsWithSeparateExtra));
                         const exceedsIncludedSeats =
                           Boolean(lim) &&
                           !isManualOrCustomAgreement &&
@@ -2189,70 +2188,62 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             : `${p.maxStorageMb} MB`;
                         const tierDifferentiator =
                           tierCode === 'starter'
-                            ? `Bulk CV & CSV import · ${p.maxAutomationRules ?? 3} workflow rules · ${p.maxCustomFields ?? 5} fields · ${p.auditLogRetentionDays ?? 30}-day audit log`
+                            ? `Bulk CV & CSV import · ${p.maxAutomationRules ?? 3} rules · ${p.maxCustomFields ?? 5} fields · ${p.auditLogRetentionDays ?? 30}d audit`
                             : tierCode === 'team'
-                              ? `Everything in Starter + Custom intake forms · ${p.maxAutomationRules ?? 10} rules · ${p.maxCustomFields ?? 10} fields · ${p.auditLogRetentionDays ?? 60}-day audit`
+                              ? `Custom intake forms · ${p.maxAutomationRules ?? 10} rules · ${p.maxCustomFields ?? 10} fields · ${p.auditLogRetentionDays ?? 60}d audit`
                               : tierCode === 'growth'
-                                ? 'Everything in Team + Unlimited rules & fields · Rate clearance & compliance exports · Full audit log'
-                                : `Everything in Growth + ${tierIncludedSeats} seats · 20,000 monthly AI credits · 100k candidates · ${storageLabel} vault`;
+                                ? 'Unlimited rules & fields · Rate clearance & compliance exports'
+                                : 'Multi-office agency scale · Priority onboarding & compliance exports';
 
                         return (
                           <div
                             key={p.code}
                             className={`px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 transition-colors ${isExactActiveSelection
-                                ? 'border-l-4 border-l-brand-600 bg-brand-50/35'
-                                : isRecommended && !isPlanComingSoon
-                                  ? 'border-l-4 border-l-brand-500 bg-brand-50/20'
-                                  : isPlanComingSoon
-                                    ? 'bg-slate-50/60'
-                                    : 'hover:bg-slate-50/60'
+                                ? 'bg-[#fafaf8]'
+                                : isPlanComingSoon
+                                  ? 'bg-[#fafaf8]/60'
+                                  : 'bg-white hover:bg-[#fafaf8]'
                               }`}
                           >
                             {/* Left: Plan Name, Status & Seat Bucket */}
-                            <div className="lg:w-[230px] shrink-0 space-y-1">
+                            <div className="lg:w-48 shrink-0 space-y-0.5">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-sm font-bold text-slate-900">
+                                <span className="text-sm font-bold text-[#0e100f]">
                                   {p.name}
                                 </span>
                                 {isExactActiveSelection ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-semibold whitespace-nowrap">
-                                    Current Plan
+                                  <span className="px-2 py-0.5 rounded-full bg-[#eef7f5] text-[#0f5c56] text-[10px] font-semibold whitespace-nowrap">
+                                    Active
                                   </span>
                                 ) : isPlanComingSoon ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[10px] font-semibold whitespace-nowrap">
+                                  <span className="px-2 py-0.5 rounded-full bg-[#eeede7] text-[#7c817f] text-[10px] font-semibold whitespace-nowrap">
                                     Coming Soon
                                   </span>
                                 ) : isCurrentPlan && isSubscriptionActive ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-semibold whitespace-nowrap">
+                                  <span className="px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#555958] text-[10px] font-semibold whitespace-nowrap">
                                     On {currentIntervalValue === 'annual' ? 'Annual' : 'Monthly'}
                                   </span>
                                 ) : isRecommended ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-semibold whitespace-nowrap">
-                                    Most Popular
+                                  <span className="px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] text-[10px] font-semibold whitespace-nowrap">
+                                    Popular
                                   </span>
                                 ) : null}
                               </div>
-                              <div className="text-[11px] text-slate-600">
-                                <strong className="font-semibold text-slate-800">
-                                  {totalSeatsWithSeparateExtra} team {totalSeatsWithSeparateExtra === 1 ? 'user' : 'users'}
-                                </strong>{' '}
-                                <span className="text-slate-400">·</span>{' '}
-                                <span className="text-slate-500">
-                                  {PLAN_AUDIENCE_HINT[tierCode].replace('For ', '')}
-                                </span>
+                              <div className="text-[11px] text-[#555958]">
+                                Up to <strong className="font-semibold text-[#0e100f]">{totalSeatsWithSeparateExtra} team {totalSeatsWithSeparateExtra === 1 ? 'user' : 'users'}</strong>
                               </div>
                             </div>
 
-                            {/* Middle: Calm Single-Line Quotas & Progression Highlights */}
-                            <div className="flex-1 min-w-0 space-y-1">
-                              <div className="text-xs font-medium text-slate-800">
+                            {/* Middle: Single-Line Quotas & Unique Progression Highlights */}
+                            <div className="flex-1 min-w-0 space-y-0.5">
+                              <div className="text-xs font-medium text-[#0e100f]">
                                 {p.monthlyAiCredits.toLocaleString()} AI credits/mo{' '}
-                                <span className="text-slate-300 mx-1">·</span>{' '}
+                                <span className="text-[#d5d4ce] mx-1">&middot;</span>{' '}
                                 {(p.maxCandidates ?? 0).toLocaleString()} candidates{' '}
-                                <span className="text-slate-300 mx-1">·</span>{' '}
+                                <span className="text-[#d5d4ce] mx-1">&middot;</span>{' '}
                                 {storageLabel} storage
                               </div>
-                              <div className="text-[11px] text-slate-500 leading-relaxed">
+                              <div className="text-[11px] text-[#7c817f] leading-relaxed">
                                 {tierDifferentiator}
                               </div>
                               {(exceedsIncludedSeats ||
@@ -2281,30 +2272,27 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               )}
                             </div>
 
-                            {/* Right: Price + Single Action Button */}
-                            <div className="flex items-center justify-between lg:justify-end gap-5 shrink-0 pt-2 border-t border-slate-100 lg:pt-0 lg:border-t-0">
+                            {/* Right: Clean Price + Uniform Action Column (Option 3) */}
+                            <div className="flex items-center justify-between lg:justify-end gap-5 shrink-0 pt-2 border-t border-[#eeede7] lg:pt-0 lg:border-t-0">
                               <div className="lg:text-right">
                                 <div className="flex items-baseline lg:justify-end gap-1">
                                   {billingInterval === 'annual' && standardMonthlyUsd > monthlyUsd && (
-                                    <span className="text-xs font-mono text-slate-400 line-through tabular-nums">
+                                    <span className="text-xs font-mono text-[#a8aba9] line-through tabular-nums">
                                       ${standardMonthlyUsd.toLocaleString()}
                                     </span>
                                   )}
-                                  <span className="text-lg font-extrabold font-mono text-slate-900 tabular-nums">
+                                  <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
                                     ${monthlyUsd.toLocaleString()}
                                   </span>
-                                  <span className="text-[11px] text-slate-500">/mo</span>
-                                  <span className="text-[10.5px] text-slate-400 ml-1 font-mono tabular-nums">
-                                    (~${perUserUsd}/user)
-                                  </span>
+                                  <span className="text-[11px] text-[#7c817f]">/mo</span>
                                 </div>
-                                <div className="text-[11px] text-slate-500">
+                                <div className="text-[11px] text-[#7c817f]">
                                   {billingInterval === 'annual' && p.priceAnnualCents ? (
                                     <>
                                       Billed ${(p.priceAnnualCents / 100).toLocaleString()}/yr
                                       {annualSavingsUsd > 0 && (
-                                        <span className="text-emerald-700 font-semibold">
-                                          {' '}· Save ${annualSavingsUsd.toLocaleString()}
+                                        <span className="text-[#0f5c56] font-semibold">
+                                          {' '}&middot; Save ${annualSavingsUsd.toLocaleString()}
                                         </span>
                                       )}
                                     </>
@@ -2315,7 +2303,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               </div>
 
                               {isScheduledTargetCard && scheduledChange ? (
-                                <div className="lg:w-44 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-center space-y-0.5">
+                                <div className="lg:w-36 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-center space-y-0.5">
                                   <div className="text-[11px] font-bold text-amber-900 leading-tight">
                                     {isIntervalDowngrade ? 'Scheduled Monthly' : `Scheduled: ${p.name}`}
                                   </div>
@@ -2324,7 +2312,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                       month: 'short',
                                       day: 'numeric',
                                     })}{' '}
-                                    ·{' '}
+                                    &middot;{' '}
                                     <button
                                       type="button"
                                       disabled={!hasBillingPermission || busyAction === 'cancel_scheduled_downgrade'}
@@ -2335,14 +2323,23 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                     </button>
                                   </div>
                                 </div>
+                              ) : isExactActiveSelection && !isCancelScheduled ? (
+                                <div className="lg:w-36 text-right">
+                                  <div className="text-xs font-semibold text-[#0f5c56] inline-flex items-center justify-end gap-1">
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Current Plan</span>
+                                  </div>
+                                  <div className="text-[10.5px] text-[#7c817f] mt-0.5">
+                                    {buttonSubtext}
+                                  </div>
+                                </div>
                               ) : (
-                                <div className="lg:w-44 flex flex-col items-stretch">
+                                <div className="lg:w-36 flex flex-col items-stretch">
                                   <button
                                     type="button"
                                     disabled={
                                       !hasBillingPermission ||
                                       isPlanComingSoon ||
-                                      (isExactActiveSelection && !isCancelScheduled) ||
                                       busyAction === 'revoke_cancel' ||
                                       busyAction === `plan_${tierCode}` ||
                                       (isSubscriptionSuspended && !isManualOrCustomAgreement && !canOpenPortal)
@@ -2373,19 +2370,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                         extraSeats: checkoutSeatsForCard,
                                       });
                                     }}
-                                    className={`h-9 px-3.5 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${!hasBillingPermission || isPlanComingSoon
-                                        ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                                    className={`h-9 px-4 rounded-full font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${!hasBillingPermission || isPlanComingSoon
+                                        ? 'bg-[#f5f4f0] text-[#a8aba9] border border-[#e8e7e2] cursor-not-allowed'
                                         : isExactActiveSelection && isCancelScheduled
                                           ? 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'
-                                          : isExactActiveSelection
-                                            ? 'bg-brand-50 text-brand-800 border border-brand-200 cursor-default'
-                                            : isSubscriptionSuspended && !isManualOrCustomAgreement
-                                              ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
-                                              : isDowngradeSelection
-                                                ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer'
-                                                : isRecommended
-                                                  ? 'bg-brand-600 hover:bg-brand-700 text-white cursor-pointer'
-                                                  : 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
+                                          : isSubscriptionSuspended && !isManualOrCustomAgreement
+                                            ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
+                                            : isDowngradeSelection
+                                              ? 'bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer'
+                                              : 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white cursor-pointer'
                                       }`}
                                   >
                                     {(isExactActiveSelection && isCancelScheduled && busyAction === 'revoke_cancel') ||
@@ -2393,8 +2386,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                     ) : isPlanComingSoon ? (
                                       <Lock className="w-3.5 h-3.5" />
-                                    ) : isExactActiveSelection && !isCancelScheduled ? (
-                                      <CheckCircle2 className="w-3.5 h-3.5 text-brand-600" />
                                     ) : null}
                                     <span>
                                       {busyAction === `plan_${tierCode}`
@@ -2403,13 +2394,18 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                           ? buttonLabel
                                           : isExactActiveSelection && isCancelScheduled
                                             ? 'Revoke Cancel'
-                                            : isExactActiveSelection
-                                              ? 'Current Plan'
-                                              : buttonLabel}
+                                            : buttonLabel}
                                     </span>
+                                    {busyAction !== `plan_${tierCode}` &&
+                                      !isPlanComingSoon &&
+                                      !isDowngradeSelection &&
+                                      !(isExactActiveSelection && isCancelScheduled) &&
+                                      !(isSubscriptionSuspended && !isManualOrCustomAgreement) && (
+                                        <ArrowRight className="w-3.5 h-3.5" />
+                                      )}
                                   </button>
                                   {buttonSubtext && (
-                                    <div className="text-[10px] text-center text-slate-500 mt-1">
+                                    <div className="text-[10px] text-center text-[#7c817f] mt-1">
                                       {buttonSubtext}
                                     </div>
                                   )}
@@ -2422,19 +2418,19 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
 
                   {/* Included in Every Paid Plan Baseline Bar */}
-                  <div className="rounded-xl bg-slate-50/80 border border-slate-200/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                    <span className="font-semibold text-slate-800">Included in all paid plans:</span>
+                  <div className="rounded-xl bg-[#fafaf8] border border-[#e8e7e2] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#555958]">
+                    <span className="font-semibold text-[#0e100f]">Included in all paid plans:</span>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       <span className="inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="w-3 h-3 text-[#0f5c56] shrink-0" />
                         Action Center AI &amp; bulk CV parser
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="w-3 h-3 text-[#0f5c56] shrink-0" />
                         Rate masking &amp; intake links
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="w-3 h-3 text-[#0f5c56] shrink-0" />
                         Eligible for AI top-up packs ($58 / $238)
                       </span>
                     </div>
@@ -2445,21 +2441,21 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowPlanComparison((prev) => !prev)}
-                      className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 border border-slate-200/80 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-[#fafaf8] hover:bg-[#f5f4f0] border border-[#e8e7e2] text-xs font-semibold text-[#0e100f] transition-colors cursor-pointer"
                     >
                       <span>Compare all plan limits &amp; features</span>
                       {showPlanComparison ? (
-                        <ChevronUp className="w-4 h-4 text-slate-500" />
+                        <ChevronUp className="w-4 h-4 text-[#555958]" />
                       ) : (
-                        <ChevronDown className="w-4 h-4 text-slate-500" />
+                        <ChevronDown className="w-4 h-4 text-[#555958]" />
                       )}
                     </button>
 
                     {showPlanComparison && (
-                      <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200/90">
+                      <div className="mt-3 overflow-x-auto rounded-2xl border border-[#e8e7e2]">
                         <table className="w-full text-left text-[11px] border-collapse">
                           <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                            <tr className="bg-[#f5f4f0] border-b border-[#e8e7e2] text-[#555958]">
                               <th className="py-2.5 px-3 font-semibold">Feature / Limit</th>
                               {(['starter', 'team', 'growth', 'enterprise'] as const).map((tierKey) => {
                                 const tierRow = aiUsage.availablePlans.find((planRow) => planRow.code === tierKey);
@@ -2471,9 +2467,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                 return (
                                   <th
                                     key={tierKey}
-                                    className={`py-2.5 px-3 font-semibold ${tierKey === 'growth'
-                                        ? 'text-brand-700 bg-brand-50/40'
-                                        : 'text-slate-900'
+                                    className={`py-2.5 px-3 font-semibold ${tierKey === 'team'
+                                        ? 'text-[#0f5c56] bg-[#eef7f5]/70'
+                                        : 'text-[#0e100f]'
                                       }`}
                                   >
                                     {label} (${tierUsd.toLocaleString()}/mo)
@@ -2482,79 +2478,79 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               })}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100 bg-white text-slate-700">
+                          <tbody className="divide-y divide-[#eeede7] bg-white text-[#555958]">
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">Team Users</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">Team Users</td>
                               <td className="py-2 px-3 font-mono">3 users</td>
                               <td className="py-2 px-3 font-mono">6 users</td>
-                              <td className="py-2 px-3 font-mono font-semibold text-slate-900">12 users</td>
+                              <td className="py-2 px-3 font-mono font-semibold text-[#0e100f]">12 users</td>
                               <td className="py-2 px-3 font-mono">24 users</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">Monthly AI Credits</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">Monthly AI Credits</td>
                               <td className="py-2 px-3 font-mono">1,500 / mo</td>
                               <td className="py-2 px-3 font-mono">4,000 / mo</td>
-                              <td className="py-2 px-3 font-mono font-semibold text-slate-900">8,000 / mo</td>
+                              <td className="py-2 px-3 font-mono font-semibold text-[#0e100f]">8,000 / mo</td>
                               <td className="py-2 px-3 font-mono">20,000 / mo</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">Candidates &amp; Resumes</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">Candidates &amp; Resumes</td>
                               <td className="py-2 px-3 font-mono">4,000</td>
                               <td className="py-2 px-3 font-mono">12,000</td>
-                              <td className="py-2 px-3 font-mono font-semibold text-slate-900">30,000</td>
+                              <td className="py-2 px-3 font-mono font-semibold text-[#0e100f]">30,000</td>
                               <td className="py-2 px-3 font-mono">100,000</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">CV Storage</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">CV Storage</td>
                               <td className="py-2 px-3 font-mono">10 GB</td>
                               <td className="py-2 px-3 font-mono">25 GB</td>
-                              <td className="py-2 px-3 font-mono font-semibold text-slate-900">60 GB</td>
+                              <td className="py-2 px-3 font-mono font-semibold text-[#0e100f]">60 GB</td>
                               <td className="py-2 px-3 font-mono">200 GB</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">Bulk Resume &amp; CSV Import</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">Bulk Resume &amp; CSV Import</td>
                               <td className="py-2 px-3 text-emerald-700 font-semibold">Included</td>
                               <td className="py-2 px-3 text-emerald-700 font-semibold">Included</td>
                               <td className="py-2 px-3 text-emerald-700 font-semibold">Included</td>
                               <td className="py-2 px-3 text-emerald-700 font-semibold">Included</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">Workflow Automation Rules</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">Workflow Automation Rules</td>
                               <td className="py-2 px-3 font-mono">3 rules</td>
                               <td className="py-2 px-3 font-mono">10 rules</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Unlimited</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Unlimited</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">Custom CRM Fields</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">Custom CRM Fields</td>
                               <td className="py-2 px-3 font-mono">5 fields</td>
                               <td className="py-2 px-3 font-mono">10 fields</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Unlimited</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Unlimited</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">Custom Intake Form Builder</td>
-                              <td className="py-2 px-3 text-slate-400">Standard forms</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">Custom Intake Form Builder</td>
+                              <td className="py-2 px-3 text-[#7c817f]">Standard forms</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Included</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Included</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Included</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">Role-Based Rate Clearance &amp; Exports</td>
-                              <td className="py-2 px-3 text-slate-400">—</td>
-                              <td className="py-2 px-3 text-slate-400">—</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">Role-Based Rate Clearance &amp; Exports</td>
+                              <td className="py-2 px-3 text-[#7c817f]">—</td>
+                              <td className="py-2 px-3 text-[#7c817f]">—</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Included</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Included</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">Security Audit History</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">Security Audit History</td>
                               <td className="py-2 px-3 font-mono">30 days</td>
                               <td className="py-2 px-3 font-mono">60 days</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Full history</td>
                               <td className="py-2 px-3 font-semibold text-emerald-700">Full history</td>
                             </tr>
                             <tr>
-                              <td className="py-2 px-3 font-medium text-slate-900">One-Time AI Top-Ups ($58 / $238)</td>
+                              <td className="py-2 px-3 font-medium text-[#0e100f]">One-Time AI Top-Ups ($58 / $238)</td>
                               <td className="py-2 px-3 text-emerald-700 font-semibold">Included</td>
                               <td className="py-2 px-3 text-emerald-700 font-semibold">Included</td>
                               <td className="py-2 px-3 text-emerald-700 font-semibold">Included</td>
@@ -2569,30 +2565,30 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   {/* Custom Plan Row */}
                   <div
                     className={`p-5 rounded-2xl border flex flex-col md:flex-row md:items-center md:justify-between gap-4 ${aiUsage.plan?.isCustom
-                        ? 'border-brand-500 ring-1 ring-brand-200 bg-brand-50/30'
-                        : 'border-slate-900 bg-slate-900 text-white'
+                        ? 'border-[#0f5c56] ring-1 ring-[#cde6df] bg-[#eef7f5]/50'
+                        : 'border-[#0e100f] bg-[#0e100f] text-white'
                       }`}
                   >
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`font-bold text-sm ${aiUsage.plan?.isCustom ? 'text-slate-900' : 'text-white'}`}>
+                        <span className={`font-bold text-sm ${aiUsage.plan?.isCustom ? 'text-[#0e100f]' : 'text-white'}`}>
                           {aiUsage.plan?.isCustom ? aiUsage.plan.name : 'Custom Scale Plan'}
                         </span>
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${aiUsage.plan?.isCustom
-                              ? 'bg-slate-200/80 text-slate-700'
-                              : 'bg-white/10 text-slate-200 border border-white/15'
+                              ? 'bg-[#eeede7] text-[#555958]'
+                              : 'bg-white/10 text-white/90 border border-white/15'
                             }`}
                         >
                           25+ Users · Tailored Quotas &amp; SLA
                         </span>
                         {aiUsage.plan?.isCustom && (
-                          <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-semibold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#0f5c56] text-white text-[10px] font-semibold">
                             Current Plan
                           </span>
                         )}
                       </div>
-                      <p className={`text-[11px] max-w-2xl leading-relaxed ${aiUsage.plan?.isCustom ? 'text-slate-600' : 'text-slate-300'}`}>
+                      <p className={`text-[11px] max-w-2xl leading-relaxed ${aiUsage.plan?.isCustom ? 'text-[#555958]' : 'text-[#d5d4ce]'}`}>
                         Need 25+ seats, custom candidate/storage ceilings, high-volume AI credits, or bespoke enterprise invoicing? Activated directly with your account team.
                       </p>
                     </div>
@@ -2605,9 +2601,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         )
                       }
                       title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                      className={`shrink-0 h-10 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${aiUsage.plan?.isCustom
-                          ? 'border border-slate-300 bg-white hover:bg-slate-100 text-slate-800'
-                          : 'bg-white hover:bg-slate-100 text-slate-900'
+                      className={`shrink-0 h-10 px-4 rounded-full font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${aiUsage.plan?.isCustom
+                          ? 'border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f]'
+                          : 'bg-white hover:bg-[#f5f4f0] text-[#0e100f]'
                         }`}
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
@@ -2623,10 +2619,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
       {activeTab === 'addons' && (
         <div ref={extraSeatsRef} id="extra-seats-section" className="scroll-mt-4 space-y-5">
           {isManualOrCustomAgreement || !isSelfServeEnabled ? (
-            <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 flex flex-wrap items-center justify-between gap-4 text-xs">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 flex flex-wrap items-center justify-between gap-4 text-xs">
               <div className="space-y-1 max-w-2xl">
-                <h3 className="text-sm font-bold text-slate-900">Account-Managed Seats &amp; AI Credits</h3>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
+                <h3 className="text-sm font-bold text-[#0e100f]">Account-Managed Seats &amp; AI Credits</h3>
+                <p className="text-[11px] text-[#555958] leading-relaxed">
                   Seat expansion and additional AI credit allocations for your workspace are handled directly by your Account Team.
                 </p>
               </div>
@@ -2637,7 +2633,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   openAccountRequestModal(isManualOrCustomAgreement ? 'PLAN_ADJUSTMENT' : 'CUSTOM_QUOTE')
                 }
                 title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>Request Seats or Credits</span>
@@ -2646,24 +2642,22 @@ export const BillingView: React.FC<BillingViewProps> = ({
           ) : (
             <div className="space-y-5 text-xs">
               {/* Primary Card: Non-Expiring AI Credit Top-Up Packs */}
-              <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 space-y-5">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100">
-                      <Sparkles className="w-4 h-4" />
-                    </div>
+                  <div className="flex items-start gap-2.5">
+                    <Sparkles className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900">AI Credit Top-Up Packs</h3>
-                      <p className="text-[11px] text-slate-500">
+                      <h3 className="text-sm font-bold text-[#0e100f]">AI Credit Top-Up Packs</h3>
+                      <p className="text-[11px] text-[#555958]">
                         One-time add-on credits that never expire and automatically cover monthly overflows.
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800 tabular-nums">
+                    <span className="px-2.5 py-1 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[11px] font-semibold text-[#0f5c56] tabular-nums">
                       Wallet Balance: {(aiUsage?.purchasedCreditsRemaining ?? 0).toLocaleString()} credits
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-medium text-slate-600 shrink-0">
+                    <span className="px-2.5 py-1 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[11px] font-medium text-[#555958] shrink-0">
                       One-time · Never expires
                     </span>
                   </div>
@@ -2677,7 +2671,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <button
                       type="button"
                       onClick={() => navigateToBillingTab('plans')}
-                      className="px-3 py-1.5 rounded-lg bg-amber-900 hover:bg-amber-950 text-white font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                      className="px-3.5 py-1.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                     >
                       <span>Choose a Plan</span>
                       <ArrowRight className="w-3 h-3" />
@@ -2694,33 +2688,33 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     return (
                       <div
                         key={pack.code}
-                        className={`p-5 rounded-xl border flex flex-col justify-between gap-4 transition-shadow ${
+                        className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 transition-shadow ${
                           isBestValue
-                            ? 'border-emerald-200 bg-emerald-50/30 shadow-xs'
-                            : 'border-slate-200 bg-slate-50/50'
+                            ? 'border-[#0f5c56]/40 bg-[#eef7f5]/45'
+                            : 'border-[#e8e7e2] bg-[#fafaf8]'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-bold text-slate-900">
+                              <span className="text-sm font-bold text-[#0e100f]">
                                 +{pack.credits.toLocaleString()} SquadAI Credits
                               </span>
                               {isBestValue && (
-                                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-semibold">
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] text-[10px] font-semibold">
                                   Best Value · Save $52
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-600 mt-1">
+                            <p className="text-[11px] text-[#555958] mt-1">
                               ~${perThousandUsd}/1,000 credits · Credited immediately after checkout
                             </p>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="text-xl font-extrabold font-mono text-slate-900 tabular-nums">
+                            <div className="text-xl font-extrabold font-mono text-[#0e100f] tabular-nums">
                               ${(pack.priceCents / 100).toLocaleString()}
                             </div>
-                            <div className="text-[10px] text-slate-500">one-time · excl. tax</div>
+                            <div className="text-[10px] text-[#7c817f]">one-time · excl. tax</div>
                           </div>
                         </div>
 
@@ -2740,18 +2734,18 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             void handleCreditPackCheckout(pack.code);
                           }}
                           title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                          className={`w-full h-10 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors ${
+                          className={`w-full h-10 px-4 rounded-full font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors ${
                             packComingSoon || !hasBillingPermission
-                              ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                              ? 'bg-[#f5f4f0] text-[#a8aba9] border border-[#e8e7e2] cursor-not-allowed'
                               : disabledOnTrial
-                                ? 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 cursor-pointer'
-                                : 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer disabled:opacity-60'
+                                ? 'bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#d5d4ce] cursor-pointer'
+                                : 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white cursor-pointer disabled:opacity-60'
                           }`}
                         >
                           {!disabledOnTrial && busyAction === `pack_${pack.code}` ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : packComingSoon || !hasBillingPermission || disabledOnTrial ? (
-                            <Lock className="w-3.5 h-3.5 text-slate-400" />
+                            <Lock className="w-3.5 h-3.5 text-[#7c817f]" />
                           ) : (
                             <PlusCircle className="w-3.5 h-3.5" />
                           )}
@@ -2765,7 +2759,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                   : `Buy Pack · $${(pack.priceCents / 100).toLocaleString()}`}
                           </span>
                           {disabledOnTrial && !packComingSoon && hasBillingPermission && (
-                            <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                            <ArrowRight className="w-3.5 h-3.5 text-[#7c817f]" />
                           )}
                         </button>
                       </div>
@@ -2775,11 +2769,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
                 {/* Clean single-line team upgrade guidance for normal bucket accounts */}
                 {currentExtraSeats === 0 && !hasPendingSeatReduction && (
-                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                  <div className="pt-3 border-t border-[#eeede7] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#555958]">
                     <span>
                       Need more team users or larger monthly allowances? Upgrade your plan tier anytime ({' '}
-                      <strong>Starter 3</strong> → <strong>Team 6</strong> → <strong>Growth 12</strong> →{' '}
-                      <strong>Enterprise 24</strong> → <strong>Custom 25+</strong> ).
+                      <strong className="text-[#0e100f]">Starter 3</strong> → <strong className="text-[#0e100f]">Team 6</strong> → <strong className="text-[#0e100f]">Growth 12</strong> →{' '}
+                      <strong className="text-[#0e100f]">Enterprise 24</strong> → <strong className="text-[#0e100f]">Custom 25+</strong> ).
                     </span>
                     <button
                       type="button"
@@ -2788,7 +2782,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           ? openAccountRequestModal('CUSTOM_QUOTE')
                           : navigateToBillingTab('plans')
                       }
-                      className="font-semibold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="font-semibold text-[#0f5c56] hover:text-[#0c4c47] inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <span>{currentPlanCode === 'enterprise' ? 'Request 25+ Seats' : 'Compare Plans'}</span>
                       <ArrowRight className="w-3 h-3" />
@@ -2799,15 +2793,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
               {/* Legacy Extra Team Seats Card (ONLY shown to grandfathered workspaces that still hold/reduce legacy extra seats) */}
               {(currentExtraSeats > 0 || hasPendingSeatReduction) && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 space-y-5">
+                <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-xl bg-slate-100 text-slate-700">
-                        <Users className="w-4 h-4" />
-                      </div>
+                    <div className="flex items-start gap-2.5">
+                      <Users className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                       <div>
-                        <h3 className="text-sm font-bold text-slate-900">Legacy Extra Team Seats</h3>
-                        <p className="text-[11px] text-slate-500">
+                        <h3 className="text-sm font-bold text-[#0e100f]">Legacy Extra Team Seats</h3>
+                        <p className="text-[11px] text-[#555958]">
                           Grandfathered seat add-ons on your workspace · reduce or remove anytime
                         </p>
                       </div>
@@ -2824,7 +2816,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           }
                           onClick={() => openManageSeatsPopup('reduce')}
                           title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                          className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                          className="px-4 py-2 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] disabled:opacity-40 disabled:cursor-not-allowed text-[#0e100f] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                           <UserMinus className="w-3.5 h-3.5 text-rose-600" />
                           <span>Reduce Legacy Extra Seats</span>
@@ -2837,7 +2829,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             ? openAccountRequestModal('CUSTOM_QUOTE')
                             : navigateToBillingTab('plans')
                         }
-                        className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <ArrowRight className="w-3.5 h-3.5" />
                         <span>Upgrade Plan Bucket</span>
@@ -2845,46 +2837,46 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
-                    <div className="bg-white rounded-lg border border-slate-200/70 px-3 py-2.5">
-                      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl bg-[#fafaf8] border border-[#e8e7e2] p-3.5">
+                    <div className="bg-white rounded-xl border border-[#eeede7] px-3 py-2.5">
+                      <div className="text-[10px] font-medium uppercase tracking-wide text-[#7c817f]">
                         Plan Included
                       </div>
-                      <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                      <div className="text-base font-bold text-[#0e100f] mt-0.5 tabular-nums">
                         {includedUsersCount} seats
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate">{currentPlanName}</div>
+                      <div className="text-[11px] text-[#555958] truncate">{currentPlanName}</div>
                     </div>
-                    <div className="bg-white rounded-lg border border-slate-200/70 px-3 py-2.5">
-                      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                    <div className="bg-white rounded-xl border border-[#eeede7] px-3 py-2.5">
+                      <div className="text-[10px] font-medium uppercase tracking-wide text-[#7c817f]">
                         Legacy Extra Seats
                       </div>
-                      <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                      <div className="text-base font-bold text-[#0e100f] mt-0.5 tabular-nums">
                         +{currentExtraSeats}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate">
+                      <div className="text-[11px] text-[#555958] truncate">
                         {seatBillingInterval === 'annual' ? 'Annual cycle' : 'Monthly cycle'}
                       </div>
                     </div>
-                    <div className="bg-white rounded-lg border border-slate-200/70 px-3 py-2.5">
-                      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                    <div className="bg-white rounded-xl border border-[#eeede7] px-3 py-2.5">
+                      <div className="text-[10px] font-medium uppercase tracking-wide text-[#7c817f]">
                         Active / Invited Users
                       </div>
-                      <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                      <div className="text-base font-bold text-[#0e100f] mt-0.5 tabular-nums">
                         {activeUsersCount}{' '}
-                        <span className="text-xs font-normal text-slate-500">
+                        <span className="text-xs font-normal text-[#555958]">
                           / {totalSeatCapacity}
                         </span>
                       </div>
                     </div>
-                    <div className="bg-white rounded-lg border border-slate-200/70 px-3 py-2.5">
-                      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                    <div className="bg-white rounded-xl border border-[#eeede7] px-3 py-2.5">
+                      <div className="text-[10px] font-medium uppercase tracking-wide text-[#7c817f]">
                         Available Slots
                       </div>
-                      <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                      <div className="text-base font-bold text-[#0e100f] mt-0.5 tabular-nums">
                         {openSeatCapacity}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate">
+                      <div className="text-[11px] text-[#555958] truncate">
                         {openSeatCapacity === 0
                           ? 'At capacity limit'
                           : `${openSeatCapacity} open slot${openSeatCapacity === 1 ? '' : 's'}`}
@@ -2927,7 +2919,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         disabled={!hasBillingPermission || busyAction === 'cancel_scheduled_seats'}
                         onClick={() => void handleCancelScheduledSeatChange()}
                         title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                        className="px-3.5 py-2 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0"
+                        className="px-3.5 py-2 rounded-full border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0"
                       >
                         {busyAction === 'cancel_scheduled_seats' ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2946,16 +2938,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
           {/* Purchased & Granted Add-on Credits & Team Seats Ledger inside Seats & Credits Tab */}
           {combinedAddonHistory.length > 0 ? (
             <div className={`${STAFFING_GRID_FRAME_CLASS} text-xs`}>
-              <div className="px-4 py-2.5 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600">
+              <div className="px-4 py-3 bg-[#f5f4f0] border-b border-[#eeede7] flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#555958]">
                 <div className="flex items-center gap-2">
-                  <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Purchased &amp; Granted AI Credits &amp; Extra Seats</span>
-                  <span className="text-slate-400 font-normal">
+                  <PlusCircle className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  <span className="text-[#0e100f]">Purchased &amp; Granted AI Credits &amp; Extra Seats</span>
+                  <span className="text-[#7c817f] font-normal">
                     ({filteredAddonHistory.length}{' '}
                     {filteredAddonHistory.length === 1 ? 'record' : 'records'})
                   </span>
                 </div>
-                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px]">
+                <div className="inline-flex items-center p-0.5 rounded-full bg-white border border-[#e8e7e2] text-[11px]">
                   {(
                     [
                       { id: 'all', label: 'All' },
@@ -2967,9 +2959,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => setAddonLedgerFilter(opt.id)}
-                      className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${addonLedgerFilter === opt.id
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                      className={`px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer ${addonLedgerFilter === opt.id
+                          ? 'bg-[#0e100f] text-white'
+                          : 'text-[#555958] hover:text-[#0e100f]'
                         }`}
                     >
                       {opt.label}
@@ -2995,12 +2987,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       />
                     </tr>
                   </thead>
-                  <tbody className="text-slate-700">
+                  <tbody className="text-[#555958]">
                     {purchasesPagination.pagedItems.length === 0 ? (
                       <tr>
                         <td
                           colSpan={4}
-                          className="px-4 py-6 text-center text-[11px] text-slate-500 bg-white"
+                          className="px-4 py-6 text-center text-[11px] text-[#7c817f] bg-white"
                         >
                           No {addonLedgerFilter === 'seats' ? 'team seat' : 'AI credit'} add-on records match this filter.
                         </td>
@@ -3009,7 +3001,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       purchasesPagination.pagedItems.map((entry) => (
                         <tr key={entry.id} className={STAFFING_GRID_ROW_STATIC_CLASS}>
                           <td
-                            className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-mono font-semibold tabular-nums whitespace-nowrap ${entry.kind === 'seats' ? 'text-brand-700' : 'text-emerald-700'
+                            className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-mono font-semibold tabular-nums whitespace-nowrap ${entry.kind === 'seats' ? 'text-[#0f5c56]' : 'text-emerald-700'
                               }`}
                           >
                             {entry.kind === 'seats'
@@ -3019,51 +3011,51 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
-                                className={`px-2 py-0.5 rounded border font-semibold text-[10px] ${entry.kind === 'seats'
-                                    ? 'bg-brand-50 border-brand-200 text-brand-700'
+                                className={`px-2.5 py-0.5 rounded-full border font-semibold text-[10px] ${entry.kind === 'seats'
+                                    ? 'bg-[#eef7f5] border-[#cde6df] text-[#0f5c56]'
                                     : 'bg-emerald-50/70 border-emerald-200 text-emerald-700'
                                   }`}
                               >
                                 {entry.kind === 'seats' ? 'SEATS' : 'AI CREDITS'}
                               </span>
-                              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-medium text-[10px]">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#555958] font-medium text-[10px]">
                                 {entry.source}
                               </span>
                               {entry.refundStatus === 'refunded' ? (
-                                <span className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">
+                                <span className="px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">
                                   Refunded
                                 </span>
                               ) : entry.kind === 'credits' && entry.source === 'PURCHASE' ? (
-                                <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium text-[10px]">
+                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium text-[10px]">
                                   {typeof entry.creditsRemaining === 'number'
                                     ? `${entry.creditsRemaining.toLocaleString()} left`
                                     : 'Active'}
                                   {entry.refundEligible ? ' · Unused' : ''}
                                 </span>
                               ) : entry.kind === 'seats' ? (
-                                <span className="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-700 font-medium text-[10px]">
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[#555958] font-medium text-[10px]">
                                   Applied
                                 </span>
                               ) : null}
                             </div>
                           </td>
-                          <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-600`}>
+                          <td className={`${STAFFING_GRID_CELL_CLASS} text-[#555958]`}>
                             <div className="flex items-center gap-2 flex-wrap">
                               <span>{entry.notes}</span>
                               {typeof entry.amountCents === 'number' && entry.amountCents > 0 && (
-                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-semibold">
+                                <span className="px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-mono text-[10px] font-semibold">
                                   {formatUsdFromCents(entry.amountCents, entry.currencyCode || 'USD')}
                                 </span>
                               )}
                             </div>
                             {entry.paymentRef && (
-                              <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                              <div className="text-[10px] font-mono text-[#7c817f] mt-0.5">
                                 {entry.paymentRef}
                               </div>
                             )}
                           </td>
                           <td
-                            className={`${STAFFING_GRID_CELL_CLASS} text-right text-slate-500 tabular-nums whitespace-nowrap`}
+                            className={`${STAFFING_GRID_CELL_CLASS} text-right text-[#555958] tabular-nums whitespace-nowrap`}
                           >
                             {new Date(entry.createdAt).toLocaleString()}
                           </td>
@@ -3085,7 +3077,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               )}
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-6 text-center text-[11px] text-slate-500">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 text-center text-[11px] text-[#7c817f]">
               No purchased or granted AI credits or extra seats recorded yet.
             </div>
           )}
@@ -3095,17 +3087,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
       {/* TAB 3: Invoices, Payment History & Customer Portal */}
       {activeTab === 'history' && (
         <div className="space-y-5 text-xs">
-          <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1 max-w-2xl">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-slate-100 text-slate-700">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <h3 className="text-sm font-bold text-slate-900">Invoices, Tax Receipts &amp; Card Details</h3>
+                <FileText className="w-4 h-4 text-[#0f5c56] shrink-0" />
+                <h3 className="text-sm font-bold text-[#0e100f]">Invoices, Tax Receipts &amp; Card Details</h3>
               </div>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
+              <p className="text-[11px] text-[#555958] leading-relaxed">
                 Download PDF tax invoices, update VAT/GST details, or change your saved payment card securely through{' '}
-                <strong>{paymentConfig?.provider === 'paddle' ? 'Paddle.com' : 'Dodo Payments'}</strong>.
+                <strong className="text-[#0e100f]">{paymentConfig?.provider === 'paddle' ? 'Paddle.com' : 'Dodo Payments'}</strong>.
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -3115,7 +3105,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   disabled={!hasBillingPermission || busyAction === 'portal'}
                   onClick={() => void handleOpenBillingPortal()}
                   title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   {busyAction === 'portal' ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -3125,7 +3115,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <span>Open Customer Portal</span>
                 </button>
               ) : (
-                <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-medium">
+                <span className="px-3.5 py-1.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#555958] text-[11px] font-medium">
                   Available once a paid self-serve subscription is active
                 </span>
               )}
@@ -3133,17 +3123,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
           </div>
 
           <div className={`${STAFFING_GRID_FRAME_CLASS} text-xs`}>
-            <div className="px-4 py-3 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-3 bg-[#f5f4f0] border-b border-[#eeede7] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <FileText className="w-3.5 h-3.5 text-brand-600" />
-                <span className="text-[12px] font-bold text-slate-800">All Billing Invoices</span>
-                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold text-[11px] tabular-nums">
+                <FileText className="w-3.5 h-3.5 text-[#0f5c56]" />
+                <span className="text-[12px] font-bold text-[#0e100f]">All Billing Invoices</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] tabular-nums">
                   {filteredInvoices.length}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px]">
+                <div className="inline-flex items-center p-0.5 rounded-full bg-white border border-[#e8e7e2] text-[11px]">
                   {(
                     [
                       { id: 'all', label: 'All' },
@@ -3156,9 +3146,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => setInvoiceStatusFilter(opt.id)}
-                      className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${invoiceStatusFilter === opt.id
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                      className={`px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer ${invoiceStatusFilter === opt.id
+                          ? 'bg-[#0e100f] text-white'
+                          : 'text-[#555958] hover:text-[#0e100f]'
                         }`}
                     >
                       {opt.label}
@@ -3167,19 +3157,19 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 </div>
 
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={invoiceSearch}
                     onChange={(e) => setInvoiceSearch(e.target.value)}
                     placeholder="Search invoice #, plan..."
-                    className="h-7 w-48 sm:w-56 pl-8 pr-7 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                    className="h-8 w-48 sm:w-56 pl-8 pr-7 rounded-xl border border-[#d5d4ce] bg-white text-[11px] text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none focus:border-[#0f5c56] focus:ring-1 focus:ring-[#0f5c56]"
                   />
                   {invoiceSearch && (
                     <button
                       type="button"
                       onClick={() => setInvoiceSearch('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
                       aria-label="Clear invoice search"
                     >
                       <X className="w-3 h-3" />
@@ -3190,8 +3180,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </div>
 
             {invoicesLoading ? (
-              <div className="py-12 flex items-center justify-center gap-2 text-slate-500 text-xs">
-                <Loader2 className="w-4 h-4 animate-spin text-brand-600" />
+              <div className="py-12 flex items-center justify-center gap-2 text-[#555958] text-xs">
+                <Loader2 className="w-4 h-4 animate-spin text-[#0f5c56]" />
                 <span>Loading billing invoices...</span>
               </div>
             ) : invoicesError ? (
@@ -3200,15 +3190,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void loadBillingData({ manualRefresh: true })}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>Retry</span>
                 </button>
               </div>
             ) : filteredInvoices.length === 0 ? (
-              <div className="p-8 text-center space-y-1.5 text-[11px] text-slate-500">
-                <div className="font-medium text-slate-700">
+              <div className="p-8 text-center space-y-1.5 text-[11px] text-[#555958]">
+                <div className="font-medium text-[#0e100f]">
                   {invoices.length === 0
                     ? 'No billing invoices recorded yet'
                     : 'No invoices match the current filter'}
@@ -3247,7 +3237,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <GridColumnHeader label="Invoice PDF" align="right" />
                       </tr>
                     </thead>
-                    <tbody className="text-slate-700">
+                    <tbody className="text-[#555958]">
                       {invoicesPagination.pagedItems.map((inv) => {
                         const statusMeta = getInvoiceStatusDisplay(inv.status);
                         const dateIso = inv.billedAt || inv.createdAt;
@@ -3257,16 +3247,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             <td
                               className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} whitespace-nowrap`}
                             >
-                              <div className="font-semibold text-slate-900 font-mono">
+                              <div className="font-semibold text-[#0e100f] font-mono">
                                 {inv.invoiceNumber || `#${inv.id.slice(0, 16)}${inv.id.length > 16 ? '…' : ''}`}
                               </div>
                               {inv.invoiceNumber && (
-                                <div className="text-[10px] font-mono text-slate-400 mt-0.5 truncate max-w-[160px]">
+                                <div className="text-[10px] font-mono text-[#7c817f] mt-0.5 truncate max-w-[160px]">
                                   {inv.id}
                                 </div>
                               )}
                             </td>
-                            <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-700 font-medium`}>
+                            <td className={`${STAFFING_GRID_CELL_CLASS} text-[#0e100f] font-medium`}>
                               {inv.description}
                             </td>
                             <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
@@ -3275,17 +3265,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             <td
                               className={`${STAFFING_GRID_CELL_CLASS} text-right tabular-nums whitespace-nowrap`}
                             >
-                              <div className="font-semibold text-slate-900">
+                              <div className="font-semibold text-[#0e100f]">
                                 {formatUsdFromCents(inv.amountCents, inv.currencyCode)}
                               </div>
                               {inv.taxCents > 0 && (
-                                <div className="text-[10px] text-slate-400">
+                                <div className="text-[10px] text-[#7c817f]">
                                   incl. {formatUsdFromCents(inv.taxCents, inv.currencyCode)} tax
                                 </div>
                               )}
                             </td>
                             <td
-                              className={`${STAFFING_GRID_CELL_CLASS} text-right text-slate-500 tabular-nums whitespace-nowrap`}
+                              className={`${STAFFING_GRID_CELL_CLASS} text-right text-[#555958] tabular-nums whitespace-nowrap`}
                             >
                               {new Date(dateIso).toLocaleDateString('en-US', {
                                 month: 'short',
@@ -3304,7 +3294,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                       ? 'Super Admin billing permission required'
                                       : 'Download PDF tax invoice'
                                   }
-                                  className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                                  className="h-7 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] disabled:opacity-50 disabled:cursor-not-allowed text-[#0e100f] font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                                 >
                                   {isDownloading ? (
                                     <Loader2 className="w-3 h-3 animate-spin" />
@@ -3314,7 +3304,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                   <span>PDF</span>
                                 </button>
                               ) : (
-                                <span className="text-slate-400 text-[11px]">—</span>
+                                <span className="text-[#7c817f] text-[11px]">—</span>
                               )}
                             </td>
                           </tr>
@@ -3338,12 +3328,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
       )}
 
       {/* Merchant of Record & Billing Policy Alignment Footer */}
-      <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-600">
+      <div className="rounded-2xl border border-[#e8e7e2] bg-[#f5f4f0] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#555958]">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+          <ShieldCheck className="w-4 h-4 text-[#0f5c56] shrink-0" />
           <span>
             Payments &amp; tax invoices handled by{' '}
-            <strong>
+            <strong className="text-[#0e100f]">
               {paymentConfig?.provider === 'paddle' ? 'Paddle.com' : 'Dodo Payments'}
             </strong>{' '}
             (Merchant of Record) · All prices in USD exclusive of applicable VAT, GST, or sales tax.
@@ -3354,7 +3344,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
             href="https://squadpipe.com/pricing"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-slate-600 hover:text-brand-600 underline"
+            className="text-[#555958] hover:text-[#0f5c56] underline"
           >
             Pricing
           </a>
@@ -3362,7 +3352,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
             href="https://squadpipe.com/refund-policy"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-slate-600 hover:text-brand-600 underline"
+            className="text-[#555958] hover:text-[#0f5c56] underline"
           >
             Refund Policy
           </a>
@@ -3370,13 +3360,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
             href="https://squadpipe.com/legal"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-slate-600 hover:text-brand-600 underline"
+            className="text-[#555958] hover:text-[#0f5c56] underline"
           >
             Terms &amp; Privacy
           </a>
           <a
             href="mailto:sales@squadpipe.com"
-            className="text-slate-600 hover:text-brand-600 underline"
+            className="text-[#555958] hover:text-[#0f5c56] underline"
           >
             sales@squadpipe.com
           </a>
@@ -3387,17 +3377,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
       {previewModalOpen && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+            className="fixed inset-0 z-[120] bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => !busyAction && setPreviewModalOpen(false)}
           >
             <div
-              className="w-full max-w-lg max-h-[90vh] flex flex-col bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
+              className="w-full max-w-lg max-h-[90vh] flex flex-col bg-[#fafaf8] rounded-2xl border border-[#e8e7e2] popover-shadow overflow-hidden text-xs"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+              <div className="px-5 py-3.5 bg-white border-b border-[#eeede7] flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2">
-                  <CreditCard className="w-4 h-4 text-brand-600" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <CreditCard className="w-4 h-4 text-[#0f5c56]" />
+                  <h3 className="text-[15px] font-bold text-[#0e100f] tracking-[-0.015em]">
                     Review Checkout &amp; Balance Adjustment
                   </h3>
                 </div>
@@ -3405,7 +3395,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   type="button"
                   disabled={busyAction === 'confirm_checkout'}
                   onClick={() => setPreviewModalOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3413,8 +3403,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
               <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1">
                 {previewLoading ? (
-                  <div className="py-10 flex flex-col items-center justify-center gap-2 text-slate-500">
-                    <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
+                  <div className="py-10 flex flex-col items-center justify-center gap-2 text-[#555958]">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#0f5c56]" />
                     <span>Calculating unused plan balance and checkout total...</span>
                   </div>
                 ) : previewError ? (
@@ -3424,11 +3414,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
                 ) : previewSummary ? (
                   <>
-                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
-                      <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
+                    <div className="rounded-xl bg-white border border-[#e8e7e2] p-3.5 space-y-1.5">
+                      <div className="text-[11px] text-[#7c817f] uppercase tracking-wider font-semibold">
                         Plan Change Summary
                       </div>
-                      <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#0e100f]">
                         <span>Current:</span>
                         <span>
                           {previewSummary.currentPlanName} (
@@ -3439,7 +3429,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           )
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-xs font-bold text-brand-700">
+                      <div className="flex items-center justify-between text-xs font-bold text-[#0f5c56]">
                         <span>New Selection:</span>
                         <span>
                           {PLAN_DISPLAY_LABELS[previewSummary.targetPlanCode]} (
@@ -3455,7 +3445,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <div className="space-y-2 pt-1">
                       {previewSummary.isDirectSubscriptionUpdate ? (
                         <>
-                          <div className="flex items-center justify-between text-slate-600">
+                          <div className="flex items-center justify-between text-[#555958]">
                             <span>
                               Prorated {previewSummary.targetPlanName} Charge (
                               {previewSummary.targetBillingInterval === 'annual' ? 'Annual' : 'Monthly'}
@@ -3464,7 +3454,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                 : ''}
                               )
                             </span>
-                            <span className="font-mono font-semibold text-slate-900">
+                            <span className="font-mono font-semibold text-[#0e100f]">
                               {formatUsdFromCents(
                                 previewSummary.proratedNewPlanChargeCents ??
                                 previewSummary.targetSubtotalCents,
@@ -3484,7 +3474,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             </span>
                           </div>
 
-                          <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
+                          <div className="flex items-center justify-between pt-2.5 border-t border-[#eeede7] text-sm font-bold text-[#0e100f]">
                             <span>
                               {previewSummary.estimatedDueTodayCents === 0
                                 ? 'Due Today'
@@ -3497,7 +3487,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               )}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-500">
+                          <div className="text-[10px] text-[#7c817f]">
                             {previewSummary.estimatedDueTodayCents === 0
                               ? 'Covered completely by your existing plan balance credit.'
                               : 'Excluding tax — applicable VAT, GST, or sales tax is calculated by Paddle on the checkout page based on your billing address.'}
@@ -3505,12 +3495,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         </>
                       ) : (
                         <>
-                          <div className="flex items-center justify-between text-slate-600">
+                          <div className="flex items-center justify-between text-[#555958]">
                             <span>
                               New Plan Subtotal (
                               {previewSummary.targetBillingInterval === 'annual' ? '1 year' : '1 month'})
                             </span>
-                            <span className="font-mono font-semibold text-slate-900">
+                            <span className="font-mono font-semibold text-[#0e100f]">
                               {formatUsdFromCents(
                                 previewSummary.targetSubtotalCents,
                                 previewSummary.currencyCode
@@ -3531,7 +3521,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             </div>
                           )}
 
-                          <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
+                          <div className="flex items-center justify-between pt-2.5 border-t border-[#eeede7] text-sm font-bold text-[#0e100f]">
                             <span>Estimated Due Today (excl. tax)</span>
                             <span className="font-mono text-base">
                               {formatUsdFromCents(
@@ -3540,7 +3530,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               )}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-500">
+                          <div className="text-[10px] text-[#7c817f]">
                             Excluding tax — applicable VAT, GST, or sales tax is calculated at checkout based on your billing address.
                           </div>
                         </>
@@ -3553,15 +3543,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           type="checkbox"
                           checked={confirmCustomSwitch}
                           onChange={(e) => setConfirmCustomSwitch(e.target.checked)}
-                          className="mt-0.5 rounded border-amber-400 text-brand-600 focus:ring-brand-500 cursor-pointer"
+                          className="mt-0.5 rounded border-amber-400 accent-[#0f5c56] cursor-pointer"
                         />
                         <span>
                           <strong>Confirm switch from {currentPlanName}:</strong> Starting self-serve card checkout replaces your managed custom agreement pricing and quotas once payment finishes.
                         </span>
                       </label>
                     ) : (
-                      <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3 flex items-start gap-2 text-[11px] text-emerald-900 leading-relaxed">
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <div className="rounded-xl bg-[#eef7f5] border border-[#cde6df] p-3 flex items-start gap-2 text-[11px] text-[#0e100f] leading-relaxed">
+                        <ShieldCheck className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                         <span>
                           {previewSummary.isUpgradeFromActive
                             ? currentPlanRank > (PLAN_ORDER[previewSummary.targetPlanCode] ?? 0)
@@ -3575,12 +3565,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 ) : null}
               </div>
 
-              <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
+              <div className="px-5 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={busyAction === 'confirm_checkout'}
                   onClick={() => setPreviewModalOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold whitespace-nowrap cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] font-semibold whitespace-nowrap cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -3593,7 +3583,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       (isManualOrCustomAgreement && !confirmCustomSwitch)
                     }
                     onClick={() => void handleConfirmPreviewCheckout()}
-                    className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
                     {busyAction === 'confirm_checkout' ? (
                       <>
@@ -3632,23 +3622,23 @@ export const BillingView: React.FC<BillingViewProps> = ({
       {cancelModalOpen && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+            className="fixed inset-0 z-[120] bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => !cancellingPlan && setCancelModalOpen(false)}
           >
             <div
-              className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
+              className="w-full max-w-md bg-[#fafaf8] rounded-2xl border border-[#e8e7e2] popover-shadow overflow-hidden text-xs"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="px-5 py-4 bg-white border-b border-[#eeede7] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-rose-600" />
-                  <h3 className="text-sm font-bold text-slate-900">Cancel {currentPlanName} Plan</h3>
+                  <h3 className="text-[15px] font-bold text-[#0e100f] tracking-[-0.015em]">Cancel {currentPlanName} Plan</h3>
                 </div>
                 <button
                   type="button"
                   disabled={cancellingPlan}
                   onClick={() => setCancelModalOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3678,16 +3668,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       onCloseModal: () => setCancelModalOpen(false),
                     })}
 
-                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
-                      <div className="flex items-center justify-between text-slate-600">
+                    <div className="rounded-xl bg-white border border-[#e8e7e2] p-3.5 space-y-1.5">
+                      <div className="flex items-center justify-between text-[#555958]">
                         <span>Current Active / Invited Users:</span>
-                        <span className="font-semibold text-slate-900">{activeUsersCount} users</span>
+                        <span className="font-semibold text-[#0e100f]">{activeUsersCount} users</span>
                       </div>
-                      <div className="flex items-center justify-between text-slate-600">
+                      <div className="flex items-center justify-between text-[#555958]">
                         <span>Allowed to Cancel:</span>
-                        <span className="font-semibold text-slate-900">1 workspace owner only</span>
+                        <span className="font-semibold text-[#0e100f]">1 workspace owner only</span>
                       </div>
-                      <div className="flex items-center justify-between text-rose-700 font-semibold pt-1 border-t border-slate-200/80">
+                      <div className="flex items-center justify-between text-rose-700 font-semibold pt-1 border-t border-[#eeede7]">
                         <span>Users to Remove / Suspend First:</span>
                         <span>
                           {excessUsersForPlanCancel > 0 ? excessUsersForPlanCancel : 'Extra team members'}
@@ -3697,7 +3687,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </>
                 ) : (
                   <>
-                    <p className="text-slate-600 leading-relaxed">
+                    <p className="text-[#555958] leading-relaxed">
                       Choose how you want to cancel your subscription. Your top-up credit wallet and workspace data will stay preserved.
                     </p>
                     {currentExtraSeats > 0 && (
@@ -3709,8 +3699,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
                     <label
                       className={`block p-3.5 rounded-xl border cursor-pointer transition-colors ${!cancelImmediately
-                          ? 'border-brand-500 bg-brand-50/40'
-                          : 'border-slate-200 hover:bg-slate-50'
+                          ? 'border-[#0f5c56] bg-[#eef7f5]'
+                          : 'border-[#e8e7e2] bg-white hover:bg-[#f5f4f0]'
                         }`}
                     >
                       <div className="flex items-start gap-2.5">
@@ -3719,13 +3709,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           name="cancelTiming"
                           checked={!cancelImmediately}
                           onChange={() => setCancelImmediately(false)}
-                          className="mt-0.5"
+                          className="mt-0.5 accent-[#0f5c56]"
                         />
                         <div>
-                          <div className="font-bold text-slate-900">
+                          <div className="font-bold text-[#0e100f]">
                             Cancel at end of billing period (Recommended)
                           </div>
-                          <div className="text-[11px] text-slate-600 mt-0.5">
+                          <div className="text-[11px] text-[#555958] mt-0.5">
                             Keep full access until{' '}
                             {billingInfo?.currentPeriodEnd
                               ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
@@ -3743,7 +3733,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <label
                       className={`block p-3.5 rounded-xl border cursor-pointer transition-colors ${cancelImmediately
                           ? 'border-rose-500 bg-rose-50/50'
-                          : 'border-slate-200 hover:bg-slate-50'
+                          : 'border-[#e8e7e2] bg-white hover:bg-[#f5f4f0]'
                         }`}
                     >
                       <div className="flex items-start gap-2.5">
@@ -3752,7 +3742,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           name="cancelTiming"
                           checked={cancelImmediately}
                           onChange={() => setCancelImmediately(true)}
-                          className="mt-0.5"
+                          className="mt-0.5 accent-rose-600"
                         />
                         <div>
                           <div className="font-bold text-rose-900">Cancel immediately</div>
@@ -3766,12 +3756,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 )}
               </div>
 
-              <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div className="px-5 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
                 <button
                   type="button"
                   disabled={cancellingPlan}
                   onClick={() => setCancelModalOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] font-semibold cursor-pointer"
                 >
                   Keep Subscription
                 </button>
@@ -3779,7 +3769,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   type="button"
                   disabled={cancellingPlan || excessUsersForPlanCancel > 0 || Boolean(cancelServerError)}
                   onClick={() => void handleConfirmCancelSubscription()}
-                  className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {cancellingPlan && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>
@@ -3796,23 +3786,23 @@ export const BillingView: React.FC<BillingViewProps> = ({
       {seatModalOpen && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+            className="fixed inset-0 z-[120] bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => !seatModalSubmitting && setSeatModalOpen(false)}
           >
             <div
-              className="w-full max-w-lg max-h-[90vh] flex flex-col bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
+              className="w-full max-w-lg max-h-[90vh] flex flex-col bg-[#fafaf8] rounded-2xl border border-[#e8e7e2] popover-shadow overflow-hidden text-xs"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+              <div className="px-5 py-3.5 bg-white border-b border-[#eeede7] flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-brand-600" />
-                  <h3 className="text-sm font-bold text-slate-900">Manage Extra Team Seats</h3>
+                  <Users className="w-4 h-4 text-[#0f5c56]" />
+                  <h3 className="text-[15px] font-bold text-[#0e100f] tracking-[-0.015em]">Manage Extra Team Seats</h3>
                 </div>
                 <button
                   type="button"
                   disabled={seatModalSubmitting}
                   onClick={() => setSeatModalOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3820,18 +3810,18 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
               <div className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1">
                 {/* Target Seat Stepper & Quick Presets */}
-                <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 space-y-3">
+                <div className="rounded-xl border border-[#e8e7e2] bg-white p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-500">
-                      Current: <strong className="text-slate-800">{currentExtraSeats} extra</strong> ({totalSeatCapacity} total)
+                    <span className="text-[11px] text-[#555958]">
+                      Current: <strong className="text-[#0e100f]">{currentExtraSeats} extra</strong> ({totalSeatCapacity} total)
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-md font-semibold text-[11px] ${
+                      className={`px-2.5 py-0.5 rounded-full font-semibold text-[11px] ${
                         isAddingTargetSeats
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'bg-[#eef7f5] text-[#0f5c56] border border-[#cde6df]'
                           : isReducingTargetSeats
                             ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                            : 'bg-slate-100 text-slate-600 border border-slate-200'
+                            : 'bg-[#f5f4f0] text-[#555958] border border-[#e8e7e2]'
                       }`}
                     >
                       {isAddingTargetSeats
@@ -3846,7 +3836,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
                   {/* Stepper Bar */}
                   <div className="flex items-center justify-between gap-3">
-                    <div className="inline-flex items-center rounded-xl border border-slate-300 bg-white overflow-hidden">
+                    <div className="inline-flex items-center rounded-xl border border-[#d5d4ce] bg-white overflow-hidden">
                       <button
                         type="button"
                         aria-label="Decrease extra seats"
@@ -3855,7 +3845,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           setSeatModalServerError(null);
                           setTargetExtraSeats(Math.max(0, cleanTargetExtraSeats - 1));
                         }}
-                        className="w-9 h-9 flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                        className="w-9 h-9 flex items-center justify-center text-[#0e100f] hover:bg-[#f5f4f0] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
@@ -3877,7 +3867,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           );
                         }}
                         disabled={seatModalSubmitting}
-                        className="w-16 h-9 border-x border-slate-200 bg-white text-center font-mono font-bold text-sm text-slate-900 focus:outline-none"
+                        className="w-16 h-9 border-x border-[#e8e7e2] bg-white text-center font-mono font-bold text-sm text-[#0e100f] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -3887,7 +3877,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           setSeatModalServerError(null);
                           setTargetExtraSeats(Math.min(currentExtraSeats, cleanTargetExtraSeats + 1));
                         }}
-                        className="w-9 h-9 flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                        className="w-9 h-9 flex items-center justify-center text-[#0e100f] hover:bg-[#f5f4f0] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -3905,7 +3895,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               setSeatModalServerError(null);
                               setTargetExtraSeats(Math.max(0, cleanTargetExtraSeats + delta));
                             }}
-                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer disabled:opacity-40"
+                            className="px-3 py-1.5 rounded-full text-[11px] font-mono font-semibold border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] cursor-pointer disabled:opacity-40"
                           >
                             {delta}
                           </button>
@@ -3919,7 +3909,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             setSeatModalServerError(null);
                             setTargetExtraSeats(0);
                           }}
-                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer disabled:opacity-40"
+                          className="px-3 py-1.5 rounded-full text-[11px] font-semibold border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer disabled:opacity-40"
                         >
                           Remove All
                         </button>
@@ -3930,9 +3920,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
                 {/* Branch A: Unchanged */}
                 {!isAddingTargetSeats && !isReducingTargetSeats && (
-                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 text-[11px] text-slate-600 leading-relaxed">
+                  <div className="rounded-xl bg-white border border-[#e8e7e2] p-3.5 text-[11px] text-[#555958] leading-relaxed">
                     Your workspace currently has{' '}
-                    <strong>{currentExtraSeats} legacy extra</strong> seat
+                    <strong className="text-[#0e100f]">{currentExtraSeats} legacy extra</strong> seat
                     {currentExtraSeats === 1 ? '' : 's'} ({totalSeatCapacity} total including{' '}
                     {includedUsersCount} {currentPlanName} seats). Adjust below to reduce or remove them, or upgrade plans in the Plans tab for higher seat buckets.
                   </div>
@@ -3942,8 +3932,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 {isAddingTargetSeats && (
                   <>
                     {seatAddOnLoading ? (
-                      <div className="py-7 flex flex-col items-center justify-center gap-2 text-slate-500">
-                        <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
+                      <div className="py-7 flex flex-col items-center justify-center gap-2 text-[#555958]">
+                        <Loader2 className="w-5 h-5 animate-spin text-[#0f5c56]" />
                         <span>Calculating extra team seat pricing...</span>
                       </div>
                     ) : seatAddOnError ? (
@@ -3953,8 +3943,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       </div>
                     ) : seatAddOnSummary ? (
                       <>
-                        <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1">
-                          <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+                        <div className="rounded-xl bg-white border border-[#e8e7e2] p-3 space-y-1">
+                          <div className="flex items-center justify-between text-xs font-bold text-[#0e100f]">
                             <span>
                               +{seatAddOnSummary.addedSeats} New Extra Seat
                               {seatAddOnSummary.addedSeats === 1 ? '' : 's'}
@@ -3967,18 +3957,18 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               /{seatAddOnSummary.billingInterval === 'annual' ? 'yr' : 'mo'} ea
                             </span>
                           </div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-[#555958]">
                             Recurring extra seats: {seatAddOnSummary.currentExtraSeats} →{' '}
-                            <strong>{seatAddOnSummary.targetExtraSeats}</strong>
+                            <strong className="text-[#0e100f]">{seatAddOnSummary.targetExtraSeats}</strong>
                           </div>
                         </div>
 
                         <div className="space-y-1.5 pt-0.5">
                           {(seatAddOnSummary.discountAmountCents ?? 0) > 0 && (
                             <>
-                              <div className="flex items-center justify-between text-slate-600">
+                              <div className="flex items-center justify-between text-[#555958]">
                                 <span>Prorated before discount</span>
-                                <span className="font-mono text-slate-700">
+                                <span className="font-mono text-[#0e100f]">
                                   {formatUsdFromCents(
                                     seatAddOnSummary.rawImmediateSubtotalCents ??
                                       seatAddOnSummary.immediateSubtotalCents +
@@ -4003,16 +3993,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               </div>
                             </>
                           )}
-                          <div className="flex items-center justify-between text-slate-600">
+                          <div className="flex items-center justify-between text-[#555958]">
                             <span>Prorated for rest of current cycle (excl. tax)</span>
-                            <span className="font-mono font-semibold text-slate-900">
+                            <span className="font-mono font-semibold text-[#0e100f]">
                               {formatUsdFromCents(
                                 seatAddOnSummary.immediateSubtotalCents,
                                 seatAddOnSummary.currencyCode
                               )}
                             </span>
                           </div>
-                          <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-sm font-bold text-slate-900">
+                          <div className="flex items-center justify-between pt-2 border-t border-[#eeede7] text-sm font-bold text-[#0e100f]">
                             <span>Due Today (excl. tax)</span>
                             <span className="font-mono text-base">
                               {formatUsdFromCents(
@@ -4021,7 +4011,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               )}
                             </span>
                           </div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-[#7c817f]">
                             Adds +
                             {formatUsdFromCents(
                               seatAddOnSummary.discountedAddedRecurringCents ??
@@ -4033,7 +4023,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="rounded-xl bg-brand-50/60 border border-brand-200/70 px-3 py-2 text-[11px] text-slate-700 leading-relaxed">
+                        <div className="rounded-xl bg-[#eef7f5] border border-[#cde6df] px-3 py-2 text-[11px] text-[#0e100f] leading-relaxed">
                           All seat charges are calculated excluding tax. Applicable VAT, GST, or sales tax is calculated by Paddle on the checkout page based on your billing address.
                         </div>
                       </>
@@ -4067,8 +4057,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <label
                           className={`block p-3 rounded-xl border cursor-pointer transition-colors ${
                             !seatReductionImmediately
-                              ? 'border-brand-500 bg-brand-50/40'
-                              : 'border-slate-200 hover:bg-slate-50'
+                              ? 'border-[#0f5c56] bg-[#eef7f5]'
+                              : 'border-[#e8e7e2] bg-white hover:bg-[#f5f4f0]'
                           }`}
                         >
                           <div className="flex items-start gap-2.5">
@@ -4077,15 +4067,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               name="seatReductionMode"
                               checked={!seatReductionImmediately}
                               onChange={() => setSeatReductionImmediately(false)}
-                              className="mt-0.5 text-brand-600 cursor-pointer"
+                              className="mt-0.5 accent-[#0f5c56] cursor-pointer"
                             />
                             <div>
-                              <div className="font-bold text-slate-900">
+                              <div className="font-bold text-[#0e100f]">
                                 Apply at End of Billing Period (Recommended)
                               </div>
-                              <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                                Keep all <strong>{totalSeatCapacity} seats</strong> through{' '}
-                                <strong>
+                              <p className="text-[11px] text-[#555958] mt-0.5 leading-relaxed">
+                                Keep all <strong className="text-[#0e100f]">{totalSeatCapacity} seats</strong> through{' '}
+                                <strong className="text-[#0e100f]">
                                   {(seatSubscription?.currentPeriodEnd || billingInfo?.currentPeriodEnd)
                                     ? new Date(
                                         seatSubscription?.currentPeriodEnd ||
@@ -4108,7 +4098,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           className={`block p-3 rounded-xl border cursor-pointer transition-colors ${
                             seatReductionImmediately
                               ? 'border-amber-500 bg-amber-50/40'
-                              : 'border-slate-200 hover:bg-slate-50'
+                              : 'border-[#e8e7e2] bg-white hover:bg-[#f5f4f0]'
                           }`}
                         >
                           <div className="flex items-start gap-2.5">
@@ -4117,11 +4107,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               name="seatReductionMode"
                               checked={seatReductionImmediately}
                               onChange={() => setSeatReductionImmediately(true)}
-                              className="mt-0.5 text-amber-600 cursor-pointer"
+                              className="mt-0.5 accent-amber-600 cursor-pointer"
                             />
                             <div>
-                              <div className="font-bold text-slate-900">Apply Immediately</div>
-                              <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                              <div className="font-bold text-[#0e100f]">Apply Immediately</div>
+                              <p className="text-[11px] text-[#555958] mt-0.5 leading-relaxed">
                                 Drop seats right now ({totalSeatCapacity} → {targetTotalSeatCapacity} seats). Unused remaining value is applied as a billing credit toward your next invoice.
                               </p>
                             </div>
@@ -4130,10 +4120,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       </div>
                     )}
 
-                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1.5">
-                      <div className="flex items-center justify-between text-slate-600">
+                    <div className="rounded-xl bg-white border border-[#e8e7e2] p-3 space-y-1.5">
+                      <div className="flex items-center justify-between text-[#555958]">
                         <span>Extra Seats After Change:</span>
-                        <span className="font-bold text-slate-900">
+                        <span className="font-bold text-[#0e100f]">
                           {cleanTargetExtraSeats} extra ({targetTotalSeatCapacity} total)
                         </span>
                       </div>
@@ -4148,12 +4138,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 )}
               </div>
 
-              <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
+              <div className="px-5 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={seatModalSubmitting}
                   onClick={() => setSeatModalOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold whitespace-nowrap cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] font-semibold whitespace-nowrap cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -4162,7 +4152,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     type="button"
                     disabled={seatModalSubmitting || seatAddOnLoading}
                     onClick={() => void handleConfirmManageSeats()}
-                    className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
                     {seatModalSubmitting ? (
                       <>
@@ -4196,10 +4186,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         scheduledSeatTarget === cleanTargetExtraSeats)
                     }
                     onClick={() => void handleConfirmManageSeats()}
-                    className={`px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    className={`px-4 py-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       isFullSeatCancelSelection && seatReductionImmediately
                         ? 'bg-rose-600 hover:bg-rose-700'
-                        : 'bg-slate-900 hover:bg-slate-800'
+                        : 'bg-[#0e100f] hover:bg-[#1c1f1e]'
                     }`}
                   >
                     {seatModalSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -4228,17 +4218,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
       {downgradeModalOpen && downgradeTarget && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+            className="fixed inset-0 z-[120] bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => !schedulingDowngrade && setDowngradeModalOpen(false)}
           >
             <div
-              className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
+              className="w-full max-w-md bg-[#fafaf8] rounded-2xl border border-[#e8e7e2] popover-shadow overflow-hidden text-xs"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="px-5 py-4 bg-white border-b border-[#eeede7] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-amber-600" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-[15px] font-bold text-[#0e100f] tracking-[-0.015em]">
                     {billingInfo?.interval === 'annual' &&
                       downgradeTarget.billingInterval === 'monthly'
                       ? `Switch to ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (Monthly) After Annual Ends`
@@ -4249,7 +4239,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   type="button"
                   disabled={schedulingDowngrade}
                   onClick={() => setDowngradeModalOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -4313,10 +4303,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
                 )}
 
-                <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between text-slate-600">
+                <div className="rounded-xl bg-white border border-[#e8e7e2] p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-[#555958]">
                     <span>Active Through Period End:</span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-[#0e100f]">
                       {currentPlanName} ({billingInfo?.interval === 'annual' ? 'Annual' : 'Monthly'}
                       {currentExtraSeats > 0
                         ? ` · ${(getIncludedSeatsForPlanCode(currentPlanCode) ?? 0) + currentExtraSeats} seats`
@@ -4324,13 +4314,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       )
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-slate-600">
+                  <div className="flex items-center justify-between text-[#555958]">
                     <span>Active / Invited Users:</span>
-                    <span className="font-semibold text-slate-900">{activeUsersCount} users</span>
+                    <span className="font-semibold text-[#0e100f]">{activeUsersCount} users</span>
                   </div>
-                  <div className="flex items-center justify-between text-slate-600">
+                  <div className="flex items-center justify-between text-[#555958]">
                     <span>Next Billing Cycle:</span>
-                    <span className="font-bold text-brand-700">
+                    <span className="font-bold text-[#0f5c56]">
                       {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (
                       {downgradeTarget.billingInterval === 'annual' ? 'Annual' : 'Monthly'}
                       {downgradeTargetExtraSeats > 0
@@ -4341,17 +4331,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-500 leading-relaxed">
+                <p className="text-[11px] text-[#7c817f] leading-relaxed">
                   You can cancel this scheduled change anytime before your renewal date from Billing &amp; Plans.
                 </p>
               </div>
 
-              <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div className="px-5 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
                 <button
                   type="button"
                   disabled={schedulingDowngrade}
                   onClick={() => setDowngradeModalOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] font-semibold cursor-pointer"
                 >
                   Keep Current Plan
                 </button>
@@ -4363,7 +4353,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     Boolean(downgradeServerError)
                   }
                   onClick={() => void handleConfirmScheduleDowngrade()}
-                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {schedulingDowngrade && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Schedule Downgrade</span>

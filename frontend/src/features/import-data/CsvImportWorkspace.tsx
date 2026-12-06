@@ -264,11 +264,11 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
   return (
     <div className="space-y-4 text-xs">
       {lockedRequirement && (
-        <div className="px-4 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center gap-2.5 text-xs">
-          <Briefcase className="w-4 h-4 text-brand-600 shrink-0" />
+        <div className="px-4 py-2.5 rounded-xl bg-[#fafaf8] border border-[#e8e7e2] text-[#555958] flex items-center gap-2.5 text-xs">
+          <Briefcase className="w-4 h-4 text-[#0f5c56] shrink-0" />
           <span>
             Imported candidates will be saved to Consultants and attached directly to{' '}
-            <strong className="text-slate-900">{lockedRequirement.code}</strong> ({lockedRequirement.opportunityTitle}).
+            <strong className="text-[#0e100f]">{lockedRequirement.code}</strong> ({lockedRequirement.opportunityTitle}).
           </span>
         </div>
       )}
@@ -277,7 +277,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
         className={
           isModal
             ? 'space-y-4'
-            : 'bg-white rounded-xl border border-slate-200/90 p-6 card-shadow space-y-5'
+            : 'bg-white rounded-2xl border border-[#e8e7e2] p-6 card-shadow space-y-5'
         }
       >
         {step === 1 && (
@@ -285,8 +285,8 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
             <label
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleFileDrop}
-              className={`border-2 border-dashed border-slate-200 rounded-xl ${isModal ? 'p-8' : 'p-12'
-                } text-center bg-slate-50/40 cursor-pointer hover:border-brand-500 hover:bg-slate-50 transition-colors block`}
+              className={`border-2 border-dashed border-[#d5d4ce] rounded-2xl ${isModal ? 'p-8' : 'p-12'
+                } text-center bg-[#fafaf8] cursor-pointer hover:border-[#0f5c56] hover:bg-[#f5f4f0] transition-colors block`}
             >
               <input
                 ref={fileInputRef}
@@ -295,18 +295,18 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 onChange={handleFileInputChange}
                 className="hidden"
               />
-              <CloudUpload className="w-9 h-9 text-brand-600 mx-auto mb-2.5" />
-              <div className="font-semibold text-slate-800 text-sm">
+              <CloudUpload className="w-9 h-9 text-[#0f5c56] mx-auto mb-2.5" />
+              <div className="font-semibold text-[#0e100f] text-sm">
                 {uploadedFileName
                   ? `Loaded: ${uploadedFileName}`
                   : 'Choose or Drop Spreadsheet File'}
               </div>
-              <div className="text-xs text-slate-500 mt-1">
+              <div className="text-xs text-[#555958] mt-1">
                 {parsedRows.length > 0
                   ? `${parsedRows.length} parsed candidate rows detected`
                   : 'Select a UTF-8 CSV file with header columns (Name, Email, Title, Skills, Rate, etc.)'}
               </div>
-              <div className="mt-4 h-8 inline-flex items-center gap-1.5 px-3.5 bg-white border border-slate-200 rounded-lg text-[11px] text-brand-600 font-semibold">
+              <div className="mt-4 h-8 inline-flex items-center gap-1.5 px-4 bg-white border border-[#d5d4ce] rounded-full text-[11px] text-[#0e100f] font-semibold">
                 <span>Browse CSV File</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </div>
@@ -317,7 +317,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={downloadSampleCsv}
-                  className="text-brand-600 hover:underline font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+                  className="text-[#0f5c56] hover:text-[#0c4c47] hover:underline font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileDown className="w-4 h-4" />
                   <span>Download Sample CSV Template</span>
@@ -326,7 +326,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onSwitchToResumeParser}
-                    className="text-slate-600 hover:text-slate-900 hover:underline font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+                    className="text-[#555958] hover:text-[#0e100f] hover:underline font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     <span>Switch to Resume Parser</span>
@@ -337,7 +337,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
+                  className="h-8 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] text-[11px] font-semibold transition-colors cursor-pointer"
                 >
                   {cancelLabel}
                 </button>
@@ -345,7 +345,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                   type="button"
                   onClick={() => setStep(2)}
                   disabled={parsedRows.length === 0}
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold rounded-lg text-[11px] cursor-pointer inline-flex items-center gap-1.5"
+                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <span>Continue ({parsedRows.length} Rows)</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -359,18 +359,18 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="font-semibold text-slate-900 text-xs">
+                <div className="font-semibold text-[#0e100f] text-xs">
                   Verify Column Mapping to {brandName} CRM
                 </div>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Loaded <span className="font-semibold text-slate-700">{uploadedFileName}</span> (
+                <p className="text-[11px] text-[#555958] mt-0.5">
+                  Loaded <span className="font-semibold text-[#0e100f]">{uploadedFileName}</span> (
                   {parsedRows.length} rows ready to import)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={downloadSampleCsv}
-                className="text-brand-600 hover:underline font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
+                className="text-[#0f5c56] hover:text-[#0c4c47] hover:underline font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
               >
                 <FileDown className="w-3.5 h-3.5" />
                 <span>Download Sample Template</span>
@@ -378,7 +378,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              <div className="lg:col-span-6 overflow-x-auto border border-slate-200/90 rounded-xl bg-white">
+              <div className="lg:col-span-6 overflow-x-auto border border-[#e8e7e2] rounded-2xl bg-white">
                 <table className={STAFFING_GRID_TABLE_CLASS}>
                   <thead className={STAFFING_GRID_THEAD_CLASS}>
                     <tr>
@@ -404,15 +404,15 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                       />
                     </tr>
                   </thead>
-                  <tbody className="text-slate-700">
+                  <tbody className="text-[#555958]">
                     {columnMappings.map((m) => (
                       <tr key={m.source} className={STAFFING_GRID_ROW_STATIC_CLASS}>
-                        <td className="px-3 py-2 font-medium text-slate-900">{m.source}</td>
-                        <td className="px-3 py-2 text-slate-500 italic truncate max-w-[120px]">
+                        <td className="px-3 py-2 font-medium text-[#0e100f]">{m.source}</td>
+                        <td className="px-3 py-2 text-[#555958] italic truncate max-w-[120px]">
                           {m.sample}
                         </td>
                         <td className="px-3 py-2">
-                          <span className="px-2 py-0.5 rounded-md text-[11px] bg-white border border-slate-200/90 font-medium text-slate-800">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] bg-[#f5f4f0] border border-[#e8e7e2] font-medium text-[#0e100f]">
                             {m.target}
                           </span>
                         </td>
@@ -426,11 +426,11 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
               </div>
 
               <div className="lg:col-span-6 space-y-2">
-                <div className="text-xs font-semibold text-slate-800">
+                <div className="text-xs font-semibold text-[#0e100f]">
                   Candidate Data Preview (First {Math.min(5, parsedRows.length)} of{' '}
                   {parsedRows.length})
                 </div>
-                <div className="overflow-x-auto border border-slate-200/90 rounded-xl bg-white">
+                <div className="overflow-x-auto border border-[#e8e7e2] rounded-2xl bg-white">
                   <table className={STAFFING_GRID_TABLE_CLASS}>
                     <thead className={STAFFING_GRID_THEAD_CLASS}>
                       <tr>
@@ -456,20 +456,20 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                         />
                       </tr>
                     </thead>
-                    <tbody className="text-slate-700">
+                    <tbody className="text-[#555958]">
                       {parsedRows.slice(0, 5).map((row, idx) => (
                         <tr key={idx} className={STAFFING_GRID_ROW_STATIC_CLASS}>
-                          <td className="px-3 py-2 font-semibold text-slate-900 whitespace-nowrap">
+                          <td className="px-3 py-2 font-semibold text-[#0e100f] whitespace-nowrap">
                             {row.fullName || '—'}
                           </td>
-                          <td className="px-3 py-2 text-slate-600">
+                          <td className="px-3 py-2 text-[#555958]">
                             <div>{row.currentTitle || '—'}</div>
                             {row.workAuth && (
-                              <div className="text-[11px] text-slate-400">{row.workAuth}</div>
+                              <div className="text-[11px] text-[#7c817f]">{row.workAuth}</div>
                             )}
                           </td>
-                          <td className="px-3 py-2 text-slate-600">{row.email || '—'}</td>
-                          <td className="px-3 py-2 text-slate-500 max-w-[160px] truncate">
+                          <td className="px-3 py-2 text-[#555958]">{row.email || '—'}</td>
+                          <td className="px-3 py-2 text-[#555958] max-w-[160px] truncate">
                             {row.skillset || '—'}
                           </td>
                         </tr>
@@ -481,27 +481,27 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
             </div>
 
             {lockedRequirement && (
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs text-slate-700">
-                  <Briefcase className="w-4 h-4 text-brand-600 shrink-0" />
+              <div className="bg-[#fafaf8] border border-[#e8e7e2] rounded-xl p-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs text-[#555958]">
+                  <Briefcase className="w-4 h-4 text-[#0f5c56] shrink-0" />
                   <span>
                     Auto-attaching {parsedRows.length} candidate
                     {parsedRows.length === 1 ? '' : 's'} to{' '}
-                    <strong className="text-slate-900">{lockedRequirement.code}</strong> — {lockedRequirement.opportunityTitle}
+                    <strong className="text-[#0e100f]">{lockedRequirement.code}</strong> — {lockedRequirement.opportunityTitle}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-brand-700 shrink-0">
+                <span className="text-[11px] font-semibold text-[#0f5c56] shrink-0">
                   + Consultants Roster
                 </span>
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+            <div className="flex justify-between items-center pt-3 border-t border-[#eeede7]">
               <button
                 type="button"
                 disabled={isImporting}
                 onClick={() => setStep(1)}
-                className="text-slate-600 hover:text-slate-900 font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="text-[#555958] hover:text-[#0e100f] font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Choose Different File</span>
@@ -511,7 +511,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 loadingText="Importing candidates..."
                 onClick={handleRunMigration}
                 icon={undefined}
-                className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] cursor-pointer"
+                className="h-8 px-4 text-[11px] cursor-pointer"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <span>
@@ -528,18 +528,18 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
 
         {step === 3 && (
           <div className="text-center py-8 space-y-4">
-            <div className="w-11 h-11 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+            <div className="w-11 h-11 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] flex items-center justify-center mx-auto">
               <Check className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div>
-              <h3 className="font-semibold text-slate-900 text-sm">CSV Import Complete</h3>
-              <p className="text-slate-500 text-xs mt-1">
+              <h3 className="font-semibold text-[#0e100f] text-sm">CSV Import Complete</h3>
+              <p className="text-[#555958] text-xs mt-1">
                 {importSummary.importedCount || parsedRows.length} candidates imported successfully
                 into your central roster.
                 {importSummary.attachedRequirement && (
                   <>
                     {' '}
-                    <span className="font-semibold text-slate-700">
+                    <span className="font-semibold text-[#0e100f]">
                       {importSummary.attachedCount} attached to{' '}
                       {importSummary.attachedRequirement.code}
                     </span>
@@ -555,7 +555,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={handleResetWizard}
-                className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] cursor-pointer"
+                className="h-8 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-[11px] transition-colors cursor-pointer"
               >
                 Import Another CSV
               </button>
@@ -563,7 +563,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] cursor-pointer"
+                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
                 >
                   {doneLabel || `Back to ${lockedRequirement.code}`}
                 </button>
@@ -571,7 +571,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('consultants')}
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] cursor-pointer"
+                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
                 >
                   Open Consultant Directory
                 </button>
@@ -579,7 +579,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] cursor-pointer"
+                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
                 >
                   {doneLabel || 'Done'}
                 </button>

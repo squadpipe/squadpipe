@@ -88,28 +88,28 @@ const TAXONOMY_META: Array<{
     title: 'Work Authorizations',
     usageText: 'Used in Consultant form',
     placeholder: 'Add new option (e.g. L-1A Visa)...',
-    icon: <ShieldCheck className="w-4 h-4 text-slate-600" />,
+    icon: <ShieldCheck className="w-4 h-4 text-[#555958]" />,
   },
   {
     key: 'paymentTerms',
     title: 'Payment Terms',
     usageText: 'Used in Vendor form',
     placeholder: 'Add new option (e.g. Net 90 Days)...',
-    icon: <CreditCard className="w-4 h-4 text-slate-600" />,
+    icon: <CreditCard className="w-4 h-4 text-[#555958]" />,
   },
   {
     key: 'education',
     title: 'Education Degrees',
     usageText: 'Used in Consultant form',
     placeholder: 'Add new option (e.g. High School Diploma)...',
-    icon: <GraduationCap className="w-4 h-4 text-slate-600" />,
+    icon: <GraduationCap className="w-4 h-4 text-[#555958]" />,
   },
   {
     key: 'stages',
     title: 'Pipeline Stages',
     usageText: 'Used in Requirement form',
     placeholder: 'Add new stage (e.g. Offer Extended)...',
-    icon: <GitBranch className="w-4 h-4 text-slate-600" />,
+    icon: <GitBranch className="w-4 h-4 text-[#555958]" />,
   },
 ];
 
@@ -165,12 +165,12 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
   }, [debouncedSearch, scope, tableSort.sort.sortBy, tableSort.sort.sortDir]);
 
   const [masterTaxonomies, setMasterTaxonomies] = useState<Record<TaxonomyKey, string[]>>(DEFAULT_TAXONOMIES);
-  const [newTaxInput, setNewTaxInput] = useState<Record<TaxonomyKey, string>>({
-    workAuth: '',
-    paymentTerms: '',
-    education: '',
-    stages: '',
-  });
+  const [showAddTaxModal, setShowAddTaxModal] = useState(false);
+  const [taxModalCategory, setTaxModalCategory] = useState<TaxonomyKey>('workAuth');
+  const [taxOptionDrafts, setTaxOptionDrafts] = useState<string[]>(['']);
+  const [taxModalAttempted, setTaxModalAttempted] = useState(false);
+  const [isAddingTaxOptions, setIsAddingTaxOptions] = useState(false);
+  const taxInputRefs = React.useRef<Array<HTMLInputElement | null>>([]);
   const [editingTax, setEditingTax] = useState<{
     category: TaxonomyKey;
     index: number;
@@ -336,22 +336,82 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
 
   const filteredFields = tableFields;
 
-  const handleAddTaxonomyOption = async (category: TaxonomyKey) => {
-    const val = (newTaxInput[category] || '').trim();
-    if (!val) return;
-    if (masterTaxonomies[category].some((item) => item.toLowerCase() === val.toLowerCase())) {
-      showToast('Already Exists', `"${val}" is already in this list.`, 'warning');
+  const openAddTaxModal = (category: TaxonomyKey) => {
+    setTaxModalCategory(category);
+    setTaxOptionDrafts(['']);
+    setTaxModalAttempted(false);
+    setShowAddTaxModal(true);
+    window.setTimeout(() => {
+      taxInputRefs.current[0]?.focus();
+    }, 60);
+  };
+
+  const focusTaxRow = (index: number) => {
+    window.setTimeout(() => {
+      taxInputRefs.current[index]?.focus();
+    }, 20);
+  };
+
+  const handleAddTaxonomyOptionsSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isAddingTaxOptions) return;
+
+    const categoryMeta = TAXONOMY_META.find((m) => m.key === taxModalCategory) || TAXONOMY_META[0];
+    const existingSet = new Set(masterTaxonomies[taxModalCategory].map((item) => item.trim().toLowerCase()));
+    const nonEmpty = taxOptionDrafts.map((v) => v.trim()).filter(Boolean);
+
+    if (nonEmpty.length === 0) {
+      setTaxModalAttempted(true);
+      showToast('Validation Error', 'Enter at least one option to add.', 'warning');
       return;
     }
-    try {
-      await apiClient.post('/taxonomies', { category, optionValue: val });
-    } catch (err) {
-      console.warn('Add taxonomy API:', err);
+
+    const seenInBatch = new Set<string>();
+    const uniqueNew: string[] = [];
+    for (const val of nonEmpty) {
+      const key = val.toLowerCase();
+      if (existingSet.has(key) || seenInBatch.has(key)) continue;
+      seenInBatch.add(key);
+      uniqueNew.push(val);
     }
-    setMasterTaxonomies((prev) => ({ ...prev, [category]: [...prev[category], val] }));
-    invalidateSchemaCaches();
-    setNewTaxInput((prev) => ({ ...prev, [category]: '' }));
-    showToast('Option Added', `Added "${val}" to master dropdown.`, 'success');
+
+    if (uniqueNew.length === 0) {
+      setTaxModalAttempted(true);
+      showToast('Already Exists', `All entered options already exist in ${categoryMeta.title}.`, 'warning');
+      return;
+    }
+
+    setIsAddingTaxOptions(true);
+    try {
+      try {
+        await apiClient.post('/taxonomies', {
+          category: taxModalCategory,
+          optionValues: uniqueNew,
+        });
+      } catch (err) {
+        console.warn('Add taxonomy API:', err);
+      }
+
+      setMasterTaxonomies((prev) => ({
+        ...prev,
+        [taxModalCategory]: [...prev[taxModalCategory], ...uniqueNew],
+      }));
+      setActiveTaxonomy(taxModalCategory);
+      invalidateSchemaCaches();
+      setShowAddTaxModal(false);
+      setTaxOptionDrafts(['']);
+      setTaxModalAttempted(false);
+
+      showToast(
+        uniqueNew.length === 1 ? 'Option Added' : 'Options Added',
+        uniqueNew.length === 1
+          ? `Added "${uniqueNew[0]}" to ${categoryMeta.title}.`
+          : `Added ${uniqueNew.length} options to ${categoryMeta.title}.`,
+        'success'
+      );
+    } finally {
+      setIsAddingTaxOptions(false);
+    }
   };
 
   const handleSaveEditTaxonomy = async () => {
@@ -493,7 +553,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
               title="Custom Form Fields"
               subtitle="Add custom attributes (Text, Long Text, Rich Text, Dropdown, Multi-Select, Date, Number, Yes/No, Email, Phone, URL) across CRM records."
               badges={
-                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                <span className="text-xs font-medium text-[#555958] tabular-nums">
                   {fieldsList.length}
                   {planPolicy?.maxCustomFields
                     ? ` / ${planPolicy.maxCustomFields} fields`
@@ -524,7 +584,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                     }
                     setShowAddModal(true);
                   }}
-                  className="h-8 px-3.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold rounded-full text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Custom Field</span>
@@ -538,7 +598,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
               title="Master Dropdown Lists"
               subtitle="Customize workspace-wide dropdown choices for Work Authorizations, Payment Terms, Education Degrees, and Pipeline Stages."
               badges={
-                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                <span className="text-xs font-medium text-[#555958] tabular-nums">
                   {TAXONOMY_META.length} lists
                 </span>
               }
@@ -627,9 +687,9 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
 
       {/* Tab 1: Custom Form Fields */}
       {activeSection === 'fields' && planPolicy?.maxCustomFields !== 0 && (
-        <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
-            <div className="flex flex-wrap items-center gap-1 text-xs bg-slate-50/90 border border-slate-200 p-0.5 rounded-lg">
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f5f4f0]">
+            <div className="flex flex-wrap items-center gap-1 text-xs bg-white border border-[#e8e7e2] p-0.5 rounded-full">
               {(
                 [
                   { key: 'all', label: `All Forms (${fieldsList.length})` },
@@ -644,10 +704,10 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                   key={tab.key}
                   type="button"
                   onClick={() => setScope(tab.key)}
-                  className={`h-7 px-2.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`h-7 px-3 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                     scope === tab.key
-                      ? 'bg-white text-slate-900 border border-slate-200/90'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-[#0e100f] text-white'
+                      : 'text-[#555958] hover:text-[#0e100f]'
                   }`}
                 >
                   {tab.label}
@@ -657,13 +717,13 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
 
             <div className="flex items-center gap-2.5 self-start sm:self-auto flex-shrink-0">
               <div className="relative w-60">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search fields..."
-                  className="w-full h-8 pl-8 pr-3 border border-slate-200 rounded-lg text-xs bg-white focus:border-brand-600 focus:outline-none transition-colors"
+                  className="w-full h-8 pl-8 pr-3 border border-[#d5d4ce] rounded-xl text-xs bg-white text-[#0e100f] focus:border-[#0f5c56] focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -729,15 +789,15 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                   />
                 </tr>
               </thead>
-              <tbody className="text-slate-700">
+              <tbody className="text-[#555958]">
                 {filteredFields.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-xs text-slate-400">
+                    <td colSpan={7} className="py-10 text-center text-xs text-[#7c817f]">
                       No custom fields added for this form yet. Click{' '}
                       <button
                         type="button"
                         onClick={() => setShowAddModal(true)}
-                        className="font-semibold text-brand-600 hover:text-brand-700 hover:underline cursor-pointer"
+                        className="font-semibold text-[#0f5c56] hover:text-[#0c4c47] hover:underline cursor-pointer"
                       >
                         Add Custom Field
                       </button>{' '}
@@ -747,29 +807,29 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                 ) : (
                   filteredFields.map((field) => (
                     <tr key={field.id} className={STAFFING_GRID_ROW_STATIC_CLASS}>
-                      <td className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-semibold text-slate-900 whitespace-nowrap`}>
+                      <td className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-semibold text-[#0e100f] whitespace-nowrap`}>
                         <div className="flex items-center gap-2">
-                          <GripVertical className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                          <GripVertical className="w-3.5 h-3.5 text-[#c8c6be] shrink-0" />
                           <span>{field.name}</span>
                         </div>
                       </td>
 
                       <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
-                        <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-white text-slate-700 border border-slate-300/90">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#fafaf8] text-[#0e100f] border border-[#e8e7e2]">
                           {field.entityLabel}
                         </span>
                       </td>
 
-                      <td className={`${STAFFING_GRID_CELL_CLASS} text-xs text-slate-700 whitespace-nowrap`}>
+                      <td className={`${STAFFING_GRID_CELL_CLASS} text-xs text-[#0e100f] whitespace-nowrap`}>
                         <span className="inline-flex items-center gap-1.5 font-medium">
                           {field.type === 'Dropdown' ? (
-                            <ListChecks className="w-3.5 h-3.5 text-slate-400" />
+                            <ListChecks className="w-3.5 h-3.5 text-[#7c817f]" />
                           ) : String(field.type).startsWith('Currency') ? (
-                            <DollarSign className="w-3.5 h-3.5 text-slate-400" />
+                            <DollarSign className="w-3.5 h-3.5 text-[#7c817f]" />
                           ) : field.type === 'Date' ? (
-                            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                            <Calendar className="w-3.5 h-3.5 text-[#7c817f]" />
                           ) : (
-                            <Type className="w-3.5 h-3.5 text-slate-400" />
+                            <Type className="w-3.5 h-3.5 text-[#7c817f]" />
                           )}
                           <span>
                             {String(field.type).startsWith('Currency') ? `Currency (${currencySymbol})` : field.type}
@@ -777,7 +837,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                         </span>
                       </td>
 
-                      <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-500 text-xs max-w-xs truncate`}>
+                      <td className={`${STAFFING_GRID_CELL_CLASS} text-[#555958] text-xs max-w-xs truncate`}>
                         {field.type === 'Dropdown' && field.options && field.options !== 'Standard Format'
                           ? field.options
                           : '—'}
@@ -787,7 +847,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                         {field.required ? (
                           <StatusBadge tone="amber" size="xs" label="Yes" />
                         ) : (
-                          <span className="text-xs text-slate-400">Optional</span>
+                          <span className="text-xs text-[#7c817f]">Optional</span>
                         )}
                       </td>
 
@@ -799,7 +859,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                         >
                           <span
                             className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
-                              field.active ? 'bg-emerald-500' : 'bg-slate-300'
+                              field.active ? 'bg-[#0f5c56]' : 'bg-[#d5d4ce]'
                             }`}
                           >
                             <span
@@ -808,7 +868,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                               }`}
                             />
                           </span>
-                          <span className={`text-xs font-medium ${field.active ? 'text-slate-700' : 'text-slate-400'}`}>
+                          <span className={`text-xs font-medium ${field.active ? 'text-[#0e100f]' : 'text-[#7c817f]'}`}>
                             {field.active ? 'Active' : 'Off'}
                           </span>
                         </button>
@@ -819,7 +879,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                           type="button"
                           onClick={() => setEditingField({ ...field })}
                           title="Edit Custom Field"
-                          className="text-slate-400 hover:text-brand-600 w-7 h-7 rounded hover:bg-brand-50 inline-flex items-center justify-center transition-colors cursor-pointer mr-0.5"
+                          className="text-[#7c817f] hover:text-[#0f5c56] w-7 h-7 rounded-full hover:bg-[#eef7f5] inline-flex items-center justify-center transition-colors cursor-pointer mr-0.5"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -827,7 +887,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                           type="button"
                           onClick={() => setConfirmDelete({ type: 'field', id: field.id, label: field.name })}
                           title="Delete Custom Field"
-                          className="text-slate-400 hover:text-rose-600 w-7 h-7 rounded hover:bg-rose-50 inline-flex items-center justify-center transition-colors cursor-pointer"
+                          className="text-[#7c817f] hover:text-rose-600 w-7 h-7 rounded-full hover:bg-rose-50 inline-flex items-center justify-center transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -859,11 +919,11 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
         const currentOptions = masterTaxonomies[activeTaxonomy] || [];
 
         return (
-          <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
             <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[420px]">
               {/* Left Sidebar: 4 Dropdown Categories */}
-              <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-100 bg-slate-50/40 p-4 space-y-1.5">
-                <div className="px-2 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#eeede7] bg-[#f5f4f0] p-4 space-y-1.5">
+                <div className="px-2 pb-2 text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                   Select a Dropdown List
                 </div>
                 {TAXONOMY_META.map((cat) => {
@@ -879,32 +939,24 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                       }}
                       className={`w-full text-left px-3.5 py-3 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
                         isActive
-                          ? 'bg-white border-slate-200/90 shadow-sm text-slate-900'
-                          : 'bg-transparent border-transparent text-slate-600 hover:bg-white/80 hover:text-slate-900'
+                          ? 'bg-white border-[#e8e7e2] card-shadow text-[#0e100f]'
+                          : 'bg-transparent border-transparent text-[#555958] hover:bg-white/70 hover:text-[#0e100f]'
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={`w-8 h-8 rounded-lg border flex items-center justify-center flex-shrink-0 ${
-                            isActive
-                              ? 'bg-brand-50 border-brand-200 text-brand-700'
-                              : 'bg-white border-slate-200/80 text-slate-500'
-                          }`}
-                        >
-                          {React.cloneElement(cat.icon as React.ReactElement<any>, {
-                            className: `w-4 h-4 ${isActive ? 'text-brand-700' : 'text-slate-500'}`,
-                          })}
-                        </div>
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        {React.cloneElement(cat.icon as React.ReactElement<any>, {
+                          className: `w-4 h-4 shrink-0 mt-0.5 ${isActive ? 'text-[#0f5c56]' : 'text-[#7c817f]'}`,
+                        })}
                         <div className="min-w-0">
                           <div className="text-xs font-semibold truncate">{cat.title}</div>
-                          <div className="text-[11px] text-slate-500 truncate">{cat.usageText}</div>
+                          <div className="text-[11px] text-[#555958] truncate">{cat.usageText}</div>
                         </div>
                       </div>
                       <span
-                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border flex-shrink-0 tabular-nums ${
+                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border flex-shrink-0 tabular-nums ${
                           isActive
-                            ? 'bg-slate-50 border-slate-200 text-slate-800'
-                            : 'bg-white border-slate-200/80 text-slate-500'
+                            ? 'bg-[#eef7f5] border-[#cde6df] text-[#0f5c56]'
+                            : 'bg-white border-[#e8e7e2] text-[#555958]'
                         }`}
                       >
                         {count}
@@ -916,41 +968,26 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
 
               {/* Right Panel: Selected List Options */}
               <div className="lg:col-span-8 p-5 flex flex-col gap-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#eeede7]">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900">{currentMeta.title}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">{currentMeta.usageText}</p>
+                    <h3 className="text-sm font-semibold text-[#0e100f]">{currentMeta.title}</h3>
+                    <p className="text-xs text-[#555958] mt-0.5">{currentMeta.usageText}</p>
                   </div>
 
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <input
-                      type="text"
-                      value={newTaxInput[activeTaxonomy]}
-                      onChange={(e) => setNewTaxInput((prev) => ({ ...prev, [activeTaxonomy]: e.target.value }))}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddTaxonomyOption(activeTaxonomy);
-                        }
-                      }}
-                      placeholder={currentMeta.placeholder}
-                      className="flex-1 sm:w-64 h-8 px-3 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:border-brand-600 focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleAddTaxonomyOption(activeTaxonomy)}
-                      className="h-8 px-3.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer flex-shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add Option</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openAddTaxModal(activeTaxonomy)}
+                    className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer flex-shrink-0 self-start sm:self-auto"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Option</span>
+                  </button>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl bg-white divide-y divide-slate-100 overflow-hidden">
+                <div className="border border-[#e8e7e2] rounded-2xl bg-white divide-y divide-[#eeede7] overflow-hidden">
                   {currentOptions.length === 0 ? (
-                    <div className="py-10 text-center text-xs text-slate-400">
-                      No options configured for {currentMeta.title} yet. Add one above.
+                    <div className="py-10 text-center text-xs text-[#7c817f]">
+                      No options configured for {currentMeta.title} yet. Click Add Option to add one or multiple items.
                     </div>
                   ) : (
                     currentOptions.map((item, idx) => {
@@ -958,10 +995,10 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                       return (
                         <div
                           key={`${item}-${idx}`}
-                          className="flex items-center justify-between px-4 py-3 text-xs hover:bg-slate-50/70 transition-colors gap-3"
+                          className="flex items-center justify-between px-4 py-3 text-xs hover:bg-[#fafaf8] transition-colors gap-3"
                         >
                           <div className="flex items-center gap-3 flex-1 min-w-0">
-                            <span className="w-5 text-[11px] font-medium text-slate-400 flex-shrink-0">
+                            <span className="w-5 text-[11px] font-medium text-[#7c817f] flex-shrink-0">
                               {idx + 1}.
                             </span>
                             {isEditing ? (
@@ -979,13 +1016,13 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                                       setEditingTax(null);
                                     }
                                   }}
-                                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs text-slate-900 bg-white border border-brand-500 rounded-lg focus:outline-none"
+                                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs text-[#0e100f] bg-white border border-[#0f5c56] rounded-xl focus:outline-none"
                                 />
                                 <button
                                   type="button"
                                   onClick={handleSaveEditTaxonomy}
                                   title="Save"
-                                  className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                                  className="px-3 py-1.5 bg-[#0e100f] hover:bg-[#1c1f1e] text-white rounded-full text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
                                 >
                                   <Check className="w-3 h-3" />
                                   <span>Save</span>
@@ -994,7 +1031,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                                   type="button"
                                   onClick={() => setEditingTax(null)}
                                   title="Cancel"
-                                  className="px-2.5 py-1.5 border border-slate-200 text-slate-600 hover:bg-slate-100 rounded-lg text-[11px] font-medium cursor-pointer"
+                                  className="px-3 py-1.5 border border-[#d5d4ce] text-[#0e100f] hover:bg-[#f5f4f0] rounded-full text-[11px] font-medium cursor-pointer"
                                 >
                                   Cancel
                                 </button>
@@ -1003,7 +1040,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setEditingTax({ category: activeTaxonomy, index: idx, value: item })}
-                                className="text-left font-medium text-slate-800 hover:text-brand-600 cursor-pointer"
+                                className="text-left font-medium text-[#0e100f] hover:text-[#0f5c56] cursor-pointer"
                               >
                                 {item}
                               </button>
@@ -1016,7 +1053,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                                 type="button"
                                 onClick={() => setEditingTax({ category: activeTaxonomy, index: idx, value: item })}
                                 title="Edit option"
-                                className="text-slate-400 hover:text-brand-600 w-7 h-7 rounded-lg hover:bg-slate-100 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                className="text-[#7c817f] hover:text-[#0f5c56] w-7 h-7 rounded-full hover:bg-[#eef7f5] inline-flex items-center justify-center transition-colors cursor-pointer"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -1026,7 +1063,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                                   setConfirmDelete({ type: 'taxonomy', category: activeTaxonomy, label: item })
                                 }
                                 title="Remove option"
-                                className="text-slate-400 hover:text-rose-600 w-7 h-7 rounded-lg hover:bg-rose-50 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                className="text-[#7c817f] hover:text-rose-600 w-7 h-7 rounded-full hover:bg-rose-50 inline-flex items-center justify-center transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1043,120 +1080,352 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
         );
       })()}
 
+      {/* Add Dropdown Options Modal (Single or Multi-Field Batch) */}
+      <AnimatedModal
+        isOpen={showAddTaxModal}
+        onBackdropClick={() => !isAddingTaxOptions && setShowAddTaxModal(false)}
+        zIndexClass="z-50"
+        backdropClassName="bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+        panelClassName="bg-[#fafaf8] rounded-2xl popover-shadow border border-[#e8e7e2] w-full max-w-lg overflow-hidden"
+        ariaLabel="Add Dropdown Options"
+      >
+        {(() => {
+          const modalMeta = TAXONOMY_META.find((m) => m.key === taxModalCategory) || TAXONOMY_META[0];
+          const existingSet = new Set(masterTaxonomies[taxModalCategory].map((item) => item.trim().toLowerCase()));
+          const seenKeys = new Set<string>();
+          const readyOptions: string[] = [];
+
+          taxOptionDrafts.forEach((draft) => {
+            const trimmed = draft.trim();
+            if (!trimmed) return;
+            const key = trimmed.toLowerCase();
+            if (existingSet.has(key) || seenKeys.has(key)) return;
+            seenKeys.add(key);
+            readyOptions.push(trimmed);
+          });
+
+          const rowStates = (() => {
+            const rowSeen = new Set<string>();
+            return taxOptionDrafts.map((draft) => {
+              const trimmed = draft.trim();
+              if (!trimmed) return 'empty' as const;
+              const key = trimmed.toLowerCase();
+              if (existingSet.has(key)) return 'exists' as const;
+              if (rowSeen.has(key)) return 'duplicate' as const;
+              rowSeen.add(key);
+              return 'valid' as const;
+            });
+          })();
+
+          const hasAnyInput = taxOptionDrafts.some((d) => d.trim().length > 0);
+
+          return (
+            <>
+              <div className="px-6 py-4 bg-white text-[#0e100f] flex items-center justify-between border-b border-[#eeede7]">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  {React.cloneElement(modalMeta.icon as React.ReactElement<any>, {
+                    className: 'w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5',
+                  })}
+                  <div className="min-w-0">
+                    <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#0e100f]">
+                      Add {modalMeta.title}
+                    </h3>
+                    <div className="text-[11px] text-[#555958] truncate">
+                      Add one or multiple dropdown choices at once · {modalMeta.usageText}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isAddingTaxOptions}
+                  onClick={() => setShowAddTaxModal(false)}
+                  aria-label="Close modal"
+                  className="w-7 h-7 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form noValidate onSubmit={handleAddTaxonomyOptionsSubmit} className="text-xs">
+                <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto custom-scrollbar">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">
+                      Dropdown List
+                    </label>
+                    <CustomSelect
+                      value={taxModalCategory}
+                      onChange={(val) => {
+                        setTaxModalCategory(val as TaxonomyKey);
+                        setTaxModalAttempted(false);
+                      }}
+                      ariaLabel="Dropdown List"
+                      options={TAXONOMY_META.map((cat) => ({
+                        value: cat.key,
+                        label: `${cat.title} (${cat.usageText.replace('Used in ', '')})`,
+                      }))}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-[11px] font-semibold text-[#555958]">
+                        Option Values <span className="text-rose-500">*</span>
+                      </label>
+                      {taxModalAttempted && !hasAnyInput ? (
+                        <span className="text-[11px] font-semibold text-rose-600">
+                          At least 1 option required
+                        </span>
+                      ) : readyOptions.length > 0 ? (
+                        <span className="text-[11px] font-semibold text-[#0f5c56] tabular-nums">
+                          {readyOptions.length} {readyOptions.length === 1 ? 'option' : 'options'} ready
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-2">
+                      {taxOptionDrafts.map((draft, idx) => {
+                        const status = rowStates[idx];
+                        const isFirstEmptyErr = idx === 0 && taxModalAttempted && !hasAnyInput;
+                        const hasWarn = status === 'exists' || status === 'duplicate';
+
+                        return (
+                          <div key={`tax-draft-${idx}`} className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="w-5 text-[11px] font-medium text-[#7c817f] tabular-nums text-right shrink-0">
+                                {idx + 1}.
+                              </span>
+                              <input
+                                ref={(el) => {
+                                  taxInputRefs.current[idx] = el;
+                                }}
+                                type="text"
+                                value={draft}
+                                disabled={isAddingTaxOptions}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value;
+                                  setTaxOptionDrafts((prev) =>
+                                    prev.map((item, i) => (i === idx ? nextVal : item))
+                                  );
+                                }}
+                                onPaste={(e) => {
+                                  const raw = e.clipboardData?.getData('text') || '';
+                                  if (!raw.includes('\n')) return;
+                                  const lines = raw
+                                    .split(/\r?\n/)
+                                    .map((line) => line.trim())
+                                    .filter(Boolean);
+                                  if (lines.length <= 1) return;
+                                  e.preventDefault();
+                                  setTaxOptionDrafts((prev) => {
+                                    const next = [...prev];
+                                    next.splice(idx, 1, ...lines);
+                                    return next;
+                                  });
+                                  focusTaxRow(idx + lines.length - 1);
+                                }}
+                                placeholder={
+                                  idx === 0
+                                    ? modalMeta.placeholder.replace(/^Add new (?:option|stage)\s+\((.*)\)\.\.\.$/, '$1')
+                                    : 'Enter another option...'
+                                }
+                                className={`flex-1 min-w-0 px-3 py-2 border rounded-xl text-xs focus:outline-none transition-colors ${
+                                  isFirstEmptyErr
+                                    ? INVALID_FIELD_CLASSES
+                                    : hasWarn
+                                      ? 'border-amber-300 bg-white text-[#0e100f] focus:border-amber-500'
+                                      : 'border-[#d5d4ce] bg-white text-[#0e100f] placeholder-[#7c817f] focus:border-[#0f5c56]'
+                                }`}
+                              />
+                              {taxOptionDrafts.length > 1 && (
+                                <button
+                                  type="button"
+                                  disabled={isAddingTaxOptions}
+                                  onClick={() =>
+                                    setTaxOptionDrafts((prev) => prev.filter((_, i) => i !== idx))
+                                  }
+                                  title="Remove field"
+                                  aria-label={`Remove option field ${idx + 1}`}
+                                  className="w-7 h-7 rounded-full text-[#7c817f] hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            {hasWarn && (
+                              <div className="pl-7 text-[11px] font-medium text-amber-700">
+                                {status === 'exists'
+                                  ? 'Already in this dropdown list — will be skipped.'
+                                  : 'Duplicate entry above — will be skipped.'}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="pt-1 pl-7 flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        disabled={isAddingTaxOptions}
+                        onClick={() => {
+                          const nextIdx = taxOptionDrafts.length;
+                          setTaxOptionDrafts((prev) => [...prev, '']);
+                          focusTaxRow(nextIdx);
+                        }}
+                        className="h-8 px-3.5 rounded-full border border-dashed border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] hover:border-[#0f5c56] text-[#555958] hover:text-[#0f5c56] text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Another Field</span>
+                      </button>
+
+                      <span className="text-[11px] text-[#7c817f]">
+                        Tip: Paste multi-line items to split automatically
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={isAddingTaxOptions}
+                    onClick={() => setShowAddTaxModal(false)}
+                    className="h-8 px-4 bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <ActionButton
+                    type="submit"
+                    variant="primary"
+                    loading={isAddingTaxOptions}
+                    loadingText="Adding..."
+                    icon={<Plus className="w-3.5 h-3.5" />}
+                    className="h-8 px-4 text-[11px] cursor-pointer"
+                  >
+                    {readyOptions.length > 1 ? `Add ${readyOptions.length} Options` : 'Add Option'}
+                  </ActionButton>
+                </div>
+              </form>
+            </>
+          );
+        })()}
+      </AnimatedModal>
+
       {/* Add Custom Field Modal */}
       <AnimatedModal
         isOpen={showAddModal}
         onBackdropClick={() => !isCreatingField && setShowAddModal(false)}
         zIndexClass="z-50"
-        backdropClassName="bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-        panelClassName="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden"
+        backdropClassName="bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+        panelClassName="bg-[#fafaf8] rounded-2xl popover-shadow border border-[#e8e7e2] w-full max-w-lg overflow-hidden"
         ariaLabel="Add Custom Field"
       >
-            <div className="px-6 py-4 bg-white text-slate-900 flex items-center justify-between border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0">
-                  <Tags className="w-4 h-4" />
-                </div>
+            <div className="px-6 py-4 bg-white text-[#0e100f] flex items-center justify-between border-b border-[#eeede7]">
+              <div className="flex items-start gap-2.5">
+                <Tags className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                 <div>
-                  <h3 className="text-sm font-semibold tracking-tight text-slate-900">Add Custom Field</h3>
-                  <div className="text-[11px] text-slate-500">Create a new field for your records</div>
+                  <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#0e100f]">Add Custom Field</h3>
+                  <div className="text-[11px] text-[#555958]">Create a new field for your records</div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
                 aria-label="Close modal"
-                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form noValidate onSubmit={handleCreateField} className="p-6 space-y-4 text-xs">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-bold text-slate-700">
-                    Field Label <span className="text-rose-500">*</span>
-                  </label>
-                  {createValidationAttempted && !newField.name.trim() && (
-                    <span className="text-[11px] font-semibold text-rose-600">Required</span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  placeholder="e.g. Security Clearance Level"
-                  value={newField.name}
-                  onChange={(e) => setNewField({ ...newField, name: e.target.value })}
-                  className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none ${
-                    createValidationAttempted && !newField.name.trim()
-                      ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 bg-white focus:border-brand-600'
-                  }`}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+            <form noValidate onSubmit={handleCreateField} className="text-xs">
+              <div className="p-6 space-y-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Target Entity</label>
-                  <CustomSelect
-                    value={newField.entity}
-                    onChange={(val) => setNewField({ ...newField, entity: val })}
-                    ariaLabel="Target Entity"
-                    options={[
-                      { value: 'consultant', label: 'Consultant Profile' },
-                      { value: 'requirement', label: 'Job Requirement' },
-                      { value: 'client', label: 'Client Account' },
-                      { value: 'vendor', label: 'Staffing Vendor' },
-                      { value: 'placement', label: 'Billable Placement' },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Data Type</label>
-                  <CustomSelect
-                    value={newField.type}
-                    onChange={(val) => setNewField({ ...newField, type: val })}
-                    ariaLabel="Data Type"
-                    options={customFieldTypeOptions}
-                  />
-                </div>
-              </div>
-
-              {(newField.type === 'Dropdown' || newField.type === 'Multi-Select') && (
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    {newField.type} Choices (Comma-separated)
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-bold text-[#555958]">
+                      Field Label <span className="text-rose-500">*</span>
+                    </label>
+                    {createValidationAttempted && !newField.name.trim() && (
+                      <span className="text-[11px] font-semibold text-rose-600">Required</span>
+                    )}
+                  </div>
                   <input
                     type="text"
-                    placeholder="e.g. None, Secret, Top Secret, TS/SCI"
-                    value={newField.options}
-                    onChange={(e) => setNewField({ ...newField, options: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white focus:border-brand-600 focus:outline-none"
+                    placeholder="e.g. Security Clearance Level"
+                    value={newField.name}
+                    onChange={(e) => setNewField({ ...newField, name: e.target.value })}
+                    className={`w-full px-3 py-2 border rounded-xl text-xs focus:outline-none ${
+                      createValidationAttempted && !newField.name.trim()
+                        ? INVALID_FIELD_CLASSES
+                        : 'border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56]'
+                    }`}
                   />
                 </div>
-              )}
 
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="req_field"
-                  checked={newField.required}
-                  onChange={(e) => setNewField({ ...newField, required: e.target.checked })}
-                  className="w-4 h-4 text-brand-600 rounded cursor-pointer"
-                />
-                <label htmlFor="req_field" className="text-xs text-slate-700 cursor-pointer">
-                  Make this a required field on forms
-                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#555958] mb-1">Target Entity</label>
+                    <CustomSelect
+                      value={newField.entity}
+                      onChange={(val) => setNewField({ ...newField, entity: val })}
+                      ariaLabel="Target Entity"
+                      options={[
+                        { value: 'consultant', label: 'Consultant Profile' },
+                        { value: 'requirement', label: 'Job Requirement' },
+                        { value: 'client', label: 'Client Account' },
+                        { value: 'vendor', label: 'Staffing Vendor' },
+                        { value: 'placement', label: 'Billable Placement' },
+                      ]}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#555958] mb-1">Data Type</label>
+                    <CustomSelect
+                      value={newField.type}
+                      onChange={(val) => setNewField({ ...newField, type: val })}
+                      ariaLabel="Data Type"
+                      options={customFieldTypeOptions}
+                    />
+                  </div>
+                </div>
+
+                {(newField.type === 'Dropdown' || newField.type === 'Multi-Select') && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#555958] mb-1">
+                      {newField.type} Choices (Comma-separated)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. None, Secret, Top Secret, TS/SCI"
+                      value={newField.options}
+                      onChange={(e) => setNewField({ ...newField, options: e.target.value })}
+                      className="w-full px-3 py-2 border border-[#d5d4ce] rounded-xl text-xs bg-white text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="checkbox"
+                    id="req_field"
+                    checked={newField.required}
+                    onChange={(e) => setNewField({ ...newField, required: e.target.checked })}
+                    className="w-4 h-4 accent-[#0f5c56] rounded cursor-pointer"
+                  />
+                  <label htmlFor="req_field" className="text-xs text-[#0e100f] cursor-pointer">
+                    Make this a required field on forms
+                  </label>
+                </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
                 <button
                   type="button"
                   disabled={isCreatingField}
                   onClick={() => setShowAddModal(false)}
-                  className="h-8 px-3.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-60 font-semibold rounded-lg text-[11px] transition-colors cursor-pointer"
+                  className="h-8 px-4 bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1165,7 +1434,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                   loading={isCreatingField}
                   loadingText="Registering..."
                   icon={<Plus className="w-3.5 h-3.5" />}
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold rounded-lg text-[11px] transition-colors cursor-pointer"
+                  className="h-8 px-4 text-[11px] cursor-pointer"
                 >
                   Register Field
                 </ActionButton>
@@ -1178,20 +1447,18 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
         isOpen={Boolean(editingField)}
         onBackdropClick={() => !isUpdatingField && setEditingField(null)}
         zIndexClass="z-50"
-        backdropClassName="bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-        panelClassName="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden"
+        backdropClassName="bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+        panelClassName="bg-[#fafaf8] rounded-2xl popover-shadow border border-[#e8e7e2] w-full max-w-lg overflow-hidden"
         ariaLabel="Edit Custom Field"
       >
         {editingField && (
           <>
-            <div className="px-6 py-4 bg-white text-slate-900 flex items-center justify-between border-b border-slate-100">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0">
-                  <Tags className="w-4 h-4" />
-                </div>
+            <div className="px-6 py-4 bg-white text-[#0e100f] flex items-center justify-between border-b border-[#eeede7]">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Tags className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                 <div className="min-w-0">
-                  <h3 className="text-sm font-semibold tracking-tight text-slate-900">Edit Custom Field</h3>
-                  <div className="text-[11px] text-slate-500 truncate">{editingField.name}</div>
+                  <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#0e100f]">Edit Custom Field</h3>
+                  <div className="text-[11px] text-[#555958] truncate">{editingField.name}</div>
                 </div>
               </div>
               <button
@@ -1199,7 +1466,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                 disabled={isUpdatingField}
                 onClick={() => setEditingField(null)}
                 aria-label="Close modal"
-                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                className="w-7 h-7 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1249,86 +1516,88 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                   setIsUpdatingField(false);
                 }
               }}
-              className="p-6 space-y-4 text-xs"
+              className="text-xs"
             >
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-semibold text-slate-700">Field Label *</label>
-                  {editValidationAttempted && !editingField.name.trim() && (
-                    <span className="text-[11px] font-semibold text-rose-600">Required</span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={editingField.name}
-                  onChange={(e) => setEditingField({ ...editingField, name: e.target.value })}
-                  className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none ${
-                    editValidationAttempted && !editingField.name.trim()
-                      ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 focus:border-brand-600'
-                  }`}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              <div className="p-6 space-y-4">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Target Entity</label>
-                  <CustomSelect
-                    value={editingField.entity}
-                    onChange={(val) => setEditingField({ ...editingField, entity: val })}
-                    ariaLabel="Target Entity"
-                    options={[
-                      { value: 'consultant', label: 'Consultant Profile' },
-                      { value: 'requirement', label: 'Job Requirement' },
-                      { value: 'client', label: 'Client Account' },
-                      { value: 'vendor', label: 'Staffing Vendor' },
-                      { value: 'placement', label: 'Billable Placement' },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Data Type</label>
-                  <CustomSelect
-                    value={editingField.type}
-                    onChange={(val) => setEditingField({ ...editingField, type: val })}
-                    ariaLabel="Data Type"
-                    options={customFieldTypeOptions}
-                  />
-                </div>
-              </div>
-
-              {(editingField.type === 'Dropdown' || editingField.type === 'Multi-Select') && (
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    {editingField.type} Choices (Comma-separated)
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-semibold text-[#555958]">Field Label *</label>
+                    {editValidationAttempted && !editingField.name.trim() && (
+                      <span className="text-[11px] font-semibold text-rose-600">Required</span>
+                    )}
+                  </div>
                   <input
                     type="text"
-                    value={editingField.options}
-                    onChange={(e) => setEditingField({ ...editingField, options: e.target.value })}
-                    placeholder="e.g. Option 1, Option 2, Option 3"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:border-brand-600 focus:outline-none"
+                    value={editingField.name}
+                    onChange={(e) => setEditingField({ ...editingField, name: e.target.value })}
+                    className={`w-full px-3 py-2 border rounded-xl text-xs focus:outline-none ${
+                      editValidationAttempted && !editingField.name.trim()
+                        ? INVALID_FIELD_CLASSES
+                        : 'border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56]'
+                    }`}
                   />
                 </div>
-              )}
 
-              <label className="flex items-center gap-2 pt-1 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!editingField.required}
-                  onChange={(e) => setEditingField({ ...editingField, required: e.target.checked })}
-                  className="w-4 h-4 text-brand-600 rounded"
-                />
-                <span className="text-xs text-slate-700">Required on forms</span>
-              </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">Target Entity</label>
+                    <CustomSelect
+                      value={editingField.entity}
+                      onChange={(val) => setEditingField({ ...editingField, entity: val })}
+                      ariaLabel="Target Entity"
+                      options={[
+                        { value: 'consultant', label: 'Consultant Profile' },
+                        { value: 'requirement', label: 'Job Requirement' },
+                        { value: 'client', label: 'Client Account' },
+                        { value: 'vendor', label: 'Staffing Vendor' },
+                        { value: 'placement', label: 'Billable Placement' },
+                      ]}
+                    />
+                  </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">Data Type</label>
+                    <CustomSelect
+                      value={editingField.type}
+                      onChange={(val) => setEditingField({ ...editingField, type: val })}
+                      ariaLabel="Data Type"
+                      options={customFieldTypeOptions}
+                    />
+                  </div>
+                </div>
+
+                {(editingField.type === 'Dropdown' || editingField.type === 'Multi-Select') && (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">
+                      {editingField.type} Choices (Comma-separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={editingField.options}
+                      onChange={(e) => setEditingField({ ...editingField, options: e.target.value })}
+                      placeholder="e.g. Option 1, Option 2, Option 3"
+                      className="w-full px-3 py-2 border border-[#d5d4ce] rounded-xl text-xs bg-white text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                <label className="flex items-center gap-2 pt-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={!!editingField.required}
+                    onChange={(e) => setEditingField({ ...editingField, required: e.target.checked })}
+                    className="w-4 h-4 accent-[#0f5c56] rounded"
+                  />
+                  <span className="text-xs text-[#0e100f]">Required on forms</span>
+                </label>
+              </div>
+
+              <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
                 <button
                   type="button"
                   disabled={isUpdatingField}
                   onClick={() => setEditingField(null)}
-                  className="h-8 px-3.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-60 font-semibold rounded-lg text-[11px] cursor-pointer"
+                  className="h-8 px-4 bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 font-semibold rounded-full text-[11px] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1336,7 +1605,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                   type="submit"
                   loading={isUpdatingField}
                   loadingText="Saving..."
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] cursor-pointer"
+                  className="h-8 px-4 text-[11px] cursor-pointer"
                 >
                   Save Changes
                 </ActionButton>
@@ -1351,65 +1620,64 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
         isOpen={Boolean(confirmDelete)}
         onBackdropClick={() => !isDeletingField && setConfirmDelete(null)}
         zIndexClass="z-50"
-        backdropClassName="bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-        panelClassName="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+        backdropClassName="bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+        panelClassName="bg-[#fafaf8] rounded-2xl popover-shadow border border-[#e8e7e2] w-full max-w-md overflow-hidden"
         ariaLabel="Delete Custom Field or Option"
       >
         {confirmDelete && (
-            <div className="p-6 space-y-4">
-              <div className="flex items-start gap-3.5">
-                <div className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center flex-shrink-0">
-                  <Trash2 className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    {confirmDelete.type === 'field' ? 'Delete Custom Field' : 'Remove Dropdown Option'}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    Are you sure you want to delete{' '}
-                    <span className="font-semibold text-slate-800">&ldquo;{confirmDelete.label}&rdquo;</span>?{' '}
-                    {confirmDelete.type === 'field'
-                      ? 'This custom field will be removed from your forms.'
-                      : 'This option will no longer appear in the dropdown list.'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={isDeletingField}
-                  onClick={() => setConfirmDelete(null)}
-                  className="h-8 px-3.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-60 font-semibold rounded-lg text-[11px] transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <ActionButton
-                  type="button"
-                  loading={isDeletingField}
-                  loadingText="Deleting..."
-                  icon={<Trash2 className="w-3.5 h-3.5" />}
-                  onClick={async () => {
-                    if (isDeletingField) return;
-                    const pending = confirmDelete;
-                    setIsDeletingField(true);
-                    try {
-                      if (pending.type === 'field') {
-                        await handleDeleteField(pending.id);
-                      } else {
-                        await handleRemoveTaxonomyOption(pending.category, pending.label);
-                      }
-                      setConfirmDelete(null);
-                    } finally {
-                      setIsDeletingField(false);
-                    }
-                  }}
-                  className="h-8 px-4 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg text-[11px] transition-colors cursor-pointer"
-                >
-                  Delete
-                </ActionButton>
+          <>
+            <div className="p-6 bg-white flex items-start gap-3">
+              <Trash2 className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[15px] font-semibold text-[#0e100f] tracking-[-0.015em]">
+                  {confirmDelete.type === 'field' ? 'Delete Custom Field' : 'Remove Dropdown Option'}
+                </h3>
+                <p className="text-xs text-[#555958] mt-1 leading-relaxed">
+                  Are you sure you want to delete{' '}
+                  <span className="font-semibold text-[#0e100f]">&ldquo;{confirmDelete.label}&rdquo;</span>?{' '}
+                  {confirmDelete.type === 'field'
+                    ? 'This custom field will be removed from your forms.'
+                    : 'This option will no longer appear in the dropdown list.'}
+                </p>
               </div>
             </div>
+
+            <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isDeletingField}
+                onClick={() => setConfirmDelete(null)}
+                className="h-8 px-4 bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <ActionButton
+                type="button"
+                variant="danger"
+                loading={isDeletingField}
+                loadingText="Deleting..."
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+                onClick={async () => {
+                  if (isDeletingField) return;
+                  const pending = confirmDelete;
+                  setIsDeletingField(true);
+                  try {
+                    if (pending.type === 'field') {
+                      await handleDeleteField(pending.id);
+                    } else {
+                      await handleRemoveTaxonomyOption(pending.category, pending.label);
+                    }
+                    setConfirmDelete(null);
+                  } finally {
+                    setIsDeletingField(false);
+                  }
+                }}
+                className="h-8 px-4 text-[11px] cursor-pointer"
+              >
+                Delete
+              </ActionButton>
+            </div>
+          </>
         )}
       </AnimatedModal>
     </section>

@@ -101,7 +101,7 @@ export const EditConsultantModal: React.FC<EditConsultantModalProps> = ({
       isOpen={Boolean(isOpen && candidate && editForm)}
       onBackdropClick={handleClose}
       zIndexClass="z-50"
-      panelClassName="bg-white rounded-xl shadow-2xl max-w-4xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      panelClassName="bg-white rounded-2xl popover-shadow max-w-4xl w-full border border-[#e8e7e2] overflow-hidden flex flex-col max-h-[92vh]"
       ariaLabel="Edit Consultant"
     >
       {candidate && editForm && (
@@ -115,7 +115,7 @@ export const EditConsultantModal: React.FC<EditConsultantModalProps> = ({
         />
 
         <form noValidate onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+          <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1 bg-[#fafaf8] custom-scrollbar [&_input]:rounded-xl">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -334,8 +334,8 @@ export const EditConsultantModal: React.FC<EditConsultantModalProps> = ({
                         Clear
                       </button>
                     )}
-                    <label className="px-2.5 py-1.5 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors">
-                      <Upload className="w-3 h-3 text-brand-600" />
+                    <label className="h-7 px-3 rounded-full bg-white border border-[#d5d4ce] hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                      <Upload className="w-3 h-3 text-[#0f5c56]" />
                       <span>
                         {editCvFile
                           ? 'Change File'
@@ -378,20 +378,21 @@ export const EditConsultantModal: React.FC<EditConsultantModalProps> = ({
             />
           </div>
 
-          <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
+          <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
               disabled={isSaving}
               onClick={handleClose}
-              className="h-8 px-3.5 border border-slate-200 bg-white rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+              className="h-9 px-4 border border-[#d5d4ce] bg-white rounded-full text-xs font-semibold text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 cursor-pointer transition-colors"
             >
               Cancel
             </button>
             <ActionButton
               type="submit"
+              variant="primary"
+              size="md"
               loading={isSaving}
               loadingText="Saving..."
-              className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-semibold cursor-pointer inline-flex items-center"
             >
               Save Changes
             </ActionButton>

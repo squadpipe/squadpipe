@@ -69,7 +69,9 @@ const NON_PERSON_TOKEN_RE =
 
 function cleanParsedField(val?: unknown): string {
   const cleaned = String(val ?? '').trim();
-  return !cleaned || PLACEHOLDER_VALUE_RE.test(cleaned) ? '' : cleaned;
+  if (!cleaned || PLACEHOLDER_VALUE_RE.test(cleaned)) return '';
+  if (/[•●]/.test(cleaned) || /^\*+(?:\s*\([^)]*\))?$/.test(cleaned)) return '';
+  return cleaned;
 }
 
 function cleanCandidatePersonName(rawName?: unknown, currentTitle?: unknown): string {

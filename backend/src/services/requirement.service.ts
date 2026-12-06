@@ -604,7 +604,12 @@ export class RequirementService {
     return created;
   }
 
-  async updateRequirement(id: string, raw: any, tenantId?: string) {
+  async updateRequirement(
+    id: string,
+    raw: any,
+    tenantId?: string,
+    options?: { skipRates?: boolean }
+  ) {
     const existing = await prisma.requirement.findUnique({ where: { id } });
     if (!existing || (tenantId && existing.tenantId !== tenantId)) {
       throw new Error('Requirement not found or unauthorized');
@@ -640,10 +645,10 @@ export class RequirementService {
         ? WorkModel.ONSITE
         : WorkModel.REMOTE;
     }
-    if (raw.targetBillRate !== undefined) {
+    if (!options?.skipRates && raw.targetBillRate !== undefined) {
       data.targetBillRate = Number(raw.targetBillRate) || 0;
     }
-    if (raw.targetPayRate !== undefined) {
+    if (!options?.skipRates && raw.targetPayRate !== undefined) {
       data.targetPayRate = Number(raw.targetPayRate) || 0;
     }
     if (raw.assignedRecruiterId !== undefined) {

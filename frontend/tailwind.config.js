@@ -48,6 +48,19 @@ export default {
         '2xl': ['1.5rem', { lineHeight: '2rem' }],
       },
       colors: {
+        slate: {
+          50: '#f5f4f0',
+          100: '#eeede7',
+          200: '#e8e7e2',
+          300: '#d5d4ce',
+          400: '#a8aba9',
+          500: '#7c817f',
+          600: '#555958',
+          700: '#373a39',
+          800: '#1c1f1e',
+          900: '#0e100f',
+          950: '#060707',
+        },
         brand: {
           50: '#F0F7F5',
           100: '#DCECE7',
@@ -62,11 +75,11 @@ export default {
           950: '#041816'
         },
         sidebar: {
-          DEFAULT: '#141615',
-          dark: '#101211',
-          active: '#1F2422',
-          hover: 'rgba(255, 255, 255, 0.04)',
-          border: 'rgba(255, 255, 255, 0.08)'
+          DEFAULT: '#060707',
+          dark: '#060707',
+          active: '#141716',
+          hover: 'rgba(255, 255, 255, 0.05)',
+          border: 'rgba(255, 255, 255, 0.09)'
         }
       }
     },

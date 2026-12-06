@@ -87,9 +87,9 @@ export const CsvImportPage: React.FC<CsvImportPageProps> = ({
               type="button"
               disabled={isImporting}
               onClick={onSwitchToResumeParser}
-              className="h-8 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 hover:text-slate-900 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+              className="h-8 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0e100f] px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] transition-colors cursor-pointer disabled:opacity-50"
             >
-              <FileText className="w-3.5 h-3.5 text-brand-600" />
+              <FileText className="w-3.5 h-3.5 text-[#0f5c56]" />
               <span>Switch to Resume Parser</span>
               <ArrowRight className="w-3 h-3" />
             </button>
@@ -112,21 +112,21 @@ export const CsvImportPage: React.FC<CsvImportPageProps> = ({
               return (
                 <React.Fragment key={item.num}>
                   <div
-                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border text-[11px] font-semibold ${
+                    className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-full border text-[11px] font-semibold ${
                       isCurrent
-                        ? 'bg-white text-slate-900 border-slate-300 shadow-sm'
+                        ? 'bg-white text-[#0e100f] border-[#d5d4ce] card-shadow'
                         : isDone
                         ? 'bg-white text-emerald-700 border-emerald-200'
-                        : 'bg-slate-50/70 text-slate-400 border-slate-200'
+                        : 'bg-[#f5f4f0] text-[#7c817f] border-[#e8e7e2]'
                     }`}
                   >
                     <span
                       className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[11px] ${
                         isCurrent
-                          ? 'bg-brand-600 text-white'
+                          ? 'bg-[#0e100f] text-white'
                           : isDone
                           ? 'bg-emerald-50 text-emerald-600'
-                          : 'bg-slate-100 text-slate-400'
+                          : 'bg-[#e8e7e2] text-[#7c817f]'
                       }`}
                     >
                       {isDone ? <Check className="w-3 h-3" /> : item.num}
@@ -134,7 +134,7 @@ export const CsvImportPage: React.FC<CsvImportPageProps> = ({
                     <span>{item.label}</span>
                   </div>
                   {idx < stepLabels.length - 1 && (
-                    <span className="text-slate-300 hidden sm:inline">→</span>
+                    <span className="text-[#c8c6be] hidden sm:inline">→</span>
                   )}
                 </React.Fragment>
               );

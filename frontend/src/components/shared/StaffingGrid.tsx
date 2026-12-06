@@ -7,30 +7,30 @@ import { AtSign, Check, Phone } from 'lucide-react';
  * compact uniform padding, and opaque sticky first identity columns.
  */
 export const STAFFING_GRID_FRAME_CLASS =
-  'bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden';
+  'bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden';
 
 export const STAFFING_GRID_TABLE_CLASS =
   'w-full text-left text-xs border-separate border-spacing-0 ' +
-  '[&_thead_th]:bg-slate-50 [&_thead_th]:border-b [&_thead_th]:border-slate-200/90 ' +
-  '[&_thead_th:not(:last-child)]:border-r [&_thead_th:not(:last-child)]:border-slate-200/70 ' +
-  '[&_tbody_tr:not(:last-child)_td]:border-b [&_tbody_tr:not(:last-child)_td]:border-slate-100 ' +
-  '[&_tbody_td:not(:last-child)]:border-r [&_tbody_td:not(:last-child)]:border-slate-100 ' +
-  '[&_tfoot_td]:bg-slate-50 [&_tfoot_td]:border-t [&_tfoot_td]:border-slate-200/90 ' +
-  '[&_tfoot_td:not(:last-child)]:border-r [&_tfoot_td:not(:last-child)]:border-slate-200/70';
+  '[&_thead_th]:bg-[#fafaf8] [&_thead_th]:border-b [&_thead_th]:border-[#e8e7e2] ' +
+  '[&_thead_th:not(:last-child)]:border-r [&_thead_th:not(:last-child)]:border-[#eeede7] ' +
+  '[&_tbody_tr:not(:last-child)_td]:border-b [&_tbody_tr:not(:last-child)_td]:border-[#eeede7] ' +
+  '[&_tbody_td:not(:last-child)]:border-r [&_tbody_td:not(:last-child)]:border-[#eeede7] ' +
+  '[&_tfoot_td]:bg-[#fafaf8] [&_tfoot_td]:border-t [&_tfoot_td]:border-[#e8e7e2] ' +
+  '[&_tfoot_td:not(:last-child)]:border-r [&_tfoot_td:not(:last-child)]:border-[#eeede7]';
 
-export const STAFFING_GRID_THEAD_CLASS = 'text-[11px] font-semibold text-slate-600';
+export const STAFFING_GRID_THEAD_CLASS = 'text-[11px] font-semibold text-[#555958]';
 
 export const STAFFING_GRID_ROW_CLASS =
-  'group bg-white hover:bg-slate-50 transition-colors cursor-pointer';
+  'group bg-white hover:bg-[#fafaf8] transition-colors cursor-pointer';
 
 export const STAFFING_GRID_ROW_STATIC_CLASS =
-  'group bg-white hover:bg-slate-50 transition-colors';
+  'group bg-white hover:bg-[#fafaf8] transition-colors';
 
 export const STAFFING_GRID_STICKY_TH_CLASS =
-  'sticky left-0 z-20 bg-slate-50 shadow-[2px_0_6px_-4px_rgba(15,23,42,0.08)]';
+  'sticky left-0 z-20 bg-[#fafaf8] shadow-[2px_0_6px_-4px_rgba(8,19,17,0.08)]';
 
 export const STAFFING_GRID_STICKY_TD_CLASS =
-  'sticky left-0 z-10 bg-white group-hover:bg-slate-50 transition-colors shadow-[2px_0_6px_-4px_rgba(15,23,42,0.06)]';
+  'sticky left-0 z-10 bg-white group-hover:bg-[#fafaf8] transition-colors shadow-[2px_0_6px_-4px_rgba(8,19,17,0.06)]';
 
 export const STAFFING_GRID_TH_CLASS = 'px-3.5 py-2.5 whitespace-nowrap';
 
@@ -64,9 +64,9 @@ export const GridColumnHeader: React.FC<GridColumnHeaderProps> = ({
   return (
     <th scope="col" className={`${alignText} ${className}`}>
       <span
-        className={`inline-flex items-center gap-1.5 font-semibold text-slate-600 whitespace-nowrap ${alignFlex}`}
+        className={`inline-flex items-center gap-1.5 font-semibold text-[#555958] whitespace-nowrap ${alignFlex}`}
       >
-        {icon && <span className="text-slate-400 shrink-0 inline-flex items-center">{icon}</span>}
+        {icon && <span className="text-[#7c817f] shrink-0 inline-flex items-center">{icon}</span>}
         <span>{label}</span>
       </span>
     </th>
@@ -184,7 +184,7 @@ export const ContactActionChips: React.FC<ContactActionChipsProps> = ({
   const cleanPhone = phone?.trim() || '';
 
   if (!cleanEmail && !cleanPhone) {
-    return showEmptyPlaceholder ? <span className="text-[11px] text-slate-400">—</span> : null;
+    return showEmptyPlaceholder ? <span className="text-[11px] text-[#7c817f]">—</span> : null;
   }
 
   return (

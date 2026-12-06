@@ -20,7 +20,11 @@ import {
   resolveConsentConfirmation,
 } from './compliance.service';
 import { parseCustomFields } from '../utils/customFields';
-import { parseRateNumber } from '../utils/rateParser';
+import {
+  extractRateFromResumeText,
+  isMaskedRatePlaceholder,
+  parseRateNumber,
+} from '../utils/rateParser';
 import { candidateIndexingService } from './vector/candidateIndexing.service';
 import { planEnforcementService } from './billing/planLimits';
 import {
@@ -741,7 +745,13 @@ export class CandidateService {
       );
     }
 
-    const rateDisplay = raw.hourlyRateDisplay || raw.hourlyRate || '$90/hr (W2)';
+    const createSnippet = raw.rawSnippet || null;
+    const rawRateInput = String(raw.hourlyRateDisplay ?? raw.hourlyRate ?? '').trim();
+    const extractedFromSnippet = extractRateFromResumeText(createSnippet);
+    const rateDisplay =
+      rawRateInput && !isMaskedRatePlaceholder(rawRateInput)
+        ? rawRateInput
+        : extractedFromSnippet || '$90/hr (W2)';
     const rateDigits = Math.round(parseRateNumber(rateDisplay, 90)) || 90;
     const isC2C = String(rateDisplay).toUpperCase().includes('C2C');
 
@@ -782,7 +792,6 @@ export class CandidateService {
 
     const createTitle = raw.currentTitle?.trim() || 'Software Engineer';
     const createSkills = raw.skillset?.trim() || 'General Engineering';
-    const createSnippet = raw.rawSnippet || null;
 
     const now = new Date();
     const { general: tenantGeneral } = await getTenantSettings(tenantId).catch(() => ({
@@ -866,7 +875,8 @@ export class CandidateService {
     id: string,
     raw: any,
     tenantId?: string,
-    cvFile?: UploadedCvFile
+    cvFile?: UploadedCvFile,
+    options?: { skipRates?: boolean }
   ) {
     const existing = await prisma.candidate.findUnique({ where: { id } });
     if (!existing || (tenantId && existing.tenantId !== tenantId)) {
@@ -901,13 +911,15 @@ export class CandidateService {
     if (raw.pipelineStage !== undefined) {
       data.pipelineStage = stageMap[raw.pipelineStage] || raw.pipelineStage;
     }
-    if (raw.hourlyRate !== undefined || raw.hourlyRateDisplay !== undefined) {
-      const rateDisplay = String(raw.hourlyRateDisplay || raw.hourlyRate || '');
-      data.hourlyRateDisplay = rateDisplay;
-      const rateDigits = Math.round(parseRateNumber(rateDisplay, 90)) || 90;
-      const isC2C = rateDisplay.toUpperCase().includes('C2C');
-      data.hourlyRateW2 = isC2C ? null : rateDigits;
-      data.hourlyRateC2c = isC2C ? rateDigits : null;
+    if (!options?.skipRates && (raw.hourlyRate !== undefined || raw.hourlyRateDisplay !== undefined)) {
+      const rateDisplay = String(raw.hourlyRateDisplay ?? raw.hourlyRate ?? '').trim();
+      if (!isMaskedRatePlaceholder(rateDisplay)) {
+        data.hourlyRateDisplay = rateDisplay;
+        const rateDigits = Math.round(parseRateNumber(rateDisplay, 90)) || 90;
+        const isC2C = rateDisplay.toUpperCase().includes('C2C');
+        data.hourlyRateW2 = isC2C ? null : rateDigits;
+        data.hourlyRateC2c = isC2C ? rateDigits : null;
+      }
     }
 
     if (raw.skillset !== undefined || raw.currentTitle !== undefined || raw.rawSnippet !== undefined) {

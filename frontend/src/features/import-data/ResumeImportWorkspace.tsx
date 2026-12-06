@@ -300,15 +300,15 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
   return (
     <div className="space-y-4 text-xs">
       {activeBatchReq && (
-        <div className="px-4 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-between gap-3 flex-wrap text-xs">
+        <div className="px-4 py-2.5 rounded-xl bg-[#fafaf8] border border-[#e8e7e2] text-[#555958] flex items-center justify-between gap-3 flex-wrap text-xs">
           <div className="flex items-center gap-2">
-            <Briefcase className="w-4 h-4 text-brand-600 shrink-0" />
+            <Briefcase className="w-4 h-4 text-[#0f5c56] shrink-0" />
             <span>
               Consultants created here will be saved to the roster and automatically submitted to{' '}
-              <strong className="text-slate-900">{activeBatchReq.code}</strong> ({activeBatchReq.opportunityTitle}).
+              <strong className="text-[#0e100f]">{activeBatchReq.code}</strong> ({activeBatchReq.opportunityTitle}).
             </span>
           </div>
-          <span className="text-[11px] font-semibold text-brand-700">+ Auto-Attach Active</span>
+          <span className="text-[11px] font-semibold text-[#0f5c56]">+ Auto-Attach Active</span>
         </div>
       )}
 
@@ -318,26 +318,26 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
-            className={`${isModal ? 'bg-slate-50 p-5' : 'bg-white p-7 card-shadow'
-              } border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-xl text-center space-y-3 transition-colors`}
+            className={`${isModal ? 'bg-[#fafaf8] p-5' : 'bg-white p-7 card-shadow'
+              } border-2 border-dashed border-[#d5d4ce] hover:border-[#0f5c56] rounded-2xl text-center space-y-3 transition-colors`}
           >
             <div className="flex flex-col items-center gap-2">
-              <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-brand-600">
+              <div className="w-10 h-10 rounded-full bg-[#eef7f5] flex items-center justify-center text-[#0f5c56]">
                 <CloudUpload className="w-5 h-5" />
               </div>
-              <div className="text-xs font-bold text-slate-800">
+              <div className="text-xs font-bold text-[#0e100f]">
                 Drop up to {MAX_BULK_CV_FILES} consultant resumes here, or click to select files
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-[#555958]">
                 Supports .pdf, .doc, .docx, .txt, .rtf (up to 15MB each). Closing this window continues the batch in the background.
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               <label
-                className={`px-4 py-2 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-2 transition-all ${isBulkRunning
-                  ? 'bg-slate-400 cursor-not-allowed'
-                  : 'bg-brand-600 hover:bg-brand-700 cursor-pointer'
+                className={`px-4 py-2 rounded-full text-white text-xs font-semibold inline-flex items-center gap-2 transition-all ${isBulkRunning
+                  ? 'bg-[#7c817f] cursor-not-allowed'
+                  : 'bg-[#0e100f] hover:bg-[#1c1f1e] cursor-pointer'
                   }`}
               >
                 <Upload className="w-3.5 h-3.5" />
@@ -363,18 +363,18 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                   }))}
                   placeholder="Default assigned recruiter (optional)"
                   emptyLabel="Type custom recruiter name"
-                  inputClassName="w-full pl-3 pr-7 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:border-brand-500 focus:outline-none"
+                  inputClassName="w-full pl-3 pr-7 py-1.5 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </div>
             </div>
           </div>
 
           {bulkTotal > 0 && (
-            <div className="bg-white rounded-xl border border-slate-200/90 p-4 space-y-3 card-shadow">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] p-4 space-y-3 card-shadow">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-semibold text-slate-800 text-xs">
+                <div className="flex items-center gap-2 font-semibold text-[#0e100f] text-xs">
                   {isBulkRunning ? (
-                    <Loader2 className="w-4 h-4 text-brand-600 animate-spin" />
+                    <Loader2 className="w-4 h-4 text-[#0f5c56] animate-spin" />
                   ) : (
                     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                   )}
@@ -392,7 +392,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={bulkQueue.clearQueue}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#d5d4ce] text-[#555958] hover:text-rose-600 hover:border-rose-200 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                       <span>Clear Queue</span>
@@ -401,15 +401,15 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                 </div>
               </div>
 
-              <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+              <div className="w-full bg-[#eeede7] h-2 rounded-full overflow-hidden">
                 <div
-                  className="bg-brand-600 h-full transition-all duration-300"
+                  className="bg-[#0f5c56] h-full transition-all duration-300"
                   style={{ width: `${bulkProgressPct}%` }}
                 />
               </div>
 
               <div
-                className={`divide-y divide-slate-100 overflow-y-auto border border-slate-200 rounded-lg ${isModal ? 'max-h-64' : 'max-h-[420px]'
+                className={`divide-y divide-[#eeede7] overflow-y-auto border border-[#e8e7e2] rounded-xl ${isModal ? 'max-h-64' : 'max-h-[420px]'
                   }`}
               >
                 {bulkItems.map((item) => (
@@ -419,17 +419,17 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-xs text-slate-800 truncate max-w-[240px]">
+                        <span className="font-semibold text-xs text-[#0e100f] truncate max-w-[240px]">
                           {item.file.name}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-[#7c817f]">
                           {(item.file.size / 1024).toFixed(0)} KB
                         </span>
                         {item.aiUsed && aiCapabilities.enabled && (
                           <AiBadge label="SquadAI" size="xs" />
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      <div className="text-[11px] text-[#555958] mt-0.5 truncate">
                         {item.candidateName
                           ? `${item.candidateName}${item.currentTitle ? ` • ${item.currentTitle}` : ''}${item.message ? ` — ${item.message}` : ''}`
                           : item.message}
@@ -444,7 +444,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                         <StatusBadge
                           tone="brand"
                           size="xs"
-                          icon={<Loader2 className="w-3 h-3 animate-spin text-brand-600" />}
+                          icon={<Loader2 className="w-3 h-3 animate-spin text-[#0f5c56]" />}
                           label="Processing"
                         />
                       )}
@@ -487,9 +487,9 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={onSwitchToCsvImport}
-                className="text-emerald-700 font-semibold hover:underline flex items-center gap-1.5 cursor-pointer"
+                className="text-[#0f5c56] font-semibold hover:underline flex items-center gap-1.5 cursor-pointer"
               >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                <FileSpreadsheet className="w-3.5 h-3.5 text-[#0f5c56]" />
                 <span>Switch to CSV Import</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
@@ -500,14 +500,14 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={bulkQueue.stopBatch}
-                    className="h-8 px-3.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-semibold transition-colors cursor-pointer"
+                    className="h-8 px-4 rounded-full border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-semibold transition-colors cursor-pointer"
                   >
                     Stop Batch
                   </button>
                   <button
                     type="button"
                     onClick={onCancel}
-                    className="h-8 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-semibold transition-colors cursor-pointer"
+                    className="h-8 px-4 rounded-full bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#f5f4f0] text-[11px] font-semibold transition-colors cursor-pointer"
                   >
                     Run in Background
                   </button>
@@ -522,9 +522,9 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                       onCancel();
                     }
                   }}
-                  className={`h-8 px-4 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${bulkTotal > 0
-                      ? 'bg-brand-600 hover:bg-brand-700 text-white'
-                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                  className={`h-8 px-4 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${bulkTotal > 0
+                      ? 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white'
+                      : 'bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#f5f4f0]'
                     }`}
                 >
                   {bulkTotal > 0
@@ -541,13 +541,13 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
         <div className="space-y-4">
           {/* Upload Bar */}
           <div
-            className={`${isModal ? 'bg-slate-50/70 p-3.5' : 'bg-white p-4 card-shadow'
-              } rounded-xl border border-slate-200/90 flex flex-col md:flex-row md:items-center justify-between gap-3`}
+            className={`${isModal ? 'bg-[#fafaf8] p-3.5' : 'bg-white p-4 card-shadow'
+              } rounded-2xl border border-[#e8e7e2] flex flex-col md:flex-row md:items-center justify-between gap-3`}
           >
             <div className="flex items-center gap-3 flex-wrap">
-              <label className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white text-[11px] font-semibold flex items-center gap-2 cursor-pointer transition-all">
+              <label className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold flex items-center gap-2 cursor-pointer transition-all">
                 {aiCapabilities.enabled ? (
-                  <AiIcon className="w-4 h-4 text-teal-200" />
+                  <AiIcon className="w-4 h-4 text-[#73d2c3]" />
                 ) : (
                   <CloudUpload className="w-4 h-4" />
                 )}
@@ -565,13 +565,13 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                   className="hidden"
                 />
               </label>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-[#7c817f]">
                 or drag &amp; drop 1 or multiple files
               </span>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-slate-500 font-medium flex-wrap">
-              <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px]">
+            <div className="flex items-center gap-2 text-[11px] text-[#555958] font-medium flex-wrap">
+              <span className="px-3 py-1 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[11px]">
                 Supports .pdf, .doc, .docx, .txt, .rtf
               </span>
               {selectedCvFile && (
@@ -584,17 +584,17 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
           </div>
 
           {isParsing && (
-            <div className="p-3.5 bg-brand-50 border border-brand-200 rounded-xl text-brand-900 space-y-1.5 animate-fade-in">
+            <div className="p-3.5 bg-[#eef7f5] border border-[#cde6df] rounded-2xl text-[#0f5c56] space-y-1.5 animate-fade-in">
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span className="flex items-center gap-2">
-                  <Loader2 className="w-3.5 h-3.5 text-brand-600 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 text-[#0f5c56] animate-spin" />
                   <span>Reading resume details...</span>
                 </span>
                 <span>{parseProgress}%</span>
               </div>
-              <div className="w-full bg-brand-200 h-1.5 rounded-full overflow-hidden">
+              <div className="w-full bg-[#d6ede7] h-1.5 rounded-full overflow-hidden">
                 <div
-                  className="bg-brand-600 h-full transition-all duration-300"
+                  className="bg-[#0f5c56] h-full transition-all duration-300"
                   style={{ width: `${parseProgress}%` }}
                 />
               </div>
@@ -605,27 +605,27 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left: Source Document */}
             <div
-              className={`lg:col-span-5 ${isModal ? 'bg-slate-50/70 p-4' : 'bg-white p-5 card-shadow lg:sticky lg:top-4'
-                } rounded-xl border border-slate-200/90 space-y-3`}
+              className={`lg:col-span-5 ${isModal ? 'bg-[#fafaf8] p-4' : 'bg-white p-5 card-shadow lg:sticky lg:top-4'
+                } rounded-2xl border border-[#e8e7e2] space-y-3`}
             >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center justify-between border-b border-[#eeede7] pb-2.5">
                 <div className="flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-slate-500" />
-                  <span className="font-semibold text-slate-900 text-xs">Source Document</span>
+                  <FileText className="w-3.5 h-3.5 text-[#555958]" />
+                  <span className="font-semibold text-[#0e100f] text-xs">Source Document</span>
                 </div>
                 <span
-                  className={`text-[11px] px-2 py-0.5 rounded font-medium flex items-center gap-1 ${hasParsedFile && profile.fileName
-                    ? 'text-brand-800 bg-brand-500/[0.08]'
-                    : 'text-slate-500 bg-slate-100'
+                  className={`text-[11px] px-2.5 py-0.5 rounded-full font-medium flex items-center gap-1 ${hasParsedFile && profile.fileName
+                    ? 'text-[#0f5c56] bg-[#eef7f5]'
+                    : 'text-[#555958] bg-[#f5f4f0]'
                     }`}
                 >
                   {hasParsedFile && profile.fileName ? (
                     <FileText
-                      className={`w-3 h-3 ${profile.fileName.endsWith('.docx') ? 'text-brand-600' : 'text-rose-500'
+                      className={`w-3 h-3 ${profile.fileName.endsWith('.docx') ? 'text-[#0f5c56]' : 'text-rose-500'
                         }`}
                     />
                   ) : (
-                    <File className="w-3 h-3 text-slate-400" />
+                    <File className="w-3 h-3 text-[#7c817f]" />
                   )}
                   <span className="truncate max-w-[180px]">
                     {hasParsedFile && profile.fileName ? profile.fileName : 'No file selected'}
@@ -637,22 +637,22 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
-                className="border-2 border-dashed border-slate-200 hover:border-brand-500 rounded-lg p-3 text-center bg-white cursor-pointer transition-colors group"
+                className="border-2 border-dashed border-[#d5d4ce] hover:border-[#0f5c56] rounded-xl p-3 text-center bg-white cursor-pointer transition-colors group"
               >
-                <div className="flex items-center justify-center gap-2 text-slate-600 group-hover:text-brand-600 transition-colors">
-                  <CloudUpload className="w-4 h-4 text-brand-600" />
-                  <span className="font-semibold text-xs text-slate-800 group-hover:text-brand-600">
+                <div className="flex items-center justify-center gap-2 text-[#555958] group-hover:text-[#0f5c56] transition-colors">
+                  <CloudUpload className="w-4 h-4 text-[#0f5c56]" />
+                  <span className="font-semibold text-xs text-[#0e100f] group-hover:text-[#0f5c56]">
                     Drop new resume file here or click to browse
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-[#7c817f] mt-0.5">
                   Word (.doc/.docx), PDF, TXT, or RTF (up to 15MB)
                 </div>
               </div>
 
               {aiUsed && aiCapabilities.enabled && profile.professionalSummary && (
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-[11px] text-slate-700 space-y-1">
-                  <div className="text-xs font-semibold text-slate-800">
+                <div className="p-3 bg-[#fafaf8] rounded-xl border border-[#eeede7] text-[11px] text-[#555958] space-y-1">
+                  <div className="text-xs font-semibold text-[#0e100f]">
                     Executive Summary
                   </div>
                   <div className="leading-relaxed">{profile.professionalSummary}</div>
@@ -660,7 +660,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
               )}
 
               <div
-                className={`p-3 bg-white rounded-lg border border-slate-200 text-[11px] text-slate-600 space-y-2 overflow-y-auto leading-relaxed ${isModal ? 'max-h-52' : 'max-h-[340px]'
+                className={`p-3 bg-white rounded-xl border border-[#e8e7e2] text-[11px] text-[#555958] space-y-2 overflow-y-auto leading-relaxed ${isModal ? 'max-h-52' : 'max-h-[340px]'
                   }`}
               >
                 <div className="whitespace-pre-line">
@@ -671,18 +671,18 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
 
               <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1">
+                  <span className="text-[11px] text-[#555958] font-medium flex items-center gap-1">
                     {hasParsedFile ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                     ) : (
-                      <Info className="w-3.5 h-3.5 text-slate-400" />
+                      <Info className="w-3.5 h-3.5 text-[#7c817f]" />
                     )}
                     <span>
                       {hasParsedFile ? 'Document Parsed Successfully' : 'Awaiting Resume Upload'}
                     </span>
                   </span>
                   {hasParsedFile && profile.rawSnippet.length > 4000 && (
-                    <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                    <span className="text-[11px] font-medium text-[#555958] tabular-nums">
                       · {(profile.rawSnippet.length / 1000).toFixed(1)}k chars extracted
                     </span>
                   )}
@@ -690,7 +690,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="h-7 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
+                  className="h-7 px-3 rounded-full bg-white hover:bg-[#f5f4f0] border border-[#d5d4ce] text-[#0e100f] font-semibold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <Upload className="w-3 h-3" />
                   <span>Choose File</span>
@@ -699,13 +699,13 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
             </div>
 
             {/* Right: Extracted Consultant Profile Form */}
-            <div className="lg:col-span-7 bg-white rounded-xl p-5 border border-slate-200/90 card-shadow space-y-3.5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div className="lg:col-span-7 bg-white rounded-2xl p-5 border border-[#e8e7e2] card-shadow space-y-3.5">
+              <div className="flex items-center justify-between border-b border-[#eeede7] pb-2.5">
                 <div>
-                  <span className="font-semibold text-slate-900 text-xs">
+                  <span className="font-semibold text-[#0e100f] text-xs">
                     Extracted Consultant Profile
                   </span>
-                  <span className="text-[11px] text-slate-400 block mt-0.5">
+                  <span className="text-[11px] text-[#7c817f] block mt-0.5">
                     Review and edit fields before saving
                   </span>
                 </div>
@@ -718,7 +718,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
               </div>
 
               {hasParsedFile && !profile.fullName.trim() && (
-                <div className="p-2.5 rounded-lg bg-amber-50/90 border border-amber-200 text-amber-900 text-[11px] flex items-start gap-2 leading-relaxed">
+                <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-900 text-[11px] flex items-start gap-2 leading-relaxed">
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-bold">
@@ -733,7 +733,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-0.5">
-                    <label className="block font-medium text-slate-700 text-xs">
+                    <label className="block font-medium text-[#555958] text-xs">
                       Full Name *
                     </label>
                     {showFullNameError && (
@@ -744,28 +744,28 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                     type="text"
                     value={profile.fullName}
                     onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
-                    className={`w-full px-3 py-1.5 text-xs border rounded-lg font-medium focus:bg-white focus:outline-none ${showFullNameError
+                    className={`w-full px-3 py-1.5 text-xs border rounded-xl font-medium focus:bg-white focus:outline-none ${showFullNameError
                       ? 'border-rose-500 bg-rose-50/30 ring-1 ring-rose-500/25 focus:border-rose-500'
-                      : 'border-slate-200 bg-white focus:border-brand-500'
+                      : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                       }`}
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 text-xs mb-0.5">
+                  <label className="block font-medium text-[#555958] text-xs mb-0.5">
                     Current Title
                   </label>
                   <input
                     type="text"
                     value={profile.currentTitle}
                     onChange={(e) => setProfile({ ...profile, currentTitle: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white font-medium focus:border-brand-500 focus:outline-none"
+                    className="w-full px-3 py-1.5 text-xs border border-[#d5d4ce] rounded-xl bg-white font-medium focus:border-[#0f5c56] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-700 text-xs mb-0.5">
+                  <label className="block font-medium text-[#555958] text-xs mb-0.5">
                     Work Authorization *
                   </label>
                   <CustomSelect
@@ -783,7 +783,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 text-xs mb-0.5">
+                  <label className="block font-medium text-[#555958] text-xs mb-0.5">
                     Hourly Pay Rate
                   </label>
                   <input
@@ -791,7 +791,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                     value={profile.hourlyRate}
                     onChange={(e) => setProfile({ ...profile, hourlyRate: e.target.value })}
                     placeholder={`${currencySymbol}85/hr`}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:border-brand-500 focus:outline-none"
+                    className="w-full px-3 py-1.5 text-xs border border-[#d5d4ce] rounded-xl bg-white focus:border-[#0f5c56] focus:outline-none"
                   />
                 </div>
               </div>
@@ -799,7 +799,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-0.5">
-                    <label className="block font-medium text-slate-700 text-xs">
+                    <label className="block font-medium text-[#555958] text-xs">
                       Email Address *
                     </label>
                     {showEmailError && (
@@ -810,28 +810,28 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                     type="email"
                     value={profile.email}
                     onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-                    className={`w-full px-3 py-1.5 text-xs border rounded-lg focus:bg-white focus:outline-none ${showEmailError
+                    className={`w-full px-3 py-1.5 text-xs border rounded-xl focus:bg-white focus:outline-none ${showEmailError
                       ? 'border-rose-500 bg-rose-50/30 ring-1 ring-rose-500/25 focus:border-rose-500'
-                      : 'border-slate-200 bg-white focus:border-brand-500'
+                      : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                       }`}
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 text-xs mb-0.5">
+                  <label className="block font-medium text-[#555958] text-xs mb-0.5">
                     Phone Number
                   </label>
                   <input
                     type="text"
                     value={profile.phone}
                     onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:border-brand-500 focus:outline-none"
+                    className="w-full px-3 py-1.5 text-xs border border-[#d5d4ce] rounded-xl bg-white focus:border-[#0f5c56] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-700 text-xs mb-0.5">
+                  <label className="block font-medium text-[#555958] text-xs mb-0.5">
                     Relocation Preference
                   </label>
                   <CustomSelect
@@ -846,32 +846,32 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 text-xs mb-0.5">
+                  <label className="block font-medium text-[#555958] text-xs mb-0.5">
                     Highest Education
                   </label>
                   <input
                     type="text"
                     value={profile.education}
                     onChange={(e) => setProfile({ ...profile, education: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:border-brand-500 focus:outline-none"
+                    className="w-full px-3 py-1.5 text-xs border border-[#d5d4ce] rounded-xl bg-white focus:border-[#0f5c56] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 text-xs mb-0.5">
+                <label className="block font-medium text-[#555958] text-xs mb-0.5">
                   Extracted Technical Skills
                 </label>
                 <input
                   type="text"
                   value={profile.skillset}
                   onChange={(e) => setProfile({ ...profile, skillset: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:border-brand-500 focus:outline-none"
+                  className="w-full px-3 py-1.5 text-xs border border-[#d5d4ce] rounded-xl bg-white focus:border-[#0f5c56] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 text-xs mb-0.5">
+                <label className="block font-medium text-[#555958] text-xs mb-0.5">
                   Assigned Recruiter
                 </label>
                 <SearchableSelectInput
@@ -884,19 +884,19 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                   }))}
                   placeholder="Optional recruiter name"
                   emptyLabel="Type recruiter name"
-                  inputClassName="w-full pl-3 pr-7 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:border-brand-500 focus:outline-none"
+                  inputClassName="w-full pl-3 pr-7 py-1.5 text-xs border border-[#d5d4ce] rounded-xl bg-white focus:border-[#0f5c56] focus:outline-none"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div className="pt-3 border-t border-[#eeede7] flex flex-wrap items-center justify-between gap-2">
                 {isModal && onSwitchToCsvImport ? (
                   <button
                     type="button"
                     disabled={isSaving}
                     onClick={onSwitchToCsvImport}
-                    className="text-emerald-700 font-semibold hover:underline flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="text-[#0f5c56] font-semibold hover:underline flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-[#0f5c56]" />
                     <span>Switch to CSV Import</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
@@ -905,7 +905,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                     type="button"
                     onClick={onCancel}
                     disabled={isSaving}
-                    className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                    className="h-8 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {cancelLabel}
                   </button>
@@ -917,16 +917,17 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                       type="button"
                       onClick={onCancel}
                       disabled={isSaving}
-                      className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      className="h-8 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {cancelLabel}
                     </button>
                   )}
                   <ActionButton
+                    variant="secondary"
                     loading={isSaving}
                     disabled={isParsing}
                     onClick={() => handleApprove(true)}
-                    className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                    className="h-8 px-4 text-[11px] cursor-pointer"
                   >
                     Save &amp; Parse Another
                   </ActionButton>
@@ -936,7 +937,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                     disabled={isParsing}
                     onClick={() => handleApprove(false)}
                     icon={<Plus className="w-3.5 h-3.5" strokeWidth={1.75} />}
-                    className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                    className="h-8 px-4 text-[11px] cursor-pointer"
                   >
                     {lockedRequirement
                       ? `Save & Attach to ${lockedRequirement.code}`

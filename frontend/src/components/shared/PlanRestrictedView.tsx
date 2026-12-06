@@ -21,7 +21,7 @@ const REQUIRED_PLAN_META: Record<
   },
   team: {
     badgeLabel: 'Team ($288/mo)+',
-    heading: 'Team Plan',
+    heading: 'Team Plan (Popular)',
     priceLabel: '$288/mo (or $238/mo billed annually)',
     highlights: [
       'Custom Candidate Intake Form Builder & branded forms',
@@ -32,7 +32,7 @@ const REQUIRED_PLAN_META: Record<
   },
   growth: {
     badgeLabel: 'Growth ($372/mo)+',
-    heading: 'Growth Plan (Recommended)',
+    heading: 'Growth Plan',
     priceLabel: '$372/mo (or $312/mo billed annually)',
     highlights: [
       'Unlimited Workflow Automations & Custom Fields',
@@ -96,92 +96,90 @@ export const PlanRestrictedView: React.FC<PlanRestrictedViewProps> = ({
 
   return (
     <section className="max-w-2xl mx-auto px-1 sm:px-2 lg:px-4 py-10 animate-fade-in">
-      <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center gap-3.5">
-          <div className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200/80 text-brand-600 flex items-center justify-center shrink-0">
-            <Lock className="w-4 h-4" />
-          </div>
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center gap-3">
+          <Lock className="w-4 h-4 text-[#0f5c56] shrink-0" />
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-bold text-slate-900 tracking-tight">
+              <h2 className="text-sm font-bold text-[#0e100f] tracking-[-0.018em]">
                 {moduleName}
               </h2>
               <StatusBadge label={`Requires ${tierMeta.badgeLabel}`} tone="brand" size="xs" />
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-[#7c817f] mt-0.5">
               Plan upgrade required to use this page
             </p>
           </div>
         </div>
 
         <div className="p-6 space-y-5 text-xs">
-          <p className="text-slate-600 leading-relaxed">{description}</p>
+          <p className="text-[#555958] leading-relaxed">{description}</p>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div className="rounded-xl border border-[#e8e7e2] bg-[#fafaf8] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              <span className="text-[11px] font-semibold text-[#7c817f] uppercase tracking-wider">
                 Your Current Plan
               </span>
               <StatusBadge label={currentPlanName} tone="amber" size="sm" />
             </div>
-            <div className="h-px bg-slate-200/80" />
+            <div className="h-px bg-[#eeede7]" />
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              <span className="text-[11px] font-semibold text-[#7c817f] uppercase tracking-wider">
                 Included With
               </span>
               <div className="text-right">
-                <div className="font-bold text-slate-900">{tierMeta.heading}</div>
-                <div className="text-[11px] text-slate-500">{tierMeta.priceLabel}</div>
+                <div className="font-bold text-[#0e100f]">{tierMeta.heading}</div>
+                <div className="text-[11px] text-[#7c817f]">{tierMeta.priceLabel}</div>
               </div>
             </div>
           </div>
 
-          <ul className="space-y-1.5 text-[11px] text-slate-700">
+          <ul className="space-y-1.5 text-[11px] text-[#555958]">
             {tierMeta.highlights.map((item) => (
               <li key={item} className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#0f5c56] shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
+        </div>
 
-          <div className="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-slate-100">
-            <div className="flex items-center gap-2 flex-wrap">
+        <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={onBackToDashboard}
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Dashboard</span>
+            </button>
+            {secondaryAction && (
               <button
                 type="button"
-                onClick={onBackToDashboard}
-                className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                onClick={secondaryAction.onClick}
+                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back to Dashboard</span>
+                {secondaryAction.label}
               </button>
-              {secondaryAction && (
-                <button
-                  type="button"
-                  onClick={secondaryAction.onClick}
-                  className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
-                >
-                  {secondaryAction.label}
-                </button>
-              )}
-            </div>
-
-            {isAdmin && onUpgradePlan ? (
-              <button
-                type="button"
-                onClick={onUpgradePlan}
-                className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <CreditCard className="w-3.5 h-3.5" />
-                <span>View Plans &amp; Upgrade</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            ) : (
-              <span className="text-[11px] font-medium text-slate-500">
-                Ask your workspace Administrator to upgrade in Billing &amp; Plans.
-              </span>
             )}
           </div>
+
+          {isAdmin && onUpgradePlan ? (
+            <button
+              type="button"
+              onClick={onUpgradePlan}
+              className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>View Plans &amp; Upgrade</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <span className="text-[11px] font-medium text-[#7c817f]">
+              Ask your workspace Administrator to upgrade in Billing &amp; Plans.
+            </span>
+          )}
         </div>
       </div>
     </section>
@@ -213,26 +211,26 @@ export const PlanLimitBanner: React.FC<PlanLimitBannerProps> = ({
 
   return (
     <div
-      className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+      className={`rounded-2xl border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
         isAmber
           ? 'border-amber-200 bg-amber-50/75 text-amber-950'
-          : 'border-brand-200 bg-brand-50/60 text-slate-900'
+          : 'border-[#e8e7e2] bg-[#f5f4f0] text-[#0e100f]'
       }`}
     >
       <div className="flex items-start gap-2.5">
-        <div
-          className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
-            isAmber ? 'bg-amber-100 text-amber-700' : 'bg-brand-100 text-brand-700'
+        <span
+          className={`shrink-0 mt-0.5 ${
+            isAmber ? 'text-amber-700' : 'text-[#0f5c56]'
           }`}
         >
-          {requiredPlan ? <Lock className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-        </div>
+          {requiredPlan ? <Lock className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+        </span>
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold">{title}</span>
+            <span className="font-bold text-[#0e100f]">{title}</span>
             {tierMeta && <StatusBadge label={tierMeta.badgeLabel} tone={isAmber ? 'amber' : 'brand'} size="xs" />}
           </div>
-          <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">{description}</p>
+          <p className="text-[11px] text-[#555958] mt-0.5 leading-relaxed">{description}</p>
         </div>
       </div>
 
@@ -240,7 +238,7 @@ export const PlanLimitBanner: React.FC<PlanLimitBannerProps> = ({
         <button
           type="button"
           onClick={onUpgradePlan}
-          className="h-8 px-3 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+          className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
         >
           <CreditCard className="w-3.5 h-3.5" />
           <span>Upgrade Plan</span>

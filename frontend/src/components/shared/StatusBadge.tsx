@@ -7,9 +7,9 @@ const TONE_DOT_CLASS: Record<StatusTone, string> = {
   emerald: 'bg-emerald-500',
   amber: 'bg-amber-500',
   rose: 'bg-rose-500',
-  brand: 'bg-brand-600',
-  zinc: 'bg-zinc-600',
-  slate: 'bg-slate-400',
+  brand: 'bg-[#0f5c56]',
+  zinc: 'bg-[#555958]',
+  slate: 'bg-[#a8aba9]',
 };
 
 interface StatusBadgeProps {
@@ -56,7 +56,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1.5 font-medium bg-white text-slate-700 border border-slate-200/90 whitespace-nowrap leading-none ${sizeClass} ${shapeClass} ${className}`}
+      className={`inline-flex items-center gap-1.5 font-medium bg-white text-[#555958] border border-[#e8e7e2] whitespace-nowrap leading-none ${sizeClass} ${shapeClass} ${className}`}
     >
       {icon ? (
         <span className="inline-flex items-center flex-shrink-0">{icon}</span>

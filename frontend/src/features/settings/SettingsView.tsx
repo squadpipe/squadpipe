@@ -159,34 +159,32 @@ const SettingToggleRow: React.FC<SettingToggleRowProps> = ({
   <label
     className={`p-3.5 rounded-xl border flex items-center justify-between gap-4 cursor-pointer transition-colors ${
       checked
-        ? 'bg-brand-50/35 border-brand-200/80 hover:bg-brand-50/55'
-        : 'bg-slate-50/70 border-slate-200/90 hover:bg-slate-100/60'
+        ? 'bg-[#eef7f5]/60 border-[#cde6df] hover:bg-[#eef7f5]'
+        : 'bg-[#fafaf8] border-[#e8e7e2] hover:bg-[#f5f4f0]'
     }`}
   >
-    <div className="flex items-start gap-3 min-w-0">
-      <div
-        className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
-          checked
-            ? 'bg-white border-brand-200 text-brand-700'
-            : 'bg-white border-slate-200 text-slate-500'
+    <div className="flex items-start gap-2.5 min-w-0">
+      <span
+        className={`shrink-0 mt-0.5 transition-colors ${
+          checked ? 'text-[#0f5c56]' : 'text-[#7c817f]'
         }`}
       >
         {icon}
-      </div>
+      </span>
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-semibold text-slate-900">{title}</span>
+          <span className="text-xs font-semibold text-[#0e100f]">{title}</span>
           <span
-            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
+            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
               checked
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
-                : 'bg-slate-100 text-slate-500 border-slate-200/80'
+                ? 'bg-[#eef7f5] text-[#0f5c56] border-[#cde6df]'
+                : 'bg-[#f5f4f0] text-[#555958] border-[#e8e7e2]'
             }`}
           >
             {checked ? activeLabel : inactiveLabel}
           </span>
         </div>
-        <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{description}</p>
+        <p className="text-[11px] text-[#555958] mt-0.5 leading-relaxed">{description}</p>
       </div>
     </div>
 
@@ -199,8 +197,8 @@ const SettingToggleRow: React.FC<SettingToggleRowProps> = ({
       />
       <span
         className={`w-9 h-5 rounded-full transition-colors duration-150 flex items-center px-0.5 ${
-          checked ? 'bg-brand-600' : 'bg-slate-300'
-        } peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500/30`}
+          checked ? 'bg-[#0f5c56]' : 'bg-[#d5d4ce]'
+        } peer-focus-visible:ring-2 peer-focus-visible:ring-[#0f5c56]/25`}
       >
         <span
           className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform duration-150 ${
@@ -411,7 +409,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ].filter((v) => String(v || '').trim().length > 0).length;
 
   const inputBaseClass =
-    'w-full h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/10 focus:outline-none transition-colors';
+    'w-full h-9 px-3 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] placeholder:text-[#7c817f] hover:border-[#b8b7af] focus:border-[#0f5c56] focus:ring-2 focus:ring-[#0f5c56]/10 focus:outline-none transition-colors';
 
   const handleDetectTimezone = () => {
     const detected = detectBrowserTimezone();
@@ -432,7 +430,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               ) : (
                 <StatusBadge tone="emerald" size="xs" label="All changes saved" />
               )}
-              <span className="hidden md:inline text-[11px] text-slate-400">
+              <span className="hidden md:inline text-[11px] text-[#7c817f]">
                 ⌘S to save
               </span>
             </div>
@@ -445,9 +443,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenBilling}
-                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-brand-600 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                 >
-                  <CreditCard className="w-3.5 h-3.5" />
+                  <CreditCard className="w-3.5 h-3.5 text-[#0f5c56]" />
                   <span>Manage Billing &amp; Invoices</span>
                 </button>
               )}
@@ -456,9 +454,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   type="button"
                   disabled={savingGeneral}
                   onClick={() => setGeneral(savedGeneral)}
-                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                  className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                  <RotateCcw className="w-3.5 h-3.5 text-[#555958]" />
                   <span>Discard</span>
                 </button>
               )}
@@ -468,7 +466,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 loading={savingGeneral}
                 loadingText="Saving..."
                 icon={<Save className="w-3.5 h-3.5" />}
-                className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="h-8 px-4 text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Save General Settings
               </ActionButton>
@@ -480,10 +478,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {loading ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-8 space-y-5">
-            <div className="bg-white rounded-xl border border-slate-200/90 card-shadow p-6 h-56 animate-pulse" />
-            <div className="bg-white rounded-xl border border-slate-200/90 card-shadow p-6 h-48 animate-pulse" />
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 h-56 animate-pulse" />
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 h-48 animate-pulse" />
           </div>
-          <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200/90 card-shadow p-6 h-72 animate-pulse" />
+          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 h-72 animate-pulse" />
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -491,22 +489,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="lg:col-span-8 space-y-5">
             <form id="general-settings-form" onSubmit={handleSaveGeneral} className="space-y-5">
               {/* Card 1: Organization & Agency Profile */}
-              <div className="bg-white rounded-xl border border-slate-200/90 card-shadow">
-                <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-brand-50/80 border border-brand-200/70 text-brand-700 flex items-center justify-center shrink-0">
-                      <Building2 className="w-4 h-4" />
-                    </div>
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow">
+                <div className="px-6 py-4 border-b border-[#eeede7] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Building2 className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                     <div>
-                      <h2 className="text-sm font-semibold text-slate-900">
+                      <h2 className="text-sm font-semibold text-[#0e100f]">
                         Organization &amp; Agency Profile
                       </h2>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-[#555958] mt-0.5">
                         Agency branding and contact info displayed across submittals, portals, and outbound emails.
                       </p>
                     </div>
                   </div>
-                  <span className="text-[11px] font-medium text-slate-500 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-md">
+                  <span className="text-[11px] font-medium text-[#555958] bg-[#f5f4f0] border border-[#e8e7e2] px-2.5 py-1 rounded-full">
                     {profileCompletionCount} of 6 filled
                   </span>
                 </div>
@@ -544,7 +540,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                   <FormField label="Company Website" htmlFor="settings-website">
                     <div className="relative flex items-center">
-                      <Globe className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+                      <Globe className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 pointer-events-none" />
                       <input
                         id="settings-website"
                         type="text"
@@ -558,7 +554,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                   <FormField label="Headquarters Location" htmlFor="settings-headquarters">
                     <div className="relative flex items-center">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+                      <MapPin className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 pointer-events-none" />
                       <input
                         id="settings-headquarters"
                         type="text"
@@ -572,7 +568,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                   <FormField label="Operations Desk Email" htmlFor="settings-support-email">
                     <div className="relative flex items-center">
-                      <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+                      <Mail className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 pointer-events-none" />
                       <input
                         id="settings-support-email"
                         type="email"
@@ -586,7 +582,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                   <FormField label="Operations Phone" htmlFor="settings-support-phone">
                     <div className="relative flex items-center">
-                      <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+                      <Phone className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 pointer-events-none" />
                       <input
                         id="settings-support-phone"
                         type="text"
@@ -601,17 +597,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               {/* Card 2: Regional Localization & Currency */}
-              <div className="bg-white rounded-xl border border-slate-200/90 card-shadow">
-                <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 flex items-center justify-center shrink-0">
-                      <Globe className="w-4 h-4" />
-                    </div>
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow">
+                <div className="px-6 py-4 border-b border-[#eeede7] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Globe className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                     <div>
-                      <h2 className="text-sm font-semibold text-slate-900">
+                      <h2 className="text-sm font-semibold text-[#0e100f]">
                         Regional Localization &amp; Currency
                       </h2>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-[#555958] mt-0.5">
                         Searchable global timezone, workspace date notation, and rate formatting currency.
                       </p>
                     </div>
@@ -619,9 +613,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={handleDetectTimezone}
-                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                    className="h-7 px-3 rounded-full border border-[#d5d4ce] bg-[#f5f4f0] hover:bg-[#eeede7] text-[11px] font-semibold text-[#0e100f] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                   >
-                    <LocateFixed className="w-3 h-3 text-brand-600" />
+                    <LocateFixed className="w-3 h-3 text-[#0f5c56]" />
                     <span>Detect My Timezone</span>
                   </button>
                 </div>
@@ -630,7 +624,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <FormField
                     label="Default Workspace Timezone"
                     rightSlot={
-                      <span className="text-[11px] font-medium text-brand-700 bg-brand-50 border border-brand-200/70 px-2 py-0.5 rounded-md font-mono">
+                      <span className="text-[11px] font-medium text-[#0f5c56] bg-[#eef7f5] border border-[#cde6df] px-2.5 py-0.5 rounded-full font-mono">
                         {tzPreview.liveTime} · {tzPreview.offsetLabel}
                       </span>
                     }
@@ -645,7 +639,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       minMenuWidth={360}
                       searchPlaceholder="Search city, country, offset, or code (e.g. IST, New York, London, +5:30)..."
                       emptySearchText="No matching timezone found"
-                      prefixNode={<Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                      prefixNode={<Clock className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />}
                     />
                   </FormField>
 
@@ -659,7 +653,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         onChange={(val) => setGeneral({ ...general, dateFormat: val })}
                         ariaLabel="Date Format"
                         options={DATE_FORMAT_OPTIONS}
-                        prefixNode={<Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                        prefixNode={<Calendar className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />}
                       />
                     </FormField>
 
@@ -676,7 +670,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         minMenuWidth={300}
                         searchPlaceholder="Search currency, symbol, or country (e.g. USD, INR, ₹, Euro, Dubai)..."
                         emptySearchText="No matching currency found"
-                        prefixNode={<Coins className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                        prefixNode={<Coins className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />}
                       />
                     </FormField>
                   </div>
@@ -684,16 +678,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               {/* Card 3: Staffing & Billing Policies */}
-              <div className="bg-white rounded-xl border border-slate-200/90 card-shadow">
-                <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 flex items-center justify-center shrink-0">
-                    <SlidersHorizontal className="w-4 h-4" />
-                  </div>
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow">
+                <div className="px-6 py-4 border-b border-[#eeede7] flex items-start gap-2.5">
+                  <SlidersHorizontal className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                   <div>
-                    <h2 className="text-sm font-semibold text-slate-900">
+                    <h2 className="text-sm font-semibold text-[#0e100f]">
                       Staffing &amp; Billing Policies
                     </h2>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-[#555958] mt-0.5">
                       Default invoice payment terms, monthly billing hours basis, and placement compliance rules.
                     </p>
                   </div>
@@ -728,8 +720,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </FormField>
                   </div>
 
-                  <div className="pt-1 border-t border-slate-100 space-y-3">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div className="pt-2 border-t border-[#eeede7] space-y-3">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                       Placement Compliance
                     </div>
 
@@ -748,8 +740,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 {/* Inline bottom form footer bar */}
-                <div className="px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 rounded-b-xl flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-[11px] text-slate-500">
+                <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] rounded-b-2xl flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-[11px] text-[#555958]">
                     {isDirty
                       ? 'You have unsaved changes ready to publish to your workspace.'
                       : 'Settings are up to date for this agency tenant.'}
@@ -760,7 +752,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="button"
                         disabled={savingGeneral}
                         onClick={() => setGeneral(savedGeneral)}
-                        className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                        className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         Reset
                       </button>
@@ -770,7 +762,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       loading={savingGeneral}
                       loadingText="Saving..."
                       icon={<Save className="w-3.5 h-3.5" />}
-                      className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                      className="h-8 px-4 text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Save General Settings
                     </ActionButton>
@@ -783,14 +775,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {aiUsage && aiUsage.allowByoKey && (
               <form
                 onSubmit={(e) => handleSaveAiConfig(e)}
-                className="bg-white rounded-xl border border-slate-200/90 card-shadow text-xs"
+                className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow text-xs"
               >
-                <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="px-6 py-4 border-b border-[#eeede7] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <AiMark size="sm" />
                     <div>
                       <div className="flex items-center gap-2">
-                        <h2 className="text-sm font-semibold text-slate-900">
+                        <h2 className="text-sm font-semibold text-[#0e100f]">
                           SquadAI &middot; Bring Your Own Key
                         </h2>
                         <StatusBadge
@@ -799,12 +791,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           label={byoEnabled ? 'BYO Active' : 'Platform Default'}
                         />
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-[#555958] mt-0.5">
                         Credentials are encrypted at rest before storage and override the shared platform key.
                       </p>
                     </div>
                   </div>
-                  <label className="inline-flex items-center gap-2.5 font-semibold text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2.5 font-semibold text-[#0e100f] cursor-pointer">
                     <span className="relative inline-flex items-center">
                       <input
                         type="checkbox"
@@ -814,7 +806,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       />
                       <span
                         className={`w-9 h-5 rounded-full transition-colors duration-150 flex items-center px-0.5 ${
-                          byoEnabled ? 'bg-brand-600' : 'bg-slate-300'
+                          byoEnabled ? 'bg-[#0f5c56]' : 'bg-[#d5d4ce]'
                         }`}
                       >
                         <span
@@ -830,7 +822,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                 <div className="p-6 space-y-4">
                   {byoEnabled ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50/70 p-4 rounded-xl border border-slate-200/90">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#fafaf8] p-4 rounded-xl border border-[#e8e7e2]">
                       <FormField label="AI Provider">
                         <CustomSelect
                           value={byoProvider}
@@ -864,7 +856,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         }
                       >
                         <div className="relative flex items-center">
-                          <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+                          <KeyRound className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 pointer-events-none" />
                           <input
                             type="password"
                             value={byoApiKey}
@@ -908,7 +900,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       )}
                     </div>
                   ) : (
-                    <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 text-[11px] text-slate-600">
+                    <div className="p-3.5 rounded-xl bg-[#fafaf8] border border-[#eeede7] text-[11px] text-[#555958]">
                       Turn on <strong>Enable BYO Key</strong> above to connect your agency&apos;s own OpenAI, Anthropic, Gemini, Cloudflare Workers AI, or self-hosted endpoint credentials.
                     </div>
                   )}
@@ -919,7 +911,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       loading={savingAiConfig}
                       loadingText="Saving..."
                       icon={<Save className="w-3.5 h-3.5" />}
-                      className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                      className="h-8 px-4 text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Save AI Provider Key
                     </ActionButton>
@@ -931,31 +923,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {/* Right Sticky Preview Sidebar */}
           <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-6 text-xs">
-            <div className="bg-white rounded-xl border border-slate-200/90 card-shadow p-5 space-y-4">
-              <div className="pb-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-4">
+              <div className="pb-3.5 border-b border-[#eeede7] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-brand-600 shrink-0" />
-                  <h3 className="text-sm font-semibold text-slate-900">Workspace Preview</h3>
+                  <Sparkles className="w-4 h-4 text-[#0f5c56] shrink-0" />
+                  <h3 className="text-sm font-semibold text-[#0e100f]">Workspace Preview</h3>
                 </div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7c817f]">
                   Live
                 </span>
               </div>
 
               {/* Agency Brand Preview */}
-              <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-brand-600 text-white font-semibold text-xs flex items-center justify-center shrink-0 shadow-sm">
+              <div className="p-3.5 rounded-xl bg-[#fafaf8] border border-[#e8e7e2] flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#0e100f] text-white font-semibold text-xs flex items-center justify-center shrink-0">
                   {getInitials(general.agencyName || 'SquadPipe Staffing', 'SP')}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 truncate">
+                  <div className="text-xs font-semibold text-[#0e100f] truncate">
                     {general.agencyName.trim() || 'Your Staffing Agency'}
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                  <div className="text-[11px] text-[#555958] truncate mt-0.5">
                     {general.legalEntityName.trim() || 'Legal entity not set'}
                   </div>
                   {(general.headquarters.trim() || general.website.trim()) && (
-                    <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                    <div className="text-[10px] text-[#7c817f] truncate mt-0.5">
                       {[general.headquarters.trim(), general.website.trim()]
                         .filter(Boolean)
                         .join(' · ')}
@@ -966,44 +958,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               {/* Regional Format Live Readout */}
               <div className="space-y-2">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7c817f]">
                   Localization &amp; Rate Formatting
                 </div>
 
-                <div className="p-3 rounded-lg bg-slate-50/70 border border-slate-200/80 space-y-2">
+                <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500">Local Time</span>
-                    <span className="font-semibold font-mono text-slate-900">
+                    <span className="text-[#555958]">Local Time</span>
+                    <span className="font-semibold font-mono text-[#0e100f]">
                       {tzPreview.liveTime}{' '}
-                      <span className="text-[11px] font-medium text-brand-700">
+                      <span className="text-[11px] font-medium text-[#0f5c56]">
                         ({tzPreview.offsetLabel})
                       </span>
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500">Timezone ID</span>
-                    <span className="font-medium text-slate-700 truncate max-w-[180px]" title={tzPreview.iana}>
+                    <span className="text-[#555958]">Timezone ID</span>
+                    <span className="font-medium text-[#0e100f] truncate max-w-[180px]" title={tzPreview.iana}>
                       {tzPreview.iana}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500">Sample Date</span>
-                    <span className="font-semibold font-mono text-slate-900">
+                    <span className="text-[#555958]">Sample Date</span>
+                    <span className="font-semibold font-mono text-[#0e100f]">
                       {tzPreview.formattedDate}
                     </span>
                   </div>
                 </div>
 
-                <div className="p-3 rounded-lg bg-slate-50/70 border border-slate-200/80 space-y-2">
+                <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500">Currency</span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="text-[#555958]">Currency</span>
+                    <span className="font-semibold text-[#0e100f]">
                       {currencyMeta.code} ({currencyMeta.symbol}) · {currencyMeta.name}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500">Monthly Hours Basis</span>
-                    <span className="font-semibold font-mono text-slate-900">
+                    <span className="text-[#555958]">Monthly Hours Basis</span>
+                    <span className="font-semibold font-mono text-[#0e100f]">
                       {general.standardMonthlyHours} hrs/mo
                     </span>
                   </div>
@@ -1011,24 +1003,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               {/* Active Policy Summary */}
-              <div className="pt-2 border-t border-slate-100 space-y-2">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="pt-2 border-t border-[#eeede7] space-y-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7c817f]">
                   Active Workspace Defaults
                 </div>
                 <div className="flex items-center justify-between gap-2 py-1">
-                  <span className="text-slate-600">Payment Terms</span>
-                  <span className="font-semibold text-slate-900">{general.defaultPaymentTerms}</span>
+                  <span className="text-[#555958]">Payment Terms</span>
+                  <span className="font-semibold text-[#0e100f]">{general.defaultPaymentTerms}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2 py-1">
-                  <span className="text-slate-600">Placement PO Check</span>
+                  <span className="text-[#555958]">Placement PO Check</span>
                   <span
                     className={`inline-flex items-center gap-1 font-semibold ${
-                      general.requirePoForPlacement ? 'text-brand-700' : 'text-slate-500'
+                      general.requirePoForPlacement ? 'text-[#0f5c56]' : 'text-[#7c817f]'
                     }`}
                   >
                     {general.requirePoForPlacement ? (
                       <>
-                        <Check className="w-3 h-3 text-brand-600" />
+                        <Check className="w-3 h-3 text-[#0f5c56]" />
                         <span>Required</span>
                       </>
                     ) : (
@@ -1039,11 +1031,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-start gap-2.5 text-[11px] text-slate-600 leading-relaxed">
-              <ShieldCheck className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-2xl bg-[#f5f4f0] border border-[#e8e7e2] flex items-start gap-2.5 text-[11px] text-[#555958] leading-relaxed">
+              <ShieldCheck className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
               <div>
-                <div className="font-semibold text-slate-800">Tenant-Scoped Configuration</div>
-                <p className="mt-0.5 text-slate-500">
+                <div className="font-semibold text-[#0e100f]">Tenant-Scoped Configuration</div>
+                <p className="mt-0.5 text-[#555958]">
                   All timezone, currency, branding, and billing defaults saved here apply exclusively to this workspace tenant.
                 </p>
               </div>

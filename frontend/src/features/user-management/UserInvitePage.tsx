@@ -419,7 +419,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
   });
 
   const inputBaseClass =
-    'w-full h-9 px-3 bg-white border rounded-lg text-xs text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:outline-none transition-colors';
+    'w-full h-9 px-3 bg-white border rounded-xl text-xs text-[#0e100f] placeholder:text-[#7c817f] hover:border-[#a8aba9] focus:outline-none transition-colors';
 
   const sendButtonLabel =
     rows.length > 1 ? `Send ${rows.length} Invitations` : 'Send Invitation';
@@ -437,7 +437,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
         title="Invite Team Members"
         subtitle="Add teammates below, pick their role and desk, and send workspace invites in one click."
         badges={
-          <span className="hidden md:inline text-[11px] text-slate-400">
+          <span className="hidden md:inline text-[11px] text-[#7c817f]">
             ⌘S to send
           </span>
         }
@@ -447,17 +447,18 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
               type="button"
               disabled={isSending}
               onClick={() => guardNavigation(onBack)}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <ActionButton
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => void handleSubmit()}
               loading={isSending}
               loadingText="Sending..."
               icon={<Send className="w-3.5 h-3.5" />}
-              className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               {sendButtonLabel}
             </ActionButton>
@@ -470,19 +471,17 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
         <form
           noValidate
           onSubmit={handleSubmit}
-          className="lg:col-span-8 bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs"
+          className="lg:col-span-8 bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs"
         >
           {/* Card Header */}
-          <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-brand-50/80 border border-brand-200/70 text-brand-700 flex items-center justify-center shrink-0">
-                <Users className="w-4 h-4" />
-              </div>
+          <div className="px-6 py-4 border-b border-[#eeede7] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Users className="w-4 h-4 text-[#0f5c56] shrink-0" />
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#0e100f]">
                   Who would you like to invite?
                 </h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-[11px] text-[#7c817f] mt-0.5">
                   Permissions adjust automatically per role. Select any row to preview exact access.
                 </p>
               </div>
@@ -491,10 +490,10 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
             <button
               type="button"
               onClick={() => setShowBulkPaste((prev) => !prev)}
-              className={`h-8 px-3 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`h-9 px-4 rounded-full border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 showBulkPaste
-                  ? 'border-brand-600 bg-brand-50/70 text-brand-700'
-                  : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                  ? 'border-[#0f5c56] bg-[#eef7f5] text-[#0f5c56]'
+                  : 'border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f]'
               }`}
             >
               <ClipboardPaste className="w-3.5 h-3.5" />
@@ -504,13 +503,13 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
 
           {/* Optional Collapsible Bulk Paste Drawer */}
           {showBulkPaste && (
-            <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200/80 space-y-3">
+            <div className="px-6 py-4 bg-[#fafaf8] border-b border-[#e8e7e2] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs font-semibold text-slate-900">
+                  <div className="text-xs font-semibold text-[#0e100f]">
                     Quickly add multiple teammates
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-[#7c817f]">
                     Paste email addresses or &quot;Full Name &lt;email@company.com&gt;&quot; separated by commas or new lines.
                   </div>
                 </div>
@@ -521,7 +520,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                 value={pasteInput}
                 onChange={(e) => setPasteInput(e.target.value)}
                 placeholder={'Rachel Adams <rachel@company.com>, john.lee@company.com\npriya.nair@company.com'}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none"
+                className="w-full px-3 py-2 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] placeholder:text-[#7c817f] focus:border-[#0f5c56] focus:outline-none"
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -552,14 +551,14 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                     setPasteInput('');
                     setShowBulkPaste(false);
                   }}
-                  className="h-7 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleBulkPasteEmails}
-                  className="h-7 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add to Invite List</span>
@@ -569,7 +568,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
           )}
 
           {/* Clean Member Rows */}
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#eeede7]">
             {rows.map((row, index) => {
               const emailNorm = row.email.trim().toLowerCase();
               const isNameInvalid = validationAttempted && !row.name.trim();
@@ -591,8 +590,8 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                   onClick={() => setActiveRowId(row.localId)}
                   className={`p-5 sm:px-6 transition-colors space-y-3.5 ${
                     isFocused && rows.length > 1
-                      ? 'bg-brand-50/20 border-l-2 border-l-brand-600'
-                      : 'hover:bg-slate-50/40'
+                      ? 'bg-[#eef7f5]/45 border-l-2 border-l-[#0f5c56]'
+                      : 'hover:bg-[#fafaf8]'
                   }`}
                 >
                   {/* Row Header Strip */}
@@ -601,17 +600,17 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                       <span
                         className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-semibold font-mono shrink-0 ${
                           isFocused
-                            ? 'bg-brand-600 text-white'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'bg-[#0e100f] text-white'
+                            : 'bg-[#f5f4f0] text-[#555958]'
                         }`}
                       >
                         {index + 1}
                       </span>
-                      <span className="font-semibold text-slate-800 truncate">
+                      <span className="font-semibold text-[#0e100f] truncate">
                         {row.name.trim() || `New Member #${index + 1}`}
                       </span>
                       {row.email.trim() && (
-                        <span className="text-[11px] text-slate-400 truncate hidden sm:inline">
+                        <span className="text-[11px] text-[#7c817f] truncate hidden sm:inline">
                           {row.email.trim()}
                         </span>
                       )}
@@ -625,7 +624,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                           handleDuplicateRow(row);
                         }}
                         title="Add another person with the same role & desk"
-                        className="p-1.5 rounded-md text-slate-400 hover:text-brand-700 hover:bg-brand-50/60 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0f5c56] hover:bg-[#eef7f5] transition-colors cursor-pointer"
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
@@ -637,7 +636,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                             handleRemoveRow(row.localId);
                           }}
                           title="Remove from invite list"
-                          className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-full text-[#7c817f] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -665,7 +664,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                         className={`${inputBaseClass} ${
                           isNameInvalid
                             ? INVALID_FIELD_CLASSES
-                            : 'border-slate-200 focus:border-brand-600'
+                            : 'border-[#d5d4ce] focus:border-[#0f5c56]'
                         }`}
                       />
                     </FormField>
@@ -697,7 +696,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                         className={`${inputBaseClass} ${
                           isEmailInvalid
                             ? INVALID_FIELD_CLASSES
-                            : 'border-slate-200 focus:border-brand-600'
+                            : 'border-[#d5d4ce] focus:border-[#0f5c56]'
                         }`}
                       />
                     </FormField>
@@ -731,10 +730,10 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                     </div>
 
                     <div className="sm:col-span-3">
-                      <span className="block text-xs font-medium text-slate-700 mb-1">
+                      <span className="block text-xs font-medium text-[#555958] mb-1">
                         Client Bill Rates
                       </span>
-                      <div className="h-9 p-0.5 bg-slate-100 border border-slate-200/80 rounded-lg grid grid-cols-2 gap-0.5">
+                      <div className="h-9 p-0.5 bg-[#f5f4f0] border border-[#e8e7e2] rounded-full grid grid-cols-2 gap-0.5">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -746,10 +745,10 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                               rateManuallySet: true,
                             }));
                           }}
-                          className={`rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                          className={`rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                             !row.rateMasked
-                              ? 'bg-white text-emerald-700 shadow-xs border border-slate-200/80'
-                              : 'text-slate-500 hover:text-slate-700'
+                              ? 'bg-[#0e100f] text-white'
+                              : 'text-[#555958] hover:text-[#0e100f]'
                           }`}
                         >
                           <Eye className="w-3 h-3" />
@@ -766,10 +765,10 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                               rateManuallySet: true,
                             }));
                           }}
-                          className={`rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                          className={`rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                             row.rateMasked
-                              ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                              : 'text-slate-500 hover:text-slate-700'
+                              ? 'bg-[#0e100f] text-white'
+                              : 'text-[#555958] hover:text-[#0e100f]'
                           }`}
                         >
                           <EyeOff className="w-3 h-3" />
@@ -789,10 +788,10 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                       )}
                       <label
                         onClick={(e) => e.stopPropagation()}
-                        className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-md border text-[11px] font-medium ${
+                        className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-medium ${
                           currentUserIsSuperAdmin
-                            ? 'bg-slate-50 border-slate-200 text-slate-700 cursor-pointer hover:bg-slate-100'
-                            : 'bg-slate-50/60 border-slate-200/70 text-slate-400 cursor-not-allowed'
+                            ? 'bg-[#fafaf8] border-[#e8e7e2] text-[#0e100f] cursor-pointer hover:bg-[#f5f4f0]'
+                            : 'bg-[#fafaf8]/60 border-[#eeede7] text-[#7c817f] cursor-not-allowed'
                         }`}
                         title={
                           currentUserIsSuperAdmin
@@ -811,11 +810,11 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                               canManageBilling: e.target.checked,
                             }));
                           }}
-                          className="w-3.5 h-3.5 text-brand-600 rounded border-slate-300 cursor-pointer disabled:cursor-not-allowed"
+                          className="w-3.5 h-3.5 accent-[#0f5c56] rounded border-[#d5d4ce] cursor-pointer disabled:cursor-not-allowed"
                         />
                         <span>Grant billing &amp; plan changes</span>
                         {!currentUserIsSuperAdmin && (
-                          <span className="text-[10px] text-slate-400">(Super Admin only)</span>
+                          <span className="text-[10px] text-[#7c817f]">(Super Admin only)</span>
                         )}
                       </label>
                     </div>
@@ -826,12 +825,12 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
           </div>
 
           {/* Card Footer: Add Another & Send */}
-          <div className="px-6 py-4 bg-slate-50/75 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-6 py-4 bg-[#f5f4f0] border-t border-[#e8e7e2] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 flex-wrap">
               <button
                 type="button"
                 onClick={handleAddRow}
-                className="h-8 px-3.5 rounded-lg border border-dashed border-slate-300 bg-white hover:bg-slate-50 hover:border-brand-500 text-slate-700 hover:text-brand-700 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-full border border-dashed border-[#d5d4ce] bg-white hover:bg-[#fafaf8] hover:border-[#0f5c56] text-[#0e100f] hover:text-[#0f5c56] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add another person</span>
@@ -841,7 +840,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                 <button
                   type="button"
                   onClick={handleApplyFirstToAll}
-                  className="text-[11px] font-medium text-brand-700 hover:text-brand-800 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   Apply #1&apos;s role &amp; desk to all
                 </button>
@@ -849,15 +848,16 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="text-[11px] text-slate-500 hidden sm:inline">
+              <span className="text-[11px] text-[#555958] hidden sm:inline">
                 {readyCount} of {rows.length} ready
               </span>
               <ActionButton
                 type="submit"
+                variant="primary"
+                size="md"
                 loading={isSending}
                 loadingText="Sending..."
                 icon={<Send className="w-3.5 h-3.5" />}
-                className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 {sendButtonLabel}
               </ActionButton>
@@ -868,17 +868,17 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
         {/* Right Calm Sidebar: Live Access Preview & 3-Step Overview */}
         <aside className="lg:col-span-4 space-y-4 text-xs lg:sticky lg:top-6">
           {/* Calm Read-Only Role Permission Preview */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#eeede7]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <ShieldCheck className="w-4 h-4 text-brand-600 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-[#0f5c56] shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7c817f]">
                     {rows.length > 1
                       ? `Previewing #${activeRowIndex + 1}${activeRow?.name.trim() ? ` · ${activeRow.name.trim()}` : ''}`
                       : 'Access Preview'}
                   </div>
-                  <h2 className="text-sm font-semibold text-slate-900 truncate mt-0.5">
+                  <h2 className="text-sm font-semibold text-[#0e100f] truncate mt-0.5">
                     {roleGuide.role}
                   </h2>
                 </div>
@@ -886,7 +886,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
               <StatusBadge label={roleGuide.tierLabel} tone={roleGuide.tierTone} size="xs" />
             </div>
 
-            <p className="text-[11px] text-slate-600 leading-relaxed">{roleGuide.summary}</p>
+            <p className="text-[11px] text-[#555958] leading-relaxed">{roleGuide.summary}</p>
 
             <div className="space-y-2.5 pt-1">
               {roleCapabilities.map((cap) => (
@@ -897,13 +897,13 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                         <Check className="w-3 h-3" />
                       </span>
                     ) : (
-                      <span className="w-4 h-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                      <span className="w-4 h-4 rounded-full bg-[#f5f4f0] text-[#7c817f] flex items-center justify-center shrink-0">
                         <Minus className="w-3 h-3" />
                       </span>
                     )}
                     <span
                       className={`truncate ${
-                        cap.allowed ? 'text-slate-800 font-medium' : 'text-slate-400'
+                        cap.allowed ? 'text-[#0e100f] font-medium' : 'text-[#7c817f]'
                       }`}
                     >
                       {SHORT_CAPABILITY_LABELS[cap.label] || cap.label}
@@ -911,7 +911,7 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
                   </div>
                   <span
                     className={`text-[11px] font-semibold shrink-0 ${
-                      cap.allowed ? 'text-emerald-700' : 'text-slate-400'
+                      cap.allowed ? 'text-emerald-700' : 'text-[#7c817f]'
                     }`}
                   >
                     {cap.allowed ? 'Included' : 'Off'}
@@ -922,25 +922,25 @@ export const UserInvitePage: React.FC<UserInvitePageProps> = ({
           </div>
 
           {/* Simple 3-step How Invites Work Guide */}
-          <div className="bg-slate-50/90 rounded-xl border border-slate-200/80 p-5 space-y-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="bg-[#f5f4f0] rounded-2xl border border-[#e8e7e2] p-5 space-y-3">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#555958]">
               What happens next
             </div>
-            <ol className="space-y-2.5 text-[11px] text-slate-600">
+            <ol className="space-y-2.5 text-[11px] text-[#555958]">
               <li className="flex items-start gap-2.5">
-                <span className="w-4 h-4 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold font-mono text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                <span className="w-4 h-4 rounded-full bg-white border border-[#d5d4ce] text-[#0e100f] font-semibold font-mono text-[10px] flex items-center justify-center shrink-0 mt-0.5">
                   1
                 </span>
                 <span>Each teammate receives a secure invitation email valid for 7 days.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="w-4 h-4 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold font-mono text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                <span className="w-4 h-4 rounded-full bg-white border border-[#d5d4ce] text-[#0e100f] font-semibold font-mono text-[10px] flex items-center justify-center shrink-0 mt-0.5">
                   2
                 </span>
                 <span>They set their password and land directly inside their assigned desk.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="w-4 h-4 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold font-mono text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                <span className="w-4 h-4 rounded-full bg-white border border-[#d5d4ce] text-[#0e100f] font-semibold font-mono text-[10px] flex items-center justify-center shrink-0 mt-0.5">
                   3
                 </span>
                 <span>You can change roles, desks, or rate visibility anytime from Team Members.</span>

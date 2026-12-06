@@ -270,10 +270,10 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
       ref={setCombinedRef}
       style={style}
       className={`transition-colors ${isDragging
-        ? 'relative z-20 bg-white shadow-lg ring-1 ring-brand-500/40'
+        ? 'relative z-20 bg-white popover-shadow ring-1 ring-[#0f5c56]/40'
         : isExpanded
-          ? 'bg-slate-50/40'
-          : 'bg-white hover:bg-slate-50/40'
+          ? 'bg-[#fafaf8]'
+          : 'bg-white hover:bg-[#fafaf8]'
         }`}
     >
       {/* Compact Table Row */}
@@ -285,12 +285,12 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
             {...listeners}
             title="Drag vertically to reorder"
             aria-label={`Drag ${title}`}
-            className="p-1 text-slate-400 hover:text-slate-700 cursor-grab active:cursor-grabbing shrink-0 touch-none"
+            className="p-1 text-[#7c817f] hover:text-[#0e100f] cursor-grab active:cursor-grabbing shrink-0 touch-none"
           >
             <GripVertical className="w-3.5 h-3.5" />
           </button>
 
-          <span className="text-[11px] font-semibold text-slate-400 tabular-nums shrink-0 w-5">
+          <span className="text-[11px] font-semibold text-[#7c817f] tabular-nums shrink-0 w-5">
             #{index + 1}
           </span>
 
@@ -302,20 +302,20 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
               title="Click to configure custom question"
             >
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-slate-900 truncate group-hover:text-brand-700 transition-colors">
+                <span className="text-xs font-semibold text-[#0e100f] truncate group-hover:text-[#0f5c56] transition-colors">
                   {title}
                 </span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${isExpanded ? 'rotate-180 text-slate-600' : ''
+                  className={`w-3.5 h-3.5 text-[#7c817f] shrink-0 transition-transform ${isExpanded ? 'rotate-180 text-[#0e100f]' : ''
                     }`}
                 />
               </div>
-              <div className="text-[11px] text-slate-500 truncate">{subtitle}</div>
+              <div className="text-[11px] text-[#555958] truncate">{subtitle}</div>
             </button>
           ) : (
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-slate-900 truncate">{title}</div>
-              <div className="text-[11px] text-slate-500 truncate">{subtitle}</div>
+              <div className="text-xs font-semibold text-[#0e100f] truncate">{title}</div>
+              <div className="text-[11px] text-[#555958] truncate">{subtitle}</div>
             </div>
           )}
         </div>
@@ -336,9 +336,9 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
             onClick={() => onSetRequired(!entry.required)}
             aria-pressed={entry.required}
             title={entry.required ? 'Click to make optional' : 'Click to make required'}
-            className={`w-[80px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold text-center transition-colors cursor-pointer shrink-0 ${entry.required
+            className={`w-[84px] px-2.5 py-1 rounded-full border text-[11px] font-semibold text-center transition-colors cursor-pointer shrink-0 ${entry.required
               ? 'bg-white border-amber-300 text-amber-700 hover:bg-amber-50/40'
-              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              : 'bg-white border-[#d5d4ce] text-[#555958] hover:bg-[#f5f4f0] hover:text-[#0e100f]'
               }`}
           >
             {entry.required ? 'Required' : 'Optional'}
@@ -352,7 +352,7 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
             disabled={index === 0}
             onClick={() => onMoveStep(index, -1)}
             title="Move up"
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 cursor-pointer"
+            className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] disabled:opacity-25 cursor-pointer"
           >
             <ArrowUp className="w-3.5 h-3.5" />
           </button>
@@ -361,7 +361,7 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
             disabled={index === totalCount - 1}
             onClick={() => onMoveStep(index, 1)}
             title="Move down"
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 cursor-pointer"
+            className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] disabled:opacity-25 cursor-pointer"
           >
             <ArrowDown className="w-3.5 h-3.5" />
           </button>
@@ -370,7 +370,7 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
             onClick={onRemove}
             title={entry.kind === 'custom' ? 'Delete question' : 'Remove field from form'}
             aria-label={entry.kind === 'custom' ? `Delete ${title}` : `Remove ${title}`}
-            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+            className="p-1.5 rounded-full text-[#7c817f] hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -379,10 +379,10 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
 
       {/* Expanded Inline Custom Question Editor */}
       {entry.kind === 'custom' && isExpanded && (
-        <div className="px-4 pb-4 pt-3.5 border-t border-slate-100 space-y-3.5">
+        <div className="px-4 pb-4 pt-3.5 border-t border-[#eeede7] space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              <label className="block text-[11px] font-medium text-[#555958] mb-1">
                 Question shown to applicant
               </label>
               <input
@@ -391,12 +391,12 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
                 value={entry.field.name}
                 onChange={(e) => onUpdateCustomField?.({ name: e.target.value })}
                 placeholder="e.g. How soon can you join?"
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 focus:border-brand-600 focus:outline-none"
+                className="w-full px-3 py-1.5 rounded-xl border border-[#d5d4ce] bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              <label className="block text-[11px] font-medium text-[#555958] mb-1">
                 Answer type
               </label>
               <CustomSelect
@@ -423,7 +423,7 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
 
           {supportsOptionsType(entry.field.type) && (
             <div className="space-y-2">
-              <label className="block text-[11px] font-medium text-slate-600">
+              <label className="block text-[11px] font-medium text-[#555958]">
                 Answer options
               </label>
               {(entry.field.options || []).length > 0 && (
@@ -431,7 +431,7 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
                   {(entry.field.options || []).map((opt, optIdx) => (
                     <span
                       key={`${entry.field.key}_opt_${optIdx}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white border border-emerald-300 text-emerald-700 text-[11px] font-medium"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] text-[11px] font-medium"
                     >
                       <span>{opt}</span>
                       <button
@@ -440,7 +440,7 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
                           const next = (entry.field.options || []).filter((_, i) => i !== optIdx);
                           onUpdateCustomField?.({ options: next });
                         }}
-                        className="text-emerald-600 hover:text-rose-600 cursor-pointer"
+                        className="text-[#0f5c56] hover:text-rose-600 cursor-pointer"
                         aria-label={`Remove option ${opt}`}
                       >
                         <X className="w-3 h-3" />
@@ -461,13 +461,13 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
                     }
                   }}
                   placeholder="Type an option, e.g. 15 days"
-                  className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none"
+                  className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-[#d5d4ce] bg-white text-xs text-[#0e100f] placeholder:text-[#7c817f] focus:border-[#0f5c56] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleAddOption}
                   disabled={!optionDraft.trim()}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
+                  className="px-3.5 py-1.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-xs font-medium text-[#0e100f] shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   Add option
                 </button>
@@ -476,7 +476,7 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
           )}
 
           {entry.field.type === 'RICH_TEXT' && (
-            <div className="text-[11px] text-emerald-700 bg-white border border-emerald-300 px-2.5 py-1.5 rounded-lg font-medium inline-block">
+            <div className="text-[11px] text-[#0f5c56] bg-[#eef7f5] border border-[#cde6df] px-3 py-1.5 rounded-full font-medium inline-block">
               Formatted rich-text answer box enabled for applicants
             </div>
           )}
@@ -864,8 +864,8 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
           title="Loading Application Form..."
           codePill="Edit Form"
         />
-        <div className="bg-white rounded-xl border border-slate-200/90 p-16 text-center text-xs text-slate-500 flex flex-col items-center gap-3 card-shadow">
-          <div className="w-6 h-6 rounded-full border-2 border-brand-600 border-t-transparent animate-spin" />
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] p-16 text-center text-xs text-[#555958] flex flex-col items-center gap-3 card-shadow">
+          <div className="w-6 h-6 rounded-full border-2 border-[#0f5c56] border-t-transparent animate-spin" />
           <span>Loading application form template...</span>
         </div>
       </div>
@@ -880,17 +880,17 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
           onBack={onBack}
           title="Form Not Found"
         />
-        <div className="bg-white rounded-xl border border-slate-200/90 p-12 text-center space-y-3 text-xs card-shadow">
-          <div className="text-sm font-semibold text-slate-900">
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] p-12 text-center space-y-3 text-xs card-shadow">
+          <div className="text-sm font-semibold text-[#0e100f]">
             Application form could not be found
           </div>
-          <p className="text-slate-500">
+          <p className="text-[#555958]">
             This template may have been deleted or is unavailable in the workspace.
           </p>
           <button
             type="button"
             onClick={onBack}
-            className="h-8 px-3.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+            className="h-8 px-4 rounded-full bg-white border border-[#d5d4ce] hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold cursor-pointer"
           >
             Back to Application Forms
           </button>
@@ -933,7 +933,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
               type="button"
               disabled={isSaving}
               onClick={() => guardNavigation(onBack)}
-              className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+              className="h-8 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
@@ -942,7 +942,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
               onClick={() => handleSaveForm()}
               loading={isSaving}
               loadingText="Saving..."
-              className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold cursor-pointer"
+              className="h-8 px-4 text-[11px] cursor-pointer"
             >
               {isEditMode ? 'Save changes' : 'Create form'}
             </ActionButton>
@@ -979,7 +979,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
         />
 
         {activeTab === 'preview' && (
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-[#555958]">
             Updates automatically as you edit fields and copy in the Editor tab
           </span>
         )}
@@ -988,23 +988,23 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
       {activeTab === 'editor' ? (
         <form noValidate onSubmit={handleSaveForm} className="space-y-5 text-xs">
           {/* 1. Form details */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 card-shadow space-y-4">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 sm:p-6 card-shadow space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">1. Form details</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h2 className="text-sm font-semibold text-[#0e100f]">1. Form details</h2>
+                <p className="text-xs text-[#555958] mt-0.5">
                   Internal name and what applicants see at the top.
                 </p>
               </div>
               {!editingOriginalIsDefault && (
-                <label className="inline-flex items-center gap-2 cursor-pointer px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 shrink-0">
+                <label className="inline-flex items-center gap-2 cursor-pointer px-3 py-1 rounded-full bg-[#fafaf8] border border-[#e8e7e2] shrink-0">
                   <input
                     type="checkbox"
                     checked={draft.isDefault}
                     onChange={(e) => setDraft({ ...draft, isDefault: e.target.checked })}
-                    className="w-3.5 h-3.5 rounded text-brand-600 cursor-pointer"
+                    className="w-3.5 h-3.5 rounded accent-[#0f5c56] cursor-pointer"
                   />
-                  <span className="font-medium text-slate-700 text-[11px]">
+                  <span className="font-medium text-[#0e100f] text-[11px]">
                     Set as default
                   </span>
                 </label>
@@ -1014,7 +1014,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-slate-700">Form name *</label>
+                  <label className="text-xs font-medium text-[#555958]">Form name *</label>
                   {isNameInvalid && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -1025,13 +1025,13 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   placeholder="e.g. Direct Candidate Quick Apply"
-                  className={`w-full px-3 py-2 rounded-lg border focus:outline-none ${isNameInvalid ? INVALID_FIELD_CLASSES : 'border-slate-200 focus:border-brand-600'
+                  className={`w-full px-3 py-2 rounded-xl border focus:outline-none ${isNameInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56]'
                     }`}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Public title
                 </label>
                 <input
@@ -1039,14 +1039,14 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                   value={draft.heading}
                   onChange={(e) => setDraft({ ...draft, heading: e.target.value })}
                   placeholder="Apply for this job"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-brand-600 focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl border border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Instructions <span className="text-slate-400 font-normal">(optional)</span>
+              <label className="block text-xs font-medium text-[#555958] mb-1">
+                Instructions <span className="text-[#7c817f] font-normal">(optional)</span>
               </label>
               <RichTextEditor
                 value={draft.subheading}
@@ -1060,11 +1060,11 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
           </div>
 
           {/* 2. Form fields */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 card-shadow space-y-4">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 sm:p-6 card-shadow space-y-4">
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">2. Form fields</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h2 className="text-sm font-semibold text-[#0e100f]">2. Form fields</h2>
+                <p className="text-xs text-[#555958] mt-0.5">
                   Always shown at the top: Resume, Full name, Email, Phone, Work authorization.
                 </p>
               </div>
@@ -1080,7 +1080,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                       applyFieldOrder(defaultOrder);
                     }}
                     title="Reset field placement to default order"
-                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    className="h-7 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Reset order</span>
@@ -1089,7 +1089,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                 <button
                   type="button"
                   onClick={() => handleAddBlankCustomField('TEXT')}
-                  className="h-7 px-3 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="h-7 px-3.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add field</span>
@@ -1098,8 +1098,8 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
             </div>
 
             {orderedEntries.length > 0 ? (
-              <div className="rounded-xl border border-slate-200/90 bg-white overflow-hidden">
-                <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_96px_92px_96px] sm:items-center sm:gap-3 px-3.5 py-2.5 bg-white border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="rounded-2xl border border-[#e8e7e2] bg-white overflow-hidden">
+                <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_96px_92px_96px] sm:items-center sm:gap-3 px-3.5 py-2.5 bg-[#f5f4f0] border-b border-[#eeede7] text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                   <div className="flex items-center gap-2.5">
                     <span className="w-[22px] shrink-0" aria-hidden="true" />
                     <span className="w-5 shrink-0">#</span>
@@ -1121,7 +1121,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                   >
                     <div
                       ref={fieldsListRef}
-                      className="divide-y divide-slate-200/80 relative overflow-hidden"
+                      className="divide-y divide-[#eeede7] relative overflow-hidden"
                     >
                       {orderedEntries.map((entry, idx) => (
                         <SortableFieldRow
@@ -1186,14 +1186,14 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                 </DndContext>
               </div>
             ) : (
-              <div className="px-4 py-6 rounded-xl bg-slate-50/70 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+              <div className="px-4 py-6 rounded-2xl bg-[#fafaf8] border border-dashed border-[#d5d4ce] text-center text-xs text-[#555958]">
                 No optional fields or custom questions active yet. Use quick add below to add fields.
               </div>
             )}
 
             {/* Quick Add Bar */}
             <div className="pt-2 space-y-2">
-              <div className="text-[11px] font-medium text-slate-500">
+              <div className="text-[11px] font-medium text-[#555958]">
                 Quick add screening question
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1202,9 +1202,9 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                     key={field.key}
                     type="button"
                     onClick={() => toggleStandardField(field.key, true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] hover:border-[#b8b7af] text-[#0e100f] text-[11px] font-medium transition-colors cursor-pointer"
                   >
-                    <Plus className="w-3 h-3 text-slate-500" />
+                    <Plus className="w-3 h-3 text-[#555958]" />
                     <span>{field.label}</span>
                   </button>
                 ))}
@@ -1214,9 +1214,9 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                     key={preset.name}
                     type="button"
                     onClick={() => handleAddPresetQuestion(preset)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] hover:border-[#b8b7af] text-[#0e100f] text-[11px] font-medium transition-colors cursor-pointer"
                   >
-                    <Plus className="w-3 h-3 text-slate-500" />
+                    <Plus className="w-3 h-3 text-[#555958]" />
                     <span>{preset.label}</span>
                   </button>
                 ))}
@@ -1224,7 +1224,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                 <button
                   type="button"
                   onClick={() => handleAddBlankCustomField('DROPDOWN')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Custom dropdown</span>
@@ -1233,9 +1233,9 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                 <button
                   type="button"
                   onClick={() => handleAddBlankCustomField('TEXT')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] hover:border-[#b8b7af] text-[#0e100f] text-[11px] font-medium transition-colors cursor-pointer"
                 >
-                  <Plus className="w-3 h-3 text-slate-500" />
+                  <Plus className="w-3 h-3 text-[#555958]" />
                   <span>Custom question</span>
                 </button>
               </div>
@@ -1244,24 +1244,24 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
         </form>
       ) : (
         /* Preview Tab — Displays Only the Form in the Clean Public Application Design System */
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-          {/* Top White Navbar */}
-          <div className="border-b border-slate-200 px-6 sm:px-8 h-14 flex items-center justify-between gap-4 bg-white">
-            <span className="text-[15px] font-bold tracking-tight text-slate-900 truncate">
+        <div className="bg-[#fafaf8] rounded-2xl border border-[#e8e7e2] overflow-hidden card-shadow">
+          {/* Top Warm Stone Navbar */}
+          <div className="border-b border-[#e8e7e2] px-6 sm:px-8 h-14 flex items-center justify-between gap-4 bg-[#f5f4f0]">
+            <span className="text-[15px] font-bold tracking-tight text-[#0e100f] truncate">
               {agencyName}
             </span>
             <div className="flex items-center gap-3 shrink-0">
-              <span className="hidden sm:inline text-xs text-slate-500">
+              <span className="hidden sm:inline text-xs text-[#555958]">
                 Form preview &middot; Submissions aren&rsquo;t saved
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/90 text-[11px] font-medium text-slate-700 leading-none">
-                <Eye className="w-3 h-3 text-brand-600 shrink-0" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-[#e8e7e2] text-[11px] font-medium text-[#0e100f] leading-none">
+                <Eye className="w-3 h-3 text-[#0f5c56] shrink-0" />
                 <span>Preview</span>
               </span>
             </div>
           </div>
 
-          <div className="px-5 sm:px-8 py-8 bg-white">
+          <div className="px-5 sm:px-8 py-8 bg-[#fafaf8]">
             <div className="max-w-2xl mx-auto">
               <ApplicationFormPreview
                 template={draft}
@@ -1271,7 +1271,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
             </div>
           </div>
 
-          <div className="border-t border-slate-200 px-6 sm:px-8 py-4 flex items-center justify-between gap-4 text-[11px] text-slate-400 bg-white">
+          <div className="border-t border-[#e8e7e2] px-6 sm:px-8 py-4 flex items-center justify-between gap-4 text-[11px] text-[#7c817f] bg-[#f5f4f0]">
             <span>&copy; {agencyName}</span>
             <span>Powered by SquadPipe</span>
           </div>

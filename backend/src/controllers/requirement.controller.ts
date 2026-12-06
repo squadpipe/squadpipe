@@ -96,7 +96,9 @@ export const updateRequirement = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
-    const updated = await requirementService.updateRequirement(id, req.body, tenantId);
+    const updated = await requirementService.updateRequirement(id, req.body, tenantId, {
+      skipRates: Boolean(req.user?.rateMasked),
+    });
     res.json({ success: true, data: updated });
   } catch (error: any) {
     sendControllerError(res, error, 500, 'Failed to update requirement');

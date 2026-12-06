@@ -685,7 +685,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
           type="button"
           onClick={handleClearAll}
           disabled={isSaving || isParsing}
-          className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#555958] hover:text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
         >
           <Eraser className="w-3.5 h-3.5" />
           <span>Clear</span>
@@ -695,17 +695,18 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
         type="button"
         onClick={() => guardNavigation(onBack)}
         disabled={isSaving}
-        className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+        className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
       >
         Cancel
       </button>
       <ActionButton
+        variant="primary"
+        size="md"
         loading={isSaving}
         loadingText="Creating..."
         disabled={isParsing}
         onClick={handleApprove}
         icon={<Plus className="w-3.5 h-3.5" strokeWidth={2} />}
-        className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white text-[11px] font-semibold cursor-pointer"
       >
         Create Requisition
       </ActionButton>
@@ -838,15 +839,15 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
 
       {(isParsing || (hasParsed && parseProgress > 0)) && (
         <div
-          className={`rounded-xl border px-4 py-2.5 space-y-1.5 transition-colors ${isParsing
-              ? 'bg-brand-50/90 border-brand-200 text-brand-900'
-              : 'bg-white border-slate-200/90 text-slate-700 card-shadow'
+          className={`rounded-2xl border px-4 py-2.5 space-y-1.5 transition-colors ${isParsing
+              ? 'bg-[#eef7f5] border-[#0f5c56]/30 text-[#0f5c56]'
+              : 'bg-white border-[#e8e7e2] text-[#0e100f] card-shadow'
             }`}
         >
           <div className="flex items-center justify-between gap-2 text-xs font-semibold">
             <span className="flex items-center gap-2 min-w-0">
               {isParsing ? (
-                <Loader2 className="w-3.5 h-3.5 text-brand-600 animate-spin shrink-0" />
+                <Loader2 className="w-3.5 h-3.5 text-[#0f5c56] animate-spin shrink-0" />
               ) : (
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               )}
@@ -857,7 +858,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
               </span>
             </span>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] font-semibold tabular-nums text-slate-600">
+              <span className="text-[11px] font-semibold tabular-nums text-[#555958]">
                 {parseProgress}%
               </span>
               {!isParsing && (
@@ -870,7 +871,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                   }}
                   title="Dismiss"
                   aria-label="Dismiss extraction progress banner"
-                  className="p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
+                  className="p-0.5 text-[#7c817f] hover:text-[#0e100f] rounded-full cursor-pointer transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -883,11 +884,11 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label="Email and PDF extraction progress"
-            className={`w-full h-1.5 rounded-full overflow-hidden ${isParsing ? 'bg-brand-200/80' : 'bg-slate-100'
+            className={`w-full h-1.5 rounded-full overflow-hidden ${isParsing ? 'bg-[#0f5c56]/20' : 'bg-[#f5f4f0]'
               }`}
           >
             <div
-              className={`h-full transition-all duration-300 ${isParsing ? 'bg-brand-600' : 'bg-emerald-500'
+              className={`h-full transition-all duration-300 ${isParsing ? 'bg-[#0f5c56]' : 'bg-emerald-500'
                 }`}
               style={{ width: `${parseProgress}%` }}
             />
@@ -918,9 +919,9 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
               handleRequirementFileSelected(dropped);
             }
           }}
-          className={`lg:col-span-5 bg-white rounded-xl border p-5 card-shadow space-y-3 lg:sticky lg:top-4 transition-colors ${isDragOverFile
-            ? 'border-brand-600 ring-2 ring-brand-500/15 bg-brand-50/15'
-            : 'border-slate-200/90'
+          className={`lg:col-span-5 bg-white rounded-2xl border p-5 card-shadow space-y-3 lg:sticky lg:top-4 transition-colors ${isDragOverFile
+            ? 'border-[#0f5c56] ring-2 ring-[#0f5c56]/15 bg-[#eef7f5]/30'
+            : 'border-[#e8e7e2]'
             }`}
         >
           <input
@@ -932,13 +933,13 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
           />
 
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <label className="text-sm font-semibold text-slate-900 inline-flex items-center gap-1.5">
-              <AiIcon className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+            <label className="text-sm font-semibold text-[#0e100f] inline-flex items-center gap-1.5">
+              <AiIcon className="w-3.5 h-3.5 text-[#0f5c56] shrink-0" />
               <span>Client email / PDF source</span>
             </label>
             <div className="flex items-center gap-1.5 flex-wrap">
               {isParsing ? (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-brand-600">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0f5c56]">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>Extracting fields...</span>
                 </span>
@@ -950,9 +951,9 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                   type="button"
                   disabled={isParsing || isSaving}
                   onClick={() => parseEmailText(rawEmailText, true)}
-                  className="h-7 px-2.5 rounded-lg border border-brand-200 bg-brand-50/70 hover:bg-brand-100/70 text-brand-700 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
+                  className="h-8 px-3 rounded-full border border-[#0f5c56]/30 bg-[#eef7f5] hover:bg-[#eef7f5]/80 text-[#0f5c56] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
                 >
-                  <AiIcon className="w-3 h-3 text-teal-600 shrink-0" />
+                  <AiIcon className="w-3 h-3 text-[#0f5c56] shrink-0" />
                   <span>Re-run {aiCapabilities.enabled ? 'AI ' : ''}Extraction</span>
                 </button>
               )}
@@ -960,17 +961,17 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                 type="button"
                 disabled={isParsing || isSaving}
                 onClick={() => fileInputRef.current?.click()}
-                className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                className="h-8 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
               >
-                <FileUp className="w-3.5 h-3.5 text-slate-500" />
+                <FileUp className="w-3.5 h-3.5 text-[#555958]" />
                 <span>{uploadedFileName ? 'Replace PDF' : 'Upload PDF'}</span>
               </button>
             </div>
           </div>
 
           {uploadedFileName ? (
-            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/60">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/90 text-slate-700 text-[11px] font-medium min-w-0 leading-none">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[#e8e7e2] bg-[#fafaf8]">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-[#e8e7e2] text-[#0e100f] text-[11px] font-medium min-w-0 leading-none">
                 <FileText className="w-3 h-3 text-emerald-600 shrink-0" />
                 <span className="truncate">{uploadedFileName}</span>
               </span>
@@ -983,7 +984,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                 }}
                 title="Detach file tag"
                 aria-label="Detach uploaded filename"
-                className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                className="p-1 rounded-full text-[#7c817f] hover:text-rose-600 cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -993,15 +994,15 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
               type="button"
               disabled={isParsing || isSaving}
               onClick={() => fileInputRef.current?.click()}
-              className="w-full px-3 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-50 hover:border-slate-400 text-left flex items-center justify-between gap-2 text-[11px] text-slate-500 transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full px-3 py-2 rounded-xl border border-dashed border-[#d5d4ce] bg-[#fafaf8] hover:bg-[#f5f4f0] hover:border-[#a8aba9] text-left flex items-center justify-between gap-2 text-[11px] text-[#555958] transition-colors cursor-pointer disabled:opacity-50"
             >
               <span className="truncate">
                 Drop a JD or email PDF here, or{' '}
-                <span className="font-semibold text-brand-700 underline underline-offset-2">
+                <span className="font-semibold text-[#0f5c56] underline underline-offset-2">
                   browse file
                 </span>
               </span>
-              <span className="text-[10px] text-slate-400 shrink-0">PDF, DOCX, TXT</span>
+              <span className="text-[10px] text-[#7c817f] shrink-0">PDF, DOCX, TXT</span>
             </button>
           )}
 
@@ -1016,26 +1017,26 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
               }
             }}
             placeholder="Paste any hiring manager or vendor email here, or upload/drop a PDF above — parsing runs automatically..."
-            className="w-full p-3.5 text-xs bg-white border border-slate-200 rounded-xl text-slate-700 leading-relaxed focus:border-brand-600 focus:outline-none min-h-[340px]"
+            className="w-full p-3.5 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] placeholder:text-[#7c817f] leading-relaxed focus:border-[#0f5c56] focus:outline-none min-h-[340px]"
           />
 
-          <div className="text-[11px] text-slate-400 flex items-center gap-1.5 pt-0.5">
+          <div className="text-[11px] text-[#7c817f] flex items-center gap-1.5 pt-0.5">
             <Info className="w-3.5 h-3.5 shrink-0" />
             <span>Pasting text or uploading a PDF automatically triggers extraction.</span>
           </div>
         </div>
 
         {/* Right Column: Structured Extracted Requirement Form */}
-        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4 text-xs">
-          <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-100 pb-3">
-            <div className="font-semibold text-slate-900 text-sm flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4 text-xs">
+          <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#eeede7] pb-3">
+            <div className="font-semibold text-[#0e100f] text-sm flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>Extracted requirement details</span>
               {hasParsed && aiUsed && aiCapabilities.enabled && (
                 <AiBadge label="SquadAI Extracted" size="xs" />
               )}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+            <div className="flex items-center gap-1.5 text-[11px] text-[#555958]">
               <span>Initial Stage:</span>
               <StatusBadge stage={extractedReq.initialStage} size="xs" />
             </div>
@@ -1044,7 +1045,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-slate-700">Target Company *</label>
+                <label className="text-xs font-medium text-[#555958]">Target Company *</label>
                 {showCompanyError && (
                   <span className="text-[11px] font-semibold text-rose-600">Required</span>
                 )}
@@ -1075,9 +1076,9 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                 placeholder="Select or type client company..."
                 emptyLabel="No saved clients — type company name"
                 newOptionBadge="Auto-saved on create"
-                inputClassName={`w-full pl-2.5 pr-7 py-2 text-xs rounded-lg text-slate-800 font-bold focus:outline-none border ${showCompanyError
+                inputClassName={`w-full h-9 pl-3 pr-7 text-xs rounded-xl text-[#0e100f] font-bold focus:outline-none border ${showCompanyError
                   ? 'border-rose-500 bg-rose-50/30 ring-1 ring-rose-500/25 focus:border-rose-500'
-                  : 'bg-white border-slate-200 focus:border-brand-600'
+                  : 'bg-white border-[#d5d4ce] focus:border-[#0f5c56]'
                   }`}
               />
               {extractedReq.companyName.trim() &&
@@ -1087,8 +1088,8 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                     extractedReq.companyName.trim().toLowerCase()
                 ) && (
                   <div className="mt-1">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200/90 px-2 py-0.5 rounded-full leading-none">
-                      <span className="w-1.5 h-1.5 rounded-full bg-brand-600" />
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0e100f] bg-[#fafaf8] border border-[#e8e7e2] px-2.5 py-0.5 rounded-full leading-none">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0f5c56]" />
                       New client (auto-saved on create)
                     </span>
                   </div>
@@ -1097,7 +1098,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
 
             <div>
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-[#555958]">
                   Job / Opportunity Title *
                 </label>
                 {showTitleError && (
@@ -1111,9 +1112,9 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                   setExtractedReq({ ...extractedReq, opportunityTitle: e.target.value })
                 }
                 placeholder="e.g. Senior Java Architect"
-                className={`mt-0.5 w-full px-3 py-2 text-xs border rounded-lg text-slate-800 font-semibold focus:outline-none ${showTitleError
+                className={`mt-0.5 w-full h-9 px-3 text-xs border rounded-xl text-[#0e100f] font-semibold focus:outline-none ${showTitleError
                   ? 'border-rose-500 bg-rose-50/30 ring-1 ring-rose-500/25 focus:border-rose-500'
-                  : 'bg-white border-slate-200 focus:border-brand-600'
+                  : 'bg-white border-[#d5d4ce] focus:border-[#0f5c56]'
                   }`}
               />
             </div>
@@ -1121,7 +1122,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-[#555958]">
                 Client Contact Name
               </label>
               <input
@@ -1131,11 +1132,11 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                   setExtractedReq({ ...extractedReq, clientContact: e.target.value })
                 }
                 placeholder="e.g. Rachel Adams"
-                className="mt-0.5 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 focus:border-brand-600 focus:outline-none"
+                className="mt-0.5 w-full h-9 px-3 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-[#555958]">
                 Contact Designation
               </label>
               <input
@@ -1145,11 +1146,11 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                   setExtractedReq({ ...extractedReq, clientContactTitle: e.target.value })
                 }
                 placeholder="e.g. VP of Engineering"
-                className="mt-0.5 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 focus:border-brand-600 focus:outline-none"
+                className="mt-0.5 w-full h-9 px-3 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-[#555958]">
                 Contact Email
               </label>
               <input
@@ -1159,7 +1160,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                   setExtractedReq({ ...extractedReq, clientContactEmail: e.target.value })
                 }
                 placeholder="rachel@client.com"
-                className="mt-0.5 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 focus:border-brand-600 focus:outline-none"
+                className="mt-0.5 w-full h-9 px-3 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
               />
             </div>
           </div>
@@ -1167,7 +1168,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-[#555958]">
                   Open Positions *
                 </label>
                 {showOpenPosError && (
@@ -1185,35 +1186,35 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                   setExtractedReq({ ...extractedReq, openPositions: e.target.value })
                 }
                 placeholder="e.g. 2"
-                className={`mt-0.5 w-full px-3 py-2 text-xs border rounded-lg text-slate-800 font-semibold focus:outline-none ${showOpenPosError
+                className={`mt-0.5 w-full h-9 px-3 text-xs border rounded-xl text-[#0e100f] font-semibold focus:outline-none ${showOpenPosError
                   ? 'border-rose-500 bg-rose-50/30 ring-1 ring-rose-500/25 focus:border-rose-500'
                   : !extractedReq.openPositions
-                    ? 'border-amber-300 bg-amber-50/30 focus:border-brand-600'
-                    : 'bg-white border-slate-200 focus:border-brand-600'
+                    ? 'border-amber-300 bg-amber-50/30 focus:border-[#0f5c56]'
+                    : 'bg-white border-[#d5d4ce] focus:border-[#0f5c56]'
                   }`}
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-700">Location</label>
+              <label className="text-xs font-medium text-[#555958]">Location</label>
               <input
                 type="text"
                 value={extractedReq.location}
                 onChange={(e) => setExtractedReq({ ...extractedReq, location: e.target.value })}
                 placeholder="e.g. Austin, TX or Remote"
-                className="mt-0.5 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 focus:border-brand-600 focus:outline-none"
+                className="mt-0.5 w-full h-9 px-3 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-700">Work Model</label>
-              <div className="mt-0.5 grid grid-cols-3 bg-slate-50/90 p-0.5 rounded-lg border border-slate-200 gap-0.5">
+              <label className="text-xs font-medium text-[#555958]">Work Model</label>
+              <div className="mt-0.5 grid grid-cols-3 bg-[#f5f4f0] p-0.5 rounded-full border border-[#e8e7e2] gap-0.5">
                 {(['Remote', 'Hybrid', 'Onsite'] as const).map((wm) => (
                   <button
                     type="button"
                     key={wm}
                     onClick={() => setExtractedReq({ ...extractedReq, workModel: wm })}
-                    className={`h-7 rounded-md text-[11px] font-semibold border transition-all cursor-pointer ${extractedReq.workModel === wm
-                      ? 'bg-white text-slate-900 border-slate-200/90'
-                      : 'text-slate-500 border-transparent hover:text-slate-800'
+                    className={`h-8 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${extractedReq.workModel === wm
+                      ? 'bg-[#0e100f] text-white'
+                      : 'text-[#555958] hover:text-[#0e100f]'
                       }`}
                   >
                     {wm}
@@ -1225,7 +1226,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-[#555958]">
                 Bill Rate ({currencySymbol}/hr)
               </label>
               <input
@@ -1242,11 +1243,11 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                   }));
                 }}
                 placeholder="120"
-                className="mt-0.5 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 focus:border-brand-600 focus:outline-none"
+                className="mt-0.5 w-full h-9 px-3 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-[#555958]">
                 Pay Rate ({currencySymbol}/hr)
               </label>
               <input
@@ -1257,11 +1258,11 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                   setExtractedReq({ ...extractedReq, targetPayRate: Number(e.target.value) || 0 })
                 }
                 placeholder="90"
-                className="mt-0.5 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 focus:border-brand-600 focus:outline-none"
+                className="mt-0.5 w-full h-9 px-3 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-[#555958]">
                 Assigned Recruiter
               </label>
               <SearchableSelectInput
@@ -1276,11 +1277,11 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                 }))}
                 placeholder="Desk Owner"
                 emptyLabel="No recruiters found"
-                inputClassName="w-full pl-2.5 pr-7 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 focus:border-brand-600 focus:outline-none"
+                inputClassName="w-full h-9 pl-3 pr-7 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-[#555958]">
                 Initial Stage
               </label>
               <CustomSelect
@@ -1296,7 +1297,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
 
           {/* Required Skillset with Interactive Chips */}
           <div>
-            <label className="text-xs font-medium text-slate-700">
+            <label className="text-xs font-medium text-[#555958]">
               Required Skillset
             </label>
             {skillTags.length > 0 && (
@@ -1304,14 +1305,14 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                 {skillTags.map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white border border-slate-200/90 text-slate-700 text-[11px] font-medium"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[#0e100f] text-[11px] font-medium"
                   >
                     <span>{tag}</span>
                     <button
                       type="button"
                       onClick={() => handleRemoveSkillTag(tag)}
                       aria-label={`Remove ${tag}`}
-                      className="text-slate-400 hover:text-rose-600 cursor-pointer inline-flex items-center"
+                      className="text-[#7c817f] hover:text-rose-600 cursor-pointer inline-flex items-center"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1360,11 +1361,11 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                     }
                   }}
                   placeholder="Type skill & press Enter (or pick from suggestions)..."
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
                 {showSkillSuggestions && skillSuggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-xl popover-shadow p-2 max-h-48 overflow-y-auto">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1 pb-1.5">
+                  <div className="absolute left-0 right-0 mt-1 z-30 bg-white border border-[#e8e7e2] rounded-2xl popover-shadow p-2.5 max-h-48 overflow-y-auto">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] px-1 pb-1.5">
                       Suggested Skills ({skillSuggestions.length})
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1377,9 +1378,9 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                             handleAddSkillTag(suggestion);
                             setHighlightedSkillIdx(-1);
                           }}
-                          className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${idx === highlightedSkillIdx
-                            ? 'bg-brand-50 text-brand-800 border-brand-300'
-                            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/90'
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${idx === highlightedSkillIdx
+                            ? 'bg-[#eef7f5] text-[#0f5c56] border-[#0f5c56]/40'
+                            : 'bg-white hover:bg-[#f5f4f0] text-[#0e100f] border-[#e8e7e2]'
                             }`}
                         >
                           + {suggestion}
@@ -1392,7 +1393,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
               <button
                 type="button"
                 onClick={() => handleAddSkillTag(skillInput)}
-                className="px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 cursor-pointer"
+                className="h-9 px-3.5 bg-white hover:bg-[#f5f4f0] border border-[#d5d4ce] rounded-full text-xs font-semibold text-[#0e100f] cursor-pointer transition-colors"
               >
                 + Add
               </button>
@@ -1404,13 +1405,13 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
                 setExtractedReq({ ...extractedReq, skillsRequired: e.target.value })
               }
               placeholder="Java, Spring Boot, Kafka, AWS..."
-              className="mt-1.5 w-full px-3 py-1.5 text-[11px] bg-slate-50/70 border border-slate-200 rounded-lg text-slate-600 focus:bg-white focus:border-brand-600 focus:outline-none"
+              className="mt-1.5 w-full h-8 px-3 text-[11px] bg-[#fafaf8] border border-[#e8e7e2] rounded-xl text-[#555958] focus:bg-white focus:border-[#0f5c56] focus:outline-none"
             />
           </div>
 
           <RoleSummaryField
             label="Role Scope & Public Summary (Candidate-Facing)"
-            labelClassName="text-xs font-medium text-slate-700"
+            labelClassName="text-xs font-medium text-[#555958]"
             value={extractedReq.publicDescription}
             onChange={(nextHtml) =>
               setExtractedReq((prev) => ({ ...prev, publicDescription: nextHtml }))
@@ -1436,7 +1437,7 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
           />
 
           <div>
-            <label className="text-xs font-medium text-slate-700">
+            <label className="text-xs font-medium text-[#555958]">
               Extraction Notes / Missing Info
             </label>
             <input
@@ -1444,15 +1445,15 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
               value={extractedReq.missingNotes}
               onChange={(e) => setExtractedReq({ ...extractedReq, missingNotes: e.target.value })}
               placeholder="Missing follow-up notes or client SLA instructions..."
-              className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:border-brand-600 focus:outline-none"
+              className="mt-1 w-full h-9 px-3 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
             />
           </div>
         </div>
       </div>
 
       {/* Bottom Action Bar */}
-      <div className="bg-white rounded-xl border border-slate-200/90 px-5 py-3.5 card-shadow flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-slate-600 min-w-0">
+      <div className="bg-[#f5f4f0] rounded-2xl border border-[#e8e7e2] px-5 py-3.5 card-shadow flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-[#555958] min-w-0">
           {isCompanyMissing || isTitleMissing || isOpenPosInvalid ? (
             <>
               <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
@@ -1465,9 +1466,9 @@ export const RequirementFromEmailPage: React.FC<RequirementFromEmailPageProps> =
           ) : (
             <>
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span className="truncate text-slate-700">
+              <span className="truncate text-[#555958]">
                 Ready to create requisition for{' '}
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-[#0e100f]">
                   {extractedReq.opportunityTitle}
                 </span>
                 {extractedReq.companyName ? ` at ${extractedReq.companyName}` : ''}.

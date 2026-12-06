@@ -177,26 +177,24 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
       isOpen={open}
       onBackdropClick={() => !submitting && onClose()}
       zIndexClass="z-[120]"
-      backdropClassName="bg-slate-900/40 backdrop-blur-[1px] flex justify-end pl-6"
-      panelClassName="bg-white h-full w-full max-w-[520px] border-l border-slate-200 shadow-2xl flex flex-col overflow-hidden text-xs"
+      backdropClassName="bg-[#060707]/45 backdrop-blur-[2px] flex justify-end pl-6"
+      panelClassName="bg-white h-full w-full max-w-[520px] border-l border-[#e8e7e2] popover-shadow flex flex-col overflow-hidden text-xs"
       ariaLabel={isCustomAgreement ? 'Contact Your Account Team' : 'Submit Support or Account Ticket'}
     >
       {/* Lean Right-Drawer Header */}
-      <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-white shrink-0">
+      <div className="px-5 py-4 border-b border-[#eeede7] flex items-center justify-between gap-3 bg-white shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-700 shrink-0">
-            <MessageSquare className="w-4 h-4" />
-          </div>
+          <MessageSquare className="w-4 h-4 text-[#0f5c56] shrink-0" />
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-[#0e100f] tracking-[-0.018em]">
                 {isCustomAgreement ? 'Contact Your Account Team' : 'Open Support / Billing Ticket'}
               </h3>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-semibold whitespace-nowrap">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] text-[10px] font-semibold whitespace-nowrap">
                 {currentPlanName}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 truncate">
+            <p className="text-[11px] text-[#7c817f] truncate">
               Track responses anytime in Help &amp; Support and via email.
             </p>
           </div>
@@ -207,7 +205,7 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
           disabled={submitting}
           onClick={onClose}
           aria-label="Close sidebar"
-          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0 transition-colors"
+          className="w-8 h-8 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
@@ -215,7 +213,7 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
 
       {/* Top Scrollable Configuration Fields + Sticky Bottom Message Composer */}
       <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 bg-[#fafaf8] custom-scrollbar">
           {/* Request Topic Cards */}
           <section className="space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -390,9 +388,9 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
         </div>
 
         {/* Sticky Bottom Message Composer + Actions */}
-        <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/80 px-5 pt-3.5 pb-4 space-y-2.5">
+        <div className="shrink-0 border-t border-[#e8e7e2] bg-[#f5f4f0] px-5 pt-3.5 pb-4 space-y-2.5">
           {errorMsg && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 flex items-start gap-2 text-rose-800 text-[11px]">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 flex items-start gap-2 text-rose-800 text-[11px]">
               <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
@@ -402,11 +400,11 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="account-request-message"
-                className="text-[11px] font-bold text-slate-700 uppercase tracking-wider"
+                className="text-[11px] font-bold text-[#0e100f] uppercase tracking-wider"
               >
                 Message &amp; Details <span className="text-rose-500">*</span>
               </label>
-              <span className="tabular-nums font-mono text-[10px] text-slate-400">
+              <span className="tabular-nums font-mono text-[10px] text-[#7c817f]">
                 {message.trim().length} / 4000
               </span>
             </div>
@@ -417,12 +415,12 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={selectedMeta.placeholder}
-              className="w-full min-h-[96px] max-h-44 p-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs leading-relaxed focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 resize-y"
+              className="w-full min-h-[96px] max-h-44 p-3 rounded-xl border border-[#e8e7e2] bg-white text-[#0e100f] text-xs leading-relaxed focus:outline-none focus:border-[#0f5c56] focus:ring-2 focus:ring-[#0f5c56]/14 resize-y"
             />
           </div>
 
           <div className="flex items-center justify-between gap-2.5 pt-0.5">
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-[#7c817f]">
               Replies typically arrive within 1 business day.
             </span>
             <div className="flex items-center gap-2">
@@ -430,14 +428,14 @@ export const AccountRequestModal: React.FC<AccountRequestModalProps> = ({
                 type="button"
                 disabled={submitting}
                 onClick={onClose}
-                className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs cursor-pointer transition-colors"
+                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] font-semibold text-xs cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-semibold text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 {submitting ? (
                   <>

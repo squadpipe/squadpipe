@@ -154,16 +154,16 @@ export const VendorsView: React.FC<VendorsViewProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">Vendors</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">Vendors</h1>
+          <p className="text-xs text-[#7c817f] mt-0.5">
             Manage staffing partners, C2C payment terms, and MSA agreements.
           </p>
         </div>
         <button
           onClick={onOpenAddVendor}
-          className="h-8 px-3.5 rounded-lg bg-brand-600 text-white text-[11px] font-semibold hover:bg-brand-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] flex items-center gap-1.5 transition-colors cursor-pointer"
         >
-          <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+          <Plus className="w-3.5 h-3.5" strokeWidth={2} />
           <span>Add Vendor</span>
         </button>
       </div>
@@ -171,18 +171,18 @@ export const VendorsView: React.FC<VendorsViewProps> = ({
       {/* Main Table Card */}
       <div className={STAFFING_GRID_FRAME_CLASS}>
         {/* Search Bar */}
-        <div className="px-5 py-3 border-b border-slate-200/80 flex items-center justify-between bg-white">
-          <span className="font-semibold text-xs text-slate-900">
+        <div className="px-5 py-3 border-b border-[#e8e7e2] flex items-center justify-between bg-[#f5f4f0]">
+          <span className="font-semibold text-xs text-[#0e100f]">
             {totalRows} Registered Vendors
           </span>
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#7c817f] pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search staffing vendors, terms..."
-              className="h-8 pl-8 pr-3 text-xs border border-slate-200 rounded-lg bg-white w-64 text-slate-700 outline-none focus:border-brand-500"
+              className="h-9 pl-8 pr-3 text-xs border border-[#d5d4ce] rounded-xl bg-white w-64 text-[#0e100f] placeholder:text-[#7c817f] outline-none focus:border-[#0f5c56]"
             />
           </div>
         </div>
@@ -330,7 +330,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({
                         >
                           <span className="font-medium">{primaryContact?.fullName || v.contactName || '—'}</span>
                           {extraCount > 0 && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white border border-slate-200/90 text-slate-600 text-[11px] font-semibold">
+                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#555958] text-[11px] font-semibold">
                               <Users className="w-2.5 h-2.5" />+{extraCount}
                             </span>
                           )}
@@ -368,7 +368,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({
                             type="button"
                             onClick={() => onSelectVendor(v, false)}
                             title="View vendor details"
-                            className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            className="h-7 px-3 rounded-full border border-[#d5d4ce] bg-white text-[11px] font-semibold text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center gap-1 transition-colors cursor-pointer"
                           >
                             <span>View</span>
                             <ChevronRight className="w-3 h-3" />
@@ -380,7 +380,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({
                                 onEditVendor ? onEditVendor(v) : onSelectVendor(v, true)
                               }
                               title="Edit vendor"
-                              className="p-1.5 text-slate-400 hover:text-brand-600 rounded hover:bg-brand-50 transition-colors cursor-pointer"
+                              className="p-1.5 text-[#7c817f] hover:text-[#0f5c56] rounded-full hover:bg-[#eef7f5] transition-colors cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -390,7 +390,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({
                               type="button"
                               onClick={() => setVendorToDelete(v)}
                               title="Delete vendor"
-                              className="p-1.5 text-slate-400 hover:text-rose-600 rounded hover:bg-rose-50 transition-colors cursor-pointer"
+                              className="p-1.5 text-[#7c817f] hover:text-rose-600 rounded-full hover:bg-rose-50 transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -426,7 +426,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({
           description={
             vendorToDelete ? (
               <>
-                Permanently remove <strong className="text-slate-800">{vendorToDelete.name}</strong>{' '}
+                Permanently remove <strong className="text-[#0e100f]">{vendorToDelete.name}</strong>{' '}
                 from Staffing Vendors?
               </>
             ) : null

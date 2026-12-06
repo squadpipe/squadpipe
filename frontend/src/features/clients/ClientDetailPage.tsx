@@ -164,11 +164,11 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
   if (!client) {
     return (
       <section className="max-w-7xl mx-auto py-16 text-center space-y-3 animate-fade-in">
-        <p className="text-sm font-semibold text-slate-700">Client account not found.</p>
+        <p className="text-sm font-semibold text-[#555958]">Client account not found.</p>
         <button
           type="button"
           onClick={onBack}
-          className="px-3.5 py-2 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -242,7 +242,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">
+            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
               {client.name}
             </h1>
             {activeClientPlacements.length > 0 && (
@@ -254,14 +254,14 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               />
             )}
           </div>
-          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#555958]">
+              <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
               <span>{client.location || 'Enterprise Client Account'}</span>
             </span>
             {primaryContactName && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="text-slate-300" aria-hidden="true">&middot;</span>
+                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
                 <span>Primary: {primaryContactName}</span>
               </span>
             )}
@@ -273,16 +273,16 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             <button
               type="button"
               onClick={() => onEditClient(client, 'contacts')}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Users className="w-3.5 h-3.5 text-slate-500" />
+              <Users className="w-3.5 h-3.5 text-[#555958]" />
               <span>Manage Contacts</span>
             </button>
 
             <button
               type="button"
               onClick={() => onEditClient(client, 'account')}
-              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Pencil className="w-3 h-3" />
               <span>Edit Client</span>
@@ -292,24 +292,24 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
       </div>
 
       {/* Standalone 4-Column Summary Card */}
-      <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 text-xs">
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
           {/* 1. HQ & Channels */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               HQ &amp; website
             </div>
-            <div className="font-semibold text-slate-900 flex items-start gap-1.5 leading-snug">
-              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+            <div className="font-semibold text-[#0e100f] flex items-start gap-1.5 leading-snug">
+              <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0 mt-0.5" />
               <span className="break-words">{client.location || 'Location not set'}</span>
             </div>
-            <div className="text-[11px] text-slate-500 leading-snug break-words">
+            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
               {cleanWebsite && cleanWebsite !== 'https://' ? (
                 <a
                   href={websiteHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-brand-600 hover:underline font-medium break-all"
+                  className="inline-flex items-center gap-1 text-[#0f5c56] hover:underline font-medium break-all"
                 >
                   <Globe className="w-3 h-3 shrink-0" />
                   <span>{cleanWebsite}</span>
@@ -325,20 +325,20 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
           {/* 2. Primary Contact */}
           <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Primary contact
             </div>
             <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold text-[11px] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
                 {primaryContactInitials}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-slate-900 leading-snug break-words">
+                <div className="font-semibold text-[#0e100f] leading-snug break-words">
                   {primaryContactName || 'No primary contact'}
                 </div>
-                <div className="text-[11px] text-slate-500 leading-snug break-words mt-0.5">
+                <div className="text-[11px] text-[#7c817f] leading-snug break-words mt-0.5">
                   {primaryContact?.email ? (
-                    <a href={`mailto:${primaryContact.email}`} className="hover:text-brand-600 break-all">
+                    <a href={`mailto:${primaryContact.email}`} className="hover:text-[#0f5c56] break-all">
                       {primaryContact.email}
                     </a>
                   ) : client.boardNumber ? (
@@ -352,19 +352,19 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           </div>
 
           {/* 3. Job Requisitions */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="px-5 py-4 space-y-2 min-w-0">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Job requisitions
             </div>
             <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-              <span className="text-lg font-bold font-mono text-slate-900 tabular-nums">
+              <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
                 {openClientReqsCount}
               </span>
-              <span className="text-[11px] text-slate-500 font-medium">
+              <span className="text-xs text-[#7c817f] font-medium">
                 open &middot; {clientReqs.length} total
               </span>
             </div>
-            <div className="text-[11px] text-slate-500 leading-snug">
+            <div className="text-[11px] text-[#7c817f] leading-snug">
               {closedClientReqsCount > 0
                 ? `${closedClientReqsCount} closed / fulfilled`
                 : 'Active client pipeline'}
@@ -372,19 +372,19 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           </div>
 
           {/* 4. Billable & MSA */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="px-5 py-4 space-y-2 min-w-0">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Billable &amp; MSA
             </div>
             <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-              <span className="text-lg font-bold font-mono text-emerald-700 tabular-nums">
+              <span className="text-xl font-bold text-[#0f5c56] tabular-nums tracking-[-0.02em]">
                 {activeClientPlacements.length}
               </span>
-              <span className="text-[11px] text-slate-500 font-medium">
+              <span className="text-xs text-[#7c817f] font-medium">
                 active &middot; {clientPlacements.length} placements
               </span>
             </div>
-            <div className="text-[11px] text-slate-500 leading-snug">
+            <div className="text-[11px] text-[#7c817f] leading-snug">
               Standard Corporate MSA (C2C / W2)
             </div>
           </div>
@@ -401,14 +401,14 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
       {/* TAB 1: Job Requisitions */}
       {workspaceTab === 'requisitions' && (
-        <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="font-bold text-slate-900">
+              <h2 className="font-bold text-[#0e100f]">
                 Job requisitions
               </h2>
               {clientReqs.length > 0 && (
-                <div className="flex items-center gap-1 bg-slate-50/90 p-0.5 rounded-lg border border-slate-200 flex-wrap">
+                <div className="flex items-center gap-1 bg-white p-0.5 rounded-full border border-[#d5d4ce] flex-wrap">
                   {(
                     [
                       { id: 'All' as const, count: clientReqs.length },
@@ -422,9 +422,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       key={f.id}
                       type="button"
                       onClick={() => setReqFilter(f.id)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${reqFilter === f.id
-                        ? 'bg-white text-slate-900 border border-slate-200/90 font-semibold'
-                        : 'text-slate-500 hover:text-slate-800 border border-transparent'
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${reqFilter === f.id
+                        ? 'bg-[#0e100f] text-white'
+                        : 'text-[#555958] hover:text-[#0e100f]'
                         }`}
                     >
                       {f.id} {f.count}
@@ -435,23 +435,23 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             </div>
             {clientReqs.length > 0 && (
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={reqSearch}
                   onChange={(e) => setReqSearch(e.target.value)}
                   placeholder="Filter requisitions..."
-                  className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white w-full sm:w-52 text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-brand-600"
+                  className="h-9 pl-8 pr-3 text-xs border border-[#d5d4ce] rounded-xl bg-white w-full sm:w-52 text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none focus:border-[#0f5c56]"
                 />
               </div>
             )}
           </div>
           {clientReqs.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">
+            <div className="py-12 text-center text-[#7c817f]">
               No active job orders for this client.
             </div>
           ) : filteredClientReqs.length === 0 ? (
-            <div className="py-10 text-center text-slate-400">
+            <div className="py-10 text-center text-[#7c817f]">
               No requisitions match your current filter.{' '}
               <button
                 type="button"
@@ -459,7 +459,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                   setReqFilter('All');
                   setReqSearch('');
                 }}
-                className="font-semibold text-brand-600 hover:underline cursor-pointer"
+                className="font-semibold text-[#0f5c56] hover:underline cursor-pointer"
               >
                 Show all requisitions
               </button>
@@ -530,12 +530,12 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                         }
                       >
                         <td className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} whitespace-nowrap`}>
-                          <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-700">
+                          <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f]">
                             {r.code}
                           </span>
                         </td>
                         <td
-                          className={`${STAFFING_GRID_CELL_CLASS} font-semibold text-slate-900 ${onOpenRequirement ? 'group-hover:text-brand-700 transition-colors' : ''
+                          className={`${STAFFING_GRID_CELL_CLASS} font-semibold text-[#0e100f] ${onOpenRequirement ? 'group-hover:text-[#0f5c56] transition-colors' : ''
                             }`}
                         >
                           {r.opportunityTitle}
@@ -576,11 +576,11 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
       {/* TAB 2: Contact Persons */}
       {workspaceTab === 'contacts' && (
-        <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+        <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Users className="w-3.5 h-3.5 text-brand-600" />
-              <h2 className="font-bold text-slate-900">
+              <Users className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-bold text-[#0e100f]">
                 Client Contact Persons ({client.contacts.length})
               </h2>
             </div>
@@ -588,9 +588,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => onEditClient(client, 'contacts')}
-                className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
-                <Pencil className="w-3 h-3 text-slate-400" />
+                <Pencil className="w-3 h-3 text-[#555958]" />
                 <span>Manage Contacts</span>
               </button>
             )}
@@ -696,11 +696,11 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
       {/* TAB 3: Billable Placements */}
       {workspaceTab === 'placements' && (
-        <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between">
+        <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <h2 className="font-bold text-slate-900">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-bold text-[#0e100f]">
                 Billable Placements ({clientPlacements.length})
               </h2>
             </div>
@@ -810,13 +810,13 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
       {/* TAB 4: Account & MSA */}
       {workspaceTab === 'account' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+          <div className="lg:col-span-8 bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-brand-600" />
+                <FileText className="w-4 h-4 text-[#0f5c56]" />
                 <div>
-                  <h3 className="font-bold text-slate-900">Account Profile &amp; MSA</h3>
-                  <p className="text-[11px] text-slate-400">
+                  <h3 className="font-bold text-[#0e100f]">Account Profile &amp; MSA</h3>
+                  <p className="text-[11px] text-[#7c817f]">
                     Corporate account headquarters, primary hiring lead, and engagement agreement.
                   </p>
                 </div>
@@ -825,9 +825,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onEditClient(client, 'account')}
-                  className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
                 >
-                  <Pencil className="w-3 h-3 text-slate-400" />
+                  <Pencil className="w-3 h-3 text-[#555958]" />
                   <span>Edit Account</span>
                 </button>
               )}
@@ -836,30 +836,30 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             <div className="p-6 space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5">
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                     HQ Location
                   </div>
-                  <div className="font-semibold text-slate-900">{client.location || '—'}</div>
+                  <div className="font-semibold text-[#0e100f]">{client.location || '—'}</div>
                 </div>
 
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                     Board Phone
                   </div>
-                  <div className="font-semibold text-slate-900">{client.boardNumber || '—'}</div>
+                  <div className="font-semibold text-[#0e100f]">{client.boardNumber || '—'}</div>
                 </div>
 
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                     Website
                   </div>
-                  <div className="font-semibold text-slate-900 truncate">
+                  <div className="font-semibold text-[#0e100f] truncate">
                     {cleanWebsite && cleanWebsite !== 'https://' ? (
                       <a
                         href={websiteHref}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-brand-600 hover:underline inline-flex items-center gap-1"
+                        className="text-[#0f5c56] hover:underline inline-flex items-center gap-1"
                       >
                         <span className="truncate">{cleanWebsite}</span>
                         <ExternalLink className="w-2.5 h-2.5 shrink-0" />
@@ -871,21 +871,21 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                 </div>
 
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                     Primary Contact
                   </div>
-                  <div className="font-semibold text-slate-900 truncate">
+                  <div className="font-semibold text-[#0e100f] truncate">
                     {primaryContactName || '—'}
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                     Contact Email
                   </div>
-                  <div className="font-semibold text-slate-900 truncate">
+                  <div className="font-semibold text-[#0e100f] truncate">
                     {primaryContact?.email ? (
-                      <a href={`mailto:${primaryContact.email}`} className="text-brand-600 hover:underline">
+                      <a href={`mailto:${primaryContact.email}`} className="text-[#0f5c56] hover:underline">
                         {primaryContact.email}
                       </a>
                     ) : (
@@ -895,11 +895,11 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+              <div className="pt-4 border-t border-[#eeede7]">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1.5">
                   Master Services Agreement
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed bg-slate-50/70 border border-slate-200/70 rounded-xl p-4">
+                <p className="text-xs text-[#555958] leading-relaxed bg-[#fafaf8] border border-[#eeede7] rounded-xl p-4">
                   Corporate staffing account under standard Master Services Agreement (MSA). Direct
                   engagement for C2C, W2, contract-to-hire, and project-based staffing requirements.
                 </p>
@@ -908,16 +908,16 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           </div>
 
           <aside className="lg:col-span-4 space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200/80 card-shadow p-5 space-y-3 text-xs">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3 text-xs">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                 Account Overview
               </h3>
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-                <span className="text-slate-600 font-medium">Open Requisitions</span>
-                <span className="font-bold font-mono text-slate-900">{openClientReqsCount}</span>
+              <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between gap-2">
+                <span className="text-[#555958] font-medium">Open Requisitions</span>
+                <span className="font-bold font-mono text-[#0e100f]">{openClientReqsCount}</span>
               </div>
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-                <span className="text-slate-600 font-medium">Active Placements</span>
+              <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between gap-2">
+                <span className="text-[#555958] font-medium">Active Placements</span>
                 <span className="font-bold font-mono text-emerald-700">
                   {activeClientPlacements.length}
                 </span>
@@ -925,27 +925,27 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => setWorkspaceTab('requisitions')}
-                className="w-full py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs cursor-pointer transition-colors"
+                className="w-full h-9 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs cursor-pointer transition-colors"
               >
                 View Job Requisitions &rarr;
               </button>
             </div>
 
             {customFieldEntries.length > 0 && (
-              <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-                <div className="px-5 py-3.5 border-b border-slate-100 bg-white flex items-center gap-2">
-                  <Layers className="w-3.5 h-3.5 text-brand-600" />
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+                <div className="px-5 py-3.5 border-b border-[#eeede7] bg-white flex items-center gap-2">
+                  <Layers className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                     Custom Attributes
                   </h3>
                 </div>
                 <dl className="p-5 space-y-2.5">
                   {customFieldEntries.map(([k, v]) => (
                     <div key={k} className="flex items-start justify-between gap-2">
-                      <dt className="text-slate-400 font-medium capitalize shrink-0">
+                      <dt className="text-[#7c817f] font-medium capitalize shrink-0">
                         {k.replace(/_/g, ' ')}
                       </dt>
-                      <dd className="text-slate-800 font-medium text-right min-w-0 [overflow-wrap:anywhere]">
+                      <dd className="text-[#0e100f] font-medium text-right min-w-0 [overflow-wrap:anywhere]">
                         {String(v)}
                       </dd>
                     </div>
@@ -955,18 +955,18 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             )}
 
             {onDeleteClient && (
-              <div className="bg-white rounded-xl border border-slate-200/80 card-shadow p-5 space-y-3 text-xs">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="font-bold text-slate-900">Client Account</h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <h3 className="font-bold text-[#0e100f]">Client Account</h3>
+                    <p className="text-[11px] text-[#7c817f] mt-0.5">
                       Remove from Client Directory.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowDeleteModal(true)}
-                    className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    className="h-8 px-3.5 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete</span>
@@ -985,7 +985,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           title="Delete Client?"
           description={
             <>
-              Permanently remove <strong className="text-slate-800">{client.name}</strong> from your
+              Permanently remove <strong className="text-[#0e100f]">{client.name}</strong> from your
               Client Directory?
             </>
           }

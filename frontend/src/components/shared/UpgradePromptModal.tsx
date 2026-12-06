@@ -25,7 +25,7 @@ const PLAN_SUMMARY_META: Record<
     ],
   },
   team: {
-    name: 'Team Plan',
+    name: 'Team Plan (Popular)',
     price: '$288 / month (or $238/mo billed annually)',
     bullets: [
       '6 team users included',
@@ -35,7 +35,7 @@ const PLAN_SUMMARY_META: Record<
     ],
   },
   growth: {
-    name: 'Growth Plan (Recommended)',
+    name: 'Growth Plan',
     price: '$372 / month (or $312/mo billed annually)',
     bullets: [
       '12 team users included',
@@ -88,26 +88,24 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
   return (
     <ModalPortal>
       <div
-        className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4 animate-fade-in"
+        className="fixed inset-0 z-[120] flex items-center justify-center bg-[#060707]/50 backdrop-blur-[2px] p-4 animate-fade-in"
         onClick={onClose}
       >
         <div
-          className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden text-xs"
+          className="w-full max-w-lg rounded-2xl bg-white border border-[#e8e7e2] popover-shadow overflow-hidden text-xs"
           onClick={(e) => e.stopPropagation()}
         >
           <div
             className={`px-6 py-4 border-b flex items-start justify-between gap-3 ${
               isExpired
                 ? 'bg-rose-50/70 border-rose-100'
-                : 'bg-brand-50/50 border-slate-100'
+                : 'bg-white border-[#eeede7]'
             }`}
           >
-            <div className="flex items-start gap-3">
-              <div
-                className={`p-2 rounded-xl border shrink-0 ${
-                  isExpired
-                    ? 'bg-rose-100/70 border-rose-200 text-rose-700'
-                    : 'bg-brand-100/70 border-brand-200 text-brand-700'
+            <div className="flex items-start gap-2.5">
+              <span
+                className={`mt-0.5 shrink-0 ${
+                  isExpired ? 'text-rose-600' : 'text-[#0f5c56]'
                 }`}
               >
                 {isExpired ? (
@@ -117,9 +115,9 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
                 ) : (
                   <Sparkles className="w-4 h-4" />
                 )}
-              </div>
+              </span>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-[#0e100f] tracking-[-0.018em]">
                   {isSuspended
                     ? detail.limitType === 'subscription_paused'
                       ? 'Subscription Paused — Read-Only Mode'
@@ -130,7 +128,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
                         ? 'Upgrade Required to Unlock Feature'
                         : 'Workspace Plan Limit Reached'}
                 </h3>
-                <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                <p className="text-[11px] text-[#7c817f] mt-0.5 leading-relaxed">
                   {detail.message}
                 </p>
               </div>
@@ -138,85 +136,85 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/70 transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
               aria-label="Close upgrade prompt"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="p-6 space-y-4">
+          <div className="p-6 space-y-4 bg-[#fafaf8]">
             {detail.limit !== null &&
               detail.limit !== undefined &&
               detail.current !== null &&
               detail.current !== undefined && (
-                <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-slate-600">
+                <div className="px-4 py-2.5 rounded-xl bg-white border border-[#e8e7e2] flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-[#7c817f]">
                     Current Usage
                   </span>
-                  <span className="font-mono font-bold text-slate-900 tabular-nums">
+                  <span className="font-mono font-bold text-[#0e100f] tabular-nums">
                     {detail.current.toLocaleString()} / {detail.limit.toLocaleString()}
                   </span>
                 </div>
               )}
 
-            <div className="rounded-xl border border-brand-200/90 bg-slate-50/50 p-4 space-y-2.5">
+            <div className="rounded-xl border border-[#e8e7e2] bg-white p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="font-bold text-slate-900 text-xs">
+                <span className="font-bold text-[#0e100f] text-xs">
                   Recommended: {recommended.name}
                 </span>
-                <span className="text-[11px] font-semibold text-brand-700">
+                <span className="text-[11px] font-semibold text-[#0f5c56]">
                   {recommended.price}
                 </span>
               </div>
               <ul className="space-y-1.5">
                 {recommended.bullets.map((b) => (
-                  <li key={b} className="flex items-start gap-2 text-[11px] text-slate-600">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <li key={b} className="flex items-start gap-2 text-[11px] text-[#555958]">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0f5c56] shrink-0 mt-0.5" />
                     <span>{b}</span>
                   </li>
                 ))}
               </ul>
             </div>
+          </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-1">
+          <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#fafaf8] font-semibold text-xs transition-colors cursor-pointer"
+            >
+              Maybe Later
+            </button>
+            {isAdmin ? (
               <button
                 type="button"
-                onClick={onClose}
-                className="px-3.5 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-[11px] transition-colors cursor-pointer"
+                onClick={() => {
+                  onClose();
+                  onGoToBilling();
+                }}
+                className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                Maybe Later
-              </button>
-              {isAdmin ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onGoToBilling();
-                  }}
-                  className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-                >
-                  <span>
-                    {targetKey === 'custom'
-                      ? 'View Custom Plan & Contact Sales'
-                      : `Upgrade to ${
-                          targetKey === 'enterprise'
-                            ? 'Enterprise'
-                            : targetKey === 'growth'
-                              ? 'Growth'
-                              : targetKey === 'team'
-                                ? 'Team'
-                                : 'Starter'
-                        }`}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              ) : (
-                <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-medium">
-                  Contact your workspace Administrator to upgrade.
+                <span>
+                  {targetKey === 'custom'
+                    ? 'View Custom Plan & Contact Sales'
+                    : `Upgrade to ${
+                        targetKey === 'enterprise'
+                          ? 'Enterprise'
+                          : targetKey === 'growth'
+                            ? 'Growth'
+                            : targetKey === 'team'
+                              ? 'Team'
+                              : 'Starter'
+                      }`}
                 </span>
-              )}
-            </div>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <span className="px-3.5 py-1.5 rounded-full bg-white border border-[#e8e7e2] text-[#555958] text-[11px] font-medium">
+                Contact your workspace Administrator to upgrade.
+              </span>
+            )}
           </div>
         </div>
       </div>

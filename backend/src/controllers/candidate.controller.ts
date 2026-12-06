@@ -147,7 +147,13 @@ export const getCandidateById = async (req: Request, res: Response) => {
 export const updateCandidate = async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
-    const updated = await candidateService.updateCandidate(req.params.id, req.body, tenantId, req.file);
+    const updated = await candidateService.updateCandidate(
+      req.params.id,
+      req.body,
+      tenantId,
+      req.file,
+      { skipRates: Boolean(req.user?.rateMasked) }
+    );
     res.json({ success: true, data: updated });
   } catch (error: any) {
     const fallbackStatus =

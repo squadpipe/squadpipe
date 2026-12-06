@@ -1,20 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowRight,
   Check,
   Copy,
   Download,
   ExternalLink,
   FileText,
-  Info,
   Loader2,
-  Mail,
   RefreshCw,
   Save,
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { AiBadge, AiIcon, AiMark } from '../shared/AiBrand';
+import { AiBadge, AiIcon } from '../shared/AiBrand';
 import { apiClient } from '../../config/api.config';
 import { Candidate } from '../../types';
 import { useCurrency } from '../../utils/currency';
@@ -416,66 +415,61 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
       isOpen={isOpen}
       onBackdropClick={handleClose}
       zIndexClass="z-50"
-      backdropClassName="bg-slate-900/50 backdrop-blur-[1px] flex justify-end"
-      panelClassName="bg-white h-full w-full max-w-2xl border-l border-slate-200 shadow-2xl overflow-hidden flex flex-col"
+      backdropClassName="bg-[#0e100f]/45 backdrop-blur-[2px] flex justify-end"
+      panelClassName="bg-[#fafaf8] h-full w-full max-w-xl border-l border-[#e8e7e2] popover-shadow overflow-hidden flex flex-col"
       ariaLabel={`Prepare Email Draft for ${candidateName}`}
     >
       {/* Header */}
-      <div className="flex-shrink-0 px-6 py-4 border-b border-slate-200/80 bg-white flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-brand-50 border border-brand-200/80 text-brand-700 flex items-center justify-center flex-shrink-0">
-            <Mail className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-semibold text-slate-900 truncate">
-                Prepare Email Draft &mdash; {candidateName}
-              </h3>
-              {hasActiveDraft && !controlsDisabled && aiUsed && aiCapabilities.enabled && (
-                <AiBadge label="SquadAI Draft" size="xs" />
-              )}
-              {hasActiveDraft && !controlsDisabled && isCached && (
-                <span
-                  title="Loaded from saved draft (no extra AI tokens used)"
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-emerald-50/70 text-emerald-800 border border-emerald-200/80 px-2 py-0.5 rounded-full leading-none"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  <span>Saved Draft</span>
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-slate-500 truncate mt-0.5 flex items-center gap-1.5 flex-wrap">
-              <span className="px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 font-mono font-semibold text-slate-700 text-[10px]">
-                {requirementCode}
+      <div className="flex-shrink-0 px-6 py-4 border-b border-[#eeede7] bg-white flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-sm font-bold text-[#0e100f] truncate">
+              Prepare Email Draft &mdash; {candidateName}
+            </h3>
+            {hasActiveDraft && !controlsDisabled && aiUsed && aiCapabilities.enabled && (
+              <AiBadge label="SquadAI Draft" size="xs" />
+            )}
+            {hasActiveDraft && !controlsDisabled && isCached && (
+              <span
+                title="Loaded from saved draft (no extra AI tokens used)"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-[#eef7f5] text-[#0f5c56] border border-[#cde6df] px-2 py-0.5 rounded-full leading-none"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0f5c56] shrink-0" />
+                <span>Saved Draft</span>
               </span>
-              <span className="truncate">{requirementTitle}</span>
-              {companyName && (
-                <>
-                  <span className="text-slate-300">&bull;</span>
-                  <span className="font-medium text-slate-700 truncate">{companyName}</span>
-                </>
-              )}
-            </p>
+            )}
           </div>
+          <p className="text-[11px] text-[#7c817f] truncate mt-1 flex items-center gap-1.5 flex-wrap">
+            <span className="px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] font-mono font-semibold text-[#0e100f] text-[10px]">
+              {requirementCode}
+            </span>
+            <span className="truncate">{requirementTitle}</span>
+            {companyName && (
+              <>
+                <span className="text-[#d5d4ce]">&bull;</span>
+                <span className="font-medium text-[#555958] truncate">{companyName}</span>
+              </>
+            )}
+          </p>
         </div>
         <button
           type="button"
           onClick={handleClose}
           aria-label="Close email draft drawer"
-          className="w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+          className="w-8 h-8 inline-flex items-center justify-center text-[#7c817f] hover:text-[#0e100f] rounded-full hover:bg-[#f5f4f0] transition-colors cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       {/* Type & Tone Toolbar */}
-      <div className="flex-shrink-0 px-6 py-3 border-b border-slate-200/80 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex-shrink-0 px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-2 min-w-0 flex-1">
           <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 w-9 shrink-0">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7c817f] w-9 shrink-0">
               Type
             </span>
-            <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100/90 border border-slate-200/90">
+            <div className="inline-flex items-center p-0.5 rounded-full bg-white border border-[#e8e7e2]">
               {PURPOSE_OPTIONS.map((item) => {
                 const isSelected = purpose === item.id;
                 const isSavedCombo = savedDraftKeys.includes(
@@ -487,17 +481,17 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                     type="button"
                     disabled={controlsDisabled}
                     onClick={() => handleTypeSelect(item.id)}
-                    className={`px-3 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 border ${
+                    className={`px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
                       isSelected
-                        ? 'bg-white text-slate-900 border-slate-200/90 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800 border-transparent'
+                        ? 'bg-[#0e100f] text-white'
+                        : 'text-[#7c817f] hover:text-[#0e100f]'
                     }`}
                   >
                     <span>{item.label}</span>
                     {!isSelected && isSavedCombo && (
                       <Check
                         aria-label="Saved draft ready"
-                        className="w-2.5 h-2.5 text-emerald-600 shrink-0"
+                        className="w-2.5 h-2.5 text-[#0f5c56] shrink-0"
                       />
                     )}
                   </button>
@@ -507,11 +501,11 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 w-9 shrink-0">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7c817f] w-9 shrink-0">
               Tone
             </span>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100/90 border border-slate-200/90">
+              <div className="inline-flex items-center p-0.5 rounded-full bg-white border border-[#e8e7e2]">
                 {TONE_OPTIONS.map((t) => {
                   const isSelected = pitchTone === t.id;
                   const isSavedCombo = savedDraftKeys.includes(getDraftComboKey(purpose, t.id));
@@ -521,24 +515,24 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                       type="button"
                       disabled={controlsDisabled}
                       onClick={() => handleToneSelect(t.id)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 border ${
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
                         isSelected
-                          ? 'bg-white text-brand-700 border-brand-300 shadow-xs'
-                          : 'text-slate-500 hover:text-slate-800 border-transparent'
+                          ? 'bg-[#eef7f5] text-[#0f5c56]'
+                          : 'text-[#7c817f] hover:text-[#0e100f]'
                       }`}
                     >
                       <span>{t.label}</span>
                       {!isSelected && isSavedCombo && (
                         <Check
                           aria-label="Saved draft ready"
-                          className="w-2.5 h-2.5 text-emerald-600 shrink-0"
+                          className="w-2.5 h-2.5 text-[#0f5c56] shrink-0"
                         />
                       )}
                     </button>
                   );
                 })}
               </div>
-              <span className="hidden sm:inline text-[11px] text-slate-400">
+              <span className="hidden sm:inline text-[11px] text-[#7c817f]">
                 {activeToneMeta.hint}
               </span>
             </div>
@@ -552,7 +546,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
               disabled={controlsDisabled}
               onClick={() => void loadDraft(purpose, pitchTone, { forceRegenerate: true })}
               title="Generate a fresh variation for this Type and Tone"
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+              className="h-8 px-3.5 rounded-full border border-[#e8e7e2] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRegenerating ? 'animate-spin' : ''}`} />
               <span>{isRegenerating ? 'Regenerating...' : 'Regenerate'}</span>
@@ -561,8 +555,8 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
         )}
       </div>
 
-      {/* Main Content Workspace */}
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-[#FAFAFA] p-5 sm:p-6 space-y-4 text-xs">
+      {/* Main Content Workspace — Guided 2-Step Flow */}
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-[#fafaf8] p-5 sm:p-6 space-y-4 text-xs">
         {draftError && (
           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium">
             {draftError}
@@ -577,9 +571,9 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.14 }}
-              className="bg-white rounded-xl border border-slate-200/90 card-shadow py-14 flex flex-col items-center justify-center gap-2.5 text-xs font-medium text-slate-500"
+              className="bg-white rounded-2xl border border-[#e8e7e2] py-14 flex flex-col items-center justify-center gap-2.5 text-xs font-medium text-[#7c817f]"
             >
-              <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
+              <Loader2 className="w-5 h-5 animate-spin text-[#0f5c56]" />
               <span>{isInitializing ? 'Checking saved drafts...' : 'Loading saved draft...'}</span>
             </motion.div>
           ) : !hasActiveDraft ? (
@@ -591,15 +585,14 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
               transition={{ duration: 0.16, ease: APPLE_EASE }}
               className="space-y-4"
             >
-              {/* Framed Pre-Draft Composer Preview (eliminates dead empty white space) */}
-              <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-                {/* To Row (Editable before generating) */}
-                <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
+              {/* Step 1: Clean Configure Card (Single Footer CTA — Zero Duplicate Buttons) */}
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 space-y-4 shadow-xs">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="pitch-preview-recipient"
-                    className="text-[11px] font-semibold text-slate-400 w-12 shrink-0"
+                    className="block text-[11px] font-semibold text-[#0e100f]"
                   >
-                    To
+                    Recipient
                   </label>
                   <input
                     id="pitch-preview-recipient"
@@ -612,116 +605,57 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                         : 'Hiring manager email (optional)'
                     }
                     disabled={controlsDisabled}
-                    className="flex-1 min-w-0 bg-transparent text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                    className="w-full h-9 px-3 rounded-xl border border-[#e8e7e2] bg-white text-xs font-medium text-[#0e100f] placeholder:text-[#a8aba9] focus:outline-none focus:border-[#0f5c56] focus:ring-2 focus:ring-[#0f5c56]/10 transition-all disabled:opacity-60"
                   />
                 </div>
 
-                {/* Subject Preview Row */}
-                <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-2.5">
-                  <span className="text-[11px] font-semibold text-slate-400 w-12 shrink-0">
-                    Subject
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-semibold text-[#0e100f]">
+                    Preview Subject
                   </span>
-                  <span className="text-xs text-slate-500 truncate italic">{previewSubject}</span>
+                  <div className="h-9 px-3 rounded-xl border border-[#e8e7e2] bg-[#fafaf8] flex items-center text-xs text-[#7c817f] truncate">
+                    <span className="truncate">{previewSubject}</span>
+                  </div>
                 </div>
 
-                {/* Structured Draft Launch Canvas */}
-                <div
-                  className="px-6 py-8 text-center space-y-4 relative overflow-hidden"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, #F9FCFB 0%, #FFFFFF 100%)',
-                  }}
-                >
-                  <div className="flex justify-center">
-                    {aiCapabilities.enabled ? (
-                      <AiMark size="md" />
-                    ) : (
-                      <div className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200 text-brand-700 flex items-center justify-center">
-                        <Mail className="w-4 h-4" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5 max-w-md mx-auto">
-                    <h4 className="text-sm font-semibold text-slate-900">
-                      Ready to generate {getPurposeLabel(purpose)}
-                    </h4>
-                    <p className="text-xs text-slate-500 leading-relaxed">
-                      Creates a client-ready email for{' '}
-                      <strong className="font-semibold text-slate-800">
-                        {companyName || requirementCode}
-                      </strong>{' '}
-                      using a{' '}
-                      <strong className="font-semibold text-brand-700">
-                        {activeToneMeta.label}
-                      </strong>{' '}
-                      voice.
-                    </p>
-                  </div>
-
-                  {/* Concise What's Included Chips */}
-                  <div className="flex flex-wrap items-center justify-center gap-2 text-[11px]">
-                    <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-600 inline-flex items-center gap-1.5">
-                      <Check className="w-3 h-3 text-emerald-600" />
-                      <span>Matched role &amp; skills</span>
+                {savedCombos.length > 0 && (
+                  <div className="pt-3 border-t border-[#eeede7] flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7c817f] mr-1">
+                      Saved Drafts
                     </span>
-                    <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-600 inline-flex items-center gap-1.5">
-                      <Check className="w-3 h-3 text-emerald-600" />
-                      <span>{activeToneMeta.hint}</span>
+                    {savedCombos.map(({ key, parsed }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={controlsDisabled}
+                        onClick={() => void switchSelection(parsed.purpose, parsed.tone)}
+                        className="px-2.5 py-1 rounded-full bg-[#fafaf8] hover:bg-[#eef7f5] border border-[#e8e7e2] hover:border-[#0f5c56]/30 text-[11px] font-medium text-[#555958] hover:text-[#0f5c56] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Check className="w-3 h-3 text-[#0f5c56]" />
+                        <span>
+                          {getPurposeLabel(parsed.purpose)} &middot; {getToneOption(parsed.tone).label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-[#eeede7] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-[#7c817f] inline-flex items-center gap-1.5">
+                    <span>
+                      Step 1 of 2 &middot; Generate {getPurposeLabel(purpose).toLowerCase()} first
                     </span>
                     {rateMasked && (
-                      <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-600 inline-flex items-center gap-1.5">
-                        <ShieldCheck className="w-3 h-3 text-brand-600" />
-                        <span>Bill/pay rates omitted</span>
+                      <span className="inline-flex items-center gap-1 text-[#0f5c56] font-medium">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>Rate-safe</span>
                       </span>
                     )}
-                  </div>
-
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      disabled={controlsDisabled}
-                      onClick={() => void loadDraft(purpose, pitchTone)}
-                      className="h-9 px-5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60"
-                    >
-                      {isLoading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <AiIcon className="w-3.5 h-3.5" />
-                      )}
-                      <span>
-                        {isLoading ? 'Generating Draft...' : `Generate ${getPurposeLabel(purpose)}`}
-                      </span>
-                      {!isLoading && aiCapabilities.enabled && (
-                        <span className="px-1.5 py-0.5 rounded bg-white/15 border border-white/25 text-white text-[10px] font-bold uppercase tracking-wider leading-none">
-                          SquadAI
-                        </span>
-                      )}
-                    </button>
-                  </div>
-
-                  {savedCombos.length > 0 && (
-                    <div className="pt-4 border-t border-slate-200/70 flex flex-col items-center gap-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Switch to Saved Draft
-                      </span>
-                      <div className="flex flex-wrap items-center justify-center gap-1.5">
-                        {savedCombos.map(({ key, parsed }) => (
-                          <button
-                            key={key}
-                            type="button"
-                            disabled={controlsDisabled}
-                            onClick={() => void switchSelection(parsed.purpose, parsed.tone)}
-                            className="px-2.5 py-1 rounded-md bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-medium text-slate-700 hover:text-emerald-800 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <Check className="w-3 h-3 text-emerald-600" />
-                            <span>
-                              {getPurposeLabel(parsed.purpose)} &middot; {getToneOption(parsed.tone).label}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                  </span>
+                  {candidate && (
+                    <span className="text-[#0f5c56] font-medium">
+                      CV &amp; PDF downloads ready in Step 2
+                    </span>
                   )}
                 </div>
               </div>
@@ -735,13 +669,13 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
               transition={{ duration: 0.16, ease: APPLE_EASE }}
               className="space-y-4"
             >
-              {/* Unified Email Composer Sheet */}
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden card-shadow focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/10 transition-all">
+              {/* Step 2: Unified Email Composer Sheet */}
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] overflow-hidden shadow-xs focus-within:border-[#0f5c56] focus-within:ring-2 focus-within:ring-[#0f5c56]/10 transition-all">
                 {/* Recipient Row */}
-                <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
+                <div className="px-4 py-2.5 border-b border-[#eeede7] bg-[#fafaf8] flex items-center gap-2.5">
                   <label
                     htmlFor="pitch-recipient-input"
-                    className="text-[11px] font-semibold text-slate-400 w-12 shrink-0"
+                    className="text-[11px] font-semibold text-[#7c817f] w-12 shrink-0"
                   >
                     To
                   </label>
@@ -752,15 +686,15 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                     onChange={(e) => setRecipientEmail(e.target.value)}
                     placeholder="Hiring manager email (optional — filled in mail app)"
                     disabled={isLoading}
-                    className="flex-1 min-w-0 bg-transparent text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
+                    className="flex-1 min-w-0 bg-transparent text-xs font-medium text-[#0e100f] placeholder:text-[#a8aba9] focus:outline-none disabled:opacity-60"
                   />
                 </div>
 
                 {/* Subject Row */}
-                <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-2.5">
+                <div className="px-4 py-2.5 border-b border-[#eeede7] flex items-center gap-2.5">
                   <label
                     htmlFor="pitch-subject-input"
-                    className="text-[11px] font-semibold text-slate-400 w-12 shrink-0"
+                    className="text-[11px] font-semibold text-[#7c817f] w-12 shrink-0"
                   >
                     Subject
                   </label>
@@ -775,17 +709,17 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                     }}
                     onBlur={() => void persistEditsIfDirty()}
                     disabled={isLoading}
-                    className="flex-1 min-w-0 bg-transparent text-xs font-semibold text-slate-900 focus:outline-none disabled:opacity-60"
+                    className="flex-1 min-w-0 bg-transparent text-xs font-semibold text-[#0e100f] focus:outline-none disabled:opacity-60"
                   />
                   <button
                     type="button"
                     onClick={() => void handleCopy('subject')}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-brand-600 cursor-pointer shrink-0 px-2 py-0.5 rounded-md hover:bg-slate-100 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0f5c56] hover:text-[#0b4742] cursor-pointer shrink-0 px-2 py-0.5 rounded-full hover:bg-[#eef7f5] transition-colors whitespace-nowrap"
                   >
                     {copiedTarget === 'subject' ? (
                       <>
-                        <Check className="w-3 h-3 text-emerald-600" />
-                        <span className="text-emerald-700">Copied</span>
+                        <Check className="w-3 h-3" />
+                        <span>Copied</span>
                       </>
                     ) : (
                       <>
@@ -797,19 +731,19 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                 </div>
 
                 {/* Body Status Sub-header */}
-                <div className="px-4 py-1.5 border-b border-slate-100 bg-slate-50/40 flex items-center justify-between gap-2 min-h-[30px]">
+                <div className="px-4 py-1.5 border-b border-[#eeede7] bg-[#fafaf8] flex items-center justify-between gap-2 min-h-[30px]">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7c817f]">
                       Message
                     </span>
                     {isSaving && (
-                      <span className="text-[11px] font-medium text-slate-400 inline-flex items-center gap-1">
+                      <span className="text-[11px] font-medium text-[#7c817f] inline-flex items-center gap-1">
                         <Loader2 className="w-2.5 h-2.5 animate-spin" />
                         <span>Saving...</span>
                       </span>
                     )}
                     {!isSaving && saveStatusText === 'Saved' && (
-                      <span className="text-[11px] font-medium text-emerald-600 inline-flex items-center gap-1">
+                      <span className="text-[11px] font-medium text-[#0f5c56] inline-flex items-center gap-1">
                         <Check className="w-2.5 h-2.5" />
                         <span>Edits saved</span>
                       </span>
@@ -818,7 +752,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                       <button
                         type="button"
                         onClick={() => void persistEditsIfDirty()}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0f5c56] bg-[#eef7f5] hover:bg-[#dff1ec] border border-[#cde6df] px-2.5 py-0.5 rounded-full transition-colors cursor-pointer"
                       >
                         <Save className="w-2.5 h-2.5" />
                         <span>Save Edits</span>
@@ -826,8 +760,9 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                     )}
                   </div>
                   {rateMasked && (
-                    <span className="text-[11px] font-medium text-slate-500">
-                      Rate-safe copy (bill/pay rates omitted)
+                    <span className="text-[11px] font-medium text-[#7c817f] inline-flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3 text-[#0f5c56]" />
+                      <span>Rate-safe copy</span>
                     </span>
                   )}
                 </div>
@@ -835,7 +770,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                 {/* Message Textarea */}
                 <div className="relative">
                   <textarea
-                    rows={14}
+                    rows={12}
                     aria-label="Email Body"
                     value={bodyText}
                     onChange={(e) => {
@@ -845,10 +780,10 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                     }}
                     onBlur={() => void persistEditsIfDirty()}
                     disabled={isLoading}
-                    className="w-full min-h-[280px] p-4 bg-white text-sm text-slate-800 leading-relaxed focus:outline-none disabled:opacity-60 resize-y"
+                    className="w-full min-h-[240px] p-4 bg-white text-sm text-[#555958] leading-relaxed focus:outline-none disabled:opacity-60 resize-y"
                   />
                   {isLoading && (
-                    <div className="absolute inset-0 bg-white/80 backdrop-blur-[1px] flex items-center justify-center gap-2 text-xs font-semibold text-brand-700">
+                    <div className="absolute inset-0 bg-white/80 backdrop-blur-[1px] flex items-center justify-center gap-2 text-xs font-semibold text-[#0f5c56]">
                       <Loader2 className="w-4 h-4 animate-spin" />
                       <span>
                         {isRegenerating
@@ -859,66 +794,62 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                   )}
                 </div>
               </div>
+
+              {/* Compact 1-Line Attachment Strip (Step 2 Only) */}
+              {candidate && (
+                <div className="space-y-1.5">
+                  <div className="bg-white rounded-xl border border-[#e8e7e2] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <MaskedPdfToggle
+                      checked={isMaskedPdf}
+                      onChange={setIsMaskedPdf}
+                      popoverPlacement="top"
+                      popoverAlign="left"
+                    />
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={handleDownloadProfilePdf}
+                        className="h-8 px-3 rounded-full border border-[#e8e7e2] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#0e100f]" />
+                        <span>{isMaskedPdf ? 'Masked PDF' : 'Profile PDF'}</span>
+                      </button>
+
+                      {hasStoredOriginalCv && (
+                        <button
+                          type="button"
+                          disabled={isDownloadingCv}
+                          onClick={handleDownloadOriginalCv}
+                          className="h-8 px-3 rounded-full border border-[#e8e7e2] bg-white hover:bg-[#eef7f5] text-[#0f5c56] text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-60"
+                        >
+                          {isDownloadingCv ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
+                          ) : (
+                            <Download className="w-3.5 h-3.5 text-[#0f5c56]" />
+                          )}
+                          <span>Original CV</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-[#7c817f] px-1">
+                    Download {candidateName}&apos;s PDF or Original CV above to attach after clicking{' '}
+                    <strong className="font-semibold text-[#555958]">Open in Email</strong>.
+                  </p>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Attachment & Export Readiness Card (always reachable with clean context) */}
-        {candidate && (
-          <div className="bg-white rounded-xl border border-slate-200/90 px-4 py-3.5 space-y-2.5 card-shadow">
-            <div className="flex items-start gap-2 text-[11px] text-slate-600">
-              <Info className="w-3.5 h-3.5 text-brand-600 flex-shrink-0 mt-0.5" />
-              <span>
-                Download {candidateName}&apos;s formatted PDF or Original CV below to attach after clicking{' '}
-                <strong className="font-semibold text-slate-800">Open in Email</strong>.
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
-              <MaskedPdfToggle
-                checked={isMaskedPdf}
-                onChange={setIsMaskedPdf}
-                popoverPlacement="top"
-                popoverAlign="left"
-              />
-
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleDownloadProfilePdf}
-                  className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                >
-                  <FileText className="w-3.5 h-3.5 text-brand-600" />
-                  <span>{isMaskedPdf ? 'Download Masked PDF' : 'Download Profile PDF'}</span>
-                </button>
-
-                {hasStoredOriginalCv && (
-                  <button
-                    type="button"
-                    disabled={isDownloadingCv}
-                    onClick={handleDownloadOriginalCv}
-                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-60"
-                  >
-                    {isDownloadingCv ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                    ) : (
-                      <Download className="w-3.5 h-3.5 text-emerald-600" />
-                    )}
-                    <span>Original CV</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Footer Actions */}
-      <div className="flex-shrink-0 px-6 py-3.5 bg-white border-t border-slate-200/80 flex items-center justify-between gap-2 flex-wrap text-xs">
+      {/* Sticky Footer Actions */}
+      <div className="flex-shrink-0 px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-between gap-2 flex-wrap text-xs">
         <button
           type="button"
           onClick={handleClose}
-          className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           Close
         </button>
@@ -929,12 +860,12 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
               type="button"
               disabled={controlsDisabled || !bodyText.trim()}
               onClick={() => void handleCopy('body')}
-              className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-50"
             >
               {copiedTarget === 'body' ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700">Copied Text</span>
+                  <Check className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  <span className="text-[#0f5c56]">Copied Text</span>
                 </>
               ) : (
                 <>
@@ -953,12 +884,13 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                 }
                 void persistEditsIfDirty();
               }}
-              className={`h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 controlsDisabled ? 'opacity-60 pointer-events-none' : ''
               }`}
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Open in Email</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
         ) : (
@@ -966,10 +898,15 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
             type="button"
             disabled={controlsDisabled}
             onClick={() => void loadDraft(purpose, pitchTone)}
-            className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-60"
+            className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-60"
           >
-            <AiIcon className="w-3.5 h-3.5" />
-            <span>{isLoading ? 'Generating...' : `Generate ${getPurposeLabel(purpose)}`}</span>
+            {isLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <AiIcon className="w-3.5 h-3.5" />
+            )}
+            <span>{isLoading ? 'Generating Draft...' : 'Generate Draft'}</span>
+            {!isLoading && <ArrowRight className="w-3.5 h-3.5" />}
           </button>
         )}
       </div>

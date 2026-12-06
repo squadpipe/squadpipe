@@ -79,9 +79,9 @@ export function getCapabilityBadgeStyle(
   if (rec === 'GOOD_FIT' || (!rec && score >= 65)) {
     return {
       label: explicitLabel || 'Good Fit',
-      badgeClass: 'bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50',
-      barClass: 'bg-brand-600',
-      scoreTextClass: 'text-brand-700',
+      badgeClass: 'bg-white text-[#0e100f] border-[#e8e7e2] hover:bg-[#f5f4f0]',
+      barClass: 'bg-[#0f5c56]',
+      scoreTextClass: 'text-[#0f5c56]',
     };
   }
   if (rec === 'PARTIAL_FIT' || (!rec && score >= 45)) {
@@ -203,7 +203,7 @@ export const RequirementNotesModal: React.FC<RequirementNotesModalProps> = ({
       onBackdropClick={() => !isSavingNotes && onClose()}
       zIndexClass="z-50"
       panelClassName={`w-full ${isNotesMode ? 'max-w-xl' : 'max-w-lg'
-        } bg-white rounded-xl border border-slate-200 shadow-2xl overflow-visible flex flex-col`}
+        } bg-white rounded-2xl border border-[#e8e7e2] popover-shadow overflow-visible flex flex-col`}
       ariaLabel={`Notes and schedule for ${displayName}`}
     >
       {sub && (
@@ -214,21 +214,21 @@ export const RequirementNotesModal: React.FC<RequirementNotesModalProps> = ({
           }}
           className="flex flex-col"
         >
-          <div className="px-6 py-4 bg-white border-b border-slate-100 rounded-t-xl flex items-center justify-between gap-3">
+          <div className="px-6 py-4 bg-white border-b border-[#eeede7] rounded-t-2xl flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 flex items-center justify-center font-semibold text-xs flex-shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] flex items-center justify-center font-semibold text-xs flex-shrink-0">
                 {modalInitials}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-sm font-semibold text-slate-900 truncate">{displayName}</h4>
+                  <h4 className="text-sm font-bold text-[#0e100f] truncate">{displayName}</h4>
                   <StatusBadge
                     stage={sub.stage}
                     dotClass={getStageDotClass(sub.stage, modalStageIdx)}
                     size="xs"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                <p className="text-[11px] text-[#7c817f] truncate mt-0.5">
                   {requirement.code} &bull; {requirement.opportunityTitle}
                 </p>
               </div>
@@ -237,14 +237,14 @@ export const RequirementNotesModal: React.FC<RequirementNotesModalProps> = ({
               type="button"
               disabled={isSavingNotes}
               onClick={onClose}
-              className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] transition-colors cursor-pointer"
               aria-label="Close notes dialog"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="p-5 space-y-4 overflow-visible">
+          <div className="p-5 space-y-4 overflow-visible bg-[#fafaf8]">
             {isInterviewMode && (
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1.5">
@@ -263,7 +263,7 @@ export const RequirementNotesModal: React.FC<RequirementNotesModalProps> = ({
               <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
                 <label className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5">
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${isClosedMode || isClosedModalStage ? 'bg-rose-500' : 'bg-brand-600'
+                    className={`w-1.5 h-1.5 rounded-full ${isClosedMode || isClosedModalStage ? 'bg-rose-500' : 'bg-[#0f5c56]'
                       }`}
                   />
                   <span>
@@ -436,22 +436,23 @@ export const RequirementNotesModal: React.FC<RequirementNotesModalProps> = ({
             )}
           </div>
 
-          <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 rounded-b-xl flex items-center justify-end gap-2">
+          <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] rounded-b-2xl flex items-center justify-end gap-2">
             <button
               type="button"
               disabled={isSavingNotes}
               onClick={onClose}
-              className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer"
             >
               {isClosedMode || isInterviewMode ? 'Skip' : 'Close'}
             </button>
             <ActionButton
               type="submit"
+              variant="primary"
+              size="md"
               loading={isSavingNotes}
               loadingText="Saving..."
               disabled={submitDisabled}
               spinnerClassName="w-3.5 h-3.5 animate-spin flex-shrink-0"
-              className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center"
             >
               {submitLabel}
             </ActionButton>
@@ -496,7 +497,7 @@ export const EditRequirementModal: React.FC<EditRequirementModalProps> = ({
     isOpen={Boolean((isOpen ?? true) && editForm)}
     onBackdropClick={() => !isSavingEdit && onClose()}
     zIndexClass="z-50"
-    panelClassName="bg-white rounded-xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+    panelClassName="bg-white rounded-2xl popover-shadow max-w-2xl w-full border border-[#e8e7e2] overflow-hidden flex flex-col max-h-[92vh]"
     ariaLabel="Edit Requisition Details"
   >
     {editForm && (
@@ -517,7 +518,7 @@ export const EditRequirementModal: React.FC<EditRequirementModalProps> = ({
           }}
           className="flex flex-col flex-1 overflow-hidden"
         >
-          <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+          <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1 bg-[#fafaf8] custom-scrollbar [&_input]:rounded-xl">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">
@@ -642,20 +643,21 @@ export const EditRequirementModal: React.FC<EditRequirementModalProps> = ({
             />
           </div>
 
-          <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
+          <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
               disabled={isSavingEdit}
               onClick={onClose}
-              className="h-8 px-3.5 border border-slate-200 bg-white rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+              className="h-9 px-4 border border-[#d5d4ce] bg-white rounded-full text-xs font-semibold text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 cursor-pointer"
             >
               Cancel
             </button>
             <ActionButton
               type="submit"
+              variant="primary"
+              size="md"
               loading={isSavingEdit}
               loadingText="Saving..."
-              className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-semibold cursor-pointer inline-flex items-center"
             >
               Save Requirement
             </ActionButton>
@@ -728,26 +730,26 @@ export const CapabilityFitModal: React.FC<CapabilityFitModalProps> = ({
       isOpen={Boolean(modalOpen && submission)}
       onBackdropClick={() => !isEvaluating && onClose()}
       zIndexClass="z-50"
-      panelClassName="w-full max-w-xl bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      panelClassName="w-full max-w-xl bg-white rounded-2xl border border-[#e8e7e2] popover-shadow overflow-hidden flex flex-col max-h-[90vh]"
       ariaLabel={`Fit breakdown for ${displayName}`}
     >
       {submission && (
         <>
-          <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+          <div className="px-6 py-4 bg-white border-b border-[#eeede7] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 flex items-center justify-center font-semibold text-xs flex-shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] flex items-center justify-center font-semibold text-xs flex-shrink-0">
                 {initials}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-sm font-semibold text-slate-900 truncate">{displayName}</h4>
+                  <h4 className="text-sm font-bold text-[#0e100f] truncate">{displayName}</h4>
                   {submission.workAuth && (
-                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-white border border-slate-200/90 text-slate-600 font-medium whitespace-nowrap">
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[#555958] font-medium whitespace-nowrap">
                       {submission.workAuth}
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                <p className="text-[11px] text-[#7c817f] truncate mt-0.5">
                   {submission.currentTitle ? `${submission.currentTitle} • ` : ''}
                   {requirement.code} &bull; {requirement.opportunityTitle}
                 </p>
@@ -757,14 +759,14 @@ export const CapabilityFitModal: React.FC<CapabilityFitModalProps> = ({
               type="button"
               disabled={isEvaluating}
               onClick={onClose}
-              className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] transition-colors cursor-pointer disabled:opacity-50"
               aria-label="Close fit assessment"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="p-6 space-y-5 overflow-y-auto">
+          <div className="p-6 space-y-5 overflow-y-auto bg-[#fafaf8] custom-scrollbar">
             {/* Overall Fit Score & Method */}
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -878,18 +880,18 @@ export const CapabilityFitModal: React.FC<CapabilityFitModalProps> = ({
             </div>
           </div>
 
-          <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between gap-3 shrink-0">
+          <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-between gap-3 shrink-0">
             {onRunAiCheck ? (
               <button
                 type="button"
                 disabled={isEvaluating}
                 onClick={onRunAiCheck}
-                className="h-8 px-3 rounded-lg border border-teal-300 bg-white hover:bg-teal-50/50 text-teal-700 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+                className="h-9 px-4 rounded-full border border-[#cde6df] bg-white hover:bg-[#eef7f5] text-[#0f5c56] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
               >
                 {isEvaluating ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <AiIcon className="w-3.5 h-3.5 text-teal-600" />
+                  <AiIcon className="w-3.5 h-3.5 text-[#0f5c56]" />
                 )}
                 <span>
                   {isEvaluating
@@ -904,7 +906,7 @@ export const CapabilityFitModal: React.FC<CapabilityFitModalProps> = ({
                 </span>
               </button>
             ) : (
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-[#7c817f]">
                 Compared against {requirement.code} required skills
               </span>
             )}
@@ -912,7 +914,7 @@ export const CapabilityFitModal: React.FC<CapabilityFitModalProps> = ({
               type="button"
               disabled={isEvaluating}
               onClick={onClose}
-              className="h-8 px-4 border border-slate-200 bg-white rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer transition-colors"
+              className="h-9 px-5 bg-[#0e100f] hover:bg-[#1c1f1e] rounded-full text-xs font-semibold text-white disabled:opacity-60 cursor-pointer transition-colors"
             >
               Close
             </button>

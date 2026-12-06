@@ -164,7 +164,7 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     code: 'team',
     name: 'Team',
     description:
-      'For growing 4-6 person recruiting desks ($288/mo): 6 users included, 12,000 candidates, 25 GB CV storage, 4,000 monthly AI credits, and Custom Intake Forms.',
+      'Popular for growing 4-6 person recruiting desks ($288/mo): 6 users included, 12,000 candidates, 25 GB CV storage, 4,000 monthly AI credits, and Custom Intake Forms.',
     monthlyAiCredits: 4000,
     priceMonthlyCents: 28800,
     priceAnnualCents: 285600,
@@ -199,7 +199,7 @@ export const DEFAULT_SAAS_PLANS: readonly SeedPlanDefinition[] = [
     code: 'growth',
     name: 'Growth',
     description:
-      'Recommended for scaling multi-desk US agencies ($372/mo): 12 users included, 30,000 candidates, 60 GB CV storage, 8,000 monthly AI credits, and compliance exports.',
+      'For scaling multi-desk US agencies ($372/mo): 12 users included, 30,000 candidates, 60 GB CV storage, 8,000 monthly AI credits, and compliance exports.',
     monthlyAiCredits: 8000,
     priceMonthlyCents: 37200,
     priceAnnualCents: 374400,

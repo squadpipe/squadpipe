@@ -3,7 +3,7 @@ import { CandidatePipelineStage, PlacementStatus, Prisma, DeploymentType, Placem
 import { automationEngineService } from './automationEngine.service';
 import { slaEngineService } from './slaEngine.service';
 import { parseCustomFields } from '../utils/customFields';
-import { parseRateNumber } from '../utils/rateParser';
+import { isMaskedRatePlaceholder, parseRateNumber } from '../utils/rateParser';
 import { RequirementStatus, normalizeStageValue } from './requirement.service';
 import { computeHighestActiveStage, getTenantPipelineStages } from './submission.service';
 import { getTenantSettings } from '../config/smtp.config';
@@ -458,7 +458,12 @@ export class PlacementService {
     return rec.id;
   }
 
-  async updatePlacement(id: string, payload: any, tenantId?: string) {
+  async updatePlacement(
+    id: string,
+    payload: any,
+    tenantId?: string,
+    options?: { skipRates?: boolean }
+  ) {
     const existing = await prisma.placement.findUnique({ where: { id } });
     if (!existing || (tenantId && existing.tenantId !== tenantId)) {
       const err: any = new Error('Placement not found or unauthorized');
@@ -482,15 +487,22 @@ export class PlacementService {
       validateRequiredPoNumber(Boolean(general?.requirePoForPlacement), nextPo);
     }
 
-    const billNum =
-      payload.billRate !== undefined || payload.billing !== undefined
-        ? this.parseRate(payload.billing ?? payload.billRate, Number(existing.billRate))
-        : Number(existing.billRate);
+    const incomingBill = payload.billing ?? payload.billRate;
+    const canUpdateBill =
+      !options?.skipRates &&
+      incomingBill !== undefined &&
+      !isMaskedRatePlaceholder(incomingBill);
+    const billNum = canUpdateBill
+      ? this.parseRate(incomingBill, Number(existing.billRate))
+      : Number(existing.billRate);
 
-    const payNum =
-      payload.payRate !== undefined
-        ? this.parseRate(payload.payRate, Number(existing.payRate))
-        : Number(existing.payRate);
+    const canUpdatePay =
+      !options?.skipRates &&
+      payload.payRate !== undefined &&
+      !isMaskedRatePlaceholder(payload.payRate);
+    const payNum = canUpdatePay
+      ? this.parseRate(payload.payRate, Number(existing.payRate))
+      : Number(existing.payRate);
 
     const hourlySpread = billNum - payNum;
     const marginPct = billNum > 0 ? parseFloat(((hourlySpread / billNum) * 100).toFixed(2)) : 0;

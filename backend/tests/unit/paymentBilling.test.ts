@@ -4473,6 +4473,92 @@ export const runPaymentBillingTests = async () => {
         String(err?.message || '').includes('at least 2')
     );
     (prisma.user as any).count = async () => 1;
+
+    // Second same-cycle upgrade after 3DS do_not_bill swap strips tax-inclusive chargeAmt ($438.44 -> $371.56)
+    // and restores unused Team cycle credit (~$288) instead of returning $0.00.
+    const indiaFutureEnd = new Date(Date.now() + 29.96 * 24 * 60 * 60 * 1000);
+    Object.assign(dbSubState, {
+      tenantId: 'tenant_sec_1',
+      planId: 'plan_team',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'team') || DEFAULT_SAAS_PLANS[2],
+      billingProvider: 'paddle',
+      billingEnvironment: 'sandbox',
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      billingSubscriptionId: 'sub_india_team_1',
+      billingCurrentPeriodEnd: indiaFutureEnd,
+      purchasedExtraSeats: 0,
+    });
+    if ((prisma as any).paymentWebhookEvent) {
+      (prisma as any).paymentWebhookEvent.findMany = async ({ where }: any) => {
+        if (where?.eventType === 'upgrade_3ds.applied') {
+          return [{ id: 'evt_3ds_prior_1' }];
+        }
+        return [];
+      };
+    }
+    const taxFixSvc = new PaymentGatewayService({
+      getEnv: () => ({
+        SELF_SERVE_PAYMENT: 'true',
+        PAYMENT_PROVIDER: 'paddle',
+        PAYMENT_ENVIRONMENT: 'sandbox',
+        PADDLE_SANDBOX_API_KEY: 'pdl_sdbx_tax_key',
+        PADDLE_SANDBOX_WEBHOOK_SECRET: paddleSecret,
+        PADDLE_SANDBOX_CLIENT_TOKEN: 'test_tok_tax',
+        PADDLE_SANDBOX_PRICE_STARTER_MONTHLY: 'pri_starter_mo',
+        PADDLE_SANDBOX_PRICE_TEAM_MONTHLY: 'pri_team_mo',
+        PADDLE_SANDBOX_PRICE_GROWTH_MONTHLY: 'pri_growth_mo',
+      }),
+      fetchImpl: async (url) => {
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_india_team_1/preview') {
+          return jsonResponse({
+            data: {
+              update_summary: {
+                credit: { amount: '0', currency_code: 'USD' },
+                charge: { amount: '43844', currency_code: 'USD' },
+                result: { action: 'charge', amount: '43844', currency_code: 'USD' },
+              },
+              immediate_transaction: {
+                currency_code: 'USD',
+                details: {
+                  line_items: [{ totals: { subtotal: '37156' } }],
+                  totals: {
+                    subtotal: '37156',
+                    discount: '0',
+                    tax: '6688',
+                    total: '43844',
+                    credit: '0',
+                    grand_total: '43844',
+                    grand_total_tax: '6688',
+                    currency_code: 'USD',
+                  },
+                },
+              },
+            },
+          });
+        }
+        if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_india_team_1') {
+          return jsonResponse({
+            data: {
+              id: 'sub_india_team_1',
+              status: 'active',
+              current_billing_period: { ends_at: indiaFutureEnd.toISOString() },
+            },
+          });
+        }
+        throw new Error(`Unexpected taxFix URL: ${url}`);
+      },
+    });
+    const indiaPreview = await taxFixSvc.previewCheckoutForTenant({
+      tenantId: 'tenant_sec_1',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(indiaPreview.proratedNewPlanChargeCents, 37156);
+    assert.ok(indiaPreview.unusedCreditCents >= 28500 && indiaPreview.unusedCreditCents <= 28800);
+    assert.equal(
+      indiaPreview.estimatedDueTodayCents,
+      37156 - indiaPreview.appliedCreditCents
+    );
   } finally {
     prisma.tenantSubscription.findUnique = origSubFind;
     prisma.tenantSubscription.findFirst = origSubFindFirst;

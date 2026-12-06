@@ -130,9 +130,9 @@ export function getUserStatusTone(status?: User['status'] | string): StatusTone 
 export function getUserRoleBadgeClass(role?: string): string {
   switch (role) {
     case 'Administrator':
-      return 'bg-white border border-slate-800 text-slate-900';
+      return 'bg-white border border-[#0e100f] text-[#0e100f]';
     default:
-      return 'bg-white border border-slate-300 text-slate-700';
+      return 'bg-white border border-[#d5d4ce] text-[#555958]';
   }
 }
 

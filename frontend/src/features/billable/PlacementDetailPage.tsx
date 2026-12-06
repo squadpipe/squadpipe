@@ -339,13 +339,13 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
   if (!placement) {
     return (
       <section className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 py-12 text-center space-y-3">
-        <p className="text-sm font-medium text-slate-500">
+        <p className="text-sm font-medium text-[#555958]">
           Select a placement row to view full contract and billing details.
         </p>
         <button
           type="button"
           onClick={onBack}
-          className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer"
+          className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold cursor-pointer"
         >
           {backLabel}
         </button>
@@ -523,7 +523,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">
+            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
               {placement.resourceName}
             </h1>
             <StatusBadge
@@ -532,17 +532,17 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
               size="xs"
             />
           </div>
-          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-slate-500">
-            <span className="font-medium text-slate-700">{placement.skillRole}</span>
+          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
+            <span className="font-medium text-[#555958]">{placement.skillRole}</span>
             {placement.vendorName && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="text-slate-300" aria-hidden="true">&middot;</span>
+                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
                 <span>via {placement.vendorName}</span>
               </span>
             )}
             {(ended || daysLeft !== null) && (
               <span className="inline-flex items-center gap-1.5 text-[11px]">
-                <span className="text-slate-300" aria-hidden="true">&middot;</span>
+                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
                     isCompleted
@@ -583,7 +583,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
             <button
               type="button"
               onClick={() => setEditingPlacement({ ...placement })}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Pencil className="w-3 h-3" />
               <span>Edit Placement</span>
@@ -594,7 +594,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
               type="button"
               onClick={() => setEndingPlacement(placement)}
               title="End consultant placement"
-              className="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <CalendarX className="w-3 h-3" />
               <span>End Placement</span>
@@ -604,7 +604,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
             <button
               type="button"
               onClick={() => setExtendingPlacement(placement)}
-              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <CalendarPlus className="w-3.5 h-3.5" />
               <span>{ended ? 'Renew SOW' : 'Extend SOW'}</span>
@@ -614,20 +614,20 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
       </div>
 
       {/* Standalone 4-Column Summary Card */}
-      <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 text-xs">
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
           {/* 1. Client & Engagement Model */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Client &amp; model
             </div>
-            <div className="font-semibold text-slate-900 leading-snug flex items-start gap-1.5">
-              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+            <div className="font-semibold text-[#0e100f] leading-snug flex items-start gap-1.5">
+              <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0 mt-0.5" />
               {linkedClient && onOpenClient ? (
                 <button
                   type="button"
                   onClick={() => onOpenClient(linkedClient)}
-                  className="break-words hover:text-brand-600 cursor-pointer text-left"
+                  className="break-words hover:text-[#0f5c56] cursor-pointer text-left"
                 >
                   {placement.customer}
                 </button>
@@ -635,7 +635,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                 <span className="break-words">{placement.customer}</span>
               )}
             </div>
-            <div className="text-[11px] text-slate-500 leading-snug break-words">
+            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
               {placement.placementType || 'C2C Subcontractor'} &middot;{' '}
               {placement.deployment || 'Onshore'}
             </div>
@@ -643,18 +643,18 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
 
           {/* 2. Owner & PO Reference */}
           <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Owner &amp; PO
             </div>
             <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold text-[11px] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
                 {recruiterInitials}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-slate-900 leading-snug break-words">
+                <div className="font-semibold text-[#0e100f] leading-snug break-words">
                   {placement.recruiter || 'Unassigned'}
                 </div>
-                <div className="text-[11px] text-slate-500 font-mono truncate mt-0.5">
+                <div className="text-[11px] text-[#7c817f] font-mono truncate mt-0.5">
                   {placement.purchaseOrderNumber || 'No PO / SOW #'}
                 </div>
               </div>
@@ -663,26 +663,26 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
 
           {/* 3. Commercial Rates */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Commercial rates
             </div>
             {rateMasked ? (
               <>
                 <MaskedValue value="" isMasked={true} className="text-base font-bold block" />
-                <div className="text-[11px] text-slate-400">Rate protected for your role</div>
+                <div className="text-[11px] text-[#7c817f]">Rate protected for your role</div>
               </>
             ) : (
               <>
-                <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-                  <span className="text-lg font-bold font-mono text-slate-900 tabular-nums">
+                <div className="flex items-baseline gap-1 flex-wrap leading-none">
+                  <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
                     {formatRate(placement.billing) || '—'}
                   </span>
-                  <span className="text-[11px] text-slate-500 font-medium">/hr billed</span>
+                  <span className="text-xs text-[#7c817f] font-medium">/hr billed</span>
                 </div>
-                <div className="text-[11px] text-slate-500 flex items-center gap-3 flex-wrap">
+                <div className="text-[11px] text-[#7c817f] flex items-center gap-3 flex-wrap">
                   <span>
                     Pay{' '}
-                    <strong className="font-semibold text-slate-700 font-mono">
+                    <strong className="font-semibold text-[#555958] font-mono">
                       {formatRate(placement.payRate) || '—'}
                     </strong>
                   </span>
@@ -703,7 +703,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
 
           {/* 4. Contract Timeline Progress */}
           <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Timeline
             </div>
             <div className="flex items-baseline justify-between gap-2">
@@ -712,15 +712,15 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                   pct={timelinePct}
                   hasTimeline={Boolean(timeline)}
                   replayKey={`${placement.id}-${timelinePct}`}
-                  className="text-lg font-bold font-mono text-slate-900 tabular-nums"
+                  className="text-lg font-bold font-mono text-[#0e100f] tabular-nums"
                 />
-                <span className="text-[11px] text-slate-500 ml-1.5">elapsed</span>
+                <span className="text-[11px] text-[#7c817f] ml-1.5">elapsed</span>
               </div>
-              <span className="text-[11px] font-mono text-slate-500 truncate tabular-nums">
+              <span className="text-[11px] font-mono text-[#7c817f] truncate tabular-nums">
                 {placement.endDate || '—'}
               </span>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden relative">
+            <div className="w-full h-1.5 rounded-full bg-[#f5f4f0] overflow-hidden relative">
               {timeline && timelinePct > 0 && (
                 <div
                   className="relative h-full overflow-hidden rounded-full"
@@ -768,7 +768,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
       {workspaceTab === 'billing' && (
         <div className="space-y-6">
           {!ended && daysLeft !== null && daysLeft <= 30 && onExtendContract && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-bold text-amber-900">
                   {daysLeft < 0 ? 'Contract end date has passed' : 'Contract renewal review due soon'}
@@ -780,7 +780,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => setExtendingPlacement(placement)}
-                className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                className="h-9 px-4 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
               >
                 <CalendarPlus className="w-3.5 h-3.5" />
                 <span>Extend Contract</span>
@@ -789,42 +789,42 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
           )}
 
           {/* Billing & Rate Breakdown */}
-          <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+          <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                <h2 className="font-bold text-slate-900">Billing &amp; Rate Summary</h2>
+                <DollarSign className="w-3.5 h-3.5 text-[#0f5c56]" />
+                <h2 className="font-bold text-[#0e100f]">Billing &amp; Rate Summary</h2>
               </div>
-              <span className="text-[11px] font-medium text-slate-400">
+              <span className="text-[11px] font-medium text-[#7c817f]">
                 {rateMasked ? 'Rates hidden for your role' : 'Based on 160 hrs/month estimate'}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7]">
               <div className="p-6 space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pay Rate</div>
-                <div className="text-lg font-bold font-mono text-slate-900">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Pay Rate</div>
+                <div className="text-lg font-bold font-mono text-[#0e100f]">
                   <MaskedValue value={formatRate(placement.payRate) || '—'} isMasked={rateMasked} />
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-[#7c817f]">
                   Est. Monthly:{' '}
                   <MaskedValue value={payNum > 0 ? monthlyPay : '—'} isMasked={rateMasked} />
                 </div>
               </div>
 
               <div className="p-6 space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Bill Rate</div>
-                <div className="text-lg font-bold font-mono text-slate-900">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Bill Rate</div>
+                <div className="text-lg font-bold font-mono text-[#0e100f]">
                   <MaskedValue value={formatRate(placement.billing) || '—'} isMasked={rateMasked} />
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-[#7c817f]">
                   Est. Monthly:{' '}
                   <MaskedValue value={billNum > 0 ? monthlyBilling : '—'} isMasked={rateMasked} />
                 </div>
               </div>
 
               <div className="p-6 space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Hourly Spread</div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Hourly Spread</div>
                 <div
                   className={`text-lg font-bold font-mono ${
                     spreadNum < 0 ? 'text-rose-600' : 'text-emerald-700'
@@ -835,7 +835,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                     isMasked={rateMasked}
                   />
                 </div>
-                <div className="text-[11px] text-slate-500 font-medium">
+                <div className="text-[11px] text-[#7c817f] font-medium">
                   Est. Monthly Profit:{' '}
                   <span className="text-emerald-700 font-semibold">
                     <MaskedValue
@@ -847,8 +847,8 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
               </div>
 
               <div className="p-6 space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Profit Margin</div>
-                <div className="text-lg font-bold font-mono text-slate-900">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Profit Margin</div>
+                <div className="text-lg font-bold font-mono text-[#0e100f]">
                   <MaskedValue
                     value={
                       placement.marginPct !== undefined && placement.marginPct !== null
@@ -858,17 +858,17 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                     isMasked={rateMasked}
                   />
                 </div>
-                <div className="text-[11px] text-slate-500">Gross margin on billing</div>
+                <div className="text-[11px] text-[#7c817f]">Gross margin on billing</div>
               </div>
             </div>
           </section>
 
           {/* Contract Timeline */}
-          <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+          <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <CalendarClock className="w-3.5 h-3.5 text-brand-600" />
-                <h2 className="font-bold text-slate-900">Contract Period &amp; Timeline</h2>
+                <CalendarClock className="w-3.5 h-3.5 text-[#0f5c56]" />
+                <h2 className="font-bold text-[#0e100f]">Contract Period &amp; Timeline</h2>
               </div>
               {ended ? (
                 <StatusBadge
@@ -893,25 +893,25 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
               ) : null}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#eeede7]">
               <div className="px-6 py-5 space-y-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                   Start Date
                 </div>
-                <div className="text-sm font-bold text-slate-900 font-mono tabular-nums">
+                <div className="text-sm font-bold text-[#0e100f] font-mono tabular-nums">
                   {placement.startDate || '—'}
                 </div>
-                <div className="text-[11px] text-slate-500">Contract effective date</div>
+                <div className="text-[11px] text-[#7c817f]">Contract effective date</div>
               </div>
 
               <div className="px-6 py-5 space-y-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                   End Date
                 </div>
-                <div className="text-sm font-bold text-slate-900 font-mono tabular-nums">
+                <div className="text-sm font-bold text-[#0e100f] font-mono tabular-nums">
                   {placement.endDate || '—'}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-[#7c817f]">
                   {ended ? `Closed (${effectiveStatus})` : 'Scheduled completion'}
                 </div>
               </div>
@@ -924,13 +924,13 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                   replayKey={`${placement.id}-${timelinePct}-${workspaceTab}`}
                 />
                 <div className="min-w-0 space-y-0.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                     Contract Progress
                   </div>
-                  <div className="text-sm font-bold text-slate-900 font-mono tabular-nums">
+                  <div className="text-sm font-bold text-[#0e100f] font-mono tabular-nums">
                     {timeline ? formatDayCount(timeline.totalDays) : '—'}
                   </div>
-                  <div className="text-[11px] text-slate-500 tabular-nums">
+                  <div className="text-[11px] text-[#7c817f] tabular-nums">
                     {timeline
                       ? ended
                         ? `${formatDayCount(effectiveElapsedDays)} of ${formatDayCount(timeline.totalDays)} (${effectiveStatus})`
@@ -946,49 +946,49 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
 
       {/* TAB 2: Connected Records */}
       {workspaceTab === 'records' && (
-        <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between">
+        <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Layers className="w-3.5 h-3.5 text-brand-600" />
-              <h2 className="font-bold text-slate-900">Connected Records</h2>
+              <Layers className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-bold text-[#0e100f]">Connected Records</h2>
             </div>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-[#7c817f]">
               {connectedRecordsCount} linked entity record{connectedRecordsCount === 1 ? '' : 's'}
             </span>
           </div>
 
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/40 flex flex-col justify-between gap-3">
+            <div className="p-4 rounded-xl border border-[#eeede7] bg-[#fafaf8] flex flex-col justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] inline-flex items-center gap-1">
                   <UserCheck className="w-3 h-3 text-emerald-600" />
                   <span>Consultant</span>
                 </div>
-                <div className="text-sm font-bold text-slate-900">{placement.resourceName}</div>
-                <div className="text-[11px] text-slate-500">{placement.skillRole}</div>
+                <div className="text-sm font-bold text-[#0e100f]">{placement.resourceName}</div>
+                <div className="text-[11px] text-[#555958]">{placement.skillRole}</div>
               </div>
               {linkedCandidate && onOpenConsultant ? (
                 <button
                   type="button"
                   onClick={() => onOpenConsultant(linkedCandidate)}
-                  className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:text-brand-800 hover:underline cursor-pointer"
+                  className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   <span>Open Consultant Profile</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </button>
               ) : (
-                <span className="text-[11px] text-slate-400">Recorded on placement sheet</span>
+                <span className="text-[11px] text-[#7c817f]">Recorded on placement sheet</span>
               )}
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/40 flex flex-col justify-between gap-3">
+            <div className="p-4 rounded-xl border border-[#eeede7] bg-[#fafaf8] flex flex-col justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1">
-                  <Building2 className="w-3 h-3 text-brand-600" />
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] inline-flex items-center gap-1">
+                  <Building2 className="w-3 h-3 text-[#0f5c56]" />
                   <span>Client Account</span>
                 </div>
-                <div className="text-sm font-bold text-slate-900">{placement.customer}</div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-sm font-bold text-[#0e100f]">{placement.customer}</div>
+                <div className="text-[11px] text-[#555958]">
                   Contact: {placement.customerContact || 'Hiring Manager'}
                 </div>
               </div>
@@ -996,26 +996,26 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenClient(linkedClient)}
-                  className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:text-brand-800 hover:underline cursor-pointer"
+                  className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   <span>Open Client Details</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </button>
               ) : (
-                <span className="text-[11px] text-slate-400">No matching client record</span>
+                <span className="text-[11px] text-[#7c817f]">No matching client record</span>
               )}
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/40 flex flex-col justify-between gap-3">
+            <div className="p-4 rounded-xl border border-[#eeede7] bg-[#fafaf8] flex flex-col justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] inline-flex items-center gap-1">
                   <Handshake className="w-3 h-3 text-amber-600" />
                   <span>Staffing Vendor</span>
                 </div>
-                <div className="text-sm font-bold text-slate-900">
+                <div className="text-sm font-bold text-[#0e100f]">
                   {placement.vendorName || 'Direct Placement'}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-[#555958]">
                   {placement.vendorName
                     ? 'Subcontractor / partner agency'
                     : 'No third-party vendor attached'}
@@ -1025,30 +1025,30 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenVendor(linkedVendor)}
-                  className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:text-brand-800 hover:underline cursor-pointer"
+                  className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   <span>Open Vendor Details</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </button>
               ) : (
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-[#7c817f]">
                   {placement.vendorName ? 'Partner vendor' : 'Direct engagement'}
                 </span>
               )}
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/40 flex flex-col justify-between gap-3">
+            <div className="p-4 rounded-xl border border-[#eeede7] bg-[#fafaf8] flex flex-col justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1">
-                  <Briefcase className="w-3 h-3 text-slate-500" />
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] inline-flex items-center gap-1">
+                  <Briefcase className="w-3 h-3 text-[#7c817f]" />
                   <span>Job Opening</span>
                 </div>
                 {linkedRequirement ? (
                   <>
-                    <div className="text-sm font-bold text-slate-900 truncate">
+                    <div className="text-sm font-bold text-[#0e100f] truncate">
                       {linkedRequirement.code} &bull; {linkedRequirement.opportunityTitle}
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate">
+                    <div className="text-[11px] text-[#555958] truncate">
                       {linkedRequirement.skillsRequired
                         ? `${linkedRequirement.skillsRequired} (${linkedRequirement.status})`
                         : linkedRequirement.status}
@@ -1056,8 +1056,8 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                   </>
                 ) : (
                   <>
-                    <div className="text-sm font-bold text-slate-900">Direct Entry</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-sm font-bold text-[#0e100f]">Direct Entry</div>
+                    <div className="text-[11px] text-[#555958]">
                       Not linked to a pipeline opening
                     </div>
                   </>
@@ -1067,13 +1067,13 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenRequirement(linkedRequirement)}
-                  className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:text-brand-800 hover:underline cursor-pointer"
+                  className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   <span>Open Job Opening</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </button>
               ) : (
-                <span className="text-[11px] text-slate-400">Standalone placement record</span>
+                <span className="text-[11px] text-[#7c817f]">Standalone placement record</span>
               )}
             </div>
           </div>
@@ -1083,13 +1083,13 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
       {/* TAB 3: Agreement & Details */}
       {workspaceTab === 'details' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+          <div className="lg:col-span-8 bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <ShieldCheck className="w-4 h-4 text-[#0f5c56]" />
                 <div>
-                  <h3 className="font-bold text-slate-900">Agreement &amp; Contact Info</h3>
-                  <p className="text-[11px] text-slate-400">
+                  <h3 className="font-bold text-[#0e100f]">Agreement &amp; Contact Info</h3>
+                  <p className="text-[11px] text-[#7c817f]">
                     SOW purchase order reference, engagement model, and stakeholder contacts.
                   </p>
                 </div>
@@ -1098,7 +1098,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingPlacement({ ...placement })}
-                  className="text-brand-600 font-semibold hover:underline text-xs inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#0f5c56] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
                   <span>Edit Details</span>
@@ -1108,69 +1108,69 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
 
             <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5">
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   PO / SOW #
                 </div>
-                <div className="font-semibold font-mono text-slate-900 [overflow-wrap:anywhere]">
+                <div className="font-semibold font-mono text-[#0e100f] [overflow-wrap:anywhere]">
                   {placement.purchaseOrderNumber || '—'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Placement Model
                 </div>
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-[#0e100f]">
                   {placement.placementType || 'C2C Subcontractor'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Deployment
                 </div>
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-[#0e100f]">
                   {placement.deployment || 'Onshore'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Contract Window
                 </div>
-                <div className="font-semibold font-mono text-slate-900 inline-flex items-center gap-1 flex-wrap">
+                <div className="font-semibold font-mono text-[#0e100f] inline-flex items-center gap-1 flex-wrap">
                   <span>{placement.startDate || '—'}</span>
-                  <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                  <ArrowRight className="w-3 h-3 text-[#7c817f] shrink-0" />
                   <span>{placement.endDate || '—'}</span>
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Assigned Recruiter
                 </div>
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-[#0e100f]">
                   {placement.recruiter || '—'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Client Contact
                 </div>
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-[#0e100f]">
                   {placement.customerContact || '—'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 inline-flex items-center gap-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1 inline-flex items-center gap-1">
                   <Mail className="w-3 h-3" />
                   <span>Work Email</span>
                 </div>
-                <div className="font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                <div className="font-semibold text-[#0e100f] [overflow-wrap:anywhere]">
                   {contactEmail ? (
-                    <a href={`mailto:${contactEmail}`} className="text-brand-700 hover:underline">
+                    <a href={`mailto:${contactEmail}`} className="text-[#0f5c56] hover:underline">
                       {contactEmail}
                     </a>
                   ) : (
@@ -1180,13 +1180,13 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 inline-flex items-center gap-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1 inline-flex items-center gap-1">
                   <Phone className="w-3 h-3" />
                   <span>Phone</span>
                 </div>
-                <div className="font-semibold text-slate-900 whitespace-nowrap">
+                <div className="font-semibold text-[#0e100f] whitespace-nowrap">
                   {contactPhone ? (
-                    <a href={`tel:${contactPhone}`} className="text-brand-700 hover:underline">
+                    <a href={`tel:${contactPhone}`} className="text-[#0f5c56] hover:underline">
                       {contactPhone}
                     </a>
                   ) : (
@@ -1199,11 +1199,11 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
 
           <aside className="lg:col-span-4 space-y-4">
             {/* Agreement Readiness & Compliance Summary */}
-            <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-              <div className="px-5 py-3.5 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+              <div className="px-5 py-3.5 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-3.5 h-3.5 text-brand-600" />
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                     Agreement Readiness
                   </h3>
                 </div>
@@ -1214,7 +1214,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                 />
               </div>
 
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-[#eeede7]">
                 {agreementChecks.map((item) => (
                   <div key={item.key} className="px-5 py-3 flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
@@ -1228,8 +1228,8 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                         />
                       )}
                       <div className="min-w-0">
-                        <div className="font-semibold text-slate-900">{item.label}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 [overflow-wrap:anywhere]">
+                        <div className="font-semibold text-[#0e100f]">{item.label}</div>
+                        <div className="text-[11px] text-[#7c817f] mt-0.5 [overflow-wrap:anywhere]">
                           {item.detail}
                         </div>
                       </div>
@@ -1238,7 +1238,7 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                       <button
                         type="button"
                         onClick={item.onAction}
-                        className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 hover:underline shrink-0 cursor-pointer"
+                        className="text-[11px] font-semibold text-[#0f5c56] hover:underline shrink-0 cursor-pointer"
                       >
                         {item.actionLabel}
                       </button>
@@ -1249,20 +1249,20 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
             </div>
 
             {customFieldEntries.length > 0 && (
-              <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-                <div className="px-5 py-3.5 border-b border-slate-100 bg-white flex items-center gap-2">
-                  <Layers className="w-3.5 h-3.5 text-brand-600" />
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+                <div className="px-5 py-3.5 border-b border-[#eeede7] bg-white flex items-center gap-2">
+                  <Layers className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                     Custom Attributes
                   </h3>
                 </div>
                 <dl className="p-5 space-y-2.5">
                   {customFieldEntries.map(([k, v]) => (
                     <div key={k} className="flex items-start justify-between gap-2">
-                      <dt className="text-slate-400 font-medium capitalize shrink-0">
+                      <dt className="text-[#7c817f] font-medium capitalize shrink-0">
                         {k.replace(/_/g, ' ')}
                       </dt>
-                      <dd className="text-slate-800 font-medium text-right min-w-0 [overflow-wrap:anywhere]">
+                      <dd className="text-[#0e100f] font-medium text-right min-w-0 [overflow-wrap:anywhere]">
                         {String(v)}
                       </dd>
                     </div>
@@ -1272,11 +1272,11 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
             )}
 
             {onDeletePlacement && (
-              <div className="bg-white rounded-xl border border-slate-200/80 card-shadow p-5 space-y-3 text-xs">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="font-bold text-slate-900">Placement Lifecycle</h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <h3 className="font-bold text-[#0e100f]">Placement Lifecycle</h3>
+                    <p className="text-[11px] text-[#7c817f] mt-0.5">
                       {ended
                         ? 'Ended placement ready for cleanup.'
                         : 'End contract before deleting.'}
@@ -1286,10 +1286,10 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
                     type="button"
                     disabled={!ended}
                     onClick={() => ended && setDeletingPlacement(placement)}
-                    className={`px-3 py-1.5 rounded-lg border font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                    className={`h-8 px-3.5 rounded-full border font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shrink-0 ${
                       ended
                         ? 'border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer'
-                        : 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed opacity-75'
+                        : 'border-[#e8e7e2] bg-[#fafaf8] text-[#a8aba9] cursor-not-allowed opacity-75'
                     }`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />

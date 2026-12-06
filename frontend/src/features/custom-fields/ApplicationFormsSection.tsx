@@ -222,7 +222,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
         title="Application Forms"
         subtitle="Create application forms for your job links, add custom questions directly on any form, and set one as your default."
         badges={
-          <span className="text-xs font-medium text-slate-500 tabular-nums">
+          <span className="text-xs font-medium text-[#555958] tabular-nums">
             {forms.length} {forms.length === 1 ? 'form' : 'forms'}
           </span>
         }
@@ -230,7 +230,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
           <button
             type="button"
             onClick={() => (customFormsLocked ? triggerCustomFormsUpgrade() : onCreateForm())}
-            className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Application Form</span>
@@ -250,19 +250,19 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
 
       {/* List View with Search, Sort & Pagination */}
       <div className={STAFFING_GRID_FRAME_CLASS}>
-        <div className="px-5 py-3 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
-          <span className="font-semibold text-xs text-slate-900 tabular-nums">
+        <div className="px-5 py-3.5 border-b border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f5f4f0]">
+          <span className="font-semibold text-xs text-[#0e100f] tabular-nums">
             {totalForms} {totalForms === 1 ? 'Form Template' : 'Form Templates'}
           </span>
 
           <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search forms or fields..."
-              className="w-full h-8 pl-8 pr-3 border border-slate-200 rounded-lg text-xs bg-white focus:border-brand-600 focus:outline-none transition-colors"
+              className="w-full h-8 pl-8 pr-3 border border-[#d5d4ce] rounded-xl text-xs bg-white text-[#0e100f] focus:border-[#0f5c56] focus:outline-none transition-colors"
             />
           </div>
         </div>
@@ -305,17 +305,17 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                 />
               </tr>
             </thead>
-            <tbody className="text-slate-700">
+            <tbody className="text-[#555958]">
               {paginatedForms.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-10 text-center text-xs text-slate-400">
+                  <td colSpan={4} className="py-10 text-center text-xs text-[#7c817f]">
                     {search.trim() ? (
                       <>
                         No application forms match your search.{' '}
                         <button
                           type="button"
                           onClick={() => setSearch('')}
-                          className="font-semibold text-brand-600 hover:underline cursor-pointer"
+                          className="font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                         >
                           Clear Search
                         </button>
@@ -326,7 +326,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                         <button
                           type="button"
                           onClick={onCreateForm}
-                          className="font-semibold text-brand-600 hover:underline cursor-pointer"
+                          className="font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                         >
                           New Application Form
                         </button>{' '}
@@ -354,10 +354,10 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                       className={STAFFING_GRID_ROW_CLASS}
                     >
                       <td className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} align-top max-w-[260px]`}>
-                        <div className="font-semibold text-slate-900 leading-snug break-words group-hover:text-brand-700 transition-colors">
+                        <div className="font-semibold text-[#0e100f] leading-snug break-words group-hover:text-[#0f5c56] transition-colors">
                           {form.name}
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 leading-snug break-words">
+                        <div className="text-[11px] text-[#555958] mt-0.5 leading-snug break-words">
                           {form.heading || 'Apply for this job'}
                         </div>
                       </td>
@@ -370,16 +370,16 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                           {visibleChips.map((chip, idx) => (
                             <span
                               key={`${chip.label}_${idx}`}
-                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                                 chip.isCustom
-                                  ? 'bg-white border-slate-200/90 text-slate-800'
+                                  ? 'bg-[#fafaf8] border-[#e8e7e2] text-[#0e100f]'
                                   : chip.required
-                                    ? 'bg-white border-slate-200/90 text-slate-800 font-semibold'
-                                    : 'bg-white border-slate-200/80 text-slate-600'
+                                    ? 'bg-white border-[#d5d4ce] text-[#0e100f] font-semibold'
+                                    : 'bg-white border-[#e8e7e2] text-[#555958]'
                               }`}
                             >
                               {chip.isCustom && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-brand-600 shrink-0" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#0f5c56] shrink-0" />
                               )}
                               <span>
                                 {chip.label}
@@ -396,7 +396,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                                   [form.id]: !isExpanded,
                                 }))
                               }
-                              className="ml-1 inline-flex items-center text-[11px] font-semibold text-brand-600 hover:text-brand-700 underline underline-offset-2 whitespace-nowrap cursor-pointer transition-colors"
+                              className="ml-1 inline-flex items-center text-[11px] font-semibold text-[#0f5c56] hover:text-[#0c4c47] underline underline-offset-2 whitespace-nowrap cursor-pointer transition-colors"
                             >
                               {isExpanded ? 'Show less' : `+${hiddenCount} more`}
                             </button>
@@ -411,7 +411,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                         {form.isDefault ? (
                           <StatusBadge
                             tone="emerald"
-                            shape="rounded"
+                            shape="pill"
                             label="Default"
                             className="py-1 font-semibold"
                           />
@@ -424,9 +424,9 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                                 ? triggerCustomFormsUpgrade()
                                 : handleSetDefault(form)
                             }
-                            className="px-2.5 py-1 rounded-md border border-slate-200/90 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-600 hover:text-slate-900 text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                            className="px-2.5 py-1 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] hover:border-[#b8b7af] text-[#555958] hover:text-[#0e100f] text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                           >
-                            <Star className="w-3 h-3 text-slate-400" />
+                            <Star className="w-3 h-3 text-[#7c817f]" />
                             <span>
                               {settingDefaultId === form.id ? 'Setting...' : 'Make Default'}
                             </span>
@@ -443,7 +443,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                             type="button"
                             onClick={() => setPreviewForm(form)}
                             title="Preview application form"
-                            className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-200 text-slate-700 hover:text-brand-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            className="h-7 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#eef7f5] hover:border-[#cde6df] text-[#0e100f] hover:text-[#0f5c56] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
                           >
                             <Eye className="w-3 h-3" />
                             <span>Preview</span>
@@ -458,7 +458,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                                 ? 'Editing forms requires Team ($288/mo)+'
                                 : 'Edit application form'
                             }
-                            className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            className="h-7 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
                           >
                             <Pencil className="w-3 h-3" />
                             <span>Edit</span>
@@ -476,7 +476,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                                 ? 'Duplicating forms requires Team ($288/mo)+'
                                 : 'Duplicate application form'
                             }
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                            className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <Copy className="w-3.5 h-3.5" />
                           </button>
@@ -493,7 +493,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                                   ? 'Deleting forms requires Team ($288/mo)+'
                                   : 'Delete application form'
                               }
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-full text-[#7c817f] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -529,24 +529,22 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
         isOpen={Boolean(previewForm)}
         onBackdropClick={() => setPreviewForm(null)}
         zIndexClass="z-50"
-        panelClassName="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        panelClassName="bg-[#fafaf8] rounded-2xl popover-shadow border border-[#e8e7e2] w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
         ariaLabel={previewForm ? `Preview ${previewForm.name}` : 'Preview Application Form'}
       >
         {previewForm && (
           <>
-            <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0">
-                  <Eye className="w-4 h-4" />
-                </div>
+            <div className="px-6 py-4 bg-white border-b border-[#eeede7] flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Eye className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-semibold text-slate-900 truncate">{previewForm.name}</h3>
+                    <h3 className="text-[15px] font-semibold text-[#0e100f] tracking-[-0.015em] truncate">{previewForm.name}</h3>
                     {previewForm.isDefault && (
                       <StatusBadge tone="emerald" label="Default" size="xs" />
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-[#555958]">
                     Public applicant view preview (
                     {summarizeFormTemplateFields(previewForm, customFields).length} fields)
                   </p>
@@ -556,21 +554,21 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                 type="button"
                 onClick={() => setPreviewForm(null)}
                 aria-label="Close preview"
-                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 bg-slate-50/60 overflow-y-auto flex-1">
+            <div className="p-5 bg-[#fafaf8] overflow-y-auto flex-1">
               <ApplicationFormPreview template={previewForm} />
             </div>
 
-            <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0 text-xs">
+            <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2 shrink-0 text-xs">
               <button
                 type="button"
                 onClick={() => setPreviewForm(null)}
-                className="h-8 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-[11px] font-semibold transition-colors cursor-pointer"
+                className="h-8 px-4 rounded-full bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#fafaf8] text-[11px] font-semibold transition-colors cursor-pointer"
               >
                 Close
               </button>
@@ -581,7 +579,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                   setPreviewForm(null);
                   onEditForm(target);
                 }}
-                className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Pencil className="w-3 h-3" />
                 <span>Edit Form</span>
@@ -598,7 +596,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
         description={
           formToDelete ? (
             <>
-              Permanently remove <strong className="text-slate-800">{formToDelete.name}</strong>?
+              Permanently remove <strong className="text-[#0e100f]">{formToDelete.name}</strong>?
               Job requirements using this form will fall back to your default form.
             </>
           ) : null

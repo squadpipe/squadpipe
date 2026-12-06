@@ -176,26 +176,26 @@ const DroppableKanbanColumn: React.FC<DroppableKanbanColumnProps> = ({
     <div
       ref={setNodeRef}
       data-kanban-stage={stage}
-      className={`p-3 rounded-xl border flex flex-col min-h-[560px] max-h-[calc(100vh-195px)] transition-colors duration-200 ${isMovingIntoStage
-        ? 'bg-brand-50/45 border-brand-300 ring-2 ring-brand-500/15'
+      className={`p-3 rounded-2xl border flex flex-col min-h-[560px] max-h-[calc(100vh-195px)] transition-colors duration-200 ${isMovingIntoStage
+        ? 'bg-[#eef7f5]/60 border-[#0f5c56]/40 ring-2 ring-[#0f5c56]/15'
         : isDropTarget
-          ? 'border-slate-300 bg-slate-100/80'
-          : 'bg-slate-50/80 border-slate-200/80'
+          ? 'border-[#d5d4ce] bg-[#eeede7]'
+          : 'bg-[#f5f4f0] border-[#e8e7e2]'
         }`}
     >
       {/* Column Header */}
-      <div className="flex items-center justify-between gap-2 px-0.5 pb-2.5 mb-2.5 border-b border-slate-200/80 flex-shrink-0">
+      <div className="flex items-center justify-between gap-2 px-0.5 pb-2.5 mb-2.5 border-b border-[#e8e7e2] flex-shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <span className={`w-2 h-2 rounded-full flex-shrink-0 ${dotClass}`} />
-          <span className="font-bold text-xs text-slate-800 tracking-tight truncate">
+          <span className="font-bold text-xs text-[#0e100f] tracking-tight truncate">
             {stage}
           </span>
-          <span className="px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-white border border-slate-200/90 text-slate-700 flex-shrink-0 tabular-nums">
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white border border-[#e8e7e2] text-[#0e100f] flex-shrink-0 tabular-nums">
             {totalCount}
           </span>
         </div>
         {totalOpenings > 0 && (
-          <span className="text-[11px] font-medium text-slate-400 tabular-nums whitespace-nowrap flex-shrink-0">
+          <span className="text-[11px] font-medium text-[#7c817f] tabular-nums whitespace-nowrap flex-shrink-0">
             {totalOpenings} {totalOpenings === 1 ? 'opening' : 'openings'}
           </span>
         )}
@@ -243,9 +243,9 @@ const SortableKanbanCard: React.FC<SortableKanbanCardProps> = ({ req, children }
       style={style}
       {...attributes}
       {...listeners}
-      className={`group/card flex-shrink-0 rounded-xl border overflow-hidden select-none touch-none transition-[border-color,background-color,box-shadow,opacity] duration-150 ${isDragging
-        ? 'opacity-35 border-dashed border-brand-400 bg-brand-50/40 shadow-none ring-1 ring-brand-300/60'
-        : 'bg-white border-slate-200/90 card-shadow hover:border-slate-300 hover:shadow-[0_4px_12px_-2px_rgba(16,24,40,0.06),0_2px_4px_-2px_rgba(16,24,40,0.02)] cursor-grab active:cursor-grabbing'
+      className={`group/card flex-shrink-0 rounded-2xl border overflow-hidden select-none touch-none transition-[border-color,background-color,box-shadow,opacity] duration-150 ${isDragging
+        ? 'opacity-35 border-dashed border-[#0f5c56] bg-[#eef7f5]/50 shadow-none ring-1 ring-[#0f5c56]/30'
+        : 'bg-white border-[#e8e7e2] card-shadow hover:border-[#d5d4ce] hover:shadow-[0_4px_12px_-2px_rgba(14,16,15,0.06),0_2px_4px_-2px_rgba(14,16,15,0.02)] cursor-grab active:cursor-grabbing'
         }`}
     >
       {children}
@@ -1252,9 +1252,9 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
   };
 
   const avatarPalette = [
-    'bg-slate-100 text-slate-700 border border-slate-200/90',
-    'bg-brand-50 text-brand-700 border border-brand-200/80',
-    'bg-slate-50 text-slate-600 border border-slate-200/80',
+    'bg-[#f5f4f0] text-[#0e100f] border border-[#e8e7e2]',
+    'bg-[#eef7f5] text-[#0f5c56] border border-[#0f5c56]/25',
+    'bg-[#fafaf8] text-[#555958] border border-[#e8e7e2]',
   ];
 
   const renderCardBody = (req: Requirement) => {
@@ -1290,7 +1290,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
               type="button"
               data-allow-drag="true"
               onClick={() => handleCardTitleClick(req)}
-              className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-slate-500 hover:text-brand-600 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#7c817f] hover:text-[#0f5c56] transition-colors cursor-pointer"
             >
               <span className={`w-2 h-2 rounded-full flex-shrink-0 ${meta.dotClass}`} />
               <span>{req.code}</span>
@@ -1310,12 +1310,12 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
           </div>
 
           {!rateMasked && Boolean(req.targetBillRate) && (
-            <span className="tabular-nums whitespace-nowrap bg-white border border-slate-200/90 px-1.5 py-0.5 rounded-md">
-              <span className="text-[12px] font-bold font-mono text-slate-800">
+            <span className="tabular-nums whitespace-nowrap bg-[#f5f4f0] border border-[#e8e7e2] px-2 py-0.5 rounded-full">
+              <span className="text-[12px] font-bold font-mono text-[#0e100f]">
                 {currencySymbol}
                 {req.targetBillRate}
               </span>
-              <span className="text-[11px] font-normal text-slate-400">/hr</span>
+              <span className="text-[11px] font-normal text-[#7c817f]">/hr</span>
             </span>
           )}
         </div>
@@ -1325,19 +1325,19 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
           <h4
             onClick={() => handleCardTitleClick(req)}
             title={req.opportunityTitle}
-            className="font-semibold text-sm text-slate-900 leading-[1.35] line-clamp-2 tracking-tight cursor-pointer hover:text-brand-600 transition-colors"
+            className="font-semibold text-sm text-[#0e100f] leading-[1.35] line-clamp-2 tracking-tight cursor-pointer hover:text-[#0f5c56] transition-colors"
           >
             {req.opportunityTitle}
           </h4>
-          <div className="flex items-center gap-1.5 text-[12px] text-slate-500 min-w-0">
-            <Building2 className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-            <span className="truncate font-medium text-slate-600" title={req.companyName}>
+          <div className="flex items-center gap-1.5 text-[12px] text-[#555958] min-w-0">
+            <Building2 className="w-3.5 h-3.5 text-[#7c817f] flex-shrink-0" />
+            <span className="truncate font-medium text-[#555958]" title={req.companyName}>
               {req.companyName}
             </span>
             {workModeTag && (
               <>
-                <span className="text-slate-300 flex-shrink-0">&middot;</span>
-                <span className="text-[11px] text-slate-400 flex-shrink-0">{workModeTag}</span>
+                <span className="text-[#d5d4ce] flex-shrink-0">&middot;</span>
+                <span className="text-[11px] text-[#7c817f] flex-shrink-0">{workModeTag}</span>
               </>
             )}
           </div>
@@ -1350,7 +1350,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
               <span
                 key={sk}
                 title={sk}
-                className="px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-slate-700 text-[11px] font-medium whitespace-nowrap truncate max-w-[145px]"
+                className="px-2.5 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[#555958] text-[11px] font-medium whitespace-nowrap truncate max-w-[145px]"
               >
                 {sk}
               </span>
@@ -1358,7 +1358,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
             {extraSkillCount > 0 && (
               <span
                 title={skills.slice(visibleSkills.length).join(', ')}
-                className="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/90 text-slate-600 text-[11px] font-semibold whitespace-nowrap flex-shrink-0"
+                className="px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#555958] text-[11px] font-semibold whitespace-nowrap flex-shrink-0"
               >
                 +{extraSkillCount}
               </span>
@@ -1367,7 +1367,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
         )}
 
         {/* Row 4: Unified Footer — Applicants + Hover Edit/Delete + Match Pill */}
-        <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1.5">
+        <div className="pt-2.5 border-t border-[#eeede7] flex items-center justify-between gap-1.5">
           <button
             type="button"
             onClick={() => handleCardTitleClick(req)}
@@ -1395,17 +1395,17 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                     ))}
                   </div>
                 ) : (
-                  <UsersRound className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                  <UsersRound className="w-3.5 h-3.5 text-[#7c817f] flex-shrink-0" />
                 )}
-                <span className="text-[12px] font-medium text-slate-700 group-hover/app:text-brand-600 truncate transition-colors">
+                <span className="text-[12px] font-medium text-[#555958] group-hover/app:text-[#0f5c56] truncate transition-colors">
                   {totalApplicants === 1 && previewNames.length === 1
                     ? singleApplicantName
                     : `${totalApplicants} applicants`}
                 </span>
               </>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                <Clock className="w-3 h-3 text-slate-300 flex-shrink-0" />
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#7c817f]">
+                <Clock className="w-3 h-3 text-[#a8aba9] flex-shrink-0" />
                 <span>{timeLabel}</span>
               </span>
             )}
@@ -1427,7 +1427,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                 }}
                 title="Edit requirement"
                 aria-label="Edit requirement"
-                className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 opacity-0 group-hover/card:opacity-100 focus:opacity-100 transition-all cursor-pointer"
+                className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] opacity-0 group-hover/card:opacity-100 focus:opacity-100 transition-all cursor-pointer"
               >
                 <Pencil className="w-3 h-3" />
               </button>
@@ -1446,9 +1446,9 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                     ? `Protected: ${filledPos} active billable consultant(s) attached`
                     : 'Delete requirement'
                 }
-                className={`p-1 rounded-md opacity-0 group-hover/card:opacity-100 focus:opacity-100 transition-all cursor-pointer ${filledPos > 0
+                className={`p-1.5 rounded-full opacity-0 group-hover/card:opacity-100 focus:opacity-100 transition-all cursor-pointer ${filledPos > 0
                   ? 'text-amber-500 hover:text-amber-700 hover:bg-amber-50'
-                  : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+                  : 'text-[#7c817f] hover:text-rose-600 hover:bg-rose-50'
                   }`}
               >
                 {filledPos > 0 ? <Lock className="w-3 h-3" /> : <Trash2 className="w-3 h-3" />}
@@ -1458,7 +1458,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
               type="button"
               onClick={() => onOpenMatcher(req)}
               title="Match bench consultants"
-              className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:border-brand-300 hover:bg-brand-50/40 text-slate-700 hover:text-brand-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
+              className="px-3 py-1 rounded-full border border-[#d5d4ce] bg-white hover:border-[#0f5c56]/40 hover:bg-[#eef7f5] text-[#0e100f] hover:text-[#0f5c56] text-[11px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
             >
               <UsersRound className="w-3 h-3 flex-shrink-0" />
               <span>Match</span>
@@ -1474,26 +1474,26 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
       {/* Header matching Prototype */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">Pipeline</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">Pipeline</h1>
+          <p className="text-xs text-[#7c817f] mt-0.5">
             Track open job requirements and candidate submissions across stages.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={onOpenEmailParser}
-            className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 text-[11px] font-semibold hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] text-xs font-semibold hover:bg-[#f5f4f0] flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <AiIcon className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+            <AiIcon className="w-3.5 h-3.5 text-[#0f5c56] shrink-0" />
             <span>Parse Email</span>
             {aiCapabilities.enabled && <AiTag />}
           </button>
           {onOpenAddReq && (
             <button
               onClick={onOpenAddReq}
-              className="h-8 px-3.5 rounded-lg bg-brand-600 text-white text-[11px] font-semibold hover:bg-brand-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <Plus className="w-3.5 h-3.5" strokeWidth={2} />
               <span>Add Requirement</span>
             </button>
           )}
@@ -1501,14 +1501,14 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
       </div>
 
       {/* Controls Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-2.5 rounded-xl border border-slate-200/90 card-shadow">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f5f4f0] px-4 py-2.5 rounded-2xl border border-[#e8e7e2] card-shadow">
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex bg-slate-50/90 p-0.5 rounded-lg border border-slate-200">
+          <div className="flex bg-white p-0.5 rounded-full border border-[#d5d4ce]">
             <button
               onClick={() => setDisplayMode('kanban')}
-              className={`h-7 px-3 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${displayMode === 'kanban'
-                ? 'bg-white text-slate-900 border border-slate-200/90'
-                : 'text-slate-500 hover:text-slate-800'
+              className={`h-7 px-3.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${displayMode === 'kanban'
+                ? 'bg-[#0e100f] text-white'
+                : 'text-[#555958] hover:text-[#0e100f]'
                 }`}
             >
               <Columns className="w-3.5 h-3.5" />
@@ -1516,9 +1516,9 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
             </button>
             <button
               onClick={() => setDisplayMode('list')}
-              className={`h-7 px-3 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${displayMode === 'list'
-                ? 'bg-white text-slate-900 border border-slate-200/90'
-                : 'text-slate-500 hover:text-slate-800'
+              className={`h-7 px-3.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${displayMode === 'list'
+                ? 'bg-[#0e100f] text-white'
+                : 'text-[#555958] hover:text-[#0e100f]'
                 }`}
             >
               <List className="w-3.5 h-3.5" />
@@ -1527,20 +1527,20 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
           </div>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#7c817f] pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter pipeline orders..."
-              className="h-8 pl-8 pr-7 bg-white border border-slate-200 rounded-lg text-xs w-64 text-slate-700 outline-none focus:border-brand-500 transition-all"
+              className="h-9 pl-8 pr-7 bg-white border border-[#d5d4ce] rounded-xl text-xs w-64 text-[#0e100f] placeholder:text-[#7c817f] outline-none focus:border-[#0f5c56] transition-all"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
                 title="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -1548,22 +1548,22 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] text-slate-500">
+        <div className="flex items-center gap-2 text-[11px] text-[#555958]">
           {displayMode === 'list' && (
             <button
               type="button"
               onClick={handleExportExcel}
-              className="h-8 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold flex items-center gap-1.5 bg-white transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] hover:bg-white text-[#0e100f] text-xs font-semibold flex items-center gap-1.5 bg-white transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#0f5c56]" />
               <span>Export to Excel</span>
             </button>
           )}
-          <span className="text-xs font-medium text-slate-500 tabular-nums px-1">
+          <span className="text-[11px] font-medium text-[#555958] bg-white border border-[#e8e7e2] px-2.5 py-0.5 rounded-full tabular-nums">
             {totalReqs} {totalReqs === 1 ? 'requisition' : 'requisitions'}
           </span>
           {displayMode === 'kanban' && (
-            <span className="hidden md:inline text-slate-400">Drag cards between columns to update stage</span>
+            <span className="hidden md:inline text-[#7c817f]">Drag cards between columns to update stage</span>
           )}
         </div>
       </div>
@@ -1615,13 +1615,13 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                   >
                     {reqsInStage.length === 0 ? (
                       <div
-                        className={`h-32 flex flex-col items-center justify-center p-4 text-center text-[11px] rounded-xl transition-all ${isMovingIntoStage
-                          ? 'bg-brand-50/70 text-brand-700 font-semibold border-2 border-dashed border-brand-300 shadow-sm'
-                          : 'border border-dashed border-slate-200/90 bg-white/55 text-slate-400'
+                        className={`h-32 flex flex-col items-center justify-center p-4 text-center text-[11px] rounded-2xl transition-all ${isMovingIntoStage
+                          ? 'bg-[#eef7f5]/80 text-[#0f5c56] font-semibold border-2 border-dashed border-[#0f5c56]/50 shadow-sm'
+                          : 'border border-dashed border-[#d5d4ce] bg-white/70 text-[#7c817f]'
                           }`}
                       >
-                        <Columns className="w-4 h-4 mb-1.5 text-slate-300" />
-                        <p className="font-medium text-slate-500">
+                        <Columns className="w-4 h-4 mb-1.5 text-[#a8aba9]" />
+                        <p className="font-medium text-[#555958]">
                           {isMovingIntoStage
                             ? `Release to move to ${stage}`
                             : `No requisitions in ${stage}`}
@@ -1630,7 +1630,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                           <button
                             type="button"
                             onClick={onOpenAddReq}
-                            className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-600 hover:text-brand-600 hover:border-brand-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                            className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#d5d4ce] text-[#0e100f] hover:text-[#0f5c56] hover:border-[#0f5c56] text-[11px] font-semibold transition-colors cursor-pointer"
                           >
                             <Plus className="w-3 h-3" />
                             <span>Add Requirement</span>
@@ -1649,7 +1649,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                         type="button"
                         disabled={colLoadingMore}
                         onClick={() => handleLoadMoreStage(stage)}
-                        className="w-full py-2 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-600 hover:text-brand-600 transition-colors cursor-pointer disabled:opacity-60 flex-shrink-0"
+                        className="w-full py-2 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[11px] font-semibold text-[#0e100f] hover:text-[#0f5c56] transition-colors cursor-pointer disabled:opacity-60 flex-shrink-0"
                       >
                         {colLoadingMore
                           ? 'Loading more...'
@@ -1667,7 +1667,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
               {activeDragReq ? (
                 <div
                   style={{ width: activeDragWidth ?? undefined }}
-                  className="pointer-events-none select-none bg-white rounded-xl border border-brand-300/80 ring-2 ring-brand-500/20 shadow-2xl overflow-hidden"
+                  className="pointer-events-none select-none bg-white rounded-2xl border border-[#0f5c56]/50 ring-2 ring-[#0f5c56]/20 popover-shadow overflow-hidden"
                 >
                   {renderCardBody(activeDragReq)}
                 </div>
@@ -1829,7 +1829,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                       <td className={`${STAFFING_GRID_CELL_CLASS} text-right whitespace-nowrap`}>
                         <button
                           onClick={() => onOpenMatcher(req)}
-                          className="h-7 px-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold cursor-pointer transition-colors"
+                          className="h-7 px-3 rounded-full bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#d5d4ce] text-[11px] font-semibold cursor-pointer transition-colors"
                         >
                           Match
                         </button>
@@ -1843,7 +1843,7 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                               setEditingReq({ ...req });
                             }}
                             title="Edit requirement"
-                            className="ml-1.5 p-1 text-slate-400 hover:text-brand-600 rounded hover:bg-brand-50 transition-colors cursor-pointer"
+                            className="ml-1.5 p-1.5 text-[#7c817f] hover:text-[#0f5c56] rounded-full hover:bg-[#eef7f5] transition-colors cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -1858,9 +1858,9 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                                   ? `Protected: ${rowFilledPos} active billable consultant(s) attached`
                                   : 'Delete requirement'
                               }
-                              className={`ml-1 p-1 rounded transition-colors cursor-pointer ${rowFilledPos > 0
+                              className={`ml-1 p-1.5 rounded-full transition-colors cursor-pointer ${rowFilledPos > 0
                                 ? 'text-amber-500 hover:text-amber-700 hover:bg-amber-50'
-                                : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+                                : 'text-[#7c817f] hover:text-rose-600 hover:bg-rose-50'
                                 }`}
                             >
                               {rowFilledPos > 0 ? (
@@ -1898,22 +1898,22 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
         isOpen={Boolean(editingReq)}
         onBackdropClick={() => setEditingReq(null)}
         zIndexClass="z-50"
-        panelClassName="bg-white rounded-xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        panelClassName="bg-white rounded-2xl max-w-2xl w-full border border-[#e8e7e2] popover-shadow overflow-hidden flex flex-col max-h-[92vh]"
       >
         {editingReq && (
           <>
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="text-[11px] font-mono font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded">
+                <span className="text-[11px] font-mono font-semibold text-[#555958] bg-[#f5f4f0] border border-[#e8e7e2] px-2.5 py-0.5 rounded-full">
                   {editingReq.code}
                 </span>
-                <h3 className="text-sm font-semibold text-slate-900">Edit Requirement</h3>
+                <h3 className="text-sm font-semibold text-[#0e100f]">Edit Requirement</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingReq(null)}
                 aria-label="Close modal"
-                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1941,139 +1941,142 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                   setIsUpdatingReq(false);
                 }
               }}
-              className="p-6 space-y-3.5 text-xs overflow-y-auto"
+              className="flex flex-col flex-1 min-h-0 text-xs"
             >
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Opportunity Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={editingReq.opportunityTitle}
-                  onChange={(e) => setEditingReq({ ...editingReq, opportunityTitle: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:border-brand-600 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              <div className="p-6 space-y-3.5 bg-[#fafaf8] overflow-y-auto flex-1">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Client Company *</label>
+                  <label className="block text-[11px] font-semibold text-[#555958] mb-1">Opportunity Title *</label>
                   <input
                     type="text"
                     required
-                    value={editingReq.companyName}
-                    onChange={(e) => setEditingReq({ ...editingReq, companyName: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:border-brand-600 focus:outline-none"
+                    value={editingReq.opportunityTitle}
+                    onChange={(e) => setEditingReq({ ...editingReq, opportunityTitle: e.target.value })}
+                    className="w-full px-3 py-2 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                   />
                 </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">Client Company *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editingReq.companyName}
+                      onChange={(e) => setEditingReq({ ...editingReq, companyName: e.target.value })}
+                      className="w-full px-3 py-2 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">Client Contact</label>
+                    <input
+                      type="text"
+                      value={editingReq.clientContact || ''}
+                      onChange={(e) => setEditingReq({ ...editingReq, clientContact: e.target.value })}
+                      className="w-full px-3 py-2 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">No. of Open Positions *</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={1000}
+                      step={1}
+                      value={editOpenPositions}
+                      onChange={(e) => {
+                        setEditOpenPositions(e.target.value);
+                        if (editOpenPosError) setEditOpenPosError('');
+                      }}
+                      className={`w-full px-3 py-2 bg-white border rounded-xl text-xs text-[#0e100f] focus:outline-none ${editOpenPosError ? 'border-rose-400 focus:border-rose-500' : 'border-[#d5d4ce] focus:border-[#0f5c56]'
+                        }`}
+                    />
+                    {editOpenPosError && (
+                      <p className="text-[11px] font-semibold text-rose-600 mt-1">{editOpenPosError}</p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">Location</label>
+                    <input
+                      type="text"
+                      value={editingReq.location}
+                      onChange={(e) => setEditingReq({ ...editingReq, location: e.target.value })}
+                      className="w-full px-3 py-2 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">Stage</label>
+                    <CustomSelect
+                      value={editingReq.status}
+                      onChange={(val) =>
+                        setEditingReq({ ...editingReq, status: val as Requirement['status'] })
+                      }
+                      ariaLabel="Stage"
+                      options={stageOrder}
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Client Contact</label>
+                  <label className="block text-[11px] font-semibold text-[#555958] mb-1">Assigned Recruiter</label>
                   <input
                     type="text"
-                    value={editingReq.clientContact || ''}
-                    onChange={(e) => setEditingReq({ ...editingReq, clientContact: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:border-brand-600 focus:outline-none"
+                    value={editingReq.assignedRecruiter || ''}
+                    onChange={(e) => setEditingReq({ ...editingReq, assignedRecruiter: e.target.value })}
+                    className="w-full px-3 py-2 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                   />
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">No. of Open Positions *</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={1000}
-                    step={1}
-                    value={editOpenPositions}
-                    onChange={(e) => {
-                      setEditOpenPositions(e.target.value);
-                      if (editOpenPosError) setEditOpenPosError('');
-                    }}
-                    className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none ${editOpenPosError ? 'border-rose-400 focus:border-rose-500' : 'border-slate-200 focus:border-brand-600'
-                      }`}
-                  />
-                  {editOpenPosError && (
-                    <p className="text-[11px] font-semibold text-rose-600 mt-1">{editOpenPosError}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Location</label>
-                  <input
-                    type="text"
-                    value={editingReq.location}
-                    onChange={(e) => setEditingReq({ ...editingReq, location: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:border-brand-600 focus:outline-none"
+                  <label className="block text-[11px] font-semibold text-[#555958] mb-1">Required Skills</label>
+                  <SkillTagInput
+                    value={editingReq.skillsRequired}
+                    onChange={(nextCsv) => setEditingReq({ ...editingReq, skillsRequired: nextCsv })}
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Stage</label>
-                  <CustomSelect
-                    value={editingReq.status}
-                    onChange={(val) =>
-                      setEditingReq({ ...editingReq, status: val as Requirement['status'] })
-                    }
-                    ariaLabel="Stage"
-                    options={stageOrder}
-                  />
-                </div>
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Assigned Recruiter</label>
-                <input
-                  type="text"
-                  value={editingReq.assignedRecruiter || ''}
-                  onChange={(e) => setEditingReq({ ...editingReq, assignedRecruiter: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:border-brand-600 focus:outline-none"
+                <RoleSummaryField
+                  label="Role Scope & Public Summary"
+                  value={editingReq.publicDescription || ''}
+                  onChange={(nextHtml) =>
+                    setEditingReq({ ...editingReq, publicDescription: nextHtml })
+                  }
+                  onAutoFill={() =>
+                    setEditingReq({
+                      ...editingReq,
+                      publicDescription: buildClientSafeSummaryHtml({
+                        opportunityTitle: editingReq.opportunityTitle,
+                        openPositions: Number(editOpenPositions) || editingReq.openPositions || 1,
+                        workModel: editingReq.workModel,
+                        location: editingReq.location,
+                        skillsRequired: editingReq.skillsRequired,
+                        companyName: editingReq.companyName,
+                        rawEmailText: editingReq.rawEmailText,
+                      }),
+                    })
+                  }
+                  minHeight={105}
+                  maxHeight={240}
                 />
               </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Required Skills</label>
-                <SkillTagInput
-                  value={editingReq.skillsRequired}
-                  onChange={(nextCsv) => setEditingReq({ ...editingReq, skillsRequired: nextCsv })}
-                />
-              </div>
-
-              <RoleSummaryField
-                label="Role Scope & Public Summary"
-                value={editingReq.publicDescription || ''}
-                onChange={(nextHtml) =>
-                  setEditingReq({ ...editingReq, publicDescription: nextHtml })
-                }
-                onAutoFill={() =>
-                  setEditingReq({
-                    ...editingReq,
-                    publicDescription: buildClientSafeSummaryHtml({
-                      opportunityTitle: editingReq.opportunityTitle,
-                      openPositions: Number(editOpenPositions) || editingReq.openPositions || 1,
-                      workModel: editingReq.workModel,
-                      location: editingReq.location,
-                      skillsRequired: editingReq.skillsRequired,
-                      companyName: editingReq.companyName,
-                      rawEmailText: editingReq.rawEmailText,
-                    }),
-                  })
-                }
-                minHeight={105}
-                maxHeight={240}
-              />
-
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2.5 flex-shrink-0">
                 <button
                   type="button"
                   disabled={isUpdatingReq}
                   onClick={() => setEditingReq(null)}
-                  className="h-8 px-3.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 transition-colors cursor-pointer"
+                  className="h-9 px-4 bg-white border border-[#d5d4ce] rounded-full text-xs font-semibold text-[#0e100f] hover:bg-[#eeede7] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <ActionButton
                   type="submit"
+                  variant="primary"
+                  size="md"
                   loading={isUpdatingReq}
                   loadingText="Saving..."
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-semibold cursor-pointer"
                 >
                   Save Changes
                 </ActionButton>

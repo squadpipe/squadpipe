@@ -1966,16 +1966,61 @@ router.post('/taxonomies', requireRole([UserRole.ADMINISTRATOR]), async (req: Re
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const mappedCat = mapTaxonomyCategory(req.body.category);
-    const trimmed = String(req.body.optionValue || '').trim();
-    if (!mappedCat || !trimmed) {
-      return res.status(400).json({ success: false, message: 'Valid category and optionValue are required' });
+    const rawInputs: unknown[] = Array.isArray(req.body.optionValues)
+      ? req.body.optionValues
+      : req.body.optionValue !== undefined
+        ? [req.body.optionValue]
+        : [];
+    const seen = new Set<string>();
+    const values: string[] = [];
+    for (const entry of rawInputs) {
+      const trimmed = String(entry ?? '').trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      values.push(trimmed);
     }
-    const item = await prisma.masterTaxonomy.upsert({
-      where: { tenantId_category_optionValue: { tenantId, category: mappedCat, optionValue: trimmed } },
-      update: { active: true },
-      create: { tenantId, category: mappedCat, optionValue: trimmed, active: true },
+    if (!mappedCat || values.length === 0) {
+      return res.status(400).json({ success: false, message: 'Valid category and at least one optionValue are required' });
+    }
+
+    const items = await prisma.$transaction(async (tx) => {
+      const maxOrder = await tx.masterTaxonomy.aggregate({
+        where: { tenantId, category: mappedCat },
+        _max: { sortOrder: true },
+      });
+      let nextOrder = (maxOrder._max.sortOrder ?? -1) + 1;
+      const saved = [];
+      for (const optionValue of values) {
+        const existing = await tx.masterTaxonomy.findUnique({
+          where: { tenantId_category_optionValue: { tenantId, category: mappedCat, optionValue } },
+        });
+        if (existing) {
+          saved.push(
+            await tx.masterTaxonomy.update({
+              where: { id: existing.id },
+              data: { active: true },
+            })
+          );
+        } else {
+          saved.push(
+            await tx.masterTaxonomy.create({
+              data: {
+                tenantId,
+                category: mappedCat,
+                optionValue,
+                active: true,
+                sortOrder: nextOrder++,
+              },
+            })
+          );
+        }
+      }
+      return saved;
     });
-    res.status(201).json({ success: true, data: item });
+
+    res.status(201).json({ success: true, data: items[0], items });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'Failed to add taxonomy option' });
   }

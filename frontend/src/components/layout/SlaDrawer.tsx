@@ -91,19 +91,17 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
       isOpen={isOpen}
       onBackdropClick={onClose}
       zIndexClass="z-50"
-      backdropClassName="bg-slate-900/40 backdrop-blur-sm flex justify-end pl-10"
-      panelClassName="w-screen max-w-md bg-white h-full border-l border-slate-200 card-shadow flex flex-col overflow-hidden"
+      backdropClassName="bg-[#060707]/45 backdrop-blur-[2px] flex justify-end pl-10"
+      panelClassName="w-screen max-w-md bg-white h-full border-l border-[#e8e7e2] popover-shadow flex flex-col overflow-hidden"
       ariaLabel="Action Center"
     >
       {/* Header */}
-      <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-600">
-            <Bell className="w-4 h-4" />
-          </div>
+      <div className="px-6 py-4 border-b border-[#eeede7] flex items-center justify-between bg-white">
+        <div className="flex items-center gap-2.5">
+          <Bell className="w-4 h-4 text-[#0f5c56] shrink-0" />
           <div>
-            <h3 className="font-semibold text-slate-900 text-sm">Action Center</h3>
-            <p className="text-[11px] text-slate-500">
+            <h3 className="font-bold text-[#0e100f] text-sm tracking-[-0.018em]">Action Center</h3>
+            <p className="text-[11px] text-[#7c817f]">
               {pendingCount} {pendingCount === 1 ? 'reminder' : 'reminders'} needing your attention
             </p>
           </div>
@@ -114,7 +112,7 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
               onClick={handleRefresh}
               disabled={isEvaluating}
               title="Check reminders now"
-              className="w-7 h-7 inline-flex items-center justify-center text-slate-500 hover:text-brand-600 rounded-lg hover:bg-slate-100 disabled:opacity-50 cursor-pointer transition-colors"
+              className="w-8 h-8 inline-flex items-center justify-center text-[#7c817f] hover:text-[#0f5c56] rounded-full hover:bg-[#f5f4f0] disabled:opacity-50 cursor-pointer transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isEvaluating ? 'animate-spin' : ''}`} />
             </button>
@@ -122,7 +120,7 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
           <button
             onClick={onClose}
             aria-label="Close drawer"
-            className="w-7 h-7 inline-flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer transition-colors"
+            className="w-8 h-8 inline-flex items-center justify-center text-[#7c817f] hover:text-[#0e100f] rounded-full hover:bg-[#f5f4f0] cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -130,7 +128,7 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
       </div>
 
       {/* Filter Pills */}
-      <div className="px-6 py-3 border-b border-slate-100 flex gap-1.5 overflow-x-auto no-scrollbar bg-white">
+      <div className="px-6 py-2.5 border-b border-[#e8e7e2] flex gap-1.5 overflow-x-auto no-scrollbar bg-[#f5f4f0]">
         {SLA_TABS.map((tab) => {
           const count =
             tab.id === 'All'
@@ -142,15 +140,15 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer border ${activeTab === tab.id
-                ? 'bg-white text-slate-900 border-slate-300'
-                : 'bg-slate-50/90 text-slate-600 border-transparent hover:text-slate-900 hover:bg-slate-100/80'
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer border ${activeTab === tab.id
+                ? 'bg-[#0e100f] text-white border-[#0e100f]'
+                : 'bg-white text-[#555958] border-[#e8e7e2] hover:text-[#0e100f]'
                 }`}
             >
               <span>{tab.label}</span>
               {count > 0 && (
                 <span
-                  className={`text-[11px] tabular-nums ${activeTab === tab.id ? 'text-brand-600 font-bold' : 'text-slate-400 font-medium'
+                  className={`text-[11px] tabular-nums ${activeTab === tab.id ? 'text-[#2dd4bf] font-bold' : 'text-[#7c817f] font-medium'
                     }`}
                 >
                   {count}
@@ -162,20 +160,20 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
       </div>
 
       {/* Task List */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-3">
+      <div className="flex-1 overflow-y-auto bg-[#fafaf8] p-5 space-y-3 custom-scrollbar">
         {filteredTasks.length === 0 ? (
-          <div className="text-center py-12 text-slate-400 text-xs">
-            <CheckCheck className="w-7 h-7 mx-auto mb-2 text-emerald-400" />
-            <p className="font-semibold text-slate-600">All clear!</p>
+          <div className="text-center py-12 text-[#7c817f] text-xs">
+            <CheckCheck className="w-7 h-7 mx-auto mb-2 text-[#0f5c56]" />
+            <p className="font-semibold text-[#0e100f]">All clear!</p>
             <p className="mt-1">No pending reminders in this category.</p>
           </div>
         ) : (
           filteredTasks.map((item) => (
             <div
               key={item.id}
-              className={`p-4 rounded-xl border transition-all ${item.done
-                ? 'bg-slate-50/60 border-slate-200 opacity-60'
-                : 'bg-white border-slate-200 card-shadow hover:border-slate-300'
+              className={`p-4 rounded-2xl border transition-all ${item.done
+                ? 'bg-[#f5f4f0]/60 border-[#e8e7e2] opacity-60'
+                : 'bg-white border-[#e8e7e2] card-shadow hover:border-[#d5d4ce]'
                 }`}
             >
               <div className="flex items-start justify-between gap-3">
@@ -293,7 +291,7 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
                 )}
 
               {!item.done && (
-                <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-end gap-2 flex-wrap">
+                <div className="mt-3 pt-3 border-t border-[#eeede7] flex items-center justify-end gap-2 flex-wrap">
                   {(item.agentPayload?.kind === 'followup_draft' ||
                     item.agentPayload?.kind === 'renewal_draft') &&
                     item.agentPayload.draftBody && (
@@ -301,12 +299,12 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopyDraftMessage(item)}
-                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="h-8 px-3 rounded-full text-[11px] font-semibold bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#d5d4ce] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           {copiedTaskId === item.id ? (
                             <>
-                              <Check className="w-3 h-3 text-emerald-600" />
-                              <span className="text-emerald-700">Copied</span>
+                              <Check className="w-3 h-3 text-[#0f5c56]" />
+                              <span className="text-[#0f5c56]">Copied</span>
                             </>
                           ) : (
                             <>
@@ -322,7 +320,7 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
                             item.agentPayload.draftSubject || ''
                           )}&body=${encodeURIComponent(item.agentPayload.draftBody)}`}
                           title="Open draft in email app"
-                          className="p-1.5 rounded-lg text-slate-600 hover:text-brand-600 border border-slate-200 bg-white hover:bg-slate-50 transition-colors"
+                          className="h-8 w-8 rounded-full text-[#555958] hover:text-[#0e100f] border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] inline-flex items-center justify-center transition-colors"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
@@ -331,9 +329,9 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
 
                   <button
                     onClick={() => onTaskAction(item)}
-                    className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-8 px-3.5 rounded-full text-[11px] font-semibold bg-[#0e100f] hover:bg-[#1c1f1e] text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <Zap className="w-3 h-3 text-brand-600" />
+                    <Zap className="w-3 h-3 text-[#2dd4bf]" />
                     <span>
                       {item.agentPayload?.kind === 'candidate_shortlist'
                         ? 'Review & Attach'
@@ -348,9 +346,9 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="px-6 py-3.5 border-t border-slate-100 bg-white text-[11px] text-slate-500 flex justify-between items-center">
+      <div className="px-6 py-3.5 border-t border-[#e8e7e2] bg-[#f5f4f0] text-[11px] text-[#7c817f] flex justify-between items-center">
         <span>Automatic Reminders Active</span>
-        <span className="text-[11px] bg-white border border-slate-200/90 px-2 py-0.5 rounded-full font-medium text-slate-600">
+        <span className="text-[11px] bg-white border border-[#e8e7e2] px-2.5 py-0.5 rounded-full font-medium text-[#0e100f]">
           Auto-Checking
         </span>
       </div>

@@ -24,13 +24,13 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   >
     <div className="min-w-0">
       <div className="flex items-center gap-2.5 flex-wrap">
-        <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug truncate">
+        <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug truncate">
           {title}
         </h1>
         {badges}
       </div>
       {subtitle && (
-        <p className="text-xs text-slate-500 mt-1 leading-relaxed">{subtitle}</p>
+        <p className="text-xs text-[#7c817f] mt-1 leading-relaxed">{subtitle}</p>
       )}
     </div>
     {actions && (

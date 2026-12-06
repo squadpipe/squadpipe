@@ -247,15 +247,15 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
   if (isEdit && !initialRequirement) {
     return (
       <section className="max-w-3xl mx-auto px-1 sm:px-2 lg:px-4 py-16 text-center space-y-4">
-        <div className="bg-white rounded-xl border border-slate-200/90 p-8 card-shadow space-y-3">
-          <h2 className="text-base font-semibold text-slate-900">Requirement Not Found</h2>
-          <p className="text-xs text-slate-500">
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] p-8 card-shadow space-y-3">
+          <h2 className="text-base font-semibold text-[#0e100f]">Requirement Not Found</h2>
+          <p className="text-xs text-[#7c817f]">
             This requisition may have been deleted or could not be loaded.
           </p>
           <button
             type="button"
             onClick={onBack}
-            className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-slate-50 cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-white border border-[#d5d4ce] text-[#0e100f] text-xs font-semibold hover:bg-[#f5f4f0] cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{backLabel}</span>
@@ -282,16 +282,17 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
               type="button"
               disabled={isSaving}
               onClick={() => guardNavigation(onBack)}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <ActionButton
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => handleSubmit()}
               loading={isSaving}
               loadingText={isEdit ? 'Saving...' : 'Creating...'}
-              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
             >
               {isEdit ? 'Save Changes' : 'Create Requirement'}
             </ActionButton>
@@ -316,7 +317,7 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                 className="tabular-nums"
               />
             )}
-            <span className="hidden md:inline text-[11px] text-slate-400">
+            <span className="hidden md:inline text-[11px] text-[#7c817f]">
               Press ⌘S to save
             </span>
           </>
@@ -326,9 +327,9 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
             <button
               type="button"
               onClick={() => guardNavigation(onOpenFromEmail)}
-              className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-teal-200 text-slate-700 hover:text-slate-900 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <AiIcon className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+              <AiIcon className="w-3.5 h-3.5 text-[#0f5c56] shrink-0" />
               <span>Parse from Email</span>
               <AiTag />
             </button>
@@ -343,10 +344,10 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
       >
         <div className="lg:col-span-8 space-y-5 text-xs">
           {/* Card 1: Core Role & Client Context */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-2.5 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-slate-900">Role &amp; client context</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-2.5 border-b border-[#eeede7]">
+              <h2 className="text-sm font-semibold text-[#0e100f]">Role &amp; client context</h2>
+              <p className="text-xs text-[#7c817f] mt-0.5">
                 Primary opportunity title, hiring company, hiring lead, and capacity.
               </p>
             </div>
@@ -361,8 +362,8 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                   value={form.opportunityTitle}
                   onChange={(e) => setForm({ ...form, opportunityTitle: e.target.value })}
                   placeholder="e.g. Lead AWS Cloud Architect"
-                  className={`w-full px-3 py-2 border rounded-lg text-xs font-medium focus:outline-none ${
-                    isTitleInvalid ? INVALID_FIELD_CLASSES : 'border-slate-200 bg-white focus:border-brand-600'
+                  className={`w-full h-9 px-3 border rounded-xl text-xs font-medium text-[#0e100f] focus:outline-none ${
+                    isTitleInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -392,10 +393,10 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                     sublabel: c.location,
                   }))}
                   placeholder="Select or type client company..."
-                  inputClassName={`w-full pl-3 pr-7 py-2 border rounded-lg text-xs font-medium focus:outline-none ${
+                  inputClassName={`w-full h-9 pl-3 pr-7 border rounded-xl text-xs font-medium text-[#0e100f] focus:outline-none ${
                     isCompanyInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 bg-white focus:border-brand-600'
+                      : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -407,7 +408,7 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                   value={form.clientContact}
                   onChange={(e) => setForm({ ...form, clientContact: e.target.value })}
                   placeholder="e.g. Robert Vance"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs font-medium focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs font-medium text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </FormField>
 
@@ -416,7 +417,7 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                   value={form.clientContactTitle}
                   onChange={(e) => setForm({ ...form, clientContactTitle: e.target.value })}
                   placeholder="e.g. VP Global Infrastructure"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </FormField>
             </div>
@@ -435,10 +436,10 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                   value={form.openPositions}
                   onChange={(e) => setForm({ ...form, openPositions: e.target.value })}
                   placeholder="1"
-                  className={`w-full px-3 py-2 border rounded-lg text-xs font-medium focus:outline-none ${
+                  className={`w-full h-9 px-3 border rounded-xl text-xs font-medium text-[#0e100f] focus:outline-none ${
                     isOpenPosInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 bg-white focus:border-brand-600'
+                      : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -448,21 +449,21 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                   value={form.location}
                   onChange={(e) => setForm({ ...form, location: e.target.value })}
                   placeholder="e.g. Austin, TX or Remote"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </FormField>
 
               <FormField label="Work Model">
-                <div className="grid grid-cols-3 bg-slate-50/90 p-0.5 rounded-lg border border-slate-200 gap-0.5">
+                <div className="grid grid-cols-3 bg-[#f5f4f0] p-0.5 rounded-full border border-[#e8e7e2] gap-0.5">
                   {(['Remote', 'Hybrid', 'Onsite'] as const).map((wm) => (
                     <button
                       type="button"
                       key={wm}
                       onClick={() => setForm({ ...form, workModel: wm })}
-                      className={`h-7 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                      className={`h-8 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                         form.workModel === wm
-                          ? 'bg-white text-slate-900 border border-slate-200/90'
-                          : 'text-slate-500 hover:text-slate-800 border border-transparent'
+                          ? 'bg-[#0e100f] text-white'
+                          : 'text-[#555958] hover:text-[#0e100f] border border-transparent'
                       }`}
                     >
                       {wm}
@@ -474,10 +475,10 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
           </div>
 
           {/* Card 2: Compensation, Pipeline Stage & Skills */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-2.5 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-slate-900">Rates, assignment &amp; skills</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-2.5 border-b border-[#eeede7]">
+              <h2 className="text-sm font-semibold text-[#0e100f]">Rates, assignment &amp; skills</h2>
+              <p className="text-xs text-[#7c817f] mt-0.5">
                 Commercial rate envelope, desk ownership, and technical requirements.
               </p>
             </div>
@@ -490,7 +491,7 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                   value={form.targetBillRate}
                   onChange={(e) => setForm({ ...form, targetBillRate: e.target.value })}
                   placeholder="115"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </FormField>
 
@@ -501,7 +502,7 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                   value={form.targetPayRate}
                   onChange={(e) => setForm({ ...form, targetPayRate: e.target.value })}
                   placeholder="86"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </FormField>
 
@@ -544,10 +545,10 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
           </div>
 
           {/* Card 3: Public Summary & Internal Notes */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-2.5 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-slate-900">Public description &amp; notes</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-2.5 border-b border-[#eeede7]">
+              <h2 className="text-sm font-semibold text-[#0e100f]">Public description &amp; notes</h2>
+              <p className="text-xs text-[#7c817f] mt-0.5">
                 Client-safe overview shown on application links and private internal remarks.
               </p>
             </div>
@@ -581,7 +582,7 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
                 onChange={(e) => setForm({ ...form, rawEmailText: e.target.value })}
                 rows={7}
                 placeholder="Direct client requisition details, urgency, or MSA constraints..."
-                className="w-full min-h-[168px] p-3 border border-slate-200 rounded-lg bg-white text-xs leading-relaxed resize-y focus:border-brand-600 focus:outline-none"
+                className="w-full min-h-[168px] p-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] leading-relaxed resize-y focus:border-[#0f5c56] focus:outline-none"
               />
             </FormField>
           </div>
@@ -589,10 +590,10 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
 
         {/* Sticky Right Summary & Custom Attributes */}
         <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-4 text-xs">
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-              <div className="flex items-center gap-2 font-semibold text-slate-900 text-sm">
-                <Briefcase className="w-4 h-4 text-brand-600" />
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#eeede7]">
+              <div className="flex items-center gap-2 font-semibold text-[#0e100f] text-sm">
+                <Briefcase className="w-4 h-4 text-[#0f5c56]" />
                 <span>Requisition summary</span>
               </div>
               <StatusBadge stage={form.status} size="xs" />
@@ -600,38 +601,38 @@ export const RequirementFormPage: React.FC<RequirementFormPageProps> = ({
 
             <dl className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Client</dt>
-                <dd className="font-medium text-slate-900 truncate max-w-[180px]">
+                <dt className="text-[#7c817f]">Client</dt>
+                <dd className="font-medium text-[#0e100f] truncate max-w-[180px]">
                   {form.companyName.trim() || 'Not selected'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Headcount</dt>
-                <dd className="font-medium text-slate-900 tabular-nums">
+                <dt className="text-[#7c817f]">Headcount</dt>
+                <dd className="font-medium text-[#0e100f] tabular-nums">
                   {openPosNum || 1} {openPosNum === 1 ? 'position' : 'positions'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Work Setup</dt>
-                <dd className="font-medium text-slate-900 truncate max-w-[180px]">
+                <dt className="text-[#7c817f]">Work Setup</dt>
+                <dd className="font-medium text-[#0e100f] truncate max-w-[180px]">
                   {form.workModel} · {form.location.trim() || 'Remote'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Target Rates</dt>
-                <dd className="font-medium text-slate-900 tabular-nums">
+                <dt className="text-[#7c817f]">Target Rates</dt>
+                <dd className="font-medium text-[#0e100f] tabular-nums">
                   {currencySymbol}
                   {billRateNum}/hr bill · {currencySymbol}
                   {payRateNum}/hr pay
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Skills Listed</dt>
-                <dd className="font-medium text-slate-900 tabular-nums">{skillCount}</dd>
+                <dt className="text-[#7c817f]">Skills Listed</dt>
+                <dd className="font-medium text-[#0e100f] tabular-nums">{skillCount}</dd>
               </div>
             </dl>
 
-            <div className="pt-2 border-t border-slate-100">
+            <div className="pt-2 border-t border-[#eeede7]">
               <DynamicCustomFieldsSection
                 entity="requirement"
                 values={customValues}

@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   return (
     <div
-      className={`inline-flex items-center rounded-lg border border-slate-200 bg-slate-50/90 p-0.5 shrink-0 ${
+      className={`inline-flex items-center rounded-xl border border-[#e8e7e2] bg-[#f5f4f0] p-0.5 shrink-0 ${
         fullWidth ? 'w-full' : ''
       } ${className}`}
       role="group"
@@ -45,10 +45,10 @@ export function SegmentedControl<T extends string>({
             title={opt.title}
             className={`${
               fullWidth ? 'flex-1 justify-center' : ''
-            } inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            } inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
               active
-                ? 'bg-white text-slate-900 border border-slate-200/90'
-                : 'text-slate-500 hover:text-slate-800 border border-transparent'
+                ? 'bg-white text-[#0e100f] border border-[#e8e7e2] shadow-xs'
+                : 'text-[#7c817f] hover:text-[#0e100f] border border-transparent'
             }`}
           >
             {opt.label}

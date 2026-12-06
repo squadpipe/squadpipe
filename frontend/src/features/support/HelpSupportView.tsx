@@ -416,9 +416,9 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenBilling}
-                className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-brand-600 hover:bg-slate-50 inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+                className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
               >
-                <CreditCard className="w-3.5 h-3.5" />
+                <CreditCard className="w-3.5 h-3.5 text-[#0f5c56]" />
                 <span>Billing &amp; Plans</span>
               </button>
             )}
@@ -428,14 +428,14 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
               title="Refresh support tickets"
               aria-label="Refresh support tickets"
               onClick={() => void loadTickets({ manualRefresh: true })}
-              className="h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-brand-600 hover:bg-slate-50 disabled:opacity-60 inline-flex items-center justify-center transition-colors cursor-pointer"
+              className="h-8 w-8 rounded-full border border-[#d5d4ce] bg-white text-[#555958] hover:text-[#0f5c56] hover:bg-[#f5f4f0] disabled:opacity-60 inline-flex items-center justify-center transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
             <button
               type="button"
               onClick={() => setNewTicketDrawerOpen(true)}
-              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>New Ticket</span>
@@ -453,8 +453,8 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             value: counts.total,
             hint: 'Total submitted',
             icon: LifeBuoy,
-            iconCls: 'text-slate-400',
-            activeCls: 'border-brand-500 ring-1 ring-brand-200 bg-brand-50/20',
+            iconCls: 'text-[#7c817f]',
+            activeCls: 'border-[#0f5c56] ring-1 ring-[#cde6df] bg-[#eef7f5]/50',
           },
           {
             key: 'OPEN' as const,
@@ -462,8 +462,8 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             value: counts.open,
             hint: 'Awaiting triage',
             icon: Inbox,
-            iconCls: 'text-brand-600',
-            activeCls: 'border-brand-500 ring-1 ring-brand-200 bg-brand-50/20',
+            iconCls: 'text-[#0f5c56]',
+            activeCls: 'border-[#0f5c56] ring-1 ring-[#cde6df] bg-[#eef7f5]/50',
           },
           {
             key: 'IN_REVIEW' as const,
@@ -472,7 +472,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             hint: 'Being handled',
             icon: Clock,
             iconCls: 'text-amber-600',
-            activeCls: 'border-amber-400 ring-1 ring-amber-200 bg-amber-50/20',
+            activeCls: 'border-amber-400 ring-1 ring-amber-200 bg-amber-50/40',
           },
           {
             key: 'COMPLETED' as const,
@@ -481,7 +481,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             hint: 'Completed & replied',
             icon: CheckCircle2,
             iconCls: 'text-emerald-600',
-            activeCls: 'border-emerald-500 ring-1 ring-emerald-200 bg-emerald-50/20',
+            activeCls: 'border-emerald-500 ring-1 ring-emerald-200 bg-emerald-50/40',
           },
         ].map((card) => {
           const Icon = card.icon;
@@ -491,19 +491,19 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
               key={card.key}
               type="button"
               onClick={() => setStatusFilter(card.key)}
-              className={`text-left rounded-xl border p-4 bg-white transition-all cursor-pointer card-shadow ${
-                active ? card.activeCls : 'border-slate-200/90 hover:border-slate-300'
+              className={`text-left rounded-2xl border p-4 bg-white transition-all cursor-pointer card-shadow ${
+                active ? card.activeCls : 'border-[#e8e7e2] hover:border-[#d5d4ce]'
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                 <span>{card.label}</span>
                 <Icon className={`w-3.5 h-3.5 ${card.iconCls}`} />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+                <span className="text-xl font-bold font-mono text-[#0e100f] tabular-nums">
                   {card.value}
                 </span>
-                <span className="text-[11px] text-slate-500 truncate">{card.hint}</span>
+                <span className="text-[11px] text-[#555958] truncate">{card.hint}</span>
               </div>
             </button>
           );
@@ -519,7 +519,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
       />
 
       {errorMsg && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-center justify-between">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-center justify-between">
           <span>{errorMsg}</span>
           <button
             type="button"
@@ -533,15 +533,15 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
 
       {/* Clean Tabular Ticket List */}
       <div className={STAFFING_GRID_FRAME_CLASS}>
-        <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
+        <div className="px-5 py-3.5 border-b border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f5f4f0]">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <MessageSquare className="w-4 h-4 text-brand-600 shrink-0" />
-            <h2 className="text-xs font-bold text-slate-900">Support Tickets</h2>
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold tabular-nums">
+            <MessageSquare className="w-4 h-4 text-[#0f5c56] shrink-0" />
+            <h2 className="text-xs font-bold text-[#0e100f]">Support Tickets</h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e8e7e2] text-[#0e100f] text-[10px] font-semibold tabular-nums">
               {filteredTickets.length}
             </span>
             {lastRefreshedAt && (
-              <span className="hidden md:inline text-[11px] text-slate-400">
+              <span className="hidden md:inline text-[11px] text-[#7c817f]">
                 · Synced{' '}
                 {lastRefreshedAt.toLocaleTimeString('en-US', {
                   hour: 'numeric',
@@ -551,20 +551,20 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             )}
           </div>
           <div className="relative w-full sm:w-72">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search #REQ, topic, message, reply..."
-              className="w-full h-8 pl-8 pr-8 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-brand-500"
+              className="w-full h-8 pl-8 pr-8 rounded-xl border border-[#d5d4ce] bg-white text-xs text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none focus:border-[#0f5c56]"
             />
             {search.length > 0 && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
                 aria-label="Clear search"
-                className="p-1 rounded text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                className="p-1 rounded-full text-[#7c817f] hover:text-[#0e100f] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -573,18 +573,18 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
         </div>
 
         {loading ? (
-          <div className="p-10 text-center text-xs text-slate-500">
+          <div className="p-10 text-center text-xs text-[#555958]">
             Loading support tickets...
           </div>
         ) : filteredTickets.length === 0 ? (
           <div className="p-12 text-center space-y-3 bg-white">
-            <div className="w-10 h-10 rounded-xl bg-brand-50 border border-brand-100 text-brand-600 flex items-center justify-center mx-auto">
+            <div className="w-10 h-10 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] flex items-center justify-center mx-auto">
               <LifeBuoy className="w-5 h-5" />
             </div>
-            <div className="text-sm font-bold text-slate-900">
+            <div className="text-sm font-bold text-[#0e100f]">
               {tickets.length === 0 ? 'No support tickets yet' : 'No matching tickets'}
             </div>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs text-[#555958] max-w-md mx-auto">
               {tickets.length === 0
                 ? 'Need help with workspace settings, billing quotas, or a technical issue? Open a ticket anytime and view replies here.'
                 : 'Try adjusting your search keywords or selecting All Tickets.'}
@@ -593,7 +593,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
               <button
                 type="button"
                 onClick={() => setNewTicketDrawerOpen(true)}
-                className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
                 <span>Create First Ticket</span>
@@ -629,7 +629,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                   <GridColumnHeader label="View" align="right" />
                 </tr>
               </thead>
-              <tbody className="text-slate-700">
+              <tbody className="text-[#555958]">
                 {pagedTickets.map((ticket) => {
                   const badge = STATUS_BADGE_MAP[ticket.status] || STATUS_BADGE_MAP.OPEN;
                   const quotaChips = getQuotaChips(ticket);
@@ -645,26 +645,26 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                       <td
                         className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} align-top whitespace-nowrap`}
                       >
-                        <div className="font-mono text-[11px] font-semibold text-slate-800">
+                        <div className="font-mono text-[11px] font-semibold text-[#0e100f]">
                           {formatTicketCode(ticket.id)}
                         </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
+                        <div className="text-[10px] text-[#7c817f] mt-0.5">
                           {formatShortDate(ticket.createdAt)}
                         </div>
                       </td>
 
                       <td className={`${STAFFING_GRID_CELL_CLASS} align-top max-w-md`}>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-slate-900">
+                          <span className="font-semibold text-[#0e100f]">
                             {ticket.requestTypeLabel}
                           </span>
                           {quotaChips.length > 0 && (
-                            <span className="text-[10px] text-slate-500 font-medium">
+                            <span className="text-[10px] text-[#555958] font-medium">
                               · {quotaChips.join(' · ')}
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-600 line-clamp-2 mt-0.5">
+                        <p className="text-[11px] text-[#555958] line-clamp-2 mt-0.5">
                           {ticket.message}
                         </p>
                       </td>
@@ -677,8 +677,8 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                                 latestEntry.authorType === 'ADMIN'
                                   ? 'text-emerald-700'
                                   : latestEntry.authorType === 'SYSTEM'
-                                    ? 'text-slate-600'
-                                    : 'text-brand-700'
+                                    ? 'text-[#555958]'
+                                    : 'text-[#0f5c56]'
                               }`}
                             >
                               <MailCheck
@@ -686,8 +686,8 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                                   latestEntry.authorType === 'ADMIN'
                                     ? 'text-emerald-600'
                                     : latestEntry.authorType === 'SYSTEM'
-                                      ? 'text-slate-500'
-                                      : 'text-brand-600'
+                                      ? 'text-[#7c817f]'
+                                      : 'text-[#0f5c56]'
                                 }`}
                               />
                               <span>
@@ -701,12 +701,12 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                                 · {formatShortDate(latestEntry.createdAt)}
                               </span>
                             </div>
-                            <p className="text-[11px] text-slate-800 font-medium line-clamp-2">
+                            <p className="text-[11px] text-[#0e100f] font-medium line-clamp-2">
                               {latestEntry.body}
                             </p>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-[11px] text-[#7c817f]">
                             Awaiting reply
                           </span>
                         )}
@@ -717,10 +717,10 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                       </td>
 
                       <td className={`${STAFFING_GRID_CELL_CLASS} align-top whitespace-nowrap`}>
-                        <div className="font-medium text-slate-800 text-[11px]">
+                        <div className="font-medium text-[#0e100f] text-[11px]">
                           {ticket.requesterName || 'Workspace Member'}
                         </div>
-                        <div className="text-[10px] text-slate-400">{ticket.requesterEmail}</div>
+                        <div className="text-[10px] text-[#7c817f]">{ticket.requesterEmail}</div>
                       </td>
 
                       <td className={`${STAFFING_GRID_CELL_CLASS} align-top text-right whitespace-nowrap`}>
@@ -730,10 +730,10 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                             e.stopPropagation();
                             setSelectedTicketId(ticket.id);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 group-hover:border-brand-200 group-hover:text-brand-700 group-hover:bg-brand-50/40 hover:bg-slate-50 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#d5d4ce] bg-white px-3 py-1 text-[11px] font-semibold text-[#0e100f] group-hover:border-[#0f5c56]/35 group-hover:text-[#0f5c56] group-hover:bg-[#eef7f5] hover:bg-[#f5f4f0] transition-colors cursor-pointer"
                         >
                           <span>Details</span>
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-brand-600" />
+                          <ChevronRight className="w-3.5 h-3.5 text-[#7c817f] group-hover:text-[#0f5c56]" />
                         </button>
                       </td>
                     </tr>
@@ -759,18 +759,18 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
         isOpen={Boolean(selectedTicket)}
         onBackdropClick={closeTicketDrawer}
         zIndexClass="z-[120]"
-        backdropClassName="bg-slate-900/40 backdrop-blur-[1px] flex justify-end pl-6"
-        panelClassName="bg-white h-full w-full max-w-[540px] border-l border-slate-200 shadow-2xl flex flex-col overflow-hidden text-xs"
+        backdropClassName="bg-[#0e100f]/40 backdrop-blur-[1px] flex justify-end pl-6"
+        panelClassName="bg-[#fafaf8] h-full w-full max-w-[540px] border-l border-[#e8e7e2] popover-shadow flex flex-col overflow-hidden text-xs"
         ariaLabel={
           selectedTicket ? `Support Ticket ${formatTicketCode(selectedTicket.id)}` : 'Ticket Details'
         }
       >
         {selectedTicket && (
           <>
-            <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3 bg-white shrink-0">
+            <div className="px-6 py-4 border-b border-[#eeede7] flex items-start justify-between gap-3 bg-white shrink-0">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                  <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#f5f4f0] text-[#0e100f] border border-[#e8e7e2]">
                     {formatTicketCode(selectedTicket.id)}
                   </span>
                   <StatusBadge
@@ -779,10 +779,10 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                     size="xs"
                   />
                 </div>
-                <h3 className="text-sm font-bold text-slate-900 truncate">
+                <h3 className="text-[15px] font-bold text-[#0e100f] tracking-[-0.015em] truncate">
                   {selectedTicket.requestTypeLabel}
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#555958]">
                   Submitted {formatDateTime(selectedTicket.createdAt)}
                 </p>
               </div>
@@ -790,33 +790,33 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                 type="button"
                 onClick={closeTicketDrawer}
                 aria-label="Close ticket drawer"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0 transition-colors"
+                className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Fixed Ticket Meta Summary */}
-            <div className="px-6 py-3.5 border-b border-slate-100 bg-slate-50/50 space-y-2.5 shrink-0">
-              <div className="rounded-xl border border-slate-200 bg-white p-3 grid grid-cols-2 gap-3 text-[11px]">
+            <div className="px-6 py-3.5 border-b border-[#eeede7] bg-[#fafaf8] space-y-2.5 shrink-0">
+              <div className="rounded-xl border border-[#e8e7e2] bg-white p-3 grid grid-cols-2 gap-3 text-[11px]">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#7c817f]">
                     Submitted By
                   </div>
-                  <div className="font-semibold text-slate-800 mt-0.5 truncate">
+                  <div className="font-semibold text-[#0e100f] mt-0.5 truncate">
                     {selectedTicket.requesterName || 'Workspace Member'}
                   </div>
-                  <div className="text-slate-500 truncate">{selectedTicket.requesterEmail}</div>
+                  <div className="text-[#555958] truncate">{selectedTicket.requesterEmail}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#7c817f]">
                     Workspace Plan
                   </div>
-                  <div className="font-mono font-semibold text-slate-800 mt-0.5 truncate">
+                  <div className="font-mono font-semibold text-[#0e100f] mt-0.5 truncate">
                     {selectedTicket.currentPlanCode || currentPlanLabel}
                   </div>
                   {selectedTicket.contactPhone && (
-                    <div className="text-slate-500 inline-flex items-center gap-1 mt-0.5">
+                    <div className="text-[#555958] inline-flex items-center gap-1 mt-0.5">
                       <Phone className="w-3 h-3" />
                       {selectedTicket.contactPhone}
                     </div>
@@ -826,13 +826,13 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
 
               {getQuotaChips(selectedTicket).length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#7c817f] mr-1">
                     Requested:
                   </span>
                   {getQuotaChips(selectedTicket).map((chip) => (
                     <span
                       key={chip}
-                      className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-800 text-[10px] font-semibold"
+                      className="px-2.5 py-0.5 rounded-full bg-white border border-[#e8e7e2] text-[#0e100f] text-[10px] font-semibold"
                     >
                       {chip}
                     </span>
@@ -841,10 +841,10 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
               )}
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#555958]">
                   Conversation History
                 </div>
-                <span className="text-[10px] text-slate-400 tabular-nums">
+                <span className="text-[10px] text-[#7c817f] tabular-nums">
                   {selectedThread.length + 1} message{selectedThread.length + 1 === 1 ? '' : 's'}
                 </span>
               </div>
@@ -853,17 +853,17 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             {/* Scrollable Message Content Only */}
             <div
               ref={messageListScrollRef}
-              className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-2.5 bg-white"
+              className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-2.5 bg-[#fafaf8]"
             >
               {/* Initial Customer Request */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
-                  <span className="font-bold text-slate-700">
+              <div className="rounded-xl border border-[#e8e7e2] bg-white p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[10px] text-[#555958]">
+                  <span className="font-bold text-[#0e100f]">
                     {selectedTicket.requesterName || selectedTicket.requesterEmail} · Initial Request
                   </span>
                   <span>{formatDateTime(selectedTicket.createdAt)}</span>
                 </div>
-                <div className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+                <div className="text-xs text-[#0e100f] whitespace-pre-wrap leading-relaxed">
                   {selectedTicket.message}
                 </div>
               </div>
@@ -872,7 +872,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                 const thread = selectedThread;
                 if (thread.length === 0) {
                   return (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3.5 text-[11px] text-slate-500 leading-relaxed">
+                    <div className="rounded-xl border border-dashed border-[#d5d4ce] bg-white/70 p-3.5 text-[11px] text-[#555958] leading-relaxed">
                       Our team has received this ticket and has not posted a reply yet. Click{' '}
                       <strong>Refresh Status</strong> below anytime to check for updates.
                     </div>
@@ -892,9 +892,9 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                           }
                           setVisibleRepliesCount((prev) => prev + REPLIES_PAGE_SIZE);
                         }}
-                        className="w-full py-1.5 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        className="w-full py-1.5 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[11px] font-semibold text-[#0e100f] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
+                        <ChevronUp className="w-3.5 h-3.5 text-[#555958]" />
                         <span>
                           Show {Math.min(REPLIES_PAGE_SIZE, hiddenReplies)} older messages (
                           {hiddenReplies} more)
@@ -906,7 +906,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                         return (
                           <div
                             key={entry.id}
-                            className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-amber-900"
+                            className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-amber-900"
                           >
                             <span className="inline-flex items-center gap-1.5 font-medium">
                               <RotateCcw className="w-3 h-3 text-amber-600 shrink-0" />
@@ -925,12 +925,12 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                           className={`rounded-xl border p-3.5 space-y-1.5 ${
                             isTeam
                               ? 'border-emerald-200 bg-emerald-50/70'
-                              : 'border-brand-200 bg-brand-50/40'
+                              : 'border-[#cde6df] bg-[#eef7f5]/70'
                           }`}
                         >
                           <div
                             className={`flex flex-wrap items-center justify-between gap-2 text-[10px] ${
-                              isTeam ? 'text-emerald-800' : 'text-brand-800'
+                              isTeam ? 'text-emerald-800' : 'text-[#0f5c56]'
                             }`}
                           >
                             <span className="font-bold inline-flex items-center gap-1.5">
@@ -941,7 +941,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                                 </>
                               ) : (
                                 <>
-                                  <User className="w-3.5 h-3.5 text-brand-600" />
+                                  <User className="w-3.5 h-3.5 text-[#0f5c56]" />
                                   {entry.authorName || entry.authorEmail}
                                 </>
                               )}
@@ -950,7 +950,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                           </div>
                           <p
                             className={`text-xs whitespace-pre-wrap leading-relaxed ${
-                              isTeam ? 'text-emerald-950' : 'text-slate-900'
+                              isTeam ? 'text-emerald-950' : 'text-[#0e100f]'
                             }`}
                           >
                             {entry.body}
@@ -966,15 +966,15 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             {/* Sticky Bottom Reply & Reopen Composer */}
             <form
               onSubmit={handleSendReply}
-              className="px-6 py-4 border-t border-slate-200/80 bg-slate-50/60 space-y-3 shrink-0"
+              className="px-6 py-4 border-t border-[#e8e7e2] bg-[#f5f4f0] space-y-3 shrink-0"
             >
               <div className="flex items-center justify-between gap-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[#555958]">
                   {selectedTicket.status === 'COMPLETED' || selectedTicket.status === 'DISMISSED'
                     ? 'Reply or Reopen Ticket'
                     : 'Add Follow-up Reply'}
                 </label>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-[10px] text-[#7c817f]">
                   {selectedTicket.status === 'COMPLETED' || selectedTicket.status === 'DISMISSED'
                     ? 'Replying automatically reopens this ticket'
                     : 'Notifies our team immediately'}
@@ -982,7 +982,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
               </div>
 
               {drawerActionError && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
                   {drawerActionError}
                 </div>
               )}
@@ -1006,7 +1006,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                     ? 'Write a follow-up note if you still need help (or click Reopen Ticket)...'
                     : 'Write a follow-up question or additional details...'
                 }
-                className="w-full min-h-[96px] max-h-48 p-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 resize-y"
+                className="w-full min-h-[96px] max-h-48 p-3 rounded-xl border border-[#d5d4ce] bg-white text-xs text-[#0e100f] focus:outline-none focus:border-[#0f5c56] focus:ring-1 focus:ring-[#0f5c56] resize-y"
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1014,7 +1014,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                   type="button"
                   disabled={refreshing || replyBusy || reopenBusy}
                   onClick={() => void loadTickets({ manualRefresh: true })}
-                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
                   <span>Refresh Status</span>
@@ -1027,7 +1027,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                       type="button"
                       disabled={replyBusy || reopenBusy}
                       onClick={() => void handleReopenTicket()}
-                      className="h-8 px-3 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      className="h-8 px-3.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                     >
                       <RotateCcw className={`w-3.5 h-3.5 ${reopenBusy ? 'animate-spin' : ''}`} />
                       <span>{reopenBusy ? 'Reopening...' : 'Reopen Ticket'}</span>
@@ -1036,7 +1036,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                   <button
                     type="submit"
                     disabled={replyBusy || reopenBusy || replyDraft.trim().length < 2}
-                    className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>

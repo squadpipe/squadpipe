@@ -100,30 +100,28 @@ export const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
     isOpen={isOpen}
     onBackdropClick={onCancelLeave}
     zIndexClass="z-[80]"
-    panelClassName="bg-white rounded-xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden"
+    panelClassName="bg-[#fafaf8] rounded-2xl popover-shadow max-w-md w-full border border-[#e8e7e2] overflow-hidden"
     ariaLabel={title}
   >
-    <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-start gap-3.5">
-      <div className="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center shrink-0">
-        <Warning className="w-4 h-4" weight="duotone" />
-      </div>
+    <div className="px-6 py-5 bg-white border-b border-[#eeede7] flex items-start gap-3">
+      <Warning className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" weight="duotone" />
       <div className="min-w-0 space-y-1">
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        <p className="text-xs text-slate-500 leading-relaxed">{description}</p>
+        <h3 className="text-[15px] font-semibold text-[#0e100f] tracking-[-0.015em]">{title}</h3>
+        <p className="text-xs text-[#555958] leading-relaxed">{description}</p>
       </div>
     </div>
-    <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2 text-xs">
+    <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2 text-xs">
       <button
         type="button"
         onClick={onCancelLeave}
-        className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+        className="h-8 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-[11px] font-semibold transition-colors cursor-pointer"
       >
         Keep Editing
       </button>
       <button
         type="button"
         onClick={onConfirmLeave}
-        className="h-8 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer"
+        className="h-8 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
       >
         Discard Changes
       </button>
