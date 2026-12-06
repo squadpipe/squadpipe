@@ -1475,6 +1475,36 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
         onBack={onBack}
         codePill={reqView.code}
         title={reqView.opportunityTitle}
+        rightSlot={
+          publicFormEnabled && publicShareUrl ? (
+            <button
+              type="button"
+              onClick={handleCopyPublicLink}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f5c56] hover:underline cursor-pointer transition-colors"
+            >
+              {copiedPublicLink ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-emerald-700">Copied intake link</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  <span>Copy intake link</span>
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={isUpdatingPublicForm}
+              onClick={() => updatePublicFormConfig({ enabled: true })}
+              className="text-xs font-semibold text-[#0f5c56] hover:underline cursor-pointer disabled:opacity-50"
+            >
+              {isUpdatingPublicForm ? 'Enabling intake link...' : 'Enable intake link'}
+            </button>
+          )
+        }
       />
 
       {/* Top Title, Stage Pill & Primary Actions */}
@@ -1494,16 +1524,19 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             />
           </div>
 
-          <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-[#7c817f]">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#555958]">
+          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#555958]">
+            <span className="inline-flex items-center gap-1.5 font-medium">
               <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
               <span>{reqView.companyName}</span>
             </span>
             {locationLabel && (
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
-                <span>{locationLabel}</span>
-              </span>
+              <>
+                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
+                <span className="inline-flex items-center gap-1 text-[#7c817f]">
+                  <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
+                  <span>{locationLabel}</span>
+                </span>
+              </>
             )}
             {workModelLabel &&
               !locationLabel.toLowerCase().includes(workModelLabel.toLowerCase()) && (
@@ -1522,6 +1555,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             <button
               type="button"
               title="Edit Requirement Details"
+              aria-label="Edit Requirement Details"
               onClick={() => {
                 if (onEditReq) {
                   onEditReq(reqView);
@@ -1532,10 +1566,9 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 setEditOpenPosError('');
                 setIsEditing(true);
               }}
-              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 w-9 rounded-full border border-[#d5d4ce] bg-white text-[#555958] hover:text-[#0e100f] hover:bg-[#fafaf8] inline-flex items-center justify-center transition-colors cursor-pointer"
             >
-              <Pencil className="w-3 h-3 text-[#555958]" />
-              <span>Edit</span>
+              <Pencil className="w-3.5 h-3.5" />
             </button>
           )}
 
@@ -1558,7 +1591,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
       <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
           {/* 1. Hiring Lead */}
-          <div className="px-6 py-4 space-y-2.5 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Hiring lead
             </div>
@@ -1579,12 +1612,12 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             </div>
           </div>
 
-          {/* 2. Owner */}
-          <div className="px-6 py-4 space-y-2.5 min-w-0">
+          {/* 2. Owner & Funnel */}
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Owner
+              Owner &amp; funnel
             </div>
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-start gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
                 {ownerInitials}
               </div>
@@ -1592,12 +1625,16 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 <div className="font-semibold text-[#0e100f] leading-snug break-words">
                   {assignedRecruiterLabel}
                 </div>
+                <div className="text-[11px] text-[#7c817f] leading-snug mt-0.5 tabular-nums">
+                  {submissions.length} {submissions.length === 1 ? 'applicant' : 'applicants'} &middot;{' '}
+                  {interviewApplicantsCount} interview
+                </div>
               </div>
             </div>
           </div>
 
           {/* 3. Commercial Rates */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Commercial rates
             </div>
@@ -1608,38 +1645,37 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
               </>
             ) : reqView.targetBillRate || reqView.maxBillRate || reqView.targetPayRate ? (
               <>
-                <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums leading-none">
+                <div className="flex items-baseline gap-1 flex-wrap">
+                  <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em] leading-none">
                     {reqView.targetBillRate
                       ? `${currencySymbol}${reqView.targetBillRate}`
                       : 'TBD'}
                   </span>
                   {reqView.targetBillRate ? (
-                    <span className="text-[11px] text-[#7c817f] font-medium">/hr billed</span>
+                    <span className="text-xs text-[#7c817f] font-medium">/hr billed</span>
                   ) : null}
                   {reqView.maxBillRate && reqView.maxBillRate !== reqView.targetBillRate ? (
-                    <span className="text-[11px] font-medium text-[#7c817f]">
+                    <span className="text-[11px] font-medium text-[#7c817f] ml-1">
                       (Max {currencySymbol}
                       {reqView.maxBillRate})
                     </span>
                   ) : null}
                 </div>
-                <div className="text-[11px] text-[#7c817f] flex items-center gap-3 flex-wrap">
-                  <span>
-                    Target pay{' '}
-                    <strong className="font-semibold text-[#555958] font-mono">
-                      {reqView.targetPayRate
-                        ? `${currencySymbol}${reqView.targetPayRate}/hr`
-                        : 'TBD'}
-                    </strong>
+                <div className="flex items-center gap-2 flex-wrap text-xs">
+                  <span className="text-[#555958] font-medium tabular-nums">
+                    Pay{' '}
+                    {reqView.targetPayRate
+                      ? `${currencySymbol}${reqView.targetPayRate}/hr`
+                      : 'TBD'}
                   </span>
                   {commercialSpread !== null && (
-                    <span>
-                      Spread{' '}
-                      <strong className="font-semibold text-emerald-700 font-mono">
-                        {currencySymbol}
-                        {commercialSpread}/hr
-                      </strong>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] text-[11px] font-semibold tabular-nums">
+                      {commercialSpread >= 0 ? '+' : ''}
+                      {currencySymbol}
+                      {commercialSpread} spread
+                      {targetBillNum > 0
+                        ? ` · ${Math.round((commercialSpread / targetBillNum) * 100)}%`
+                        : ''}
                     </span>
                   )}
                 </div>
@@ -1649,51 +1685,27 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             )}
           </div>
 
-          {/* 4. Fulfillment & Public Link */}
-          <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Fulfillment
+          {/* 4. Fulfillment Gauge */}
+          <div className="px-5 py-4 space-y-2 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                Fulfillment
+              </span>
+              <span className="text-xs font-semibold text-[#0f5c56] tabular-nums">
+                {fillPercent}%
+              </span>
             </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="leading-none">
-                <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
-                  {filledPositions}/{openPositions}
-                </span>
-                <span className="text-[11px] text-[#7c817f] ml-1.5">filled</span>
-              </div>
-              {publicFormEnabled && publicShareUrl ? (
-                <button
-                  type="button"
-                  onClick={handleCopyPublicLink}
-                  className="text-[11px] font-semibold text-[#555958] hover:text-[#0f5c56] inline-flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  {copiedPublicLink ? (
-                    <>
-                      <Check className="w-3 h-3 text-emerald-600" />
-                      <span className="text-emerald-700">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3 text-[#7c817f]" />
-                      <span>Copy link</span>
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={isUpdatingPublicForm}
-                  onClick={() => updatePublicFormConfig({ enabled: true })}
-                  className="text-[11px] font-semibold text-[#0f5c56] hover:underline cursor-pointer disabled:opacity-50"
-                >
-                  {isUpdatingPublicForm ? 'Enabling...' : 'Enable link'}
-                </button>
-              )}
+            <div className="flex items-baseline gap-1.5 leading-none">
+              <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
+                {filledPositions}/{openPositions}
+              </span>
+              <span className="text-xs text-[#7c817f] font-medium">filled</span>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-[#f5f4f0] overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[#eeede7] overflow-hidden pt-0">
               <div
-                className={`h-full rounded-full transition-all ${isPositionsFull ? 'bg-emerald-600' : 'bg-[#0f5c56]'
-                  }`}
+                className={`h-full rounded-full transition-all ${
+                  isPositionsFull ? 'bg-emerald-600' : 'bg-[#0f5c56]'
+                }`}
                 style={{ width: `${fillPercent}%` }}
               />
             </div>
@@ -1706,20 +1718,6 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             label="REQUIRED SKILLS"
             skills={skills}
             initialVisibleCount={4}
-            onEdit={
-              onEditReq || onUpdateReq
-                ? () => {
-                  if (onEditReq) {
-                    onEditReq(reqView);
-                    return;
-                  }
-                  setEditForm(reqView);
-                  setEditOpenPositions(String(reqView.openPositions || 1));
-                  setEditOpenPosError('');
-                  setIsEditing(true);
-                }
-                : undefined
-            }
           />
         )}
       </div>

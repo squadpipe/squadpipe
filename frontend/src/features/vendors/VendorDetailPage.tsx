@@ -381,24 +381,24 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
           </div>
 
           {/* 4. Bench & Est. Monthly Payout */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Bench &amp; active C2C
             </div>
             <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-              <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
+              <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
                 {vendorCandidates.length}
               </span>
-              <span className="text-[11px] text-[#7c817f] font-medium">
+              <span className="text-xs text-[#7c817f] font-medium">
                 bench &middot;{' '}
-                <strong className="font-semibold text-emerald-700">
+                <strong className="font-semibold text-[#0f5c56]">
                   {activeVendorPlacements.length} active
                 </strong>
               </span>
             </div>
             <div className="text-[11px] text-[#7c817f] leading-snug">
               Est. Payout:{' '}
-              <span className="font-mono font-semibold text-[#555958]">
+              <span className="font-semibold text-[#555958] tabular-nums">
                 <MaskedValue
                   value={
                     monthlyVendorPayout > 0
@@ -417,8 +417,6 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
           label="SPECIALIZATIONS"
           skills={specializations}
           initialVisibleCount={4}
-          editLabel="Edit skills"
-          onEdit={onEditVendor ? () => navigateToEdit('profile') : undefined}
         />
       </div>
 

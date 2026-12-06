@@ -490,17 +490,17 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
           </div>
 
           {/* 4. Live Workload */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Live workload
             </div>
             <div className="flex items-baseline gap-2 flex-wrap leading-none">
-              <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
+              <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
                 {openReqCount}
               </span>
-              <span className="text-[11px] text-[#7c817f] font-medium">
+              <span className="text-xs text-[#7c817f] font-medium">
                 open reqs &middot;{' '}
-                <strong className="font-semibold text-emerald-700">
+                <strong className="font-semibold text-[#0f5c56]">
                   {activePlacementCount} placed
                 </strong>
               </span>

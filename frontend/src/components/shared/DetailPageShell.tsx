@@ -167,8 +167,8 @@ export const DetailExpandableSkillsBar: React.FC<DetailExpandableSkillsBarProps>
     <div
       className={
         embedded
-          ? 'border-t border-[#eeede7] bg-white px-6 py-3.5 flex items-start justify-between gap-4 text-xs'
-          : 'bg-white rounded-2xl border border-[#e8e7e2] card-shadow px-6 py-3.5 flex items-start justify-between gap-4 text-xs'
+          ? 'border-t border-[#eeede7] bg-[#fafaf8]/60 px-5 sm:px-6 py-3 flex items-start justify-between gap-4 text-xs'
+          : 'bg-white rounded-2xl border border-[#e8e7e2] card-shadow px-5 sm:px-6 py-3.5 flex items-start justify-between gap-4 text-xs'
       }
     >
       <div className="flex items-start gap-2.5 flex-wrap sm:flex-nowrap flex-1 min-w-0">

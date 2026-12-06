@@ -449,6 +449,8 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
             {(onEditCandidate || onUpdateCandidate) && (
               <button
                 type="button"
+                title="Edit Profile"
+                aria-label="Edit Profile"
                 onClick={() => {
                   if (onEditCandidate) {
                     onEditCandidate(candidate);
@@ -456,10 +458,9 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
                   }
                   setIsEditing(true);
                 }}
-                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 w-9 rounded-full border border-[#d5d4ce] bg-white text-[#555958] hover:text-[#0e100f] hover:bg-[#fafaf8] inline-flex items-center justify-center transition-colors cursor-pointer"
               >
-                <Pencil className="w-3 h-3 text-[#555958]" />
-                <span>Edit Profile</span>
+                <Pencil className="w-3.5 h-3.5" />
               </button>
             )}
 
@@ -611,7 +612,7 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
       <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
           {/* 1. Contact & Relocation */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Contact &amp; relocation
             </div>
@@ -641,7 +642,7 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
           </div>
 
           {/* 2. Work Auth & Partner Vendor */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Work auth &amp; sourcing
             </div>
@@ -669,7 +670,7 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
           </div>
 
           {/* 3. Target Rate & Credentials */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Target rate
             </div>
@@ -680,7 +681,7 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
               </>
             ) : (
               <>
-                <div className="text-lg font-bold font-mono text-[#0e100f] tabular-nums leading-none break-words">
+                <div className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em] leading-none break-words">
                   {formattedRate || 'Rate on request'}
                 </div>
                 <div className="text-[11px] text-[#7c817f] leading-snug break-words">
@@ -691,7 +692,7 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
           </div>
 
           {/* 4. Owner & Pipeline Activity */}
-          <div className="px-6 py-4 space-y-2.5 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Owner &amp; pipeline
             </div>
@@ -703,9 +704,9 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
                 <div className="font-semibold text-[#0e100f] leading-snug break-words">
                   {candidate.assignedRecruiter || 'Unassigned'}
                 </div>
-                <div className="text-[11px] text-[#7c817f] leading-snug mt-0.5">
+                <div className="text-[11px] text-[#7c817f] leading-snug mt-0.5 tabular-nums">
                   {linkedSubmissions.length} submissions &middot;{' '}
-                  <span className="font-semibold text-emerald-700">
+                  <span className="font-semibold text-[#0f5c56]">
                     {activeLinkedPlacements.length} active
                   </span>
                 </div>
@@ -714,20 +715,12 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
           </div>
         </div>
 
-        {(skills.length > 0 || onEditCandidate || onUpdateCandidate) && (
+        {skills.length > 0 && (
           <DetailExpandableSkillsBar
             embedded
             label="CORE SKILLS"
             skills={skills}
             initialVisibleCount={4}
-            editLabel="Edit skills"
-            onEdit={
-              onEditCandidate
-                ? () => onEditCandidate(candidate)
-                : onUpdateCandidate
-                  ? () => setIsEditing(true)
-                  : undefined
-            }
           />
         )}
       </div>

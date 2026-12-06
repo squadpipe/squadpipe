@@ -48,7 +48,8 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
   children,
   ...rest
 }) => {
-  const variantClasses = variant ? `${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} transition-colors cursor-pointer whitespace-nowrap` : '';
+  const resolvedVariant = variant ?? (/\bbg-/.test(className) ? undefined : 'primary');
+  const variantClasses = resolvedVariant ? `${SIZE_CLASSES[size]} ${VARIANT_CLASSES[resolvedVariant]} transition-colors cursor-pointer whitespace-nowrap` : '';
 
   return (
     <button

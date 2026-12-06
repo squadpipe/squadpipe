@@ -673,11 +673,11 @@ export const PlacementDetailPage: React.FC<PlacementDetailPageProps> = ({
               </>
             ) : (
               <>
-                <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-                  <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
+                <div className="flex items-baseline gap-1 flex-wrap leading-none">
+                  <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
                     {formatRate(placement.billing) || '—'}
                   </span>
-                  <span className="text-[11px] text-[#7c817f] font-medium">/hr billed</span>
+                  <span className="text-xs text-[#7c817f] font-medium">/hr billed</span>
                 </div>
                 <div className="text-[11px] text-[#7c817f] flex items-center gap-3 flex-wrap">
                   <span>

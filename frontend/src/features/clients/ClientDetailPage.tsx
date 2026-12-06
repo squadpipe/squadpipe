@@ -352,15 +352,15 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           </div>
 
           {/* 3. Job Requisitions */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Job requisitions
             </div>
             <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-              <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
+              <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
                 {openClientReqsCount}
               </span>
-              <span className="text-[11px] text-[#7c817f] font-medium">
+              <span className="text-xs text-[#7c817f] font-medium">
                 open &middot; {clientReqs.length} total
               </span>
             </div>
@@ -372,15 +372,15 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           </div>
 
           {/* 4. Billable & MSA */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
+          <div className="px-5 py-4 space-y-2 min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Billable &amp; MSA
             </div>
             <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-              <span className="text-lg font-bold font-mono text-emerald-700 tabular-nums">
+              <span className="text-xl font-bold text-[#0f5c56] tabular-nums tracking-[-0.02em]">
                 {activeClientPlacements.length}
               </span>
-              <span className="text-[11px] text-[#7c817f] font-medium">
+              <span className="text-xs text-[#7c817f] font-medium">
                 active &middot; {clientPlacements.length} placements
               </span>
             </div>

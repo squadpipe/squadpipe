@@ -3833,6 +3833,38 @@ export class PaymentGatewayService {
       };
     }
 
+    let cachedActiveDiscount: { type: string; amount: number } | null | undefined;
+    const loadDiscountOnce = async () => {
+      if (cachedActiveDiscount !== undefined) return cachedActiveDiscount;
+      if (typeof params.adapter.getActiveSubscriptionDiscount === 'function') {
+        try {
+          cachedActiveDiscount = await params.adapter.getActiveSubscriptionDiscount(
+            params.sub.billingSubscriptionId
+          );
+        } catch {
+          cachedActiveDiscount = null;
+        }
+      } else {
+        cachedActiveDiscount = null;
+      }
+      return cachedActiveDiscount;
+    };
+    const applySubscriptionDiscount = (rawCents: number, seatsCount: number, discount: { type: string; amount: number } | null) => {
+      if (!discount || discount.amount <= 0 || rawCents <= 0) return rawCents;
+      const discountType = String(discount.type || '').trim().toLowerCase();
+      if (discountType === 'percentage') {
+        const pct = Math.min(100, discount.amount);
+        return Math.max(0, Math.round((rawCents * (100 - pct)) / 100));
+      }
+      if (discountType === 'flat') {
+        return Math.max(0, rawCents - Math.round(discount.amount));
+      }
+      if (discountType === 'flat_per_seat') {
+        return Math.max(0, rawCents - Math.round(discount.amount) * (1 + seatsCount));
+      }
+      return rawCents;
+    };
+
     if (
       params.config.provider === 'paddle' &&
       typeof params.adapter.previewSubscriptionUpdate === 'function'
@@ -3938,37 +3970,6 @@ export class PaymentGatewayService {
     let currencyCode = 'USD';
     let creditSource: 'gateway_preview' | 'period_estimate' | 'none' = 'none';
     let authoritativeGatewayCredit = false;
-    let cachedActiveDiscount: { type: string; amount: number } | null | undefined;
-    const loadDiscountOnce = async () => {
-      if (cachedActiveDiscount !== undefined) return cachedActiveDiscount;
-      if (typeof params.adapter.getActiveSubscriptionDiscount === 'function') {
-        try {
-          cachedActiveDiscount = await params.adapter.getActiveSubscriptionDiscount(
-            params.sub.billingSubscriptionId
-          );
-        } catch {
-          cachedActiveDiscount = null;
-        }
-      } else {
-        cachedActiveDiscount = null;
-      }
-      return cachedActiveDiscount;
-    };
-    const applySubscriptionDiscount = (rawCents: number, seatsCount: number, discount: { type: string; amount: number } | null) => {
-      if (!discount || discount.amount <= 0 || rawCents <= 0) return rawCents;
-      const discountType = String(discount.type || '').trim().toLowerCase();
-      if (discountType === 'percentage') {
-        const pct = Math.min(100, discount.amount);
-        return Math.max(0, Math.round((rawCents * (100 - pct)) / 100));
-      }
-      if (discountType === 'flat') {
-        return Math.max(0, rawCents - Math.round(discount.amount));
-      }
-      if (discountType === 'flat_per_seat') {
-        return Math.max(0, rawCents - Math.round(discount.amount) * (1 + seatsCount));
-      }
-      return rawCents;
-    };
 
     if (typeof params.adapter.previewSubscriptionCredit === 'function') {
       try {

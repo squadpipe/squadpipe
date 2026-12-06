@@ -1297,6 +1297,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                   </button>
                   <ActionButton
                     type="submit"
+                    variant="primary"
                     loading={isAddingTaxOptions}
                     loadingText="Adding..."
                     icon={<Plus className="w-3.5 h-3.5" />}
