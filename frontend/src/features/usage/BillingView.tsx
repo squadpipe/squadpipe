@@ -2528,6 +2528,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     ) : (
                       <PlusCircle className="w-3.5 h-3.5" />
                     )}
+                    <span>
+                      {activeSeatAddOnComingSoon ? 'Coming Soon' : 'Add Extra Seats'}
+                    </span>
+                  </button>
+                </>
+              )}
                   </div>
                 </div>
 
