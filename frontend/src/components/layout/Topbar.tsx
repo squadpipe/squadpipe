@@ -71,7 +71,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   const currentViewLabel = VIEW_LABELS[currentView] || 'Workspace';
 
   return (
-    <header className="h-14 bg-white border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-6 flex-shrink-0 z-40 select-none gap-3">
+    <header className="h-14 bg-[#f5f4f0] border-b border-[#e8e7e2] flex items-center justify-between px-4 sm:px-6 flex-shrink-0 z-40 select-none gap-3">
       {/* Left Utility: Mobile Menu + Current Workspace Section */}
       <div className="flex items-center gap-2.5 flex-1 min-w-0">
         {onOpenMobileMenu && (
@@ -79,12 +79,12 @@ export const Topbar: React.FC<TopbarProps> = ({
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation menu"
-            className="md:hidden p-1.5 -ml-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer flex-shrink-0"
+            className="md:hidden p-1.5 -ml-1 rounded-full text-[#555958] hover:text-[#0e100f] hover:bg-white/70 transition-colors cursor-pointer flex-shrink-0"
           >
             <List className="w-4 h-4" />
           </button>
         )}
-        <span className="text-xs font-medium text-slate-600 truncate">
+        <span className="text-xs font-semibold text-[#0e100f] tracking-[-0.014em] truncate">
           {currentViewLabel}
         </span>
       </div>
@@ -95,7 +95,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         <div className="relative">
           <button
             onClick={() => setShowQuickAddDropdown(!showQuickAddDropdown)}
-            className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white text-[11px] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] active:bg-[#060707] text-white text-[11px] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" weight="bold" />
             <span>Quick Add</span>
@@ -119,9 +119,9 @@ export const Topbar: React.FC<TopbarProps> = ({
             {showQuickAddDropdown && (
               <AnimatedPopover
                 key="topbar-quick-add"
-                className="absolute right-0 mt-1.5 w-56 bg-white border border-slate-200 rounded-xl popover-shadow py-1.5 z-50 text-xs divide-y divide-slate-100"
+                className="absolute right-0 mt-1.5 w-56 bg-white border border-[#e8e7e2] rounded-2xl popover-shadow py-1.5 z-50 text-xs divide-y divide-[#eeede7]"
               >
-                <div className="px-3 py-1.5 text-[11px] font-medium text-slate-400">
+                <div className="px-3.5 py-1.5 text-[11px] font-medium text-[#7c817f]">
                   Create new record
                 </div>
                 <div className="py-1">
@@ -130,9 +130,9 @@ export const Topbar: React.FC<TopbarProps> = ({
                       setShowQuickAddDropdown(false);
                       onOpenCreateModal('consultant');
                     }}
-                    className="group w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 hover:text-brand-600 transition-colors cursor-pointer"
+                    className="group w-full px-3.5 py-2 text-left hover:bg-[#fafaf8] flex items-center gap-2.5 text-[#555958] hover:text-[#0f5c56] transition-colors cursor-pointer"
                   >
-                    <UserPlus className="w-4 h-4 text-slate-400 group-hover:text-brand-600 transition-colors flex-shrink-0" />
+                    <UserPlus className="w-4 h-4 text-[#a8aba9] group-hover:text-[#0f5c56] transition-colors flex-shrink-0" />
                     <span className="font-medium">New Consultant</span>
                   </button>
                   <button
@@ -140,9 +140,9 @@ export const Topbar: React.FC<TopbarProps> = ({
                       setShowQuickAddDropdown(false);
                       onOpenCreateModal('requirement');
                     }}
-                    className="group w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 hover:text-brand-600 transition-colors cursor-pointer"
+                    className="group w-full px-3.5 py-2 text-left hover:bg-[#fafaf8] flex items-center gap-2.5 text-[#555958] hover:text-[#0f5c56] transition-colors cursor-pointer"
                   >
-                    <Briefcase className="w-4 h-4 text-slate-400 group-hover:text-brand-600 transition-colors flex-shrink-0" />
+                    <Briefcase className="w-4 h-4 text-[#a8aba9] group-hover:text-[#0f5c56] transition-colors flex-shrink-0" />
                     <span className="font-medium">New Requirement</span>
                   </button>
                   {canCreatePlacement && (
@@ -151,9 +151,9 @@ export const Topbar: React.FC<TopbarProps> = ({
                         setShowQuickAddDropdown(false);
                         onOpenCreateModal('placement');
                       }}
-                      className="group w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 hover:text-brand-600 transition-colors cursor-pointer"
+                      className="group w-full px-3.5 py-2 text-left hover:bg-[#fafaf8] flex items-center gap-2.5 text-[#555958] hover:text-[#0f5c56] transition-colors cursor-pointer"
                     >
-                      <FileXls className="w-4 h-4 text-slate-400 group-hover:text-brand-600 transition-colors flex-shrink-0" />
+                      <FileXls className="w-4 h-4 text-[#a8aba9] group-hover:text-[#0f5c56] transition-colors flex-shrink-0" />
                       <span className="font-medium">New Billable Placement</span>
                     </button>
                   )}
@@ -164,9 +164,9 @@ export const Topbar: React.FC<TopbarProps> = ({
                       setShowQuickAddDropdown(false);
                       onOpenCreateModal('client');
                     }}
-                    className="group w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 hover:text-brand-600 transition-colors cursor-pointer"
+                    className="group w-full px-3.5 py-2 text-left hover:bg-[#fafaf8] flex items-center gap-2.5 text-[#555958] hover:text-[#0f5c56] transition-colors cursor-pointer"
                   >
-                    <Buildings className="w-4 h-4 text-slate-400 group-hover:text-brand-600 transition-colors flex-shrink-0" />
+                    <Buildings className="w-4 h-4 text-[#a8aba9] group-hover:text-[#0f5c56] transition-colors flex-shrink-0" />
                     <span className="font-medium">New Client Account</span>
                   </button>
                   <button
@@ -174,9 +174,9 @@ export const Topbar: React.FC<TopbarProps> = ({
                       setShowQuickAddDropdown(false);
                       onOpenCreateModal('vendor');
                     }}
-                    className="group w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 hover:text-brand-600 transition-colors cursor-pointer"
+                    className="group w-full px-3.5 py-2 text-left hover:bg-[#fafaf8] flex items-center gap-2.5 text-[#555958] hover:text-[#0f5c56] transition-colors cursor-pointer"
                   >
-                    <Handshake className="w-4 h-4 text-slate-400 group-hover:text-brand-600 transition-colors flex-shrink-0" />
+                    <Handshake className="w-4 h-4 text-[#a8aba9] group-hover:text-[#0f5c56] transition-colors flex-shrink-0" />
                     <span className="font-medium">New Staffing Vendor</span>
                   </button>
                 </div>

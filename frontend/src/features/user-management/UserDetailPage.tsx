@@ -209,11 +209,11 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
   if (!user) {
     return (
       <section className="max-w-7xl mx-auto py-16 text-center space-y-3 animate-fade-in">
-        <p className="text-sm font-semibold text-slate-700">Team member record not found.</p>
+        <p className="text-sm font-semibold text-[#555958]">Team member record not found.</p>
         <button
           type="button"
           onClick={onBack}
-          className="px-3.5 py-2 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -277,12 +277,12 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
       {/* Bare Canvas Entity Title & Actions */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0 flex-1">
-          <div className="w-11 h-11 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold text-sm flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-sm flex items-center justify-center shrink-0">
             {initials}
           </div>
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">
+              <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
                 {user.name}
               </h1>
               <StatusBadge label={user.status} tone={getUserStatusTone(user.status)} size="xs" />
@@ -304,19 +304,19 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
               )}
               {user.isCurrentUser && <StatusBadge tone="slate" size="xs" label="You" />}
             </div>
-            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-slate-500">
+            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
               <a
                 href={`mailto:${user.email}`}
-                className="inline-flex items-center gap-1.5 font-medium text-slate-700 hover:text-brand-600"
+                className="inline-flex items-center gap-1.5 font-medium text-[#555958] hover:text-[#0f5c56]"
               >
-                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <Mail className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
                 <span>{user.email}</span>
               </a>
-              <span className="text-slate-300" aria-hidden="true">
+              <span className="text-[#d5d4ce]" aria-hidden="true">
                 &middot;
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
                 <span>{user.desk || 'Unassigned Desk'}</span>
               </span>
             </div>
@@ -337,12 +337,12 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
                   setIsResending(false);
                 }
               }}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
             >
               {isResending ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
               ) : (
-                <Send className="w-3.5 h-3.5 text-slate-500" />
+                <Send className="w-3.5 h-3.5 text-[#555958]" />
               )}
               <span>{isResending ? 'Sending...' : 'Resend Invite'}</span>
             </button>
@@ -360,11 +360,11 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
                   setIsTogglingStatus(false);
                 }
               }}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
             >
               {user.status === 'Active' ? (
                 <>
-                  <Pause className="w-3.5 h-3.5 text-slate-500" />
+                  <Pause className="w-3.5 h-3.5 text-[#555958]" />
                   <span>Suspend</span>
                 </>
               ) : (
@@ -379,7 +379,7 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
             <button
               type="button"
               onClick={() => setShowDeleteModal(true)}
-              className="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Remove</span>
@@ -389,7 +389,7 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
             <button
               type="button"
               onClick={() => onEditUser(user, 'profile')}
-              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Pencil className="w-3 h-3" />
               <span>Edit Member</span>
@@ -399,23 +399,23 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
       </div>
 
       {/* Standalone 4-Column Summary Card */}
-      <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 text-xs">
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
           {/* 1. Role & Governance */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Role &amp; governance
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold ${getUserRoleBadgeClass(
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getUserRoleBadgeClass(
                   user.role
                 )}`}
               >
                 {user.role}
               </span>
             </div>
-            <div className="text-[11px] text-slate-500 leading-snug">
+            <div className="text-[11px] text-[#7c817f] leading-snug">
               {user.isSuperAdmin
                 ? 'Protected founding workspace owner & billing manager'
                 : user.role === 'Administrator'
@@ -428,32 +428,32 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
 
           {/* 2. Desk & Workspace */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Assigned desk
             </div>
-            <div className="font-semibold text-slate-900 leading-snug break-words flex items-start gap-1.5">
-              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+            <div className="font-semibold text-[#0e100f] leading-snug break-words flex items-start gap-1.5">
+              <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0 mt-0.5" />
               <span>{user.desk || 'Unassigned'}</span>
             </div>
-            <div className="text-[11px] text-slate-500 leading-snug break-words">
+            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
               {workspaceAgencyName}
             </div>
           </div>
 
           {/* 3. Commercial Rate Access */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Rate visibility
             </div>
             <div className="flex items-center justify-between gap-2">
               <span
                 className={`inline-flex items-center gap-1.5 font-semibold ${
-                  user.rateMasked ? 'text-slate-700' : 'text-emerald-700'
+                  user.rateMasked ? 'text-[#555958]' : 'text-emerald-700'
                 }`}
               >
                 {user.rateMasked ? (
                   <>
-                    <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                    <EyeOff className="w-3.5 h-3.5 text-[#7c817f]" />
                     <span>Masked (••••)</span>
                   </>
                 ) : (
@@ -476,13 +476,13 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
                       setIsTogglingMask(false);
                     }
                   }}
-                  className="h-6 px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-600 cursor-pointer disabled:opacity-50"
+                  className="h-6 px-2.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[11px] font-semibold text-[#0e100f] cursor-pointer disabled:opacity-50"
                 >
                   {isTogglingMask ? '...' : user.rateMasked ? 'Reveal' : 'Mask'}
                 </button>
               )}
             </div>
-            <div className="text-[11px] text-slate-500 leading-snug">
+            <div className="text-[11px] text-[#7c817f] leading-snug">
               {user.rateMasked
                 ? 'Bill/pay margins hidden across workspace'
                 : 'Cleared to view client rates & margins'}
@@ -491,21 +491,21 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
 
           {/* 4. Live Workload */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Live workload
             </div>
             <div className="flex items-baseline gap-2 flex-wrap leading-none">
-              <span className="text-lg font-bold font-mono text-slate-900 tabular-nums">
+              <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
                 {openReqCount}
               </span>
-              <span className="text-[11px] text-slate-500 font-medium">
+              <span className="text-[11px] text-[#7c817f] font-medium">
                 open reqs &middot;{' '}
                 <strong className="font-semibold text-emerald-700">
                   {activePlacementCount} placed
                 </strong>
               </span>
             </div>
-            <div className="text-[11px] text-slate-500 tabular-nums">
+            <div className="text-[11px] text-[#7c817f] tabular-nums">
               {submissionsCount} total submissions &middot; Last active {user.lastActive || 'Active Now'}
             </div>
           </div>
@@ -522,11 +522,11 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
 
       {/* TAB 1: Assigned Requisitions */}
       {workspaceTab === 'requisitions' && (
-        <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Briefcase className="w-3.5 h-3.5 text-brand-600" />
-              <h2 className="font-bold text-slate-900">
+              <Briefcase className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-bold text-[#0e100f]">
                 Assigned Requisitions ({userReqs.length})
               </h2>
             </div>
@@ -534,25 +534,25 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
               {userReqs.length > 0 && (
                 <>
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={reqSearch}
                       onChange={(e) => setReqSearch(e.target.value)}
                       placeholder="Filter req code or client..."
-                      className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white w-48 text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-brand-600"
+                      className="h-9 pl-8 pr-3 text-xs border border-[#d5d4ce] rounded-xl bg-white w-48 text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none focus:border-[#0f5c56]"
                     />
                   </div>
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+                  <div className="inline-flex rounded-full border border-[#d5d4ce] bg-white p-0.5 text-[11px]">
                     {(['All', 'Open', 'Closed'] as const).map((tab) => (
                       <button
                         key={tab}
                         type="button"
                         onClick={() => setReqFilter(tab)}
-                        className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                        className={`px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer ${
                           reqFilter === tab
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-500 hover:text-slate-700'
+                            ? 'bg-[#0e100f] text-white'
+                            : 'text-[#555958] hover:text-[#0e100f]'
                         }`}
                       >
                         {tab}
@@ -565,11 +565,11 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
           </div>
 
           {userReqs.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">
+            <div className="py-12 text-center text-[#7c817f]">
               No job requisitions currently assigned to {user.name}.
             </div>
           ) : filteredReqs.length === 0 ? (
-            <div className="py-10 text-center text-slate-400">
+            <div className="py-10 text-center text-[#7c817f]">
               No requisitions match the active filter.{' '}
               <button
                 type="button"
@@ -577,7 +577,7 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
                   setReqFilter('All');
                   setReqSearch('');
                 }}
-                className="font-semibold text-brand-600 hover:underline cursor-pointer"
+                className="font-semibold text-[#0f5c56] hover:underline cursor-pointer"
               >
                 Clear filters
               </button>
@@ -638,21 +638,21 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
                         className={onOpenRequirement ? STAFFING_GRID_ROW_CLASS : undefined}
                       >
                         <td
-                          className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-mono font-semibold text-brand-700 whitespace-nowrap`}
+                          className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-mono font-semibold text-[#0f5c56] whitespace-nowrap`}
                         >
                           {req.code}
                         </td>
-                        <td className={`${STAFFING_GRID_CELL_CLASS} font-medium text-slate-900`}>
+                        <td className={`${STAFFING_GRID_CELL_CLASS} font-medium text-[#0e100f]`}>
                           {req.companyName}
                         </td>
-                        <td className={`${STAFFING_GRID_CELL_CLASS} font-semibold text-slate-900`}>
+                        <td className={`${STAFFING_GRID_CELL_CLASS} font-semibold text-[#0e100f]`}>
                           {req.opportunityTitle}
                         </td>
-                        <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-600`}>
+                        <td className={`${STAFFING_GRID_CELL_CLASS} text-[#555958]`}>
                           {req.location || '—'}
                         </td>
                         <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[11px] font-semibold text-[#0e100f]">
                             <span className={`w-1.5 h-1.5 rounded-full ${getStageDotClass(req.status)}`} />
                             <span>{req.status}</span>
                           </span>
@@ -677,39 +677,39 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
 
       {/* TAB 2: Assigned Consultants */}
       {workspaceTab === 'consultants' && (
-        <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <UserCheck className="w-3.5 h-3.5 text-brand-600" />
-              <h2 className="font-bold text-slate-900">
+              <UserCheck className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-bold text-[#0e100f]">
                 Assigned Consultants ({userCandidates.length})
               </h2>
             </div>
             {userCandidates.length > 0 && (
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={candSearch}
                   onChange={(e) => setCandSearch(e.target.value)}
                   placeholder="Filter consultants or skills..."
-                  className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white w-56 text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-brand-600"
+                  className="h-9 pl-8 pr-3 text-xs border border-[#d5d4ce] rounded-xl bg-white w-56 text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none focus:border-[#0f5c56]"
                 />
               </div>
             )}
           </div>
 
           {userCandidates.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">
+            <div className="py-12 text-center text-[#7c817f]">
               No bench or pipeline consultants assigned to {user.name}.
             </div>
           ) : filteredCandidates.length === 0 ? (
-            <div className="py-10 text-center text-slate-400">
+            <div className="py-10 text-center text-[#7c817f]">
               No consultants match "{candSearch}".{' '}
               <button
                 type="button"
                 onClick={() => setCandSearch('')}
-                className="font-semibold text-brand-600 hover:underline cursor-pointer"
+                className="font-semibold text-[#0f5c56] hover:underline cursor-pointer"
               >
                 Clear filter
               </button>
@@ -802,11 +802,11 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
 
       {/* TAB 3: Managed Placements */}
       {workspaceTab === 'placements' && (
-        <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+        <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-              <h2 className="font-bold text-slate-900">
+              <DollarSign className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-bold text-[#0e100f]">
                 Managed Placements ({userPlacements.length})
               </h2>
             </div>
@@ -924,35 +924,35 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
       {/* TAB 4: Access & Account */}
       {workspaceTab === 'access' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
-          <section className="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center gap-2">
-              <CalendarClock className="w-3.5 h-3.5 text-brand-600" />
-              <h2 className="font-bold text-slate-900">Account Metadata</h2>
+          <section className="lg:col-span-5 bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center gap-2">
+              <CalendarClock className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-bold text-[#0e100f]">Account Metadata</h2>
             </div>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#eeede7]">
               <div className="px-6 py-3.5 flex items-center justify-between gap-4">
-                <span className="text-slate-500">Full Name</span>
-                <span className="font-semibold text-slate-900 text-right">{user.name}</span>
+                <span className="text-[#7c817f]">Full Name</span>
+                <span className="font-semibold text-[#0e100f] text-right">{user.name}</span>
               </div>
               <div className="px-6 py-3.5 flex items-center justify-between gap-4">
-                <span className="text-slate-500">Corporate Email</span>
+                <span className="text-[#7c817f]">Corporate Email</span>
                 <a
                   href={`mailto:${user.email}`}
-                  className="font-mono font-medium text-brand-700 hover:underline text-right break-all"
+                  className="font-mono font-medium text-[#0f5c56] hover:underline text-right break-all"
                 >
                   {user.email}
                 </a>
               </div>
               <div className="px-6 py-3.5 flex items-center justify-between gap-4">
-                <span className="text-slate-500">Assigned Desk</span>
-                <span className="font-medium text-slate-900 text-right">{user.desk || '—'}</span>
+                <span className="text-[#7c817f]">Assigned Desk</span>
+                <span className="font-medium text-[#0e100f] text-right">{user.desk || '—'}</span>
               </div>
               <div className="px-6 py-3.5 flex items-center justify-between gap-4">
-                <span className="text-slate-500">Account Status</span>
+                <span className="text-[#7c817f]">Account Status</span>
                 <StatusBadge label={user.status} tone={getUserStatusTone(user.status)} size="xs" />
               </div>
               <div className="px-6 py-3.5 flex items-center justify-between gap-4">
-                <span className="text-slate-500">Billing Management</span>
+                <span className="text-[#7c817f]">Billing Management</span>
                 {user.isSuperAdmin ? (
                   <StatusBadge label="Super Admin Owner" tone="amber" size="xs" />
                 ) : user.role === 'Administrator' && user.canManageBilling ? (
@@ -964,51 +964,51 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
                 )}
               </div>
               <div className="px-6 py-3.5 flex items-center justify-between gap-4">
-                <span className="text-slate-500">Member Since</span>
-                <span className="font-mono text-slate-700">{user.createdAt || '—'}</span>
+                <span className="text-[#7c817f]">Member Since</span>
+                <span className="font-mono text-[#555958]">{user.createdAt || '—'}</span>
               </div>
               <div className="px-6 py-3.5 flex items-center justify-between gap-4">
-                <span className="text-slate-500">Last Activity</span>
-                <span className="font-medium text-slate-700">{user.lastActive || 'Active Now'}</span>
+                <span className="text-[#7c817f]">Last Activity</span>
+                <span className="font-medium text-[#555958]">{user.lastActive || 'Active Now'}</span>
               </div>
             </div>
           </section>
 
-          <section className="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+          <section className="lg:col-span-7 bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-3.5 h-3.5 text-brand-600" />
-                <h2 className="font-bold text-slate-900">Role Permissions &amp; Safeguards</h2>
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0f5c56]" />
+                <h2 className="font-bold text-[#0e100f]">Role Permissions &amp; Safeguards</h2>
               </div>
               {canEdit && onEditUser && (
                 <button
                   type="button"
                   onClick={() => onEditUser(user, 'access')}
-                  className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   Configure Access
                 </button>
               )}
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#eeede7]">
               {roleCapabilities.map((cap) => (
                 <div key={cap.label} className="px-6 py-4 flex items-start gap-3">
                   {cap.allowed ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   ) : (
-                    <XCircle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                    <XCircle className="w-4 h-4 text-[#7c817f] shrink-0 mt-0.5" />
                   )}
                   <div className="min-w-0 space-y-0.5">
-                    <div className="font-semibold text-slate-900">{cap.label}</div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">{cap.description}</p>
+                    <div className="font-semibold text-[#0e100f]">{cap.label}</div>
+                    <p className="text-[11px] text-[#7c817f] leading-relaxed">{cap.description}</p>
                   </div>
                 </div>
               ))}
             </div>
 
             {user.isSuperAdmin && (
-              <div className="mx-6 mb-5 mt-2 p-3.5 rounded-lg bg-amber-50/70 border border-amber-200/90 flex items-start gap-2.5 text-[11px] text-amber-900">
+              <div className="mx-6 mb-5 mt-2 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/90 flex items-start gap-2.5 text-[11px] text-amber-900">
                 <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
                 <span>
                   This account is the workspace&apos;s protected Super Admin. Its administrator role
@@ -1027,7 +1027,7 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
         description={
           <>
             Are you sure you want to remove{' '}
-            <span className="font-semibold text-slate-800">{user.name}</span> ({user.email}) from{' '}
+            <span className="font-semibold text-[#0e100f]">{user.name}</span> ({user.email}) from{' '}
             {workspaceAgencyName}?
           </>
         }

@@ -417,7 +417,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Header with Brand + Search & Collapse Controls */}
       <div
-        className={`h-14 flex items-center border-b border-white/[0.06] bg-[#141615] flex-shrink-0 ${compact ? 'px-2 justify-center' : 'px-4 justify-between gap-2'
+        className={`h-14 flex items-center border-b border-white/[0.08] bg-[#060707] flex-shrink-0 ${compact ? 'px-2 justify-center' : 'px-4 justify-between gap-2'
           }`}
       >
         <div
@@ -556,7 +556,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             title={child.tooltip || child.label}
                             aria-label={child.label}
                             className={`w-[calc(100%-1rem)] mx-2 flex items-center justify-center px-0 py-2.5 relative cursor-pointer transition-all text-xs rounded-lg font-medium ${isChildActive
-                              ? 'bg-[#1F2422] text-white font-semibold'
+                              ? 'bg-[#141716] text-white font-semibold'
                               : child.restricted
                                 ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
                                 : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
@@ -635,7 +635,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 title={child.tooltip || child.label}
                                 aria-label={child.label}
                                 className={`w-full flex items-center justify-between px-2.5 py-1.5 text-left cursor-pointer transition-all text-[12px] rounded-md font-medium ${isChildActive
-                                  ? 'bg-[#1F2422] text-white font-semibold'
+                                  ? 'bg-[#141716] text-white font-semibold'
                                   : child.restricted
                                     ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
                                     : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
@@ -672,7 +672,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     aria-label={item.label}
                     className={`w-[calc(100%-1rem)] mx-2 flex items-center cursor-pointer transition-all text-xs rounded-lg font-medium ${compact ? 'justify-center px-0 py-2.5 relative' : 'justify-between px-3 py-2 text-left'
                       } ${active
-                        ? 'bg-[#1F2422] text-white font-semibold'
+                        ? 'bg-[#141716] text-white font-semibold'
                         : item.restricted
                           ? 'text-slate-500 hover:bg-white/[0.03] hover:text-slate-300'
                           : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
@@ -717,7 +717,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {showProfileMenu && (
             <AnimatedPopover
               key="sidebar-profile-menu"
-              className={`absolute bottom-full mb-2 bg-[#1A1D1B] border border-white/10 rounded-xl shadow-2xl p-2 z-50 text-xs space-y-1 ${compact ? 'left-0 w-60' : 'left-0 right-0'
+              className={`absolute bottom-full mb-2 bg-[#141716] border border-white/10 rounded-2xl popover-shadow p-2 z-50 text-xs space-y-1 ${compact ? 'left-0 w-60' : 'left-0 right-0'
                 }`}
             >
               <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/[0.06]">
@@ -807,7 +807,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Desktop / Tablet Static Sidebar (Collapsible Rail <-> Full Width) */}
       <aside
-        className={`hidden md:flex flex-col flex-shrink-0 z-20 bg-[#141615] text-slate-300 border-r border-white/[0.08] select-none h-screen transition-[width] duration-200 ${isCollapsed ? 'w-[72px]' : 'w-64'
+        className={`hidden md:flex flex-col flex-shrink-0 z-20 bg-[#060707] text-slate-300 border-r border-white/[0.09] select-none h-screen transition-[width] duration-200 ${isCollapsed ? 'w-[72px]' : 'w-64'
           }`}
       >
         {renderSidebarBody(isCollapsed, false)}
@@ -832,7 +832,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               animate={{ x: 0 }}
               exit={{ x: -260 }}
               transition={{ duration: 0.22, ease: APPLE_EASE }}
-              className="relative z-10 w-64 flex flex-col bg-[#141615] text-slate-300 border-r border-white/[0.08] select-none h-full shadow-2xl"
+              className="relative z-10 w-64 flex flex-col bg-[#060707] text-slate-300 border-r border-white/[0.09] select-none h-full popover-shadow"
               aria-label="Mobile Navigation"
             >
               {renderSidebarBody(false, true)}

@@ -692,6 +692,18 @@ export const App: React.FC = () => {
     if (!options?.skipHistory) {
       pushRouteUrl('consultant_detail', { entityId: cand.id, returnView });
     }
+    if (!rateMaskedRef.current && cand.id && /[•●]/.test(String(cand.hourlyRate || ''))) {
+      apiClient
+        .get(`/candidates/${cand.id}`)
+        .then((r) => {
+          if (r.data?.data) {
+            const refreshed = mapCandidateFromApi(r.data.data);
+            setSelectedCandForDetail((prev) => (prev && prev.id === refreshed.id ? refreshed : prev));
+            setCandidates((prev) => prev.map((c) => (c.id === refreshed.id ? refreshed : c)));
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const handleOpenConsultantEdit = (
@@ -1753,6 +1765,11 @@ export const App: React.FC = () => {
               ? { ...prev, billing: '••••••', payRate: '••••••', hourlySpread: 0, marginPct: 0 }
               : null
           );
+        } else {
+          // Clear previously masked cached arrays so every view re-fetches real rates cleanly
+          setCandidates([]);
+          setRequirements([]);
+          setPlacements([]);
         }
       }
 
@@ -3046,6 +3063,8 @@ export const App: React.FC = () => {
 
   const handleUpdateCandidate = async (updated: Candidate, cvFile?: File | null) => {
     try {
+      const hasMaskedRateValue =
+        rateMaskedRef.current || /[•●]/.test(String(updated.hourlyRate || ''));
       const payload = {
         fullName: updated.fullName,
         email: updated.email,
@@ -3054,7 +3073,7 @@ export const App: React.FC = () => {
         workAuth: updated.workAuth,
         education: updated.education,
         skillset: updated.skillset,
-        hourlyRateDisplay: updated.hourlyRate,
+        ...(hasMaskedRateValue ? {} : { hourlyRateDisplay: updated.hourlyRate }),
         relocation: updated.relocation,
         pipelineStage: updated.pipelineStage,
         assignedRecruiter: updated.assignedRecruiter,
@@ -3062,9 +3081,15 @@ export const App: React.FC = () => {
         vendorName: updated.vendorName ?? '',
         customFields: updated.customFields,
       };
+      const cleanBody = hasMaskedRateValue
+        ? (() => {
+            const { hourlyRate: _ignored, ...rest } = updated as any;
+            return rest;
+          })()
+        : updated;
       const requestBody = cvFile
         ? buildCandidateFormData(payload, cvFile)
-        : updated;
+        : cleanBody;
       const res = await apiClient.put(`/candidates/${updated.id}`, requestBody);
       const saved: Candidate = res.data?.data ? mapCandidateFromApi(res.data.data) : updated;
       setCandidates((prev) => prev.map((c) => (c.id === saved.id ? { ...c, ...saved } : c)));
@@ -3638,17 +3663,17 @@ export const App: React.FC = () => {
             <AnimatedToast
               key="login-toast"
               style={{ zIndex: 9999 }}
-              className="fixed bottom-5 right-5 z-[9999] max-w-md bg-white border border-slate-200 shadow-2xl rounded-xl p-4 flex items-center gap-3"
+              className="fixed bottom-5 right-5 z-[9999] max-w-md bg-white border border-[#e8e7e2] popover-shadow rounded-2xl p-4 flex items-center gap-3"
             >
               <AppIcon icon={toast.icon} className="w-4 h-4 flex-shrink-0" />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-slate-900">{toast.title}</div>
-                <div className="text-[11px] text-slate-500 break-words">{toast.message}</div>
+                <div className="text-xs font-bold text-[#0e100f]">{toast.title}</div>
+                <div className="text-[11px] text-[#7c817f] break-words">{toast.message}</div>
               </div>
               <button
                 onClick={() => setToast(null)}
                 aria-label="Dismiss notification"
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer flex-shrink-0"
+                className="text-[#a8aba9] hover:text-[#0e100f] p-1 rounded-full cursor-pointer flex-shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -3683,17 +3708,17 @@ export const App: React.FC = () => {
             <AnimatedToast
               key="onboarding-toast"
               style={{ zIndex: 9999 }}
-              className="fixed bottom-5 right-5 z-[9999] max-w-md bg-white border border-slate-200 card-shadow rounded-xl p-4 flex items-center gap-3"
+              className="fixed bottom-5 right-5 z-[9999] max-w-md bg-white border border-[#e8e7e2] popover-shadow rounded-2xl p-4 flex items-center gap-3"
             >
               <AppIcon icon={toast.icon} className="w-4 h-4 flex-shrink-0" />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-slate-900">{toast.title}</div>
-                <div className="text-[11px] text-slate-500 break-words">{toast.message}</div>
+                <div className="text-xs font-bold text-[#0e100f]">{toast.title}</div>
+                <div className="text-[11px] text-[#7c817f] break-words">{toast.message}</div>
               </div>
               <button
                 onClick={() => setToast(null)}
                 aria-label="Dismiss notification"
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer flex-shrink-0"
+                className="text-[#a8aba9] hover:text-[#0e100f] p-1 rounded-full cursor-pointer flex-shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -3702,7 +3727,7 @@ export const App: React.FC = () => {
         </AnimatePresence>
         <React.Suspense
           fallback={
-            <div className="min-h-screen w-full flex items-center justify-center bg-[#FAFAFA] text-xs text-slate-500">
+            <div className="min-h-screen w-full flex items-center justify-center bg-[#fafaf8] text-xs text-[#7c817f]">
               Loading workspace setup...
             </div>
           }
@@ -3734,7 +3759,7 @@ export const App: React.FC = () => {
     return (
       <React.Suspense
         fallback={
-          <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 text-xs text-slate-500">
+          <div className="min-h-screen w-full flex items-center justify-center bg-[#fafaf8] text-xs text-[#7c817f]">
             Loading checkout page...
           </div>
         }
@@ -3797,24 +3822,24 @@ export const App: React.FC = () => {
         selectedUserForDetail?.id !== resolvingRouteId));
 
   return (
-    <div className="h-screen w-full flex overflow-hidden text-slate-800 bg-[#FAFAFA]">
+    <div className="h-screen w-full flex overflow-hidden text-[#0e100f] bg-[#fafaf8]">
       {/* Toast Banner */}
       <AnimatePresence>
         {toast && (
           <AnimatedToast
             key="app-toast"
             style={{ zIndex: 9999 }}
-            className="fixed bottom-5 right-5 z-[9999] max-w-md bg-white border border-slate-200 card-shadow rounded-xl p-4 flex items-center gap-3"
+            className="fixed bottom-5 right-5 z-[9999] max-w-md bg-white border border-[#e8e7e2] popover-shadow rounded-2xl p-4 flex items-center gap-3"
           >
             <AppIcon icon={toast.icon} className="w-4 h-4 flex-shrink-0" />
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold text-slate-900">{toast.title}</div>
-              <div className="text-[11px] text-slate-500 break-words">{toast.message}</div>
+              <div className="text-xs font-bold text-[#0e100f]">{toast.title}</div>
+              <div className="text-[11px] text-[#7c817f] break-words">{toast.message}</div>
             </div>
             <button
               onClick={() => setToast(null)}
               aria-label="Dismiss notification"
-              className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer flex-shrink-0"
+              className="text-[#a8aba9] hover:text-[#0e100f] p-1 rounded-full cursor-pointer flex-shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -3848,7 +3873,7 @@ export const App: React.FC = () => {
                   key="bulk-resume-sticky"
                   onMouseEnter={() => bulkResumeQueue.setBannerPaused(true)}
                   onMouseLeave={() => bulkResumeQueue.setBannerPaused(false)}
-                  className="pointer-events-auto w-full bg-[#141615] text-white border border-white/15 rounded-xl shadow-2xl px-4 py-3 space-y-2.5"
+                  className="pointer-events-auto w-full bg-[#060707] text-white border border-white/15 rounded-2xl popover-shadow px-4 py-3 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0">
@@ -4054,7 +4079,7 @@ export const App: React.FC = () => {
                 trialBanner.daysRemaining !== null &&
                 trialBanner.daysRemaining <= 4)) && (
               <div
-                className={`max-w-7xl mx-auto px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs ${
+                className={`max-w-7xl mx-auto px-4 py-2.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 text-xs ${
                   trialBanner.status === 'trial_active'
                     ? 'bg-amber-50 border-amber-200 text-amber-900'
                     : 'bg-rose-50 border-rose-200 text-rose-900'
@@ -4073,7 +4098,7 @@ export const App: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleNavigateView('billing', { scrollToPlans: true })}
-                    className={`px-3 py-1.5 rounded-lg font-semibold text-[11px] text-white transition-colors cursor-pointer ${
+                    className={`h-7 px-3.5 rounded-full font-semibold text-[11px] text-white transition-colors cursor-pointer ${
                       trialBanner.status === 'trial_active'
                         ? 'bg-amber-700 hover:bg-amber-800'
                         : 'bg-rose-600 hover:bg-rose-700'

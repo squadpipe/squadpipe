@@ -91,7 +91,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     return (
       <div
         style={{ minHeight: `${minHeight}px` }}
-        className="w-full rounded-xl border border-slate-200 bg-slate-50/40 animate-pulse"
+        className="w-full rounded-xl border border-[#e8e7e2] bg-[#fafaf8] animate-pulse"
       />
     );
   }
@@ -118,8 +118,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
       onClick={onClick}
       className={`p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
         active
-          ? 'bg-brand-50 text-brand-700 border border-brand-200/80 shadow-sm'
-          : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-transparent'
+          ? 'bg-[#eef7f5] text-[#0f5c56] border border-[#cde6df]'
+          : 'text-[#7c817f] hover:text-[#0e100f] hover:bg-white border border-transparent'
       }`}
     >
       {children}
@@ -128,12 +128,12 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
   return (
     <div
-      className={`rounded-xl border border-slate-200 bg-white overflow-hidden focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-500/15 transition-all ${
-        disabled ? 'opacity-60 bg-slate-50' : ''
+      className={`rounded-xl border border-[#e8e7e2] bg-white overflow-hidden focus-within:border-[#0f5c56] focus-within:ring-2 focus-within:ring-[#0f5c56]/14 transition-all ${
+        disabled ? 'opacity-60 bg-[#fafaf8]' : ''
       } ${className}`}
     >
       {/* Clean minimal toolbar */}
-      <div className="px-2.5 py-1.5 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2 flex-wrap">
+      <div className="px-2.5 py-1.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-0.5 flex-wrap">
           <ToolbarBtn
             active={editor.isActive('bold')}
@@ -156,7 +156,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           >
             <Heading3 className="w-3.5 h-3.5" />
           </ToolbarBtn>
-          <span className="w-px h-4 bg-slate-200 mx-1" aria-hidden="true" />
+          <span className="w-px h-4 bg-[#e8e7e2] mx-1" aria-hidden="true" />
           <ToolbarBtn
             active={editor.isActive('bulletList')}
             onClick={() => editor.chain().focus().toggleBulletList().run()}
@@ -227,7 +227,7 @@ export const RoleSummaryField: React.FC<RoleSummaryFieldProps> = ({
   onChange,
   onAutoFill,
   label = 'Role Scope & Public Summary (Candidate-Facing)',
-  labelClassName = 'block text-[11px] font-semibold text-slate-700',
+  labelClassName = 'block text-[11px] font-semibold text-[#555958]',
   helperText,
   placeholder,
   minHeight = 105,
@@ -242,7 +242,7 @@ export const RoleSummaryField: React.FC<RoleSummaryFieldProps> = ({
           type="button"
           disabled={disabled}
           onClick={onAutoFill}
-          className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:text-brand-700 cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0f5c56] hover:text-[#0b4641] cursor-pointer disabled:opacity-50"
         >
           <AiIcon className="w-3 h-3" />
           <span>Auto-Fill Summary</span>
@@ -258,6 +258,6 @@ export const RoleSummaryField: React.FC<RoleSummaryFieldProps> = ({
       ariaLabel={label}
       placeholder={placeholder}
     />
-    {helperText && <p className="mt-1 text-[11px] text-slate-400">{helperText}</p>}
+    {helperText && <p className="mt-1 text-[11px] text-[#7c817f]">{helperText}</p>}
   </div>
 );

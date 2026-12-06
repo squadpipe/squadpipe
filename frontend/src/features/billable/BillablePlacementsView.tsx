@@ -283,31 +283,31 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">Billable Consultants</h1>
+            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">Billable Consultants</h1>
             <StatusBadge
               label={`${activePlacements.length} Active Placements`}
               tone="emerald"
               size="xs"
             />
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#7c817f] mt-0.5">
             Active client placements, hourly margins, and upcoming contract renewals.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={handleExport}
-            className="h-8 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 bg-white text-slate-700 text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-full border border-[#d5d4ce] hover:bg-[#f5f4f0] bg-white text-[#0e100f] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#0f5c56]" />
             <span>Export to Excel</span>
           </button>
           {onOpenNewPlacement && (
           <button
             onClick={onOpenNewPlacement}
-            className="h-8 px-3.5 rounded-lg bg-brand-600 text-white text-[11px] font-semibold hover:bg-brand-700 active:bg-brand-800 flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" strokeWidth={2} />
             <span>Add Placement</span>
           </button>
           )}
@@ -315,7 +315,7 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
       </div>
 
       {rateMasked && (
-        <div className="bg-amber-50/70 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900 flex items-center gap-2">
+        <div className="bg-amber-50/70 border border-amber-200 rounded-2xl px-4 py-2.5 text-xs text-amber-900 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
           <span>Commercial billing rates are masked for your account. Contact an administrator to enable rate editing.</span>
         </div>
@@ -323,53 +323,45 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
 
       {/* 4 Executive Financial KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white p-4 rounded-xl border border-slate-200/90 card-shadow flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Active Billing</span>
-            <div className="w-7 h-7 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center flex-shrink-0">
-              <DollarSign className="w-3.5 h-3.5" />
-            </div>
+        <div className="bg-white p-4 rounded-2xl border border-[#e8e7e2] card-shadow flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Active Billing</span>
+            <DollarSign className="w-4 h-4 text-[#7c817f] flex-shrink-0" strokeWidth={1.75} />
           </div>
-          <div className="text-lg font-bold font-mono text-slate-900 tabular-nums">{activePlacements.length} Consultants</div>
+          <div className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">{activePlacements.length} Consultants</div>
           <div className="text-[11px] text-emerald-700 font-medium mt-0.5 tabular-nums">{placements.length} Total Ledger Records</div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/90 card-shadow flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Avg. Hourly Spread</span>
-            <div className="w-7 h-7 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center flex-shrink-0">
-              <TrendingUp className="w-3.5 h-3.5" />
-            </div>
+        <div className="bg-white p-4 rounded-2xl border border-[#e8e7e2] card-shadow flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Avg. Hourly Spread</span>
+            <TrendingUp className="w-4 h-4 text-[#0f5c56] flex-shrink-0" strokeWidth={1.75} />
           </div>
-          <div className="text-lg font-bold font-mono text-brand-700 tabular-nums">
+          <div className="text-lg font-bold font-mono text-[#0f5c56] tabular-nums">
             <MaskedValue value={`+${currencySymbol}${avgHourlySpread}/hr`} isMasked={rateMasked} />
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+          <div className="text-[11px] text-[#7c817f] mt-0.5 tabular-nums">
             <MaskedValue value={`${avgMarginPercent}% Gross Profit Margin`} isMasked={rateMasked} />
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/90 card-shadow flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Monthly Gross Profit</span>
-            <div className="w-7 h-7 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center flex-shrink-0">
-              <Wallet className="w-3.5 h-3.5" />
-            </div>
+        <div className="bg-white p-4 rounded-2xl border border-[#e8e7e2] card-shadow flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Monthly Gross Profit</span>
+            <Wallet className="w-4 h-4 text-[#7c817f] flex-shrink-0" strokeWidth={1.75} />
           </div>
-          <div className="text-lg font-bold font-mono text-slate-900 tabular-nums">
+          <div className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
             <MaskedValue value={`${currencySymbol}${totalMonthlyGrossProfit.toLocaleString()}/mo`} isMasked={rateMasked} />
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+          <div className="text-[11px] text-[#7c817f] mt-0.5 tabular-nums">
             <MaskedValue value={`${currencySymbol}${Math.round(totalMonthlyGrossProfit * 12).toLocaleString()} Annual Run-Rate`} isMasked={rateMasked} />
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/90 card-shadow flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Contract Expiry Radar</span>
-            <div className="w-7 h-7 rounded-md bg-slate-50 border border-slate-200/80 text-amber-700 flex items-center justify-center flex-shrink-0">
-              <CalendarClock className="w-3.5 h-3.5" />
-            </div>
+        <div className="bg-white p-4 rounded-2xl border border-[#e8e7e2] card-shadow flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Contract Expiry Radar</span>
+            <CalendarClock className="w-4 h-4 text-amber-600 flex-shrink-0" strokeWidth={1.75} />
           </div>
           <div className="text-lg font-bold font-mono text-amber-700 tabular-nums">{contractsExpiringSoon} Pending Renewal</div>
           <div className="text-[11px] text-amber-700 font-medium mt-0.5">Expiring within 30 days</div>
@@ -379,9 +371,9 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
       {/* Billable Ledger Table Card */}
       <div className={STAFFING_GRID_FRAME_CLASS}>
         {/* Table Filter Bar */}
-        <div className="px-5 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <div className="px-5 py-3 border-b border-[#e8e7e2] flex flex-wrap items-center justify-between gap-3 bg-[#f5f4f0]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-xs text-slate-900 mr-1">
+            <span className="font-semibold text-xs text-[#0e100f] mr-1">
               {totalRows} Placements
             </span>
             {(['All', 'Active', 'Expiring Soon', 'Extended', 'Ended'] as const).map((tab) => (
@@ -392,10 +384,10 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
                   setStatusFilter(tab);
                   onStatusFilterChange?.(tab);
                 }}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                   statusFilter === tab
-                    ? 'bg-white text-slate-900 border border-slate-300 shadow-sm font-semibold'
-                    : 'bg-slate-50/70 text-slate-500 border border-slate-200/80 hover:bg-white hover:text-slate-800'
+                    ? 'bg-[#0e100f] text-white'
+                    : 'bg-white text-[#555958] border border-[#d5d4ce] hover:bg-[#eeede7] hover:text-[#0e100f]'
                 }`}
               >
                 {tab}
@@ -419,13 +411,13 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
               ]}
             />
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#7c817f]" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search consultants, clients, PO#..."
-                className="h-8 pl-8 pr-3 text-xs border border-slate-200 rounded-lg bg-white w-56 text-slate-700 outline-none focus:border-brand-500"
+                className="h-9 pl-8 pr-3 text-xs border border-[#d5d4ce] rounded-xl bg-white w-56 text-[#0e100f] placeholder:text-[#7c817f] outline-none focus:border-[#0f5c56]"
               />
             </div>
           </div>
@@ -596,7 +588,7 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
                             {p.resourceName}
                           </span>
                           {p.deployment && (
-                            <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-white border border-slate-300/90 text-slate-600">
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#555958]">
                               {p.deployment}
                             </span>
                           )}
@@ -690,9 +682,9 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
                           {onExtendContract && (
                           <button
                             onClick={() => setExtendingPlacement(p)}
-                            className="h-7 px-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="h-7 px-3 rounded-full bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#d5d4ce] text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
                           >
-                            <CalendarPlus className="w-3 h-3 text-brand-600" />
+                            <CalendarPlus className="w-3 h-3 text-[#0f5c56]" />
                             <span>{ended ? 'Renew SOW' : 'Extend SOW'}</span>
                           </button>
                           )}
@@ -700,7 +692,7 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
                             <button
                               onClick={() => setEndingPlacement(p)}
                               title="End consultant placement"
-                              className="h-7 px-2.5 rounded-lg bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
+                              className="h-7 px-3 rounded-full bg-white hover:bg-rose-50 text-[#0e100f] hover:text-rose-700 border border-[#d5d4ce] hover:border-rose-200 text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
                             >
                               <CalendarX className="w-3 h-3 text-rose-500" />
                               <span>End</span>
@@ -710,7 +702,7 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
                             <button
                               onClick={() => setEditingPlacement({ ...p })}
                               title="Edit placement"
-                              className="p-1.5 text-slate-400 hover:text-brand-600 rounded hover:bg-brand-50 transition-colors cursor-pointer inline-flex items-center"
+                              className="p-1.5 text-[#7c817f] hover:text-[#0f5c56] rounded-full hover:bg-[#eef7f5] transition-colors cursor-pointer inline-flex items-center"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -719,7 +711,7 @@ export const BillablePlacementsView: React.FC<BillablePlacementsViewProps> = ({
                             <button
                               onClick={() => setDeletingPlacement(p)}
                               title="Delete ended placement"
-                              className="p-1.5 text-slate-400 hover:text-rose-600 rounded hover:bg-rose-50 transition-colors cursor-pointer inline-flex items-center"
+                              className="p-1.5 text-[#7c817f] hover:text-rose-600 rounded-full hover:bg-rose-50 transition-colors cursor-pointer inline-flex items-center"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>

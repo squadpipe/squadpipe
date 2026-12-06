@@ -69,13 +69,13 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   const pageTokens = buildPageTokens();
 
   return (
-    <div className="px-5 py-2.5 border-t border-slate-100 bg-white flex flex-wrap items-center justify-between gap-2 text-[11px]">
-      <div className="flex flex-wrap items-center gap-2.5 text-slate-500">
+    <div className="px-5 py-2.5 border-t border-[#eeede7] bg-[#fafaf8] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2.5 text-[#7c817f]">
         <span className="tabular-nums">
-          <strong className="font-semibold text-slate-700">
+          <strong className="font-semibold text-[#0e100f]">
             {startItem}–{endItem}
           </strong>{' '}
-          of <strong className="font-semibold text-slate-700">{total}</strong> {itemLabel}
+          of <strong className="font-semibold text-[#0e100f]">{total}</strong> {itemLabel}
         </span>
 
         {onLimitChange && (
@@ -108,20 +108,20 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
         </span>
       </div>
 
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
           aria-label="Previous page"
-          className="h-6 w-6 rounded border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-35 disabled:pointer-events-none inline-flex items-center justify-center transition-colors cursor-pointer"
+          className="h-6 w-6 rounded-full border border-[#e8e7e2] bg-white text-[#7c817f] hover:bg-[#f5f4f0] hover:text-[#0e100f] disabled:opacity-35 disabled:pointer-events-none inline-flex items-center justify-center transition-colors cursor-pointer"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
         </button>
 
         {pageTokens.map((token) =>
           typeof token === 'string' ? (
-            <span key={token} className="px-1 text-slate-400 select-none">
+            <span key={token} className="px-1 text-[#a8aba9] select-none">
               &hellip;
             </span>
           ) : (
@@ -129,10 +129,10 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
               key={token}
               type="button"
               onClick={() => onPageChange(token)}
-              className={`min-w-[24px] h-6 px-1.5 rounded text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
+              className={`min-w-[24px] h-6 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
                 token === currentPage
-                  ? 'bg-brand-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-[#0e100f] text-white'
+                  : 'text-[#555958] hover:bg-[#f5f4f0] hover:text-[#0e100f]'
               }`}
             >
               {token}
@@ -145,7 +145,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
           aria-label="Next page"
-          className="h-6 w-6 rounded border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-35 disabled:pointer-events-none inline-flex items-center justify-center transition-colors cursor-pointer"
+          className="h-6 w-6 rounded-full border border-[#e8e7e2] bg-white text-[#7c817f] hover:bg-[#f5f4f0] hover:text-[#0e100f] disabled:opacity-35 disabled:pointer-events-none inline-flex items-center justify-center transition-colors cursor-pointer"
         >
           <ChevronRight className="w-3.5 h-3.5" />
         </button>

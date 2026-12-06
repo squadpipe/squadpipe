@@ -28,7 +28,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     <div className="flex items-center justify-between gap-2 mb-1">
       <label
         htmlFor={htmlFor}
-        className="block text-xs font-medium text-slate-700"
+        className="block text-xs font-medium text-[#0e100f]"
       >
         {label}
         {required && <span className="text-rose-500 ml-0.5">*</span>}
@@ -39,6 +39,6 @@ export const FormField: React.FC<FormFieldProps> = ({
         ) : null)}
     </div>
     {children}
-    {hint && <p className="mt-1 text-[12px] text-slate-500 leading-normal">{hint}</p>}
+    {hint && <p className="mt-1 text-[12px] text-[#7c817f] leading-normal">{hint}</p>}
   </div>
 );

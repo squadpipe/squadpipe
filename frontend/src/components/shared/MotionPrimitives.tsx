@@ -37,8 +37,8 @@ export const AnimatedModal: React.FC<AnimatedOverlayProps> = ({
   isOpen,
   onBackdropClick,
   zIndexClass = 'z-50',
-  backdropClassName = 'bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4',
-  panelClassName = 'bg-white rounded-xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]',
+  backdropClassName = 'bg-[#060707]/50 backdrop-blur-[2px] flex items-center justify-center p-4',
+  panelClassName = 'bg-white rounded-2xl popover-shadow max-w-lg w-full border border-[#e8e7e2] overflow-hidden flex flex-col max-h-[92vh]',
   role = 'dialog',
   ariaModal = true,
   ariaLabel,
@@ -86,8 +86,8 @@ export const AnimatedDrawer: React.FC<AnimatedOverlayProps> = ({
   isOpen,
   onBackdropClick,
   zIndexClass = 'z-50',
-  backdropClassName = 'bg-slate-900/45 backdrop-blur-[2px] flex justify-end',
-  panelClassName = 'bg-white h-full w-full max-w-2xl border-l border-slate-200 shadow-2xl overflow-hidden flex flex-col',
+  backdropClassName = 'bg-[#060707]/45 backdrop-blur-[2px] flex justify-end',
+  panelClassName = 'bg-white h-full w-full max-w-2xl border-l border-[#e8e7e2] popover-shadow overflow-hidden flex flex-col',
   role = 'dialog',
   ariaModal = true,
   ariaLabel,
@@ -177,21 +177,21 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
   className = '',
 }) => (
   <div
-    className={`px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 ${className}`}
+    className={`px-6 py-4 bg-white border-b border-[#eeede7] flex items-center justify-between gap-3 shrink-0 ${className}`}
   >
-    <div className="flex items-center gap-3 min-w-0">
+    <div className="flex items-center gap-2.5 min-w-0">
       {icon && (
-        <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 flex items-center justify-center shrink-0">
+        <span className="text-[#0f5c56] flex items-center justify-center shrink-0">
           {icon}
-        </div>
+        </span>
       )}
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <h2 className="text-sm font-semibold text-slate-900 truncate">{title}</h2>
+          <h2 className="text-sm font-bold text-[#0e100f] tracking-[-0.018em] truncate">{title}</h2>
           {badges}
         </div>
         {subtitle && (
-          <div className="text-[11px] text-slate-500 mt-0.5 truncate">{subtitle}</div>
+          <div className="text-[11px] text-[#7c817f] mt-0.5 truncate">{subtitle}</div>
         )}
       </div>
     </div>
@@ -203,7 +203,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
           disabled={closeDisabled}
           onClick={onClose}
           aria-label={closeAriaLabel}
-          className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+          className="w-8 h-8 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
         >
           <X className="w-4 h-4" />
         </button>

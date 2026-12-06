@@ -271,8 +271,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       {/* Clean Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">Team Members</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">Team Members</h1>
+          <p className="text-xs text-[#555958] mt-0.5">
             Manage team roles, assigned desks, and rate visibility.
           </p>
         </div>
@@ -280,14 +280,14 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         <div className="flex items-center gap-2.5">
           <button
             onClick={exportTeamCsv}
-            className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
+            <Download className="w-3.5 h-3.5 text-[#555958]" />
             <span>Export CSV</span>
           </button>
           <button
             onClick={() => (onOpenInvitePage ? onOpenInvitePage() : setShowInviteModal(true))}
-            className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Invite Members</span>
@@ -296,17 +296,17 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       </div>
 
       {/* Main Table Card with Consolidated Filter Subheader */}
-      <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-        <div className="px-6 py-3.5 border-b border-slate-100 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        <div className="px-6 py-3.5 border-b border-[#eeede7] bg-[#f5f4f0] flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative w-64">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, email, or desk..."
-                className="w-full h-8 pl-8 pr-3 border border-slate-200 rounded-lg text-xs bg-white focus:border-brand-600 focus:outline-none transition-colors"
+                className="w-full h-8 pl-8 pr-3 border border-[#d5d4ce] rounded-xl text-xs bg-white text-[#0e100f] focus:border-[#0f5c56] focus:outline-none transition-colors"
               />
             </div>
 
@@ -336,8 +336,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             />
           </div>
 
-          <div className="text-[11px] text-slate-500">
-            <span className="font-semibold text-slate-800">{totalUsers}</span> of {users.length} members
+          <div className="text-[11px] text-[#555958]">
+            <span className="font-semibold text-[#0e100f]">{totalUsers}</span> of {users.length} members
           </div>
         </div>
 
@@ -406,10 +406,10 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 />
               </tr>
             </thead>
-            <tbody className="text-slate-700">
+            <tbody className="text-[#555958]">
               {filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-slate-400">
+                  <td colSpan={7} className="py-10 text-center text-xs text-[#7c817f]">
                     {search.trim() || roleFilter !== 'All' || statusFilter !== 'All' ? (
                       <>
                         No team members match the current filters.{' '}
@@ -460,11 +460,11 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       {/* Member Name & Email */}
                       <td className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} whitespace-nowrap`}>
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200/90 text-slate-700 flex items-center justify-center font-semibold text-xs flex-shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] flex items-center justify-center font-semibold text-xs flex-shrink-0">
                             {initials}
                           </div>
                           <div>
-                            <div className="font-semibold text-slate-900 group-hover:text-brand-700 flex items-center gap-1.5 flex-wrap">
+                            <div className="font-semibold text-[#0e100f] group-hover:text-[#0f5c56] flex items-center gap-1.5 flex-wrap">
                               <span>{u.name}</span>
                               {u.isSuperAdmin && (
                                 <StatusBadge
@@ -486,7 +486,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                 <StatusBadge tone="slate" size="xs" label="You" />
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500">{u.email}</div>
+                            <div className="text-[11px] text-[#555958]">{u.email}</div>
                           </div>
                         </div>
                       </td>
@@ -494,7 +494,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       {/* Role Badge */}
                       <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-medium ${getUserRoleBadgeClass(
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${getUserRoleBadgeClass(
                             u.role
                           )}`}
                         >
@@ -503,11 +503,11 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       </td>
 
                       {/* Desk */}
-                      <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-700 whitespace-nowrap`}>{u.desk}</td>
+                      <td className={`${STAFFING_GRID_CELL_CLASS} text-[#555958] whitespace-nowrap`}>{u.desk}</td>
 
                       {/* Live Workload */}
                       <td className={STAFFING_GRID_CELL_CLASS}>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-[11px] font-medium text-slate-700 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[11px] font-medium text-[#555958] whitespace-nowrap">
                           {u.workload || '0 Reqs • 0 Subs • 0 Placements'}
                         </span>
                       </td>
@@ -541,11 +541,11 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                     ? 'Click to reveal rates'
                                     : 'Click to mask rates'
                               }
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${rateLockedByPlan
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${rateLockedByPlan
                                 ? 'bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100/70'
                                 : u.rateMasked
-                                  ? 'bg-slate-100 text-slate-600 border-slate-200/90 hover:bg-slate-200/70'
-                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                                  ? 'bg-[#f5f4f0] text-[#555958] border-[#e8e7e2] hover:bg-[#eeede7]'
+                                  : 'bg-white text-[#0e100f] border-[#d5d4ce] hover:bg-[#f5f4f0]'
                                 }`}
                             >
                               {rateLockedByPlan ? (
@@ -556,12 +556,12 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                 </>
                               ) : u.rateMasked ? (
                                 <>
-                                  <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                                  <EyeOff className="w-3.5 h-3.5 text-[#7c817f]" />
                                   <span>Masked</span>
                                 </>
                               ) : (
                                 <>
-                                  <Eye className="w-3.5 h-3.5 text-brand-600" />
+                                  <Eye className="w-3.5 h-3.5 text-[#0f5c56]" />
                                   <span>Visible</span>
                                 </>
                               )}
@@ -598,10 +598,10 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                 }
                               }}
                               title="Resend invitation link"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-200 text-slate-600 hover:text-brand-700 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#eef7f5] hover:border-[#cde6df] text-[#555958] hover:text-[#0f5c56] text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
                               {resendingUserId === u.id ? (
-                                <Loader2 className="w-3 h-3 animate-spin text-brand-600" />
+                                <Loader2 className="w-3 h-3 animate-spin text-[#0f5c56]" />
                               ) : (
                                 <Send className="w-3 h-3" />
                               )}
@@ -613,7 +613,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                               type="button"
                               onClick={() => onSelectUser(u, false)}
                               title="View member details"
-                              className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              className="h-7 px-3 rounded-full border border-[#d5d4ce] bg-white text-[11px] font-semibold text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center gap-1 transition-colors cursor-pointer"
                             >
                               <span>View</span>
                               <ChevronRight className="w-3 h-3" />
@@ -630,7 +630,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                     : setEditingUser({ ...u })
                               }
                               title="Edit member"
-                              className="p-1.5 rounded-md text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0f5c56] hover:bg-[#eef7f5] transition-colors cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -670,9 +670,9 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                     ? 'Suspend member'
                                     : 'Activate member'
                             }
-                            className={`p-1.5 rounded-md transition-colors ${isProtectedStatusOrDelete
-                              ? 'text-slate-300 cursor-not-allowed'
-                              : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer'
+                            className={`p-1.5 rounded-full transition-colors ${isProtectedStatusOrDelete
+                              ? 'text-[#d5d4ce] cursor-not-allowed'
+                              : 'text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer'
                               }`}
                           >
                             {u.status === 'Active' ? (
@@ -710,9 +710,9 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                   ? 'Cannot delete your own account'
                                   : 'Remove member'
                             }
-                            className={`p-1.5 rounded-md transition-colors ${isProtectedStatusOrDelete
-                              ? 'text-slate-300 cursor-not-allowed'
-                              : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer'
+                            className={`p-1.5 rounded-full transition-colors ${isProtectedStatusOrDelete
+                              ? 'text-[#d5d4ce] cursor-not-allowed'
+                              : 'text-[#7c817f] hover:text-rose-600 hover:bg-rose-50 cursor-pointer'
                               }`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -745,35 +745,34 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         isOpen={Boolean(userToDelete)}
         onBackdropClick={() => !isDeleting && setUserToDelete(null)}
         zIndexClass="z-50"
-        backdropClassName="bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-        panelClassName="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-sm p-6 space-y-4"
+        backdropClassName="bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+        panelClassName="bg-[#fafaf8] rounded-2xl popover-shadow border border-[#e8e7e2] w-full max-w-sm overflow-hidden"
         ariaLabel="Remove Team Member"
       >
         {userToDelete && (
           <>
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center flex-shrink-0">
-                <AlertTriangle className="w-4 h-4" />
-              </div>
+            <div className="p-6 bg-white flex items-start gap-3">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Remove Team Member?</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Are you sure you want to remove <span className="font-semibold text-slate-800">{userToDelete.name}</span> ({userToDelete.email}) from your workspace?
+                <h3 className="text-[15px] font-semibold text-[#0e100f] tracking-[-0.015em]">Remove Team Member?</h3>
+                <p className="text-xs text-[#555958] mt-1 leading-relaxed">
+                  Are you sure you want to remove <span className="font-semibold text-[#0e100f]">{userToDelete.name}</span> ({userToDelete.email}) from your workspace?
                 </p>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+            <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setUserToDelete(null)}
-                className="h-8 px-3.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 transition-colors cursor-pointer"
+                className="h-8 px-4 bg-white border border-[#d5d4ce] rounded-full text-[11px] font-semibold text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <ActionButton
                 type="button"
+                variant="danger"
                 loading={isDeleting}
                 loadingText="Removing..."
                 onClick={async () => {
@@ -788,7 +787,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     setIsDeleting(false);
                   }
                 }}
-                className="h-8 px-4 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
+                className="h-8 px-4 text-[11px] cursor-pointer"
               >
                 Remove Member
               </ActionButton>
@@ -802,136 +801,138 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         isOpen={showInviteModal}
         onBackdropClick={() => setShowInviteModal(false)}
         zIndexClass="z-50"
-        backdropClassName="bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-        panelClassName="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+        backdropClassName="bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+        panelClassName="bg-[#fafaf8] rounded-2xl popover-shadow border border-[#e8e7e2] w-full max-w-md overflow-hidden"
         ariaLabel="Invite Team Member"
       >
-        <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Invite Team Member</h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">Grant workspace access and assign a desk</p>
+            <h3 className="text-[15px] font-semibold text-[#0e100f] tracking-[-0.015em]">Invite Team Member</h3>
+            <p className="text-[11px] text-[#555958] mt-0.5">Grant workspace access and assign a desk</p>
           </div>
           <button
             type="button"
             onClick={() => setShowInviteModal(false)}
             aria-label="Close modal"
-            className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form noValidate onSubmit={handleInviteSubmit} className="p-6 space-y-4 text-xs">
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-[11px] font-semibold text-slate-700">
-                Full Name <span className="text-rose-500">*</span>
-              </label>
-              {isInviteNameInvalid && <span className="text-[11px] font-semibold text-rose-600">Required</span>}
-            </div>
-            <input
-              type="text"
-              placeholder="e.g. Rachel Adams"
-              value={newUser.name}
-              onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
-              className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none ${isInviteNameInvalid ? INVALID_FIELD_CLASSES : 'border-slate-200 bg-white focus:border-brand-600'
-                }`}
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-[11px] font-semibold text-slate-700">
-                Corporate Email <span className="text-rose-500">*</span>
-              </label>
-              {isInviteEmailInvalid && <span className="text-[11px] font-semibold text-rose-600">Required</span>}
-            </div>
-            <input
-              type="email"
-              placeholder="e.g. r.adams@squadpipe.com"
-              value={newUser.email}
-              onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-              className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none ${isInviteEmailInvalid ? INVALID_FIELD_CLASSES : 'border-slate-200 bg-white focus:border-brand-600'
-                }`}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+        <form noValidate onSubmit={handleInviteSubmit} className="text-xs">
+          <div className="p-6 space-y-4">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">Role</label>
-              <CustomSelect
-                value={newUser.role}
-                onChange={(val) =>
-                  setNewUser({
-                    ...newUser,
-                    role: val,
-                    canManageBilling: val === 'Administrator' ? newUser.canManageBilling : false,
-                  })
-                }
-                ariaLabel="Role"
-                options={[...USER_ROLE_OPTIONS]}
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-semibold text-[#555958]">
+                  Full Name <span className="text-rose-500">*</span>
+                </label>
+                {isInviteNameInvalid && <span className="text-[11px] font-semibold text-rose-600">Required</span>}
+              </div>
+              <input
+                type="text"
+                placeholder="e.g. Rachel Adams"
+                value={newUser.name}
+                onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+                className={`w-full px-3 py-2 border rounded-xl text-xs focus:outline-none ${isInviteNameInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56]'
+                  }`}
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">Desk</label>
-              <CustomSelect
-                value={newUser.desk}
-                onChange={(val) => setNewUser({ ...newUser, desk: val })}
-                ariaLabel="Desk"
-                options={[...USER_DESK_OPTIONS]}
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-semibold text-[#555958]">
+                  Corporate Email <span className="text-rose-500">*</span>
+                </label>
+                {isInviteEmailInvalid && <span className="text-[11px] font-semibold text-rose-600">Required</span>}
+              </div>
+              <input
+                type="email"
+                placeholder="e.g. r.adams@squadpipe.com"
+                value={newUser.email}
+                onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                className={`w-full px-3 py-2 border rounded-xl text-xs focus:outline-none ${isInviteEmailInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56]'
+                  }`}
               />
             </div>
-          </div>
 
-          <label className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between cursor-pointer">
-            <div>
-              <div className="font-semibold text-slate-800 text-xs">Mask Billing Rates</div>
-              <div className="text-[11px] text-slate-500">Hide hourly bill/pay margins from this member</div>
-            </div>
-            <input
-              type="checkbox"
-              checked={newUser.rateMasked}
-              onChange={(e) => setNewUser({ ...newUser, rateMasked: e.target.checked })}
-              className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer"
-            />
-          </label>
-
-          {newUser.role === 'Administrator' && (
-            <label
-              className={`p-3 border rounded-lg flex items-center justify-between gap-3 ${currentUserIsSuperAdmin
-                ? 'bg-slate-50 border-slate-200 cursor-pointer'
-                : 'bg-slate-50/60 border-slate-200/80 cursor-not-allowed opacity-85'
-                }`}
-            >
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <div className="font-semibold text-slate-800 text-xs">
-                  Billing &amp; Subscription Management
-                </div>
-                <div className="text-[11px] text-slate-500">
-                  {currentUserIsSuperAdmin
-                    ? 'Grant permission to upgrade plans, add seats, buy credits & manage invoices (default: view-only).'
-                    : 'View-only by default. Only the Super Admin can grant billing permissions.'}
-                </div>
+                <label className="block text-[11px] font-semibold text-[#555958] mb-1">Role</label>
+                <CustomSelect
+                  value={newUser.role}
+                  onChange={(val) =>
+                    setNewUser({
+                      ...newUser,
+                      role: val,
+                      canManageBilling: val === 'Administrator' ? newUser.canManageBilling : false,
+                    })
+                  }
+                  ariaLabel="Role"
+                  options={[...USER_ROLE_OPTIONS]}
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#555958] mb-1">Desk</label>
+                <CustomSelect
+                  value={newUser.desk}
+                  onChange={(val) => setNewUser({ ...newUser, desk: val })}
+                  ariaLabel="Desk"
+                  options={[...USER_DESK_OPTIONS]}
+                />
+              </div>
+            </div>
+
+            <label className="p-3 bg-white border border-[#e8e7e2] rounded-xl flex items-center justify-between cursor-pointer">
+              <div>
+                <div className="font-semibold text-[#0e100f] text-xs">Mask Billing Rates</div>
+                <div className="text-[11px] text-[#555958]">Hide hourly bill/pay margins from this member</div>
               </div>
               <input
                 type="checkbox"
-                checked={Boolean(currentUserIsSuperAdmin && newUser.canManageBilling)}
-                disabled={!currentUserIsSuperAdmin}
-                onChange={(e) =>
-                  setNewUser({ ...newUser, canManageBilling: e.target.checked })
-                }
-                className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                checked={newUser.rateMasked}
+                onChange={(e) => setNewUser({ ...newUser, rateMasked: e.target.checked })}
+                className="w-4 h-4 accent-[#0f5c56] rounded border-[#d5d4ce] cursor-pointer"
               />
             </label>
-          )}
 
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+            {newUser.role === 'Administrator' && (
+              <label
+                className={`p-3 border rounded-xl flex items-center justify-between gap-3 ${currentUserIsSuperAdmin
+                  ? 'bg-white border-[#e8e7e2] cursor-pointer'
+                  : 'bg-[#f5f4f0] border-[#e8e7e2] cursor-not-allowed opacity-85'
+                  }`}
+              >
+                <div>
+                  <div className="font-semibold text-[#0e100f] text-xs">
+                    Billing &amp; Subscription Management
+                  </div>
+                  <div className="text-[11px] text-[#555958]">
+                    {currentUserIsSuperAdmin
+                      ? 'Grant permission to upgrade plans, add seats, buy credits & manage invoices (default: view-only).'
+                      : 'View-only by default. Only the Super Admin can grant billing permissions.'}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(currentUserIsSuperAdmin && newUser.canManageBilling)}
+                  disabled={!currentUserIsSuperAdmin}
+                  onChange={(e) =>
+                    setNewUser({ ...newUser, canManageBilling: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-[#0f5c56] rounded border-[#d5d4ce] cursor-pointer disabled:cursor-not-allowed shrink-0"
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
             <button
               type="button"
               disabled={isInviting}
               onClick={() => setShowInviteModal(false)}
-              className="h-8 px-3.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-60 font-semibold rounded-lg text-[11px] transition-colors cursor-pointer"
+              className="h-8 px-4 bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -939,7 +940,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               type="submit"
               loading={isInviting}
               loadingText="Sending Invitation..."
-              className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] transition-colors cursor-pointer"
+              className="h-8 px-4 text-[11px] cursor-pointer"
             >
               Send Invitation
             </ActionButton>
@@ -952,22 +953,22 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         isOpen={Boolean(editingUser)}
         onBackdropClick={() => !isUpdating && setEditingUser(null)}
         zIndexClass="z-50"
-        backdropClassName="bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-        panelClassName="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+        backdropClassName="bg-[#0e100f]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+        panelClassName="bg-[#fafaf8] rounded-2xl popover-shadow border border-[#e8e7e2] w-full max-w-md overflow-hidden"
         ariaLabel="Edit Team Member"
       >
         {editingUser && (
           <>
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Edit Team Member</h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">{editingUser.email}</p>
+                <h3 className="text-[15px] font-semibold text-[#0e100f] tracking-[-0.015em]">Edit Team Member</h3>
+                <p className="text-[11px] text-[#555958] mt-0.5">{editingUser.email}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingUser(null)}
                 aria-label="Close modal"
-                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -998,136 +999,138 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   setIsUpdating(false);
                 }
               }}
-              className="p-6 space-y-4 text-xs"
+              className="text-xs"
             >
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-semibold text-slate-700">Full Name *</label>
-                  {isEditNameInvalid && <span className="text-[11px] font-semibold text-rose-600">Required</span>}
-                </div>
-                <input
-                  type="text"
-                  value={editingUser.name}
-                  onChange={(e) => setEditingUser({ ...editingUser, name: e.target.value })}
-                  className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none ${isEditNameInvalid ? INVALID_FIELD_CLASSES : 'border-slate-200 focus:border-brand-600'
-                    }`}
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-semibold text-slate-700">Email *</label>
-                  {isEditEmailInvalid && <span className="text-[11px] font-semibold text-rose-600">Required</span>}
-                </div>
-                <input
-                  type="email"
-                  value={editingUser.email}
-                  onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
-                  className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none ${isEditEmailInvalid ? INVALID_FIELD_CLASSES : 'border-slate-200 focus:border-brand-600'
-                    }`}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              <div className="p-6 space-y-4">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Role {editingUser.isSuperAdmin ? '(Protected)' : ''}
-                  </label>
-                  <CustomSelect
-                    value={editingUser.role}
-                    disabled={Boolean(editingUser.isSuperAdmin)}
-                    onChange={(val) =>
-                      setEditingUser({
-                        ...editingUser,
-                        role: val,
-                        canManageBilling:
-                          val === 'Administrator' ? Boolean(editingUser.canManageBilling) : false,
-                      })
-                    }
-                    ariaLabel="Role"
-                    options={[...USER_ROLE_OPTIONS]}
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-semibold text-[#555958]">Full Name *</label>
+                    {isEditNameInvalid && <span className="text-[11px] font-semibold text-rose-600">Required</span>}
+                  </div>
+                  <input
+                    type="text"
+                    value={editingUser.name}
+                    onChange={(e) => setEditingUser({ ...editingUser, name: e.target.value })}
+                    className={`w-full px-3 py-2 border rounded-xl text-xs focus:outline-none ${isEditNameInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56]'
+                      }`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Status {editingUser.isSuperAdmin ? '(Protected)' : ''}
-                  </label>
-                  <CustomSelect
-                    value={editingUser.status}
-                    disabled={Boolean(editingUser.isSuperAdmin)}
-                    onChange={(val) =>
-                      setEditingUser({
-                        ...editingUser,
-                        status: val as User['status'],
-                      })
-                    }
-                    ariaLabel="Status"
-                    options={['Active', 'Invited', 'Suspended']}
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-semibold text-[#555958]">Email *</label>
+                    {isEditEmailInvalid && <span className="text-[11px] font-semibold text-rose-600">Required</span>}
+                  </div>
+                  <input
+                    type="email"
+                    value={editingUser.email}
+                    onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
+                    className={`w-full px-3 py-2 border rounded-xl text-xs focus:outline-none ${isEditEmailInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56]'
+                      }`}
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Desk</label>
-                <CustomSelect
-                  value={editingUser.desk}
-                  onChange={(val) => setEditingUser({ ...editingUser, desk: val })}
-                  ariaLabel="Desk"
-                  options={[...USER_DESK_OPTIONS]}
-                />
-              </div>
-
-              <label className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between cursor-pointer">
-                <div>
-                  <div className="font-semibold text-slate-800 text-xs">Mask Billing Rates</div>
-                  <div className="text-[11px] text-slate-500">Hide hourly bill/pay margins from this member</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={editingUser.rateMasked}
-                  onChange={(e) => setEditingUser({ ...editingUser, rateMasked: e.target.checked })}
-                  className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer"
-                />
-              </label>
-
-              {(editingUser.role === 'Administrator' || editingUser.isSuperAdmin) && (
-                <label
-                  className={`p-3 border rounded-lg flex items-center justify-between gap-3 ${editingUser.isSuperAdmin || !currentUserIsSuperAdmin
-                    ? 'bg-slate-50/60 border-slate-200/80 cursor-not-allowed opacity-85'
-                    : 'bg-slate-50 border-slate-200 cursor-pointer'
-                    }`}
-                >
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <div className="font-semibold text-slate-800 text-xs">
-                      Billing &amp; Subscription Management
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {editingUser.isSuperAdmin
-                        ? 'Super Admin always has full billing & subscription control.'
-                        : currentUserIsSuperAdmin
-                          ? 'Allow this Administrator to manage plans, seats, AI credits & invoices.'
-                          : 'View-only by default. Only the Super Admin can change billing access.'}
-                    </div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">
+                      Role {editingUser.isSuperAdmin ? '(Protected)' : ''}
+                    </label>
+                    <CustomSelect
+                      value={editingUser.role}
+                      disabled={Boolean(editingUser.isSuperAdmin)}
+                      onChange={(val) =>
+                        setEditingUser({
+                          ...editingUser,
+                          role: val,
+                          canManageBilling:
+                            val === 'Administrator' ? Boolean(editingUser.canManageBilling) : false,
+                        })
+                      }
+                      ariaLabel="Role"
+                      options={[...USER_ROLE_OPTIONS]}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">
+                      Status {editingUser.isSuperAdmin ? '(Protected)' : ''}
+                    </label>
+                    <CustomSelect
+                      value={editingUser.status}
+                      disabled={Boolean(editingUser.isSuperAdmin)}
+                      onChange={(val) =>
+                        setEditingUser({
+                          ...editingUser,
+                          status: val as User['status'],
+                        })
+                      }
+                      ariaLabel="Status"
+                      options={['Active', 'Invited', 'Suspended']}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#555958] mb-1">Desk</label>
+                  <CustomSelect
+                    value={editingUser.desk}
+                    onChange={(val) => setEditingUser({ ...editingUser, desk: val })}
+                    ariaLabel="Desk"
+                    options={[...USER_DESK_OPTIONS]}
+                  />
+                </div>
+
+                <label className="p-3 bg-white border border-[#e8e7e2] rounded-xl flex items-center justify-between cursor-pointer">
+                  <div>
+                    <div className="font-semibold text-[#0e100f] text-xs">Mask Billing Rates</div>
+                    <div className="text-[11px] text-[#555958]">Hide hourly bill/pay margins from this member</div>
                   </div>
                   <input
                     type="checkbox"
-                    checked={Boolean(editingUser.isSuperAdmin || editingUser.canManageBilling)}
-                    disabled={Boolean(editingUser.isSuperAdmin || !currentUserIsSuperAdmin)}
-                    onChange={(e) =>
-                      setEditingUser({ ...editingUser, canManageBilling: e.target.checked })
-                    }
-                    className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                    checked={editingUser.rateMasked}
+                    onChange={(e) => setEditingUser({ ...editingUser, rateMasked: e.target.checked })}
+                    className="w-4 h-4 accent-[#0f5c56] rounded border-[#d5d4ce] cursor-pointer"
                   />
                 </label>
-              )}
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                {(editingUser.role === 'Administrator' || editingUser.isSuperAdmin) && (
+                  <label
+                    className={`p-3 border rounded-xl flex items-center justify-between gap-3 ${editingUser.isSuperAdmin || !currentUserIsSuperAdmin
+                      ? 'bg-[#f5f4f0] border-[#e8e7e2] cursor-not-allowed opacity-85'
+                      : 'bg-white border-[#e8e7e2] cursor-pointer'
+                      }`}
+                  >
+                    <div>
+                      <div className="font-semibold text-[#0e100f] text-xs">
+                        Billing &amp; Subscription Management
+                      </div>
+                      <div className="text-[11px] text-[#555958]">
+                        {editingUser.isSuperAdmin
+                          ? 'Super Admin always has full billing & subscription control.'
+                          : currentUserIsSuperAdmin
+                            ? 'Allow this Administrator to manage plans, seats, AI credits & invoices.'
+                            : 'View-only by default. Only the Super Admin can change billing access.'}
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editingUser.isSuperAdmin || editingUser.canManageBilling)}
+                      disabled={Boolean(editingUser.isSuperAdmin || !currentUserIsSuperAdmin)}
+                      onChange={(e) =>
+                        setEditingUser({ ...editingUser, canManageBilling: e.target.checked })
+                      }
+                      className="w-4 h-4 accent-[#0f5c56] rounded border-[#d5d4ce] cursor-pointer disabled:cursor-not-allowed shrink-0"
+                    />
+                  </label>
+                )}
+              </div>
+
+              <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
                 <button
                   type="button"
                   disabled={isUpdating}
                   onClick={() => setEditingUser(null)}
-                  className="h-8 px-3.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-60 font-semibold rounded-lg text-[11px] cursor-pointer"
+                  className="h-8 px-4 bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1135,7 +1138,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   type="submit"
                   loading={isUpdating}
                   loadingText="Saving..."
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg text-[11px] cursor-pointer"
+                  className="h-8 px-4 text-[11px] cursor-pointer"
                 >
                   Save Changes
                 </ActionButton>

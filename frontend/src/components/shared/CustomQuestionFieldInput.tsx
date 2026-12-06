@@ -41,19 +41,19 @@ export const CustomQuestionFieldInput: React.FC<CustomQuestionFieldInputProps> =
   cleanSurface = false,
 }) => {
   const cleanSelectClass = cleanSurface
-    ? '!rounded-md !border-slate-300 hover:!border-slate-400 !h-[34px] text-slate-900'
+    ? '!rounded-xl !border-[#d5d4ce] hover:!border-[#b8b7af] !h-[34px] text-[#0e100f]'
     : '';
   const baseInputClass = cleanSurface
-    ? `w-full px-3 py-2 rounded-md border text-xs bg-white focus:outline-none ${
+    ? `w-full px-3 py-2 rounded-xl border text-xs bg-white focus:outline-none ${
         isInvalid
           ? 'border-rose-400 bg-rose-50/40 text-rose-900 focus:border-rose-500'
-          : 'border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-1 focus:ring-brand-600'
+          : 'border-[#d5d4ce] text-[#0e100f] placeholder:text-[#7c817f] focus:border-[#0f5c56] focus:ring-1 focus:ring-[#0f5c56]'
       }`
-    : `w-full px-3 py-2 rounded-lg border text-xs focus:bg-white focus:outline-none ${
+    : `w-full px-3 py-2 rounded-xl border text-xs focus:bg-white focus:outline-none ${
         isInvalid
           ? 'border-rose-300 bg-rose-50/40 text-rose-900 focus:border-rose-500'
-          : 'border-slate-200 bg-slate-50/50 text-slate-800 placeholder:text-slate-400 focus:border-brand-500'
-      } ${previewMode && !['DROPDOWN', 'MULTISELECT', 'BOOLEAN', 'RICH_TEXT'].includes(type) ? 'text-slate-500' : ''}`;
+          : 'border-[#d5d4ce] bg-[#fafaf8] text-[#0e100f] placeholder:text-[#7c817f] focus:border-[#0f5c56]'
+      } ${previewMode && !['DROPDOWN', 'MULTISELECT', 'BOOLEAN', 'RICH_TEXT'].includes(type) ? 'text-[#555958]' : ''}`;
 
   if (type === 'DROPDOWN') {
     const cleanOptions = options.length > 0 ? options : ['Option 1', 'Option 2'];
@@ -86,12 +86,12 @@ export const CustomQuestionFieldInput: React.FC<CustomQuestionFieldInputProps> =
       <div
         role="group"
         aria-label={label}
-        className={`flex flex-wrap gap-1.5 p-2 ${cleanSurface ? 'rounded-md' : 'rounded-lg'} border ${
+        className={`flex flex-wrap gap-1.5 p-2 rounded-xl border ${
           isInvalid
             ? 'border-rose-300 bg-rose-50/40'
             : cleanSurface
-              ? 'border-slate-300 bg-white'
-              : 'border-slate-200 bg-slate-50/40'
+              ? 'border-[#d5d4ce] bg-white'
+              : 'border-[#e8e7e2] bg-[#fafaf8]'
         }`}
       >
         {cleanOptions.map((opt) => {
@@ -102,13 +102,13 @@ export const CustomQuestionFieldInput: React.FC<CustomQuestionFieldInputProps> =
               type="button"
               onClick={() => toggleChoice(opt)}
               aria-pressed={active}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
                 active
-                  ? 'bg-brand-50 text-brand-800 border-brand-300 font-semibold'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-[#eef7f5] text-[#0f5c56] border-[#cde6df] font-semibold'
+                  : 'bg-white text-[#555958] border-[#e8e7e2] hover:bg-[#f5f4f0]'
               }`}
             >
-              {active && <Check className="w-3 h-3 text-brand-600" />}
+              {active && <Check className="w-3 h-3 text-[#0f5c56]" />}
               <span>{opt}</span>
             </button>
           );

@@ -322,7 +322,7 @@ export interface StorageUsageSummaryResponse {
 export const CREDIT_SOURCE_META: Record<string, { label: string; badgeClass: string }> = {
   plan: {
     label: 'Plan',
-    badgeClass: 'bg-slate-100 border-slate-200 text-slate-700',
+    badgeClass: 'bg-[#f5f4f0] border-[#e8e7e2] text-[#555958]',
   },
   purchased: {
     label: 'Add-on',
@@ -330,11 +330,11 @@ export const CREDIT_SOURCE_META: Record<string, { label: string; badgeClass: str
   },
   unlimited: {
     label: 'Unlimited',
-    badgeClass: 'bg-brand-50 border-brand-100 text-brand-700',
+    badgeClass: 'bg-[#eef7f5] border-[#cde6df] text-[#0f5c56]',
   },
   byo: {
     label: 'BYO Key',
-    badgeClass: 'bg-indigo-50 border-indigo-200 text-indigo-700',
+    badgeClass: 'bg-[#fafaf8] border-[#d5d4ce] text-[#0e100f]',
   },
 };
 

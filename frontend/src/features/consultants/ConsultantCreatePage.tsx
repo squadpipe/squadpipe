@@ -197,7 +197,8 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
           fullName: form.fullName.trim(),
           currentTitle: form.currentTitle.trim(),
           workAuth: form.workAuth,
-          hourlyRate: rateMasked ? initialCandidate.hourlyRate : form.hourlyRate.trim(),
+          hourlyRate:
+            rateMasked || /[•●]/.test(form.hourlyRate) ? '' : form.hourlyRate.trim(),
           email: form.email.trim(),
           phone: form.phone.trim(),
           relocation: form.relocation,
@@ -275,15 +276,15 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
   if (isEdit && !initialCandidate) {
     return (
       <section className="max-w-3xl mx-auto px-1 sm:px-2 lg:px-4 py-16 text-center space-y-4">
-        <div className="bg-white rounded-xl border border-slate-200/90 p-8 card-shadow space-y-3">
-          <h2 className="text-base font-semibold text-slate-900">Consultant Not Found</h2>
-          <p className="text-xs text-slate-500">
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] p-8 card-shadow space-y-3">
+          <h2 className="text-base font-semibold text-[#0e100f]">Consultant Not Found</h2>
+          <p className="text-xs text-[#7c817f]">
             This consultant profile may have been deleted or could not be loaded.
           </p>
           <button
             type="button"
             onClick={onBack}
-            className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-slate-50 cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-white border border-[#d5d4ce] text-[#0e100f] text-xs font-semibold hover:bg-[#f5f4f0] cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{backLabel}</span>
@@ -306,16 +307,17 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
               type="button"
               disabled={isSaving}
               onClick={() => guardNavigation(onBack)}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <ActionButton
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => handleSubmit()}
               loading={isSaving}
               loadingText="Saving..."
-              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
             >
               {isEdit ? 'Save Changes' : 'Save Consultant'}
             </ActionButton>
@@ -335,7 +337,7 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
             : 'Add contact details, work authorization, target rate, technical skills, and resume file.'
         }
         badges={
-          <span className="hidden md:inline text-[11px] text-slate-400">
+          <span className="hidden md:inline text-[11px] text-[#7c817f]">
             Press ⌘S to save
           </span>
         }
@@ -344,9 +346,9 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
             <button
               type="button"
               onClick={() => guardNavigation(onOpenResumeParser)}
-              className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-teal-200 text-slate-700 hover:text-slate-900 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <AiIcon className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+              <AiIcon className="w-3.5 h-3.5 text-[#0f5c56] shrink-0" />
               <span>Upload &amp; Parse Resume</span>
               <AiTag />
             </button>
@@ -361,10 +363,10 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
       >
         <div className="lg:col-span-8 space-y-5 text-xs">
           {/* Card 1: Identity & Authorization */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-3 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-slate-900">Identity &amp; authorization</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-3 border-b border-[#eeede7]">
+              <h2 className="text-sm font-semibold text-[#0e100f]">Identity &amp; authorization</h2>
+              <p className="text-xs text-[#7c817f] mt-0.5">
                 Core contact details, job title, and visa/work eligibility.
               </p>
             </div>
@@ -379,10 +381,10 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
                   value={form.fullName}
                   onChange={(e) => setForm({ ...form, fullName: e.target.value })}
                   placeholder="e.g. Tarun Sengupta"
-                  className={`w-full px-3 py-2 border rounded-lg text-xs font-medium focus:outline-none ${
+                  className={`w-full h-9 px-3 border rounded-xl text-xs font-medium text-[#0e100f] focus:outline-none ${
                     isFullNameInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 bg-white focus:border-brand-600'
+                      : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -396,10 +398,10 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
                   value={form.currentTitle}
                   onChange={(e) => setForm({ ...form, currentTitle: e.target.value })}
                   placeholder="e.g. Lead Java Cloud Architect"
-                  className={`w-full px-3 py-2 border rounded-lg text-xs font-medium focus:outline-none ${
+                  className={`w-full h-9 px-3 border rounded-xl text-xs font-medium text-[#0e100f] focus:outline-none ${
                     isTitleInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 bg-white focus:border-brand-600'
+                      : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -416,10 +418,10 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   placeholder="e.g. tarun.dev@gmail.com"
-                  className={`w-full px-3 py-2 border rounded-lg text-xs font-medium focus:outline-none ${
+                  className={`w-full h-9 px-3 border rounded-xl text-xs font-medium text-[#0e100f] focus:outline-none ${
                     isEmailInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 bg-white focus:border-brand-600'
+                      : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -429,7 +431,7 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="e.g. +1 (512) 555-0199"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </FormField>
             </div>
@@ -475,10 +477,10 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
           </div>
 
           {/* Card 2: Rates, Skills & Desk Ownership */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-3 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-slate-900">Skills, rates &amp; ownership</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-3 border-b border-[#eeede7]">
+              <h2 className="text-sm font-semibold text-[#0e100f]">Skills, rates &amp; ownership</h2>
+              <p className="text-xs text-[#7c817f] mt-0.5">
                 Technical competencies, expected compensation, and C2C vendor affiliation.
               </p>
             </div>
@@ -504,7 +506,7 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
                     value={form.hourlyRate}
                     onChange={(e) => setForm({ ...form, hourlyRate: e.target.value })}
                     placeholder={`e.g. ${currencySymbol}95/hr`}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                    className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                   />
                 </FormField>
               )}
@@ -550,10 +552,10 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
 
         {/* Sticky Right Card: Resume File + Summary + Custom Attributes */}
         <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-4 text-xs">
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2 font-semibold text-slate-900 text-sm">
-                <UserCheck className="w-4 h-4 text-brand-600" />
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#eeede7]">
+              <div className="flex items-center gap-2 font-semibold text-[#0e100f] text-sm">
+                <UserCheck className="w-4 h-4 text-[#0f5c56]" />
                 <span>Original resume &amp; status</span>
               </div>
               <StatusBadge stage={form.pipelineStage} size="xs" />
@@ -573,11 +575,11 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
                   }
                   setSelectedCvFile(file);
                 }}
-                className="p-3.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 space-y-2.5"
+                className="p-3.5 rounded-xl border border-dashed border-[#d5d4ce] bg-[#fafaf8] space-y-2.5"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <FileText className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span className="text-[12px] text-slate-700 truncate font-medium">
+                  <FileText className="w-4 h-4 text-[#7c817f] shrink-0" />
+                  <span className="text-[12px] text-[#0e100f] truncate font-medium">
                     {selectedCvFile
                       ? `${selectedCvFile.name} (${(selectedCvFile.size / 1024).toFixed(1)} KB)`
                       : isEdit && initialCandidate?.resumeFileUrl
@@ -586,13 +588,13 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
                   </span>
                 </div>
                 {isEdit && initialCandidate?.resumeFileUrl && !selectedCvFile && (
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-[#7c817f]">
                     Upload a new file below to replace the stored original CV.
                   </p>
                 )}
                 <div className="flex items-center gap-2 flex-wrap">
-                  <label className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors">
-                    <Upload className="w-3.5 h-3.5 text-brand-600" />
+                  <label className="px-3.5 py-1.5 rounded-full bg-white border border-[#d5d4ce] hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                    <Upload className="w-3.5 h-3.5 text-[#0f5c56]" />
                     <span>
                       {selectedCvFile
                         ? 'Replace File'
@@ -611,7 +613,7 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedCvFile(null)}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-rose-600 hover:bg-rose-50 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-1.5 rounded-full border border-[#d5d4ce] bg-white text-rose-600 hover:bg-rose-50 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                       <span>Remove</span>
@@ -621,7 +623,7 @@ export const ConsultantCreatePage: React.FC<ConsultantCreatePageProps> = ({
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100">
+            <div className="pt-2 border-t border-[#eeede7]">
               <DynamicCustomFieldsSection
                 entity="consultant"
                 values={customValues}

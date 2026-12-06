@@ -220,14 +220,14 @@ export const EditVendorModal: React.FC<EditVendorModalProps> = ({
   };
 
   const fieldBaseClass =
-    'w-full h-9 px-3 bg-white border rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors';
+    'w-full h-9 px-3 bg-white border rounded-xl text-xs text-[#0e100f] placeholder:text-[#a8aba9] focus:outline-none transition-colors';
 
   return (
     <AnimatedModal
       isOpen={isOpen}
       onBackdropClick={() => !isSaving && onClose()}
       zIndexClass="z-50"
-      panelClassName="bg-white rounded-xl shadow-2xl max-w-3xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      panelClassName="bg-white rounded-2xl popover-shadow max-w-3xl w-full border border-[#e8e7e2] overflow-hidden flex flex-col max-h-[92vh]"
       ariaLabel={`Edit Partner Vendor ${editForm.name}`}
     >
       <ModalHeader
@@ -239,7 +239,7 @@ export const EditVendorModal: React.FC<EditVendorModalProps> = ({
       />
 
       <form noValidate onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-        <div className="p-6 space-y-6 overflow-y-auto flex-1">
+        <div className="p-6 space-y-6 overflow-y-auto flex-1 bg-[#fafaf8] custom-scrollbar">
           {/* Section 1: Agency Profile */}
           <div className="space-y-3">
             <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -344,19 +344,19 @@ export const EditVendorModal: React.FC<EditVendorModalProps> = ({
                 <span className="block text-[11px] font-medium text-slate-700 mb-1">
                   Agreement (MSA) Status
                 </span>
-                <div className="h-[34px] p-0.5 bg-slate-100/90 border border-slate-200/80 rounded-lg grid grid-cols-2 gap-0.5">
+                <div className="h-[34px] p-0.5 bg-[#f5f4f0] border border-[#e8e7e2] rounded-full grid grid-cols-2 gap-0.5">
                   <button
                     type="button"
                     onClick={() => setEditForm({ ...editForm, msa: 'Active' })}
-                    className={`rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    className={`rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       isMsaExecuted
-                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                        : 'text-slate-500 hover:text-slate-700'
+                        ? 'bg-white text-[#0e100f] shadow-xs border border-[#e8e7e2]'
+                        : 'text-[#7c817f] hover:text-[#0e100f]'
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        isMsaExecuted ? 'bg-emerald-500' : 'bg-slate-300'
+                        isMsaExecuted ? 'bg-emerald-500' : 'bg-[#d5d4ce]'
                       }`}
                     />
                     <span>MSA Executed</span>
@@ -364,10 +364,10 @@ export const EditVendorModal: React.FC<EditVendorModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setEditForm({ ...editForm, msa: 'Pending' })}
-                    className={`rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    className={`rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       !isMsaExecuted
-                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                        : 'text-slate-500 hover:text-slate-700'
+                        ? 'bg-white text-[#0e100f] shadow-xs border border-[#e8e7e2]'
+                        : 'text-[#7c817f] hover:text-[#0e100f]'
                     }`}
                   >
                     <span
@@ -447,20 +447,21 @@ export const EditVendorModal: React.FC<EditVendorModalProps> = ({
           />
         </div>
 
-        <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
+        <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
           <ActionButton
             type="submit"
+            variant="primary"
+            size="md"
             loading={isSaving}
             loadingText="Saving..."
-            className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
           >
             Save Changes
           </ActionButton>

@@ -4,92 +4,92 @@ export interface StageStyle {
 }
 
 const DEFAULT_STAGE_STYLE: StageStyle = {
-  badge: 'bg-white text-slate-700 border-slate-200/90',
-  dot: 'bg-slate-400',
+  badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
+  dot: 'bg-[#a8aba9]',
 };
 
 const STAGE_STYLE_MAP: Record<string, StageStyle> = {
   requirement: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
-    dot: 'bg-slate-400',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
+    dot: 'bg-[#a8aba9]',
   },
   'available / bench': {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-emerald-500',
   },
   submitted: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-amber-500',
   },
   interview: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
-    dot: 'bg-brand-600',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
+    dot: 'bg-[#0f5c56]',
   },
   selected: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
-    dot: 'bg-zinc-700',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
+    dot: 'bg-[#0e100f]',
   },
   onboarding: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-emerald-500',
   },
   placed: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-emerald-500',
   },
   billable: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-emerald-500',
   },
   active: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-emerald-500',
   },
   extended: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-emerald-500',
   },
   'expiring soon': {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-amber-500',
   },
   'msa executed': {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-emerald-500',
   },
   completed: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
-    dot: 'bg-slate-400',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
+    dot: 'bg-[#a8aba9]',
   },
   terminated: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-rose-500',
   },
   closed: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-rose-500',
   },
   archived: {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
-    dot: 'bg-zinc-400',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
+    dot: 'bg-[#a8aba9]',
   },
 };
 
 const STAGE_FALLBACK_PALETTES: StageStyle[] = [
   {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
-    dot: 'bg-brand-600',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
+    dot: 'bg-[#0f5c56]',
   },
   {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-amber-500',
   },
   {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
-    dot: 'bg-slate-500',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
+    dot: 'bg-[#7c817f]',
   },
   {
-    badge: 'bg-white text-slate-700 border-slate-200/90',
+    badge: 'bg-white text-[#0e100f] border-[#e8e7e2]',
     dot: 'bg-rose-500',
   },
 ];
@@ -136,8 +136,8 @@ export function getSlaDotClass(badgeClass?: string, urgency?: string): string {
     return 'bg-amber-500';
   }
   if (raw.includes('emerald-')) return 'bg-emerald-500';
-  if (raw.includes('brand-') || raw.includes('blue-') || raw.includes('indigo-')) return 'bg-brand-600';
-  return 'bg-slate-400';
+  if (raw.includes('brand-') || raw.includes('blue-') || raw.includes('indigo-')) return 'bg-[#0f5c56]';
+  return 'bg-[#a8aba9]';
 }
 
 /**

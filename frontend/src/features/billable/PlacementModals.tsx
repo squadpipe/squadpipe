@@ -146,19 +146,17 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
         isOpen={Boolean(extendingPlacement)}
         onBackdropClick={() => !isExtending && onCloseExtend()}
         zIndexClass="z-50"
-        panelClassName="bg-white rounded-xl max-w-md w-full border border-slate-200 shadow-2xl overflow-hidden"
+        panelClassName="bg-white rounded-2xl max-w-md w-full border border-[#e8e7e2] popover-shadow overflow-hidden flex flex-col"
         ariaLabel="Extend Contract or SOW"
       >
         {extendingPlacement && (
           <>
-            <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-slate-50 text-brand-700 border border-slate-200/80 flex items-center justify-center">
-                  <CalendarPlus className="w-4 h-4" />
-                </div>
+            <div className="px-6 py-4 bg-white border-b border-[#eeede7] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <CalendarPlus className="w-4 h-4 text-[#0f5c56] shrink-0" />
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Extend Contract / SOW</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <h3 className="text-sm font-bold text-[#0e100f] tracking-[-0.018em]">Extend Contract / SOW</h3>
+                  <p className="text-[11px] text-[#7c817f] mt-0.5">
                     {extendingPlacement.resourceName} @ {extendingPlacement.customer}
                   </p>
                 </div>
@@ -167,7 +165,7 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                 type="button"
                 disabled={isExtending}
                 onClick={onCloseExtend}
-                className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -193,12 +191,13 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                   setIsExtending(false);
                 }
               }}
-              className="p-6 space-y-4 text-xs"
+              className="flex flex-col text-xs"
             >
+              <div className="p-6 space-y-4 bg-[#fafaf8] [&_input]:rounded-xl">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="font-semibold text-slate-700 text-[11px]">Quick Extension Presets</label>
-                  <span className="text-[11px] text-slate-400">Current End: {extendingPlacement.endDate}</span>
+                  <label className="font-semibold text-[#0e100f] text-[11px]">Quick Extension Presets</label>
+                  <span className="text-[11px] text-[#7c817f]">Current End: {extendingPlacement.endDate}</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   {[
@@ -213,10 +212,10 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                         key={preset.label}
                         type="button"
                         onClick={() => setExtendForm((prev) => ({ ...prev, newEndDate: targetDate }))}
-                        className={`py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
                           active
-                            ? 'bg-brand-600 text-white border-brand-600'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-brand-50'
+                            ? 'bg-[#0e100f] text-white border-[#0e100f]'
+                            : 'bg-white text-[#555958] border-[#e8e7e2] hover:bg-[#f5f4f0] hover:text-[#0e100f]'
                         }`}
                       >
                         {preset.label}
@@ -294,20 +293,23 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                 ) : null}
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
+              </div>
+
+              <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
                 <button
                   type="button"
                   disabled={isExtending}
                   onClick={onCloseExtend}
-                  className="h-8 px-3.5 border border-slate-200 bg-white rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                  className="h-9 px-4 border border-[#d5d4ce] bg-white rounded-full text-xs font-semibold text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <ActionButton
                   type="submit"
+                  variant="primary"
+                  size="md"
                   loading={isExtending}
                   loadingText="Extending..."
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white rounded-lg text-[11px] font-semibold cursor-pointer inline-flex items-center"
                 >
                   Confirm SOW Extension
                 </ActionButton>
@@ -322,21 +324,21 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
         isOpen={Boolean(editDraft)}
         onBackdropClick={() => !isSavingPlacement && onCloseEdit()}
         zIndexClass="z-50"
-        panelClassName="bg-white rounded-xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+        panelClassName="bg-white rounded-2xl max-w-2xl w-full border border-[#e8e7e2] popover-shadow overflow-hidden max-h-[92vh] flex flex-col"
         ariaLabel="Edit Billable Placement"
       >
         {editDraft && (
           <>
-            <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between">
+            <div className="px-6 py-4 bg-white border-b border-[#eeede7] flex items-center justify-between shrink-0">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Edit Billable Placement</h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">{editDraft.resourceName}</p>
+                <h3 className="text-sm font-bold text-[#0e100f] tracking-[-0.018em]">Edit Billable Placement</h3>
+                <p className="text-[11px] text-[#7c817f] mt-0.5">{editDraft.resourceName}</p>
               </div>
               <button
                 type="button"
                 disabled={isSavingPlacement}
                 onClick={onCloseEdit}
-                className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -390,8 +392,9 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                   setIsSavingPlacement(false);
                 }
               }}
-              className="p-6 space-y-3.5 text-xs overflow-y-auto"
+              className="flex flex-col flex-1 min-h-0 text-xs"
             >
+              <div className="p-6 space-y-3.5 overflow-y-auto flex-1 bg-[#fafaf8] custom-scrollbar [&_input]:rounded-xl">
               <div className="bg-emerald-50/70 border border-emerald-200 rounded-lg px-3.5 py-2.5 flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-emerald-800">Hourly Margin Spread</span>
                 <span className="font-bold text-emerald-700">
@@ -646,21 +649,23 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                 onChange={(vals) => setEditDraft({ ...editDraft, customFields: vals })}
                 isOpen={Boolean(editDraft)}
               />
+              </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
+              <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={isSavingPlacement}
                   onClick={onCloseEdit}
-                  className="h-8 px-3.5 border border-slate-200 bg-white rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                  className="h-9 px-4 border border-[#d5d4ce] bg-white rounded-full text-xs font-semibold text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <ActionButton
                   type="submit"
+                  variant="primary"
+                  size="md"
                   loading={isSavingPlacement}
                   loadingText="Saving..."
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-semibold cursor-pointer inline-flex items-center"
                 >
                   Save Changes
                 </ActionButton>
@@ -675,34 +680,38 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
         isOpen={Boolean(deletingPlacement)}
         onBackdropClick={() => !isDeletingPlacement && onCloseDelete()}
         zIndexClass="z-50"
-        panelClassName="bg-white rounded-xl max-w-sm w-full border border-slate-200 shadow-2xl overflow-hidden p-6 space-y-4"
+        panelClassName="bg-white rounded-2xl max-w-sm w-full border border-[#e8e7e2] popover-shadow overflow-hidden flex flex-col"
         ariaLabel="Remove Billable Placement"
       >
         {deletingPlacement && (
           <>
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center justify-center flex-shrink-0">
-                <AlertTriangle className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Remove Billable Placement?</h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  This will remove <span className="font-semibold text-slate-700">{deletingPlacement.resourceName}</span>&apos;s placement at{' '}
-                  <span className="font-semibold text-slate-700">{deletingPlacement.customer}</span> from the ledger.
-                </p>
+            <div className="p-6">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center justify-center flex-shrink-0">
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#0e100f]">Remove Billable Placement?</h3>
+                  <p className="text-xs text-[#7c817f] mt-1">
+                    This will remove <span className="font-semibold text-[#0e100f]">{deletingPlacement.resourceName}</span>&apos;s placement at{' '}
+                    <span className="font-semibold text-[#0e100f]">{deletingPlacement.customer}</span> from the ledger.
+                  </p>
+                </div>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-1">
+            <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={isDeletingPlacement}
                 onClick={onCloseDelete}
-                className="h-8 px-3.5 border border-slate-200 bg-white rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                className="h-9 px-4 border border-[#d5d4ce] bg-white rounded-full text-xs font-semibold text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 cursor-pointer"
               >
                 Cancel
               </button>
               <ActionButton
                 type="button"
+                variant="danger"
+                size="md"
                 loading={isDeletingPlacement}
                 loadingText="Removing..."
                 onClick={async () => {
@@ -719,7 +728,6 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                     setIsDeletingPlacement(false);
                   }
                 }}
-                className="h-8 px-4 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-semibold cursor-pointer inline-flex items-center"
               >
                 Remove Placement
               </ActionButton>
@@ -733,8 +741,8 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
         isOpen={Boolean(endingPlacement)}
         onBackdropClick={() => !isEndingPlacement && onCloseEnd()}
         zIndexClass="z-50"
-        backdropClassName="bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
-        panelClassName="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden"
+        backdropClassName="bg-[#060707]/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+        panelClassName="bg-white rounded-2xl popover-shadow border border-[#e8e7e2] max-w-md w-full overflow-hidden flex flex-col"
         ariaLabel="End Consultant Placement"
       >
         {endingPlacement && (
@@ -743,14 +751,12 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
             onSubmit={handleConfirmEndPlacement}
             className="flex flex-col"
           >
-            <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center justify-center">
-                  <CalendarX className="w-4 h-4" />
-                </div>
+            <div className="px-6 py-4 bg-white border-b border-[#eeede7] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <CalendarX className="w-4 h-4 text-rose-600 shrink-0" />
                 <div>
-                  <h3 className="font-semibold text-sm text-slate-900">End Consultant Placement</h3>
-                  <p className="text-[11px] text-slate-500">
+                  <h3 className="font-bold text-sm text-[#0e100f] tracking-[-0.018em]">End Consultant Placement</h3>
+                  <p className="text-[11px] text-[#7c817f]">
                     {endingPlacement.resourceName} &bull; {endingPlacement.customer}
                   </p>
                 </div>
@@ -759,15 +765,15 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                 type="button"
                 disabled={isEndingPlacement}
                 onClick={onCloseEnd}
-                className="w-7 h-7 inline-flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                className="w-8 h-8 inline-flex items-center justify-center text-[#7c817f] hover:text-[#0e100f] rounded-full hover:bg-[#f5f4f0] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 bg-[#fafaf8]">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#7c817f] mb-2">
                   Closure Outcome
                 </label>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -782,12 +788,12 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                           selected
                             ? outcome === 'Terminated'
                               ? 'border-rose-500 bg-rose-50/40 ring-1 ring-rose-500'
-                              : 'border-brand-600 bg-brand-50/30 ring-1 ring-brand-600'
-                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                              : 'border-[#0f5c56] bg-[#eef7f5] ring-1 ring-[#0f5c56]'
+                            : 'border-[#e8e7e2] bg-white hover:border-[#d5d4ce]'
                         }`}
                       >
-                        <div className="text-xs font-bold text-slate-900">{outcome}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
+                        <div className="text-xs font-bold text-[#0e100f]">{outcome}</div>
+                        <div className="text-[11px] text-[#7c817f] mt-0.5">
                           {outcome === 'Completed' ? 'SOW term fulfilled naturally' : 'Early exit or client offboard'}
                         </div>
                       </button>
@@ -797,7 +803,7 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#7c817f] mb-1.5">
                   Effective End Date
                 </label>
                 <input
@@ -805,41 +811,42 @@ export const PlacementModals: React.FC<PlacementModalsProps> = ({
                   required
                   value={endForm.endDate}
                   onChange={(e) => setEndForm((prev) => ({ ...prev, endDate: e.target.value }))}
-                  className="w-full px-3 py-2 text-xs font-medium text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+                  className="w-full h-9 px-3 text-xs font-medium text-[#0e100f] bg-white border border-[#e8e7e2] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0f5c56]/14 focus:border-[#0f5c56]"
                 />
               </div>
 
-              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-[11px] text-slate-600 space-y-1.5">
-                <div className="font-semibold text-slate-800">What happens next</div>
-                <ul className="space-y-1 list-disc list-inside text-slate-500">
+              <div className="bg-white border border-[#e8e7e2] rounded-xl p-3 text-[11px] text-[#555958] space-y-1.5">
+                <div className="font-semibold text-[#0e100f]">What happens next</div>
+                <ul className="space-y-1 list-disc list-inside text-[#7c817f]">
                   <li>
-                    Moves placement to the <span className="font-semibold text-slate-700">Ended</span> tab while preserving billing &amp; margin history.
+                    Moves placement to the <span className="font-semibold text-[#0e100f]">Ended</span> tab while preserving billing &amp; margin history.
                   </li>
                   <li>
-                    Returns <span className="font-semibold text-slate-700">{endingPlacement.resourceName}</span> to{' '}
-                    <span className="font-semibold text-slate-700">Available / Bench</span> if no other active SOW exists.
+                    Returns <span className="font-semibold text-[#0e100f]">{endingPlacement.resourceName}</span> to{' '}
+                    <span className="font-semibold text-[#0e100f]">Available / Bench</span> if no other active SOW exists.
                   </li>
                   <li>Resolves open contract expiry reminders for this placement.</li>
                 </ul>
               </div>
             </div>
 
-            <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2">
+            <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={isEndingPlacement}
                 onClick={onCloseEnd}
-                className="h-8 px-3.5 text-[11px] font-semibold text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                className="h-9 px-4 text-xs font-semibold text-[#0e100f] border border-[#d5d4ce] rounded-full bg-white hover:bg-[#fafaf8] disabled:opacity-60 cursor-pointer"
               >
                 Cancel
               </button>
               <ActionButton
                 type="submit"
+                variant="danger"
+                size="md"
                 loading={isEndingPlacement}
                 loadingText="Updating..."
                 disabled={!endForm.endDate}
                 icon={<CalendarX className="w-3.5 h-3.5" />}
-                className="h-8 px-4 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1.5"
               >
                 Confirm End Placement
               </ActionButton>

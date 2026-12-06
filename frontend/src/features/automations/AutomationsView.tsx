@@ -109,7 +109,7 @@ const REMINDER_PRESETS: ReminderPreset[] = [
     thresholdOptions: ['24 Hours', '2 Days (48h)', '3 Days (72h)'],
     thenSummary: 'Add a reminder to your Action Center',
     Icon: Bell,
-    iconBg: 'bg-slate-100 text-slate-700 border-slate-200',
+    iconBg: 'bg-[#f5f4f0] text-[#0e100f] border-[#e8e7e2]',
   },
   {
     key: 'interview',
@@ -123,7 +123,7 @@ const REMINDER_PRESETS: ReminderPreset[] = [
     thresholdOptions: ['Immediate', 'Today'],
     thenSummary: 'Add an interview prep reminder to your Action Center',
     Icon: Calendar,
-    iconBg: 'bg-brand-50 text-brand-700 border-brand-200',
+    iconBg: 'bg-[#eef7f5] text-[#0f5c56] border-[#cde6df]',
   },
   {
     key: 'contract',
@@ -373,7 +373,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">Smart Reminders</h1>
+            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">Smart Reminders</h1>
             <StatusBadge
               label={
                 planPolicy?.maxAutomationRules
@@ -387,7 +387,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
               <StatusBadge label="View Only" tone="amber" size="xs" />
             )}
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#555958] mt-0.5">
             Turn automatic reminders on or off. Alerts appear inside your Action Center — no email setup needed.
           </p>
         </div>
@@ -396,7 +396,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
           type="button"
           onClick={handleEvaluateAll}
           disabled={isEvaluating}
-          className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isEvaluating ? 'animate-spin' : ''}`} />
           <span>{isEvaluating ? 'Checking...' : 'Check Now'}</span>
@@ -443,20 +443,20 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
           return (
             <div
               key={preset.key}
-              className={`bg-white rounded-xl border p-5 transition-all card-shadow flex flex-col justify-between gap-4 ${
-                isActive ? 'border-slate-200/90' : 'border-slate-200/75 opacity-85'
+              className={`bg-white rounded-2xl border p-5 transition-all card-shadow flex flex-col justify-between gap-4 ${
+                isActive ? 'border-[#e8e7e2]' : 'border-[#e8e7e2] opacity-85'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className={`w-9 h-9 rounded-lg border flex items-center justify-center flex-shrink-0 ${preset.iconBg}`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </div>
+                  <Icon
+                    className={`w-4 h-4 shrink-0 mt-0.5 ${
+                      isActive ? 'text-[#0f5c56]' : 'text-[#7c817f]'
+                    }`}
+                  />
                   <div className="min-w-0">
-                    <h3 className="text-sm font-semibold text-slate-900">{preset.title}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                    <h3 className="text-sm font-semibold text-[#0e100f]">{preset.title}</h3>
+                    <p className="text-xs text-[#555958] mt-0.5 leading-relaxed">
                       {preset.description}
                     </p>
                   </div>
@@ -471,7 +471,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
                   title={!canManageRules ? 'Only workspace administrators can modify reminder rules' : undefined}
                   className={`relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors ${
                     canManageRules ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'
-                  } ${isActive ? 'bg-emerald-500' : 'bg-slate-200'}`}
+                  } ${isActive ? 'bg-[#0f5c56]' : 'bg-[#d5d4ce]'}`}
                 >
                   <span
                     className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
@@ -481,9 +481,9 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
                 </button>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+              <div className="pt-3 border-t border-[#eeede7] flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-[11px]">
-                  <span className="text-slate-400 font-medium">{preset.thresholdLabel}</span>
+                  <span className="text-[#7c817f] font-medium">{preset.thresholdLabel}</span>
                   {rule ? (
                     <CustomSelect
                       disabled={!canManageRules}
@@ -496,7 +496,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
                       options={thresholdOptions}
                     />
                   ) : (
-                    <span className="px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-700 font-semibold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[#0e100f] font-semibold">
                       {preset.defaultThreshold}
                     </span>
                   )}
@@ -507,9 +507,9 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => handleRunCheck(preset, rule)}
-                    className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                    className="h-7 inline-flex items-center gap-1.5 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold transition-colors cursor-pointer"
                   >
-                    <Play className="w-3 h-3 text-brand-600" />
+                    <Play className="w-3 h-3 text-[#0f5c56]" />
                     <span>Check Now</span>
                   </button>
                 )}
@@ -520,14 +520,12 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
       </div>
 
       {/* Automatic Onboarding -> Billable Sync Info Strip */}
-      <div className="bg-white border border-slate-200/90 card-shadow rounded-xl px-5 py-3 flex items-center justify-between gap-3 flex-wrap text-xs">
+      <div className="bg-white border border-[#e8e7e2] card-shadow rounded-2xl px-5 py-3.5 flex items-center justify-between gap-3 flex-wrap text-xs">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200/80 text-brand-600 flex items-center justify-center flex-shrink-0">
-            <UserCheck className="w-3.5 h-3.5" />
-          </div>
+          <UserCheck className="w-4 h-4 text-[#0f5c56] flex-shrink-0" />
           <div>
-            <span className="font-semibold text-slate-900">Automatic Placement Setup (Always On):</span>{' '}
-            <span className="text-slate-600">
+            <span className="font-semibold text-[#0e100f]">Automatic Placement Setup (Always On):</span>{' '}
+            <span className="text-[#555958]">
               Moving a candidate to <strong>Onboarding</strong> automatically creates their entry under <strong>Billable Consultants</strong>.
             </span>
           </div>
@@ -537,23 +535,23 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
 
       {/* Recent Activity Log */}
       <div className={STAFFING_GRID_FRAME_CLASS}>
-        <div className="px-5 py-3 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
+        <div className="px-5 py-3.5 border-b border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f5f4f0]">
           <div className="flex items-center gap-2 flex-wrap">
-            <Activity className="w-4 h-4 text-slate-500" />
-            <h3 className="font-semibold text-xs text-slate-900">Recent Reminder Activity</h3>
-            <span className="text-[11px] text-slate-400">({totalLogs})</span>
-            <span className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-500 text-[11px] font-medium">
+            <Activity className="w-4 h-4 text-[#0f5c56]" />
+            <h3 className="font-semibold text-xs text-[#0e100f]">Recent Reminder Activity</h3>
+            <span className="text-[11px] text-[#7c817f]">({totalLogs})</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e8e7e2] text-[#555958] text-[11px] font-medium">
               Saved for 30 days
             </span>
           </div>
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#7c817f] pointer-events-none" />
             <input
               type="text"
               value={logSearch}
               onChange={(e) => setLogSearch(e.target.value)}
               placeholder="Search activity..."
-              className="h-8 pl-8 pr-3 text-xs border border-slate-200 rounded-lg bg-white w-60 text-slate-700 outline-none focus:border-brand-500"
+              className="h-8 pl-8 pr-3 text-xs border border-[#d5d4ce] rounded-xl bg-white w-60 text-[#0e100f] outline-none focus:border-[#0f5c56]"
             />
           </div>
         </div>
@@ -600,23 +598,23 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({
                 />
               </tr>
             </thead>
-            <tbody className="text-slate-700">
+            <tbody className="text-[#555958]">
               {logRows.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-xs text-slate-400">
+                  <td colSpan={4} className="px-6 py-8 text-center text-xs text-[#7c817f]">
                     No reminder activity yet. Click <strong>Check Now</strong> above to check for updates.
                   </td>
                 </tr>
               ) : (
                 logRows.map((log) => (
                   <tr key={log.id} className={STAFFING_GRID_ROW_STATIC_CLASS}>
-                    <td className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} text-[11px] text-slate-400 tabular-nums whitespace-nowrap`}>
+                    <td className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} text-[11px] text-[#7c817f] tabular-nums whitespace-nowrap`}>
                       {log.timestamp}
                     </td>
-                    <td className={`${STAFFING_GRID_CELL_CLASS} font-semibold text-slate-800 whitespace-nowrap`}>
+                    <td className={`${STAFFING_GRID_CELL_CLASS} font-semibold text-[#0e100f] whitespace-nowrap`}>
                       {log.ruleName}
                     </td>
-                    <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-600`}>{log.actionDispatched}</td>
+                    <td className={`${STAFFING_GRID_CELL_CLASS} text-[#555958]`}>{log.actionDispatched}</td>
                     <td className={`${STAFFING_GRID_CELL_CLASS} whitespace-nowrap`}>
                       <StatusBadge label={log.status} tone="emerald" size="xs" />
                     </td>

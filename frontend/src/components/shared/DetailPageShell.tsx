@@ -26,25 +26,25 @@ export const DetailBreadcrumb: React.FC<DetailBreadcrumbProps> = ({
   return (
     <nav
       aria-label="Breadcrumb"
-      className="flex items-center justify-between gap-3 flex-wrap text-xs text-slate-500"
+      className="flex items-center justify-between gap-3 flex-wrap text-xs text-[#7c817f]"
     >
       <div className="flex items-center gap-2 min-w-0">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 font-medium transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 text-[#7c817f] hover:text-[#0e100f] font-medium transition-colors cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{shortBackLabel}</span>
         </button>
         {crumbTail && (
           <>
-            <span className="text-slate-300">/</span>
+            <span className="text-[#d5d4ce]">/</span>
             <span
               className={`truncate ${
                 codePill
-                  ? 'font-mono font-semibold text-slate-800'
-                  : 'font-medium text-slate-800'
+                  ? 'font-mono font-semibold text-[#0e100f]'
+                  : 'font-medium text-[#0e100f]'
               }`}
             >
               {crumbTail}
@@ -89,8 +89,8 @@ export function DetailUnderlineTabs<T extends string>({
       aria-label={ariaLabel}
       className={
         variant === 'attached'
-          ? 'px-6 border-t border-slate-100 bg-white flex items-center gap-7 overflow-x-auto no-scrollbar'
-          : 'border-b border-slate-200 flex items-center gap-7 overflow-x-auto no-scrollbar'
+          ? 'px-6 border-t border-[#eeede7] bg-white flex items-center gap-7 overflow-x-auto no-scrollbar'
+          : 'border-b border-[#e8e7e2] flex items-center gap-7 overflow-x-auto no-scrollbar'
       }
     >
       {tabs.map((tab) => {
@@ -107,11 +107,11 @@ export function DetailUnderlineTabs<T extends string>({
             onClick={() => onChange(tab.id)}
             className={`py-3 text-xs font-semibold inline-flex items-center gap-2 border-b-2 -mb-px transition-colors whitespace-nowrap cursor-pointer ${
               active
-                ? 'border-brand-600 text-brand-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-[#0e100f] text-[#0e100f]'
+                : 'border-transparent text-[#7c817f] hover:text-[#0e100f]'
             }`}
           >
-            <Icon className={`w-3.5 h-3.5 ${active ? 'text-brand-600' : 'text-slate-400'}`} />
+            <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#0f5c56]' : 'text-[#a8aba9]'}`} />
             <span>{tab.label}</span>
             {tab.badge !== undefined &&
               (tone === 'emerald' ? (
@@ -122,7 +122,7 @@ export function DetailUnderlineTabs<T extends string>({
               ) : (
                 <span
                   className={`text-[11px] font-semibold tabular-nums leading-none ${
-                    active || tone === 'brand' ? 'text-brand-600' : 'text-slate-400'
+                    active || tone === 'brand' ? 'text-[#0f5c56]' : 'text-[#a8aba9]'
                   }`}
                 >
                   {tab.badge}
@@ -167,16 +167,16 @@ export const DetailExpandableSkillsBar: React.FC<DetailExpandableSkillsBarProps>
     <div
       className={
         embedded
-          ? 'border-t border-slate-100 bg-white px-6 py-3.5 flex items-start justify-between gap-4 text-xs'
-          : 'bg-white rounded-xl border border-slate-200/90 card-shadow px-6 py-3.5 flex items-start justify-between gap-4 text-xs'
+          ? 'border-t border-[#eeede7] bg-white px-6 py-3.5 flex items-start justify-between gap-4 text-xs'
+          : 'bg-white rounded-2xl border border-[#e8e7e2] card-shadow px-6 py-3.5 flex items-start justify-between gap-4 text-xs'
       }
     >
       <div className="flex items-start gap-2.5 flex-wrap sm:flex-nowrap flex-1 min-w-0">
-        <span className="h-6 inline-flex items-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0 whitespace-nowrap">
+        <span className="h-6 inline-flex items-center text-[11px] font-semibold uppercase tracking-wider text-[#7c817f] shrink-0 whitespace-nowrap">
           {formattedLabel}
         </span>
         {skills.length === 0 ? (
-          <span className="h-6 inline-flex items-center text-[11px] text-slate-400">
+          <span className="h-6 inline-flex items-center text-[11px] text-[#a8aba9]">
             No skills listed yet
           </span>
         ) : (
@@ -188,7 +188,7 @@ export const DetailExpandableSkillsBar: React.FC<DetailExpandableSkillsBarProps>
               <button
                 type="button"
                 onClick={() => setExpanded((prev) => !prev)}
-                className="ml-1 inline-flex items-center text-[11px] font-semibold text-brand-600 hover:text-brand-700 underline underline-offset-2 whitespace-nowrap cursor-pointer transition-colors"
+                className="ml-1 inline-flex items-center text-[11px] font-semibold text-[#0f5c56] hover:text-[#0b4641] underline underline-offset-2 whitespace-nowrap cursor-pointer transition-colors"
               >
                 {expanded ? 'Show less' : `+${hiddenCount} more`}
               </button>
@@ -201,7 +201,7 @@ export const DetailExpandableSkillsBar: React.FC<DetailExpandableSkillsBarProps>
         <button
           type="button"
           onClick={onEdit}
-          className="h-6 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+          className="h-6 inline-flex items-center gap-1 text-[11px] font-semibold text-[#555958] hover:text-[#0e100f] cursor-pointer shrink-0 whitespace-nowrap transition-colors"
         >
           <Pencil className="w-3 h-3" />
           <span>{editLabel}</span>

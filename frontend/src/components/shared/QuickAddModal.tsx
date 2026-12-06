@@ -222,8 +222,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       isOpen={isOpen}
       onBackdropClick={onClose}
       zIndexClass="z-50"
-      backdropClassName="bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
-      panelClassName="bg-white rounded-xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      backdropClassName="bg-[#060707]/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
+      panelClassName="bg-white rounded-2xl max-w-2xl w-full border border-[#e8e7e2] popover-shadow overflow-hidden flex flex-col max-h-[90vh]"
       ariaLabel="Universal Quick Add"
     >
         {/* Header */}
@@ -235,15 +235,15 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         />
 
         {/* Tab Switcher */}
-        <div className="px-6 pt-3 flex gap-1 border-b border-slate-100 bg-white">
+        <div className="px-6 py-2.5 flex gap-1.5 border-b border-[#e8e7e2] bg-[#f5f4f0] overflow-x-auto no-scrollbar">
           {(['consultant', 'requirement', 'client', 'vendor', 'placement'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-3 py-2 text-xs font-semibold border-b-2 capitalize transition-all ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold capitalize transition-all cursor-pointer border ${
                 activeTab === tab
-                  ? 'border-brand-600 text-brand-600'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'bg-[#0e100f] text-white border-[#0e100f]'
+                  : 'bg-white text-[#555958] border-[#e8e7e2] hover:text-[#0e100f]'
               }`}
             >
               {tab}
@@ -252,7 +252,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="p-6 overflow-y-auto space-y-4 bg-[#fafaf8] custom-scrollbar [&_input]:rounded-xl [&_input]:border-[#e8e7e2]">
           {activeTab === 'consultant' && (
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="col-span-2">
@@ -555,16 +555,16 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50/60">
+        <div className="px-6 py-3.5 border-t border-[#e8e7e2] flex items-center justify-end gap-2 bg-[#f5f4f0]">
           <button
             onClick={onClose}
-            className="h-8 px-3.5 text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer"
+            className="h-9 px-4 text-xs font-semibold text-[#0e100f] bg-white border border-[#d5d4ce] hover:bg-[#fafaf8] rounded-full transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
-            className="h-8 px-4 text-[11px] font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-5 text-xs font-semibold bg-[#0e100f] hover:bg-[#1c1f1e] text-white rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>Save Record</span>

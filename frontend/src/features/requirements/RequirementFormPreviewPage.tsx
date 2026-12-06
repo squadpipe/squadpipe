@@ -115,8 +115,8 @@ export const RequirementFormPreviewPage: React.FC<RequirementFormPreviewPageProp
           title="Loading Application Form Preview..."
           codePill="Form Preview"
         />
-        <div className="bg-white rounded-xl border border-slate-200/90 p-16 text-center text-xs text-slate-500 flex flex-col items-center gap-3 card-shadow">
-          <div className="w-6 h-6 rounded-full border-2 border-brand-600 border-t-transparent animate-spin" />
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] p-16 text-center text-xs text-[#7c817f] flex flex-col items-center gap-3 card-shadow">
+          <div className="w-6 h-6 rounded-full border-2 border-[#0f5c56] border-t-transparent animate-spin" />
           <span>Loading requirement form preview...</span>
         </div>
       </div>
@@ -133,22 +133,20 @@ export const RequirementFormPreviewPage: React.FC<RequirementFormPreviewPageProp
       />
 
       {/* Crisp Light Editorial Preview Header Bar */}
-      <div className="rounded-xl bg-white border border-slate-200/90 card-shadow px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0">
-            <Eye className="w-4 h-4" />
-          </div>
+      <div className="rounded-2xl bg-white border border-[#e8e7e2] card-shadow px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <Eye className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} />
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <StatusBadge tone="emerald" size="xs" label="Preview Mode" />
-              <h1 className="text-sm font-semibold text-slate-900 truncate">{activeTemplate.name}</h1>
+              <h1 className="text-sm font-semibold text-[#0e100f] truncate">{activeTemplate.name}</h1>
               <StatusBadge
                 tone={activeTemplate.isDefault ? 'emerald' : 'brand'}
                 size="xs"
                 label={isAttachedToReq ? 'Attached to Requirement' : activeTemplate.isDefault ? 'Workspace Default' : 'Template'}
               />
             </div>
-            <p className="text-[11px] text-slate-500 truncate">
+            <p className="text-[11px] text-[#7c817f] truncate">
               {requirement
                 ? `${requirement.code} · ${requirement.opportunityTitle} · `
                 : ''}
@@ -176,16 +174,16 @@ export const RequirementFormPreviewPage: React.FC<RequirementFormPreviewPageProp
               <button
                 type="button"
                 onClick={handleCopyPublicUrl}
-                className="h-8 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-full bg-white hover:bg-[#f5f4f0] border border-[#d5d4ce] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
+                {copiedLink ? <Check className="w-3.5 h-3.5 text-[#0f5c56]" /> : <Copy className="w-3.5 h-3.5 text-[#7c817f]" />}
                 <span>{copiedLink ? 'Copied' : 'Copy Link'}</span>
               </button>
               <a
                 href={publicUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-8 px-3 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Open Live Link</span>
@@ -197,9 +195,9 @@ export const RequirementFormPreviewPage: React.FC<RequirementFormPreviewPageProp
             <button
               type="button"
               onClick={() => onEditTemplate(activeTemplate.id)}
-              className="h-8 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full bg-white hover:bg-[#f5f4f0] border border-[#d5d4ce] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Pencil className="w-3.5 h-3.5 text-slate-500" />
+              <Pencil className="w-3.5 h-3.5 text-[#7c817f]" />
               <span>Edit Form</span>
             </button>
           )}
@@ -207,9 +205,9 @@ export const RequirementFormPreviewPage: React.FC<RequirementFormPreviewPageProp
           <button
             type="button"
             onClick={onBack}
-            className="h-8 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-full bg-white hover:bg-[#f5f4f0] border border-[#d5d4ce] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#7c817f]" />
             <span>Back</span>
           </button>
         </div>

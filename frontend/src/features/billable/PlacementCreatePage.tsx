@@ -332,10 +332,10 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
 
   const marginBadgeClass =
     marginPct >= 20
-      ? 'bg-white text-slate-700 border-slate-200/90'
+      ? 'bg-[#eef7f5] text-[#0f5c56] border-[#0f5c56]/25'
       : marginPct >= 10
-        ? 'bg-white text-slate-700 border-slate-200/90'
-        : 'bg-white text-slate-700 border-slate-200/90';
+        ? 'bg-[#f5f4f0] text-[#0e100f] border-[#e8e7e2]'
+        : 'bg-[#f5f4f0] text-[#555958] border-[#e8e7e2]';
 
   const contractWeeks = (() => {
     if (!form.startDate || !form.endDate) return 0;
@@ -634,11 +634,11 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
       />
 
       {isPositionsFull && activeRequirement && (
-        <div className="px-4 py-3 rounded-lg bg-amber-50/70 border border-amber-200 text-slate-700 flex items-center gap-2.5 text-xs">
+        <div className="px-4 py-3 rounded-2xl bg-amber-50/70 border border-amber-200 text-[#555958] flex items-center gap-2.5 text-xs">
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
           <span>
-            All <strong className="text-slate-900">{openPositions}</strong> open position(s) on{' '}
-            <strong className="text-slate-900">{activeRequirement.code}</strong> are already placed.{' '}
+            All <strong className="text-[#0e100f]">{openPositions}</strong> open position(s) on{' '}
+            <strong className="text-[#0e100f]">{activeRequirement.code}</strong> are already placed.{' '}
             {isRequirementLocked
               ? 'Return to the requirement to increase open positions, or start a standalone placement from Billable Consultants.'
               : 'Switch to another requisition or unlink the requisition below to create a standalone placement.'}
@@ -651,20 +651,20 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
         {/* Left: Placement Configuration Cards */}
         <div className="lg:col-span-8 space-y-5 text-xs">
           {/* Card 1: Requisition & Consultant Linking */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-100 pb-3">
-              <div className="font-semibold text-slate-900 text-sm flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-brand-600" />
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#eeede7] pb-3">
+              <div className="font-semibold text-[#0e100f] text-sm flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-[#0f5c56]" />
                 <span>Requisition &amp; consultant selection</span>
               </div>
               {activeRequirement && (
-                <div className="inline-flex items-center rounded-lg bg-slate-50/90 p-0.5 border border-slate-200 text-[11px] font-semibold">
+                <div className="inline-flex items-center rounded-full bg-[#f5f4f0] p-0.5 border border-[#e8e7e2] text-[11px] font-semibold">
                   <button
                     type="button"
                     onClick={() => setConsultantSource('submitted')}
-                    className={`h-7 px-2.5 rounded-md border cursor-pointer transition-colors ${consultantSource === 'submitted'
-                      ? 'bg-white text-slate-900 border-slate-200/90'
-                      : 'text-slate-500 border-transparent hover:text-slate-800'
+                    className={`h-7 px-3 rounded-full cursor-pointer transition-colors ${consultantSource === 'submitted'
+                      ? 'bg-[#0e100f] text-white'
+                      : 'text-[#555958] hover:text-[#0e100f]'
                       }`}
                   >
                     Submitted ({submittedList.length})
@@ -672,9 +672,9 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                   <button
                     type="button"
                     onClick={() => setConsultantSource('roster')}
-                    className={`h-7 px-2.5 rounded-md border cursor-pointer transition-colors ${consultantSource === 'roster'
-                      ? 'bg-white text-slate-900 border-slate-200/90'
-                      : 'text-slate-500 border-transparent hover:text-slate-800'
+                    className={`h-7 px-3 rounded-full cursor-pointer transition-colors ${consultantSource === 'roster'
+                      ? 'bg-[#0e100f] text-white'
+                      : 'text-[#555958] hover:text-[#0e100f]'
                       }`}
                   >
                     Full Roster ({rosterList.length})
@@ -685,14 +685,14 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-700 mb-1">
+                <label className="flex items-center justify-between gap-2 text-xs font-medium text-[#555958] mb-1">
                   <span className="inline-flex items-center gap-1.5">
-                    <Briefcase className="w-3.5 h-3.5 text-brand-600" />
+                    <Briefcase className="w-3.5 h-3.5 text-[#0f5c56]" />
                     <span>{isRequirementLocked ? 'Linked Requisition' : 'Link Requisition (Optional)'}</span>
                   </span>
                   {isRequirementLocked && (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-slate-200/90 text-slate-600 text-[11px] font-semibold">
-                      <Lock className="w-2.5 h-2.5 text-slate-500" />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#555958] text-[11px] font-semibold">
+                      <Lock className="w-2.5 h-2.5 text-[#7c817f]" />
                       <span>Locked</span>
                     </span>
                   )}
@@ -708,7 +708,7 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                       : undefined
                   }
                   size="sm"
-                  className={isRequirementLocked ? '!bg-slate-50/90' : ''}
+                  className={isRequirementLocked ? '!bg-[#fafaf8]' : ''}
                   options={[
                     { value: '', label: '-- Standalone / No Requisition Link --' },
                     ...selectableRequirements.map((r) => ({
@@ -720,55 +720,55 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
               </div>
 
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 mb-1">
-                  <UserCheck className="w-3.5 h-3.5 text-brand-600" />
+                <label className="flex items-center gap-1.5 text-xs font-medium text-[#555958] mb-1">
+                  <UserCheck className="w-3.5 h-3.5 text-[#0f5c56]" />
                   <span>Select / Switch Placed Consultant</span>
                 </label>
                 <div ref={consultantMenuRef} className="relative">
                   <button
                     type="button"
                     onClick={() => setConsultantMenuOpen((prev) => !prev)}
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-200 hover:border-brand-300 rounded-lg text-left flex items-center justify-between gap-2 transition-colors cursor-pointer focus:outline-none focus:border-brand-500"
+                    className="w-full h-9 px-3 text-xs bg-white border border-[#d5d4ce] hover:border-[#0f5c56] rounded-xl text-left flex items-center justify-between gap-2 transition-colors cursor-pointer focus:outline-none focus:border-[#0f5c56]"
                   >
                     {selectedEntry ? (
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                        <span className="w-5 h-5 rounded-full bg-[#f5f4f0] text-[#0e100f] font-bold text-[11px] flex items-center justify-center shrink-0">
                           {selectedEntry.candidate.fullName.charAt(0).toUpperCase()}
                         </span>
-                        <span className="font-semibold text-slate-900 truncate">
+                        <span className="font-semibold text-[#0e100f] truncate">
                           {selectedEntry.candidate.fullName}
                         </span>
                         <StatusBadge stage={selectedEntry.stage} size="xs" />
                       </div>
                     ) : (
-                      <span className="text-slate-400 truncate">
+                      <span className="text-[#7c817f] truncate">
                         {activeRequirement && consultantSource === 'submitted'
                           ? `Select from ${submittedList.length} submitted applicant(s)...`
                           : 'Select consultant from roster...'}
                       </span>
                     )}
                     <ChevronDown
-                      className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${consultantMenuOpen ? 'rotate-180' : ''
+                      className={`w-4 h-4 text-[#7c817f] shrink-0 transition-transform ${consultantMenuOpen ? 'rotate-180' : ''
                         }`}
                     />
                   </button>
 
                   {consultantMenuOpen && (
-                    <div className="absolute left-0 right-0 mt-1.5 z-30 bg-white border border-slate-200 rounded-xl popover-shadow overflow-hidden">
-                      <div className="p-2 border-b border-slate-100 bg-slate-50/70">
+                    <div className="absolute left-0 right-0 mt-1.5 z-30 bg-white border border-[#e8e7e2] rounded-2xl popover-shadow overflow-hidden">
+                      <div className="p-2 border-b border-[#e8e7e2] bg-[#f5f4f0]">
                         <div className="relative">
-                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             type="text"
                             value={consultantSearch}
                             onChange={(e) => setConsultantSearch(e.target.value)}
                             placeholder="Search name, title, or stage..."
                             autoFocus
-                            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:border-brand-500"
+                            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-[#d5d4ce] rounded-xl text-[#0e100f] focus:outline-none focus:border-[#0f5c56]"
                           />
                         </div>
                       </div>
-                      <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                      <div className="max-h-56 overflow-y-auto divide-y divide-[#eeede7]">
                         {form.candidateId && (
                           <button
                             type="button"
@@ -777,14 +777,14 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                               setConsultantMenuOpen(false);
                               setConsultantSearch('');
                             }}
-                            className="w-full px-3.5 py-2 text-left text-[11px] font-semibold text-slate-500 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+                            className="w-full px-3.5 py-2 text-left text-[11px] font-semibold text-[#555958] hover:bg-[#fafaf8] flex items-center gap-1.5 cursor-pointer"
                           >
                             <X className="w-3 h-3" />
                             <span>Clear linked consultant (enter manually)</span>
                           </button>
                         )}
                         {filteredConsultants.length === 0 ? (
-                          <div className="py-5 px-4 text-center text-[11px] text-slate-400">
+                          <div className="py-5 px-4 text-center text-[11px] text-[#7c817f]">
                             {activeRequirement && consultantSource === 'submitted'
                               ? 'No unplaced submitted applicants. Switch to Full Roster above or enter manually.'
                               : 'No matching consultants found.'}
@@ -801,19 +801,19 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                                   setConsultantMenuOpen(false);
                                   setConsultantSearch('');
                                 }}
-                                className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${isSelected ? 'bg-brand-50/70' : 'hover:bg-slate-50'
+                                className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${isSelected ? 'bg-[#eef7f5]' : 'hover:bg-[#fafaf8]'
                                   }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
-                                  <span className="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                                  <span className="w-6 h-6 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-bold text-[11px] flex items-center justify-center shrink-0">
                                     {c.fullName.charAt(0).toUpperCase()}
                                   </span>
                                   <div className="min-w-0">
-                                    <div className="text-xs font-semibold text-slate-900 truncate">
+                                    <div className="text-xs font-semibold text-[#0e100f] truncate">
                                       {c.fullName}
                                     </div>
                                     {c.currentTitle && (
-                                      <div className="text-[11px] text-slate-500 truncate">
+                                      <div className="text-[11px] text-[#7c817f] truncate">
                                         {c.currentTitle}
                                       </div>
                                     )}
@@ -821,7 +821,7 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
                                   <StatusBadge stage={stage} size="xs" />
-                                  {isSelected && <Check className="w-3.5 h-3.5 text-brand-600" />}
+                                  {isSelected && <Check className="w-3.5 h-3.5 text-[#0f5c56]" />}
                                 </div>
                               </button>
                             );
@@ -837,7 +837,7 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[#555958]">
                     Placed Consultant Name *
                   </label>
                   {isResourceInvalid && (
@@ -848,40 +848,40 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                   value={form.resourceName}
                   onChange={(e) => updateForm({ resourceName: e.target.value })}
                   placeholder="e.g. Anand Verma"
-                  className={`w-full px-3 py-2 border rounded-lg text-xs font-bold text-slate-900 focus:outline-none ${isResourceInvalid
+                  className={`w-full h-9 px-3 border rounded-xl text-xs font-bold text-[#0e100f] focus:outline-none ${isResourceInvalid
                     ? INVALID_FIELD_CLASSES
-                    : 'border-slate-200 bg-white focus:border-brand-600'
+                    : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                     }`}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Skill / Placement Role Title *
                 </label>
                 <input
                   value={form.skillRole}
                   onChange={(e) => updateForm({ skillRole: e.target.value })}
                   placeholder="e.g. Lead AWS Cloud Architect"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs font-medium text-slate-800 focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs font-medium text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Consultant Phone
                 </label>
                 <input
                   value={form.phone}
                   onChange={(e) => updateForm({ phone: e.target.value })}
                   placeholder="+1 (555) 019-2831"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Consultant Work Email
                 </label>
                 <input
@@ -889,23 +889,23 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                   value={form.email}
                   onChange={(e) => updateForm({ email: e.target.value })}
                   placeholder="consultant@client.com"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </div>
             </div>
           </div>
 
           {/* Card 2: Client, Commercial Rates & Contract Terms */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="font-semibold text-slate-900 text-sm flex items-center gap-2 border-b border-slate-100 pb-3">
-              <DollarSign className="w-4 h-4 text-brand-600" />
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="font-semibold text-[#0e100f] text-sm flex items-center gap-2 border-b border-[#eeede7] pb-3">
+              <DollarSign className="w-4 h-4 text-[#0f5c56]" />
               <span>Client, rates &amp; SOW contract terms</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[#555958]">
                     Client Customer Company *
                   </label>
                   {isCustomerInvalid && (
@@ -930,33 +930,33 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                   }))}
                   placeholder="Select or type client company..."
                   wrapperClassName=""
-                  inputClassName={`w-full pl-3 pr-7 py-2 border rounded-lg text-xs font-semibold focus:outline-none ${isCustomerInvalid
+                  inputClassName={`w-full h-9 pl-3 pr-7 border rounded-xl text-xs font-semibold text-[#0e100f] focus:outline-none ${isCustomerInvalid
                     ? INVALID_FIELD_CLASSES
-                    : 'border-slate-200 bg-white focus:border-brand-600'
+                    : 'border-[#d5d4ce] bg-white focus:border-[#0f5c56]'
                     }`}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Customer Approver / Timesheet Contact
                 </label>
                 <input
                   value={form.customerContact}
                   onChange={(e) => updateForm({ customerContact: e.target.value })}
                   placeholder="e.g. Robert Vance (VP Global Infra)"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs font-medium focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs font-medium text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Client Bill Rate ({currencySymbol}/hr) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7c817f] font-semibold">
                     {currencySymbol}
                   </span>
                   <input
@@ -966,20 +966,20 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                     value={form.billRate}
                     onChange={(e) => updateForm({ billRate: e.target.value })}
                     placeholder="115"
-                    className="w-full pl-7 pr-10 py-2 border border-slate-200 rounded-lg bg-white text-xs font-bold text-emerald-700 focus:border-brand-600 focus:outline-none"
+                    className="w-full h-9 pl-7 pr-10 border border-[#d5d4ce] rounded-xl bg-white text-xs font-bold text-emerald-700 focus:border-[#0f5c56] focus:outline-none"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#7c817f]">
                     /hr
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Consultant Pay Rate ({currencySymbol}/hr) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7c817f] font-semibold">
                     {currencySymbol}
                   </span>
                   <input
@@ -989,9 +989,9 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                     value={form.payRate}
                     onChange={(e) => updateForm({ payRate: e.target.value })}
                     placeholder="85"
-                    className="w-full pl-7 pr-10 py-2 border border-slate-200 rounded-lg bg-white text-xs font-bold text-slate-800 focus:border-brand-600 focus:outline-none"
+                    className="w-full h-9 pl-7 pr-10 border border-[#d5d4ce] rounded-xl bg-white text-xs font-bold text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#7c817f]">
                     /hr
                   </span>
                 </div>
@@ -1000,7 +1000,7 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Placement Model
                 </label>
                 <CustomSelect
@@ -1013,7 +1013,7 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Deployment Model
                 </label>
                 <CustomSelect
@@ -1030,7 +1030,7 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Placing Recruiter
                 </label>
                 <CustomSelect
@@ -1052,7 +1052,7 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
             >
               {form.placementType === 'C2C Subcontractor' && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-[#555958] mb-1">
                     Sub-Vendor Partner
                   </label>
                   <SearchableSelectInput
@@ -1065,10 +1065,10 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                     }))}
                     placeholder="Select or type sub-vendor..."
                     wrapperClassName=""
-                    inputClassName="w-full pl-3 pr-7 py-2 border border-slate-200 rounded-lg bg-white text-xs font-medium focus:border-brand-600 focus:outline-none"
+                    inputClassName="w-full h-9 pl-3 pr-7 border border-[#d5d4ce] rounded-xl bg-white text-xs font-medium text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                   />
                   {vendorComplianceWarning && (
-                    <div className="mt-1.5 flex items-start gap-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                    <div className="mt-1.5 flex items-start gap-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                       <span>{vendorComplianceWarning}</span>
                     </div>
@@ -1077,7 +1077,7 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
               )}
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   PO / SOW Number{requirePoForPlacement ? ' *' : ''}
                 </label>
                 <input
@@ -1092,9 +1092,9 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                   placeholder={
                     requirePoForPlacement ? 'e.g. PO-2026-8841 (Required)' : 'e.g. PO-2026-8841'
                   }
-                  className={`w-full px-3 py-2 border rounded-lg bg-white text-xs focus:outline-none ${poError
+                  className={`w-full h-9 px-3 border rounded-xl bg-white text-xs text-[#0e100f] focus:outline-none ${poError
                     ? 'border-rose-400 focus:border-rose-500 ring-1 ring-rose-200'
-                    : 'border-slate-200 focus:border-brand-600'
+                    : 'border-[#d5d4ce] focus:border-[#0f5c56]'
                     }`}
                 />
                 {poError ? (
@@ -1109,26 +1109,26 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Contract Start Date *
                 </label>
                 <input
                   type="date"
                   value={form.startDate}
                   onChange={(e) => updateForm({ startDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#555958] mb-1">
                   Projected End Date *
                 </label>
                 <input
                   type="date"
                   value={form.endDate}
                   onChange={(e) => updateForm({ endDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs focus:border-brand-600 focus:outline-none"
+                  className="w-full h-9 px-3 border border-[#d5d4ce] rounded-xl bg-white text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                   required
                 />
               </div>
@@ -1145,22 +1145,22 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
 
         {/* Right: Sticky Commercial Summary Panel */}
         <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-4">
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2 font-semibold text-slate-900 text-sm">
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-[#eeede7] pb-3">
+              <div className="flex items-center gap-2 font-semibold text-[#0e100f] text-sm">
+                <TrendingUp className="w-4 h-4 text-[#0f5c56]" />
                 <span>Commercial Margin Lock</span>
               </div>
               <span
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${marginBadgeClass}`}
+                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${marginBadgeClass}`}
               >
                 {marginPct}% margin
               </span>
             </div>
 
-            <div className="bg-slate-50/70 border border-slate-200/90 rounded-lg p-4 space-y-3">
+            <div className="bg-[#fafaf8] border border-[#eeede7] rounded-xl p-4 space-y-3">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                   Hourly Margin Spread
                 </div>
                 <div className="text-2xl font-bold font-mono text-emerald-700 mt-0.5 tabular-nums">
@@ -1169,11 +1169,11 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                     : `-${currencySymbol}${Math.abs(spread).toFixed(2)}/hr`}
                 </div>
               </div>
-              <div className="pt-2.5 border-t border-slate-200/80 flex items-center justify-between">
-                <span className="text-[11px] font-medium text-slate-500">
+              <div className="pt-2.5 border-t border-[#eeede7] flex items-center justify-between">
+                <span className="text-[11px] font-medium text-[#555958]">
                   Est. Monthly Gross Profit (160h)
                 </span>
-                <span className="text-sm font-bold font-mono text-slate-900 tabular-nums">
+                <span className="text-sm font-bold font-mono text-[#0e100f] tabular-nums">
                   {currencySymbol}
                   {monthlyGrossProfit.toLocaleString()}/mo
                 </span>
@@ -1182,47 +1182,49 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
 
             <dl className="space-y-2.5 text-xs pt-1">
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Consultant</dt>
-                <dd className="font-semibold text-slate-900 truncate max-w-[190px]">
+                <dt className="text-[#7c817f]">Consultant</dt>
+                <dd className="font-semibold text-[#0e100f] truncate max-w-[190px]">
                   {form.resourceName.trim() || 'Not specified'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Client Account</dt>
-                <dd className="font-semibold text-slate-900 truncate max-w-[190px]">
+                <dt className="text-[#7c817f]">Client Account</dt>
+                <dd className="font-semibold text-[#0e100f] truncate max-w-[190px]">
                   {form.customer.trim() || 'Not specified'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Contract Model</dt>
-                <dd className="font-semibold text-slate-800">
+                <dt className="text-[#7c817f]">Contract Model</dt>
+                <dd className="font-semibold text-[#0e100f]">
                   {form.placementType} · {form.deployment}
                 </dd>
               </div>
               {contractWeeks > 0 && (
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-slate-500">Term Duration</dt>
-                  <dd className="font-semibold text-slate-800 tabular-nums">
+                  <dt className="text-[#7c817f]">Term Duration</dt>
+                  <dd className="font-semibold text-[#0e100f] tabular-nums">
                     ~{contractWeeks} weeks
                   </dd>
                 </div>
               )}
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-500">Assigned Recruiter</dt>
-                <dd className="font-semibold text-slate-800">
+                <dt className="text-[#7c817f]">Assigned Recruiter</dt>
+                <dd className="font-semibold text-[#0e100f]">
                   {form.recruiter || 'Recruitment Desk'}
                 </dd>
               </div>
             </dl>
 
-            <div className="pt-3 border-t border-slate-100 space-y-2">
+            <div className="pt-3 border-t border-[#eeede7] space-y-2">
               <ActionButton
                 type="submit"
+                variant="primary"
+                size="md"
                 loading={isSubmitting}
                 loadingText="Activating Placement..."
                 disabled={isPositionsFull}
                 icon={<Lock className="w-3.5 h-3.5" />}
-                className="w-full h-8 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold cursor-pointer"
+                className="w-full"
               >
                 {isPositionsFull
                   ? `All ${openPositions} Positions Filled`
@@ -1232,7 +1234,7 @@ export const PlacementCreatePage: React.FC<PlacementCreatePageProps> = ({
                 type="button"
                 onClick={() => guardNavigation(onBack)}
                 disabled={isSubmitting}
-                className="w-full h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                className="w-full h-9 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
               >
                 Cancel
               </button>

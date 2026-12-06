@@ -49,7 +49,9 @@ export const createPlacement = async (req: Request, res: Response) => {
 export const updatePlacement = async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
-    const updated = await placementService.updatePlacement(req.params.id, req.body, tenantId);
+    const updated = await placementService.updatePlacement(req.params.id, req.body, tenantId, {
+      skipRates: Boolean(req.user?.rateMasked),
+    });
     res.json({ success: true, data: updated });
   } catch (error: any) {
     const status = error?.statusCode || 500;

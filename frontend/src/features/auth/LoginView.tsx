@@ -788,12 +788,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
   };
 
   const inputBaseClass =
-    'w-full h-10 px-3.5 bg-white border rounded-lg text-slate-900 placeholder-slate-400 text-xs focus:ring-2 focus:outline-none transition-all';
+    'w-full h-10 px-3.5 bg-white border rounded-xl text-[#0e100f] placeholder-[#7c817f] text-xs focus:ring-2 focus:outline-none transition-all';
+
+  const authPrimaryBtnClass =
+    'w-full h-10 mt-1 px-5 bg-[#0e100f] hover:bg-[#1c1f1e] active:bg-[#060707] disabled:opacity-50 text-white rounded-full font-semibold text-xs tracking-[-0.01em] transition-all flex items-center justify-center gap-2 cursor-pointer';
 
   const authInputClass = (hasError: boolean, extraClass = '') =>
     `${inputBaseClass} ${hasError
       ? INVALID_FIELD_CLASSES
-      : 'border-slate-200 focus:border-brand-600 focus:ring-brand-600/15'
+      : 'border-[#e8e7e2] hover:border-[#d5d4ce] focus:border-[#0f5c56] focus:ring-[#0f5c56]/15'
     }${extraClass ? ` ${extraClass}` : ''}`;
 
   const loginEmailInvalid =
@@ -827,44 +830,47 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
       (invitePassword.length >= 6 && invitePassword !== inviteConfirmPassword));
 
   return (
-    <div className="h-full w-full flex flex-col lg:flex-row bg-[#FAFAFA] overflow-y-auto select-none">
-      {/* Left 40% Brand Column */}
+    <div className="h-full w-full flex flex-col lg:flex-row bg-[#f5f4f0] overflow-y-auto select-none">
+      {/* Left 40% Brand Column (Obsidian + Brand Spruce Mesh matching Landing System) */}
       <div
-        className="w-full lg:w-[40%] bg-[#141615] text-white flex flex-col justify-between p-8 sm:p-10 lg:p-12 xl:p-14 gap-8 flex-shrink-0"
+        className="w-full lg:w-[40%] bg-[#060707] text-[#f4f7f6] flex flex-col justify-between p-8 sm:p-10 lg:p-12 xl:p-14 gap-8 flex-shrink-0"
         style={{
-          backgroundImage: 'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px)',
-          backgroundSize: '24px 24px',
+          backgroundImage:
+            'radial-gradient(circle at 18% 16%, rgba(45, 212, 191, 0.22) 0%, transparent 46%), radial-gradient(circle at 86% 84%, rgba(15, 118, 110, 0.34) 0%, transparent 52%), linear-gradient(155deg, #060707 0%, #091312 100%)',
         }}
       >
         {/* Top Brand Mark */}
         <BrandLogo size="lg" surface="dark" className="flex-shrink-0" />
 
-        {/* Center Hero Headline */}
+        {/* Center Hero Headline (Two-Tone Editorial Contrast) */}
         <div className="space-y-4 max-w-md my-auto py-4">
-          <h1 className="text-3xl sm:text-4xl font-light tracking-tight text-white leading-[1.15]">
+          <span className="inline-flex items-center px-3 py-1 rounded-full border border-white/15 bg-white/[0.04] text-[11px] font-medium text-[#a4b5b1]">
+            Built for W2, C2C &amp; 1099 staffing teams
+          </span>
+          <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.028em] text-[#f4f7f6] leading-[1.12]">
             {heroCopy.line1}
             <br />
-            <span className="font-normal">{heroCopy.line2}</span>
+            <span className="text-[#a4b5b1] font-medium">{heroCopy.line2}</span>
           </h1>
-          <p className="text-sm text-slate-400 leading-relaxed font-light">
+          <p className="text-sm text-[#a4b5b1] leading-relaxed">
             {heroCopy.subtext}
           </p>
         </div>
 
-        {/* Single-line Footer */}
-        <div className="text-xs text-slate-400 truncate flex-shrink-0">
-          Streamlined IT recruitment pipeline, bench rosters, and billable placements in one workspace.
+        {/* Quiet Trust Capability Strip */}
+        <div className="text-[11px] text-[#768884] truncate flex-shrink-0">
+          W2 Payroll &middot; C2C Partners &middot; 1099 Contractors &middot; Rate Privacy &middot; SquadAI
         </div>
       </div>
 
-      {/* Right 60% Form Column */}
-      <div className="w-full lg:w-[60%] bg-[#FAFAFA] text-slate-800 flex flex-col justify-between p-6 sm:p-10 gap-8 overflow-y-auto">
+      {/* Right 60% Form Column (Warm Stone Canvas + Crisp White Card) */}
+      <div className="w-full lg:w-[60%] bg-[#f5f4f0] text-[#0e100f] flex flex-col justify-between p-6 sm:p-10 gap-8 overflow-y-auto">
         {/* Top Support Link */}
-        <div className="flex items-center justify-end text-xs text-slate-500 gap-2 flex-shrink-0">
+        <div className="flex items-center justify-end text-xs text-[#7c817f] gap-2 flex-shrink-0">
           <span>Need help?</span>
           <a
             href="mailto:support@squadpipe.com"
-            className="font-medium text-slate-800 hover:text-black inline-flex items-center gap-1.5 transition-colors"
+            className="font-medium text-[#0e100f] hover:text-[#0f5c56] inline-flex items-center gap-1.5 transition-colors"
           >
             <Mail className="w-3.5 h-3.5" />
             <span>Contact Support</span>
@@ -872,21 +878,21 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
         </div>
 
         {/* Centered White Auth Card */}
-        <div className="max-w-[400px] w-full bg-white border border-slate-200/80 card-shadow rounded-xl p-6 sm:p-8 mx-auto space-y-5 animate-fade-in">
+        <div className="max-w-[468px] w-full bg-white border border-[#e8e7e2] shadow-[0_8px_30px_-16px_rgba(8,19,17,0.12)] rounded-2xl p-6 sm:p-9 mx-auto space-y-5 animate-fade-in">
           <div className="space-y-1 text-center">
-            <h2 className="text-xl font-semibold tracking-tight text-slate-900">{heroCopy.cardTitle}</h2>
-            <p className="text-xs text-slate-500">{heroCopy.cardSub}</p>
+            <h2 className="text-xl font-semibold tracking-[-0.024em] text-[#0e100f]">{heroCopy.cardTitle}</h2>
+            <p className="text-xs text-[#7c817f]">{heroCopy.cardSub}</p>
           </div>
 
           {errorMessage && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-xs flex items-start gap-2 animate-fade-in">
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-start gap-2 animate-fade-in">
               <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-xs flex items-start gap-2 animate-fade-in">
+            <div className="p-3 bg-[#eef7f5] border border-[#cde6df] rounded-xl text-[#0f5c56] text-xs flex items-start gap-2 animate-fade-in">
               <CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <span>{successMessage}</span>
             </div>
@@ -897,7 +903,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
             <form noValidate onSubmit={(e) => handleLogin(e)} className="space-y-4 text-xs">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">Email address</label>
+                  <label className="block text-[#555958] font-medium">Email address</label>
                   {loginEmailInvalid && !email.trim() && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -914,7 +920,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
-                    <label className="text-slate-700 font-medium">Password</label>
+                    <label className="text-[#555958] font-medium">Password</label>
                     {loginPasswordInvalid && (
                       <span className="text-[11px] font-semibold text-rose-600">Required</span>
                     )}
@@ -922,7 +928,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                   <button
                     type="button"
                     onClick={() => switchMode('forgot')}
-                    className="text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+                    className="text-[11px] font-medium text-[#7c817f] hover:text-[#0f5c56] transition-colors cursor-pointer"
                   >
                     Forgot password?
                   </button>
@@ -939,7 +945,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -947,12 +953,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               </div>
 
               <div className="flex items-center justify-between pt-0.5">
-                <label className="flex items-center gap-2 cursor-pointer text-slate-600 text-[11px]">
+                <label className="flex items-center gap-2 cursor-pointer text-[#555958] text-[11px]">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                    className="w-3.5 h-3.5 rounded border-[#d5d4ce] text-[#0f5c56] accent-[#0f5c56] focus:ring-[#0f5c56]/20"
                   />
                   <span>Keep me signed in</span>
                 </label>
@@ -961,7 +967,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-10 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-50 text-white rounded-lg font-medium text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className={authPrimaryBtnClass}
               >
                 {isLoading ? (
                   <>
@@ -976,12 +982,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 )}
               </button>
 
-              <div className="pt-2 border-t border-slate-100 text-center text-xs text-slate-500">
+              <div className="pt-2.5 border-t border-[#e8e7e2] text-center text-xs text-[#7c817f]">
                 Don&apos;t have an account?{' '}
                 <button
                   type="button"
                   onClick={() => switchMode('signup')}
-                  className="text-slate-900 font-semibold hover:underline cursor-pointer"
+                  className="text-[#0e100f] font-semibold hover:text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   Create one
                 </button>
@@ -994,7 +1000,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
             <form noValidate onSubmit={handleSignup} className="space-y-4 text-xs">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">Full name *</label>
+                  <label className="block text-[#555958] font-medium">Full name *</label>
                   {signupNameInvalid && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -1010,7 +1016,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">Company name *</label>
+                  <label className="block text-[#555958] font-medium">Company name *</label>
                   {signupCompanyInvalid && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -1026,7 +1032,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">Work email *</label>
+                  <label className="block text-[#555958] font-medium">Work email *</label>
                   {signupEmailInvalid && !signupEmail.trim() && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -1042,7 +1048,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">Password *</label>
+                  <label className="block text-[#555958] font-medium">Password *</label>
                   {signupPasswordInvalid && !signupPassword && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -1059,7 +1065,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                     type="button"
                     onClick={() => setShowSignupPassword(!showSignupPassword)}
                     aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
                   >
                     {showSignupPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -1068,7 +1074,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">Confirm password *</label>
+                  <label className="block text-[#555958] font-medium">Confirm password *</label>
                   {signupConfirmInvalid && !signupConfirmPassword && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -1085,7 +1091,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                     type="button"
                     onClick={() => setShowSignupConfirmPassword(!showSignupConfirmPassword)}
                     aria-label={showSignupConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
                   >
                     {showSignupConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -1095,7 +1101,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-10 mt-1 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-50 text-white rounded-lg font-medium text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className={authPrimaryBtnClass}
               >
                 {isLoading ? (
                   <>
@@ -1110,12 +1116,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 )}
               </button>
 
-              <div className="pt-2 border-t border-slate-100 text-center text-xs text-slate-500">
+              <div className="pt-2.5 border-t border-[#e8e7e2] text-center text-xs text-[#7c817f]">
                 Already have an account?{' '}
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="text-slate-900 font-semibold hover:underline cursor-pointer"
+                  className="text-[#0e100f] font-semibold hover:text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   Sign in
                 </button>
@@ -1127,7 +1133,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
           {authMode === 'verify-signup' && (
             <form noValidate key="verify-signup-otp-form" onSubmit={handleVerifySignupOtp} className="space-y-4 text-xs">
               {signupDevOtp && (
-                <div className="p-3 bg-amber-50/90 border border-amber-200 rounded-lg flex items-center justify-between gap-2.5 text-amber-900">
+                <div className="p-3 bg-amber-50/90 border border-amber-200 rounded-xl flex items-center justify-between gap-2.5 text-amber-900">
                   <div className="min-w-0">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-700">
                       Local Dev Verification Code
@@ -1139,7 +1145,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                   <button
                     type="button"
                     onClick={() => setSignupOtpCode(signupDevOtp)}
-                    className="h-7 px-2.5 rounded-md bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-7 px-3 rounded-full bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Fill Code
                   </button>
@@ -1148,7 +1154,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">
+                  <label className="block text-[#555958] font-medium">
                     6-digit verification code *
                   </label>
                   {signupOtpInvalid && (
@@ -1172,7 +1178,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-10 mt-1 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-50 text-white rounded-lg font-medium text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className={authPrimaryBtnClass}
               >
                 {isLoading ? (
                   <>
@@ -1187,12 +1193,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 )}
               </button>
 
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+              <div className="flex items-center justify-between pt-2.5 border-t border-[#e8e7e2] text-xs">
                 <button
                   type="button"
                   onClick={handleResendSignupOtp}
                   disabled={resendCooldown > 0 || isResendingOtp}
-                  className="font-medium text-slate-900 hover:underline disabled:text-slate-400 disabled:no-underline disabled:cursor-not-allowed cursor-pointer"
+                  className="font-medium text-[#0e100f] hover:text-[#0f5c56] hover:underline disabled:text-[#7c817f] disabled:no-underline disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isResendingOtp
                     ? 'Resending code...'
@@ -1204,7 +1210,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 <button
                   type="button"
                   onClick={() => switchMode('signup')}
-                  className="text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
+                  className="text-[#7c817f] hover:text-[#0e100f] hover:underline cursor-pointer"
                 >
                   Change email
                 </button>
@@ -1217,7 +1223,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
             <form noValidate onSubmit={handleForgotPassword} className="space-y-4 text-xs">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">Email address</label>
+                  <label className="block text-[#555958] font-medium">Email address</label>
                   {forgotEmailInvalid && !forgotEmail.trim() && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -1234,7 +1240,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-10 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-50 text-white rounded-lg font-medium text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className={authPrimaryBtnClass}
               >
                 {isLoading ? (
                   <>
@@ -1249,12 +1255,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 )}
               </button>
 
-              <div className="pt-2 border-t border-slate-100 text-center text-xs text-slate-500">
+              <div className="pt-2.5 border-t border-[#e8e7e2] text-center text-xs text-[#7c817f]">
                 Remember your password?{' '}
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="text-slate-900 font-semibold hover:underline cursor-pointer"
+                  className="text-[#0e100f] font-semibold hover:text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   Back to sign in
                 </button>
@@ -1267,7 +1273,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
             <form noValidate key="verify-otp-form" onSubmit={handleVerifyOtp} className="space-y-4 text-xs">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">
+                  <label className="block text-[#555958] font-medium">
                     6-digit verification code *
                   </label>
                   {otpInvalid && (
@@ -1291,7 +1297,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-10 mt-1 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-50 text-white rounded-lg font-medium text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className={authPrimaryBtnClass}
               >
                 {isLoading ? (
                   <>
@@ -1306,12 +1312,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 )}
               </button>
 
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+              <div className="flex items-center justify-between pt-2.5 border-t border-[#e8e7e2] text-xs">
                 <button
                   type="button"
                   onClick={handleResendOtp}
                   disabled={resendCooldown > 0 || isResendingOtp}
-                  className="font-medium text-slate-900 hover:underline disabled:text-slate-400 disabled:no-underline disabled:cursor-not-allowed cursor-pointer"
+                  className="font-medium text-[#0e100f] hover:text-[#0f5c56] hover:underline disabled:text-[#7c817f] disabled:no-underline disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isResendingOtp
                     ? 'Resending code...'
@@ -1323,7 +1329,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 <button
                   type="button"
                   onClick={() => switchMode('forgot')}
-                  className="text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
+                  className="text-[#7c817f] hover:text-[#0e100f] hover:underline cursor-pointer"
                 >
                   Change email
                 </button>
@@ -1345,7 +1351,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
             >
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">New password *</label>
+                  <label className="block text-[#555958] font-medium">New password *</label>
                   {newPasswordInvalid && !newPassword && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -1362,7 +1368,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
                     aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
                   >
                     {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -1371,7 +1377,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-slate-700 font-medium">Confirm new password *</label>
+                  <label className="block text-[#555958] font-medium">Confirm new password *</label>
                   {confirmNewPasswordInvalid && !confirmNewPassword && (
                     <span className="text-[11px] font-semibold text-rose-600">Required</span>
                   )}
@@ -1388,7 +1394,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                     type="button"
                     onClick={() => setShowConfirmNewPassword(!showConfirmNewPassword)}
                     aria-label={showConfirmNewPassword ? 'Hide confirm new password' : 'Show confirm new password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
                   >
                     {showConfirmNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -1398,7 +1404,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-10 mt-1 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-50 text-white rounded-lg font-medium text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className={authPrimaryBtnClass}
               >
                 {isLoading ? (
                   <>
@@ -1417,14 +1423,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 )}
               </button>
 
-              <div className="pt-2 border-t border-slate-100 text-center text-xs text-slate-500">
+              <div className="pt-2.5 border-t border-[#e8e7e2] text-center text-xs text-[#7c817f]">
                 <button
                   type="button"
                   onClick={() => {
                     setPasswordChangeToken('');
                     switchMode('login');
                   }}
-                  className="text-slate-700 hover:text-slate-900 hover:underline cursor-pointer"
+                  className="text-[#555958] hover:text-[#0e100f] hover:underline cursor-pointer"
                 >
                   Cancel and return to sign in
                 </button>
@@ -1436,24 +1442,24 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
           {authMode === 'accept-invite' && (
             <div className="space-y-4 text-xs">
               {isLoadingInvite ? (
-                <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-500">
-                  <Loader2 className="w-5 h-5 animate-spin text-slate-700" />
+                <div className="py-8 flex flex-col items-center justify-center gap-2 text-[#7c817f]">
+                  <Loader2 className="w-5 h-5 animate-spin text-[#0f5c56]" />
                   <span>Validating your invitation link...</span>
                 </div>
               ) : inviteProfile ? (
                 <form noValidate onSubmit={handleAcceptInvite} className="space-y-4">
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                  <div className="p-3.5 bg-[#f5f4f0] border border-[#e8e7e2] rounded-xl space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-500">Workspace</span>
-                      <span className="font-semibold text-slate-900">{inviteProfile.agencyName}</span>
+                      <span className="text-[#7c817f]">Workspace</span>
+                      <span className="font-semibold text-[#0e100f]">{inviteProfile.agencyName}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-500">Email</span>
-                      <span className="font-medium text-slate-700">{inviteProfile.email}</span>
+                      <span className="text-[#7c817f]">Email</span>
+                      <span className="font-medium text-[#555958]">{inviteProfile.email}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-500">Role</span>
-                      <span className="font-medium text-brand-700">
+                      <span className="text-[#7c817f]">Role</span>
+                      <span className="font-medium text-[#0f5c56]">
                         {inviteProfile.role.replace(/_/g, ' ')}
                       </span>
                     </div>
@@ -1461,7 +1467,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-slate-700 font-medium">Full name *</label>
+                      <label className="block text-[#555958] font-medium">Full name *</label>
                       {inviteNameInvalid && (
                         <span className="text-[11px] font-semibold text-rose-600">Required</span>
                       )}
@@ -1477,7 +1483,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-slate-700 font-medium">Create password *</label>
+                      <label className="block text-[#555958] font-medium">Create password *</label>
                       {invitePassInvalid && !invitePassword && (
                         <span className="text-[11px] font-semibold text-rose-600">Required</span>
                       )}
@@ -1494,7 +1500,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                         type="button"
                         onClick={() => setShowInvitePassword(!showInvitePassword)}
                         aria-label={showInvitePassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
                       >
                         {showInvitePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -1503,7 +1509,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-slate-700 font-medium">Confirm password *</label>
+                      <label className="block text-[#555958] font-medium">Confirm password *</label>
                       {inviteConfirmInvalid && !inviteConfirmPassword && (
                         <span className="text-[11px] font-semibold text-rose-600">Required</span>
                       )}
@@ -1520,7 +1526,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                         type="button"
                         onClick={() => setShowInviteConfirmPassword(!showInviteConfirmPassword)}
                         aria-label={showInviteConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
                       >
                         {showInviteConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -1530,7 +1536,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full h-10 mt-1 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-50 text-white rounded-lg font-medium text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    className={authPrimaryBtnClass}
                   >
                     {isLoading ? (
                       <>
@@ -1553,7 +1559,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                       window.history.replaceState({}, document.title, window.location.pathname);
                       switchMode('login');
                     }}
-                    className="text-slate-900 font-semibold hover:underline cursor-pointer"
+                    className="text-[#0e100f] font-semibold hover:text-[#0f5c56] hover:underline cursor-pointer"
                   >
                     Return to sign in
                   </button>
@@ -1564,8 +1570,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
         </div>
 
         {/* Subtle Bottom Spacer */}
-        <div className="text-center text-[11px] text-slate-400 flex-shrink-0">
-          SquadPipe Staffing Suite &bull; Enterprise Workspace
+        <div className="text-center text-[11px] text-[#7c817f] flex-shrink-0">
+          SquadPipe Staffing Suite &middot; Rate Privacy &amp; Pipeline Intelligence
         </div>
       </div>
     </div>

@@ -173,11 +173,11 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
   if (!vendor) {
     return (
       <section className="max-w-7xl mx-auto py-16 text-center space-y-3 animate-fade-in">
-        <p className="text-sm font-semibold text-slate-700">Vendor record not found.</p>
+        <p className="text-sm font-semibold text-[#555958]">Vendor record not found.</p>
         <button
           type="button"
           onClick={onBack}
-          className="px-3.5 py-2 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -256,7 +256,7 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">
+            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
               {vendor.name}
             </h1>
             <StatusBadge
@@ -265,14 +265,14 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
               size="xs"
             />
           </div>
-          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#555958]">
+              <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
               <span>{vendor.location || 'Sub-Tier Staffing Partner'}</span>
             </span>
             {primaryContact?.fullName && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="text-slate-300" aria-hidden="true">&middot;</span>
+                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
                 <span>Contact: {primaryContact.fullName}</span>
               </span>
             )}
@@ -285,15 +285,15 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => navigateToEdit('contacts')}
-                className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Users className="w-3.5 h-3.5 text-slate-500" />
+                <Users className="w-3.5 h-3.5 text-[#555958]" />
                 <span>Manage Contacts</span>
               </button>
               <button
                 type="button"
                 onClick={() => navigateToEdit('profile')}
-                className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Pencil className="w-3 h-3" />
                 <span>Edit Vendor</span>
@@ -304,24 +304,24 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
       </div>
 
       {/* Standalone 4-Column Summary Card + Embedded Specializations */}
-      <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 text-xs">
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
           {/* 1. Location & Primary Contact */}
           <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Primary contact
             </div>
             <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold text-[11px] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
                 {contactInitials}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-slate-900 leading-snug break-words">
+                <div className="font-semibold text-[#0e100f] leading-snug break-words">
                   {primaryContactName}
                 </div>
-                <div className="text-[11px] text-slate-500 leading-snug break-words mt-0.5">
+                <div className="text-[11px] text-[#7c817f] leading-snug break-words mt-0.5">
                   {primaryContact?.email ? (
-                    <a href={`mailto:${primaryContact.email}`} className="hover:text-brand-600 break-all">
+                    <a href={`mailto:${primaryContact.email}`} className="hover:text-[#0f5c56] break-all">
                       {primaryContact.email}
                     </a>
                   ) : (
@@ -334,10 +334,10 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
 
           {/* 2. Agreement & Compliance */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Compliance &amp; COI
             </div>
-            <div className="font-semibold text-slate-900 flex items-center gap-1.5 leading-snug">
+            <div className="font-semibold text-[#0e100f] flex items-center gap-1.5 leading-snug">
               <ShieldCheck
                 className={`w-3.5 h-3.5 shrink-0 ${
                   isMsaExecuted ? 'text-emerald-600' : 'text-amber-600'
@@ -351,7 +351,7 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
                   ? 'text-rose-600 font-semibold'
                   : coiDaysRemaining !== null && coiDaysRemaining <= 30
                     ? 'text-amber-700 font-semibold'
-                    : 'text-slate-500'
+                    : 'text-[#7c817f]'
               }`}
             >
               {vendor.coiExpiryDate
@@ -366,15 +366,15 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
 
           {/* 3. Payment & Invoicing */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Payment terms
             </div>
-            <div className="font-semibold text-slate-900 leading-snug break-words">
+            <div className="font-semibold text-[#0e100f] leading-snug break-words">
               {vendor.paymentTerms || 'Not specified'}
             </div>
-            <div className="text-[11px] text-slate-500 leading-snug break-words">
+            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
               Invoicing:{' '}
-              <strong className="font-medium text-slate-700">
+              <strong className="font-medium text-[#555958]">
                 {vendor.invoicingTerms || '—'}
               </strong>
             </div>
@@ -382,23 +382,23 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
 
           {/* 4. Bench & Est. Monthly Payout */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Bench &amp; active C2C
             </div>
             <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-              <span className="text-lg font-bold font-mono text-slate-900 tabular-nums">
+              <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
                 {vendorCandidates.length}
               </span>
-              <span className="text-[11px] text-slate-500 font-medium">
+              <span className="text-[11px] text-[#7c817f] font-medium">
                 bench &middot;{' '}
                 <strong className="font-semibold text-emerald-700">
                   {activeVendorPlacements.length} active
                 </strong>
               </span>
             </div>
-            <div className="text-[11px] text-slate-500 leading-snug">
+            <div className="text-[11px] text-[#7c817f] leading-snug">
               Est. Payout:{' '}
-              <span className="font-mono font-semibold text-slate-700">
+              <span className="font-mono font-semibold text-[#555958]">
                 <MaskedValue
                   value={
                     monthlyVendorPayout > 0
@@ -434,38 +434,38 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
       {workspaceTab === 'consultants' && (
         <div className="space-y-6">
 
-          <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+            <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <UserCheck className="w-3.5 h-3.5 text-brand-600" />
-                <h2 className="font-bold text-slate-900">
+                <UserCheck className="w-3.5 h-3.5 text-[#0f5c56]" />
+                <h2 className="font-bold text-[#0e100f]">
                   Supplied Consultants ({vendorCandidates.length})
                 </h2>
               </div>
               {vendorCandidates.length > 0 && (
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={candidateSearch}
                     onChange={(e) => setCandidateSearch(e.target.value)}
                     placeholder="Filter consultants or skills..."
-                    className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white w-full sm:w-56 text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-brand-600"
+                    className="h-9 pl-8 pr-3 text-xs border border-[#d5d4ce] rounded-xl bg-white w-full sm:w-56 text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none focus:border-[#0f5c56]"
                   />
                 </div>
               )}
             </div>
             {vendorCandidates.length === 0 ? (
-              <div className="py-12 text-center text-slate-400">
+              <div className="py-12 text-center text-[#7c817f]">
                 No bench or pipeline consultants linked to this vendor yet.
               </div>
             ) : filteredVendorCandidates.length === 0 ? (
-              <div className="py-10 text-center text-slate-400">
+              <div className="py-10 text-center text-[#7c817f]">
                 No consultants match "{candidateSearch}".{' '}
                 <button
                   type="button"
                   onClick={() => setCandidateSearch('')}
-                  className="font-semibold text-brand-600 hover:underline cursor-pointer"
+                  className="font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                 >
                   Clear filter
                 </button>
@@ -571,19 +571,19 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
 
       {/* TAB 2: Vendor Contacts */}
       {workspaceTab === 'contacts' && (
-        <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+        <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Users className="w-3.5 h-3.5 text-brand-600" />
-              <h2 className="font-bold text-slate-900">Vendor Contacts ({contactList.length})</h2>
+              <Users className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-bold text-[#0e100f]">Vendor Contacts ({contactList.length})</h2>
             </div>
             {onEditVendor && (
               <button
                 type="button"
                 onClick={() => navigateToEdit('contacts')}
-                className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
-                <Pencil className="w-3 h-3 text-slate-400" />
+                <Pencil className="w-3 h-3 text-[#555958]" />
                 <span>Manage Contacts</span>
               </button>
             )}
@@ -688,11 +688,11 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
 
       {/* TAB 3: Associated C2C Placements */}
       {workspaceTab === 'placements' && (
-        <section className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between">
+        <section className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Briefcase className="w-3.5 h-3.5 text-brand-600" />
-              <h2 className="font-bold text-slate-900">
+              <Briefcase className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-bold text-[#0e100f]">
                 Associated C2C Placements ({vendorPlacements.length})
               </h2>
             </div>
@@ -814,13 +814,13 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
       {/* TAB 4: Agreement & Terms */}
       {workspaceTab === 'terms' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+          <div className="lg:col-span-8 bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <ShieldCheck className="w-4 h-4 text-[#0f5c56]" />
                 <div>
-                  <h3 className="font-bold text-slate-900">Agreement &amp; Commercial Terms</h3>
-                  <p className="text-[11px] text-slate-400">
+                  <h3 className="font-bold text-[#0e100f]">Agreement &amp; Commercial Terms</h3>
+                  <p className="text-[11px] text-[#7c817f]">
                     Vendor compliance, certificate of insurance, and payment schedule.
                   </p>
                 </div>
@@ -829,9 +829,9 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
                 <button
                   type="button"
                   onClick={() => navigateToEdit('compliance')}
-                  className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                  className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                 >
-                  <Pencil className="w-3 h-3 text-slate-400" />
+                  <Pencil className="w-3 h-3 text-[#555958]" />
                   <span>Edit Terms &amp; Compliance</span>
                 </button>
               )}
@@ -839,16 +839,16 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
 
             <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5">
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   MSA Status
                 </div>
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-[#0e100f]">
                   {isMsaExecuted ? 'MSA Executed' : 'Pending Review'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Insurance Expiry
                 </div>
                 <div
@@ -857,7 +857,7 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
                       ? 'text-rose-600'
                       : coiDaysRemaining !== null && coiDaysRemaining <= 30
                         ? 'text-amber-700'
-                        : 'text-slate-900'
+                        : 'text-[#0e100f]'
                   }`}
                 >
                   {vendor.coiExpiryDate
@@ -871,37 +871,37 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Payment Terms
                 </div>
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-[#0e100f]">
                   {vendor.paymentTerms || '—'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Invoicing Schedule
                 </div>
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-[#0e100f]">
                   {vendor.invoicingTerms || '—'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Location
                 </div>
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-[#0e100f]">
                   {vendor.location || '—'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f] mb-1">
                   Primary Contact
                 </div>
-                <div className="font-semibold text-slate-900 truncate">
+                <div className="font-semibold text-[#0e100f] truncate">
                   {primaryContact?.fullName || primaryContact?.email || '—'}
                 </div>
               </div>
@@ -909,16 +909,16 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
           </div>
 
           <aside className="lg:col-span-4 space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200/80 card-shadow p-5 space-y-3 text-xs">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3 text-xs">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                 Vendor Overview
               </h3>
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-                <span className="text-slate-600 font-medium">Supplied Consultants</span>
-                <span className="font-bold font-mono text-slate-900">{vendorCandidates.length}</span>
+              <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between gap-2">
+                <span className="text-[#555958] font-medium">Supplied Consultants</span>
+                <span className="font-bold font-mono text-[#0e100f]">{vendorCandidates.length}</span>
               </div>
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-                <span className="text-slate-600 font-medium">Active C2C Placements</span>
+              <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between gap-2">
+                <span className="text-[#555958] font-medium">Active C2C Placements</span>
                 <span className="font-bold font-mono text-emerald-700">
                   {activeVendorPlacements.length}
                 </span>
@@ -926,27 +926,27 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => setWorkspaceTab('consultants')}
-                className="w-full py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs cursor-pointer transition-colors"
+                className="w-full h-9 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs cursor-pointer transition-colors"
               >
                 View Consultants &amp; Bench &rarr;
               </button>
             </div>
 
             {customFieldEntries.length > 0 && (
-              <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-                <div className="px-5 py-3.5 border-b border-slate-100 bg-white flex items-center gap-2">
-                  <Layers className="w-3.5 h-3.5 text-brand-600" />
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+                <div className="px-5 py-3.5 border-b border-[#eeede7] bg-white flex items-center gap-2">
+                  <Layers className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                     Custom Attributes
                   </h3>
                 </div>
                 <dl className="p-5 space-y-2.5">
                   {customFieldEntries.map(([k, v]) => (
                     <div key={k} className="flex items-start justify-between gap-2">
-                      <dt className="text-slate-400 font-medium capitalize shrink-0">
+                      <dt className="text-[#7c817f] font-medium capitalize shrink-0">
                         {k.replace(/_/g, ' ')}
                       </dt>
-                      <dd className="text-slate-800 font-medium text-right min-w-0 [overflow-wrap:anywhere]">
+                      <dd className="text-[#0e100f] font-medium text-right min-w-0 [overflow-wrap:anywhere]">
                         {String(v)}
                       </dd>
                     </div>
@@ -956,18 +956,18 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
             )}
 
             {onDeleteVendor && (
-              <div className="bg-white rounded-xl border border-slate-200/80 card-shadow p-5 space-y-3 text-xs">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="font-bold text-slate-900">Vendor Record</h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <h3 className="font-bold text-[#0e100f]">Vendor Record</h3>
+                    <p className="text-[11px] text-[#7c817f] mt-0.5">
                       Remove from Staffing Vendors.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowDeleteModal(true)}
-                    className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    className="h-8 px-3.5 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete</span>
@@ -986,7 +986,7 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
           title="Delete Vendor?"
           description={
             <>
-              Permanently remove <strong className="text-slate-800">{vendor.name}</strong> from
+              Permanently remove <strong className="text-[#0e100f]">{vendor.name}</strong> from
               Staffing Vendors?
             </>
           }

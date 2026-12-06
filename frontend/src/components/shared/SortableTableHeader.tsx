@@ -50,7 +50,7 @@ export function SortableTableHeader<K extends string = string>({
     return (
       <th scope="col" className={`${alignClass} ${className}`}>
         <span className={`inline-flex items-center gap-1.5 ${caseClass}`}>
-          {icon && <span className="text-slate-400 shrink-0 inline-flex items-center">{icon}</span>}
+          {icon && <span className="text-[#7c817f] shrink-0 inline-flex items-center">{icon}</span>}
           <span>{label}</span>
         </span>
       </th>
@@ -78,23 +78,23 @@ export function SortableTableHeader<K extends string = string>({
         } ${
           isActive
             ? uppercase
-              ? 'text-slate-800'
-              : 'text-slate-900'
+              ? 'text-[#0e100f]'
+              : 'text-[#0e100f]'
             : uppercase
-              ? 'text-inherit hover:text-slate-700'
-              : 'text-inherit hover:text-slate-900'
+              ? 'text-inherit hover:text-[#0e100f]'
+              : 'text-inherit hover:text-[#0e100f]'
         }`}
       >
-        {icon && <span className="text-slate-400 shrink-0 inline-flex items-center">{icon}</span>}
+        {icon && <span className="text-[#7c817f] shrink-0 inline-flex items-center">{icon}</span>}
         <span>{label}</span>
         {isActive ? (
           sort.sortDir === 'asc' ? (
-            <ArrowUp className="w-3 h-3 text-brand-600 shrink-0" />
+            <ArrowUp className="w-3 h-3 text-[#0f5c56] shrink-0" />
           ) : (
-            <ArrowDown className="w-3 h-3 text-brand-600 shrink-0" />
+            <ArrowDown className="w-3 h-3 text-[#0f5c56] shrink-0" />
           )
         ) : (
-          <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-500 shrink-0 transition-colors" />
+          <ArrowUpDown className="w-3 h-3 text-[#c8c6be] group-hover:text-[#555958] shrink-0 transition-colors" />
         )}
       </button>
     </th>

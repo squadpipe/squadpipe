@@ -143,8 +143,8 @@ export const AddConsultantModal: React.FC<AddConsultantModalProps> = ({
       isOpen={isOpen}
       onBackdropClick={onClose}
       zIndexClass="z-50"
-      backdropClassName="bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 select-none"
-      panelClassName="bg-white rounded-xl shadow-2xl max-w-3xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      backdropClassName="bg-[#060707]/50 backdrop-blur-[2px] flex items-center justify-center p-4 select-none"
+      panelClassName="bg-white rounded-2xl popover-shadow max-w-3xl w-full border border-[#e8e7e2] overflow-hidden flex flex-col max-h-[92vh]"
       ariaLabel="Add New Consultant Profile"
     >
         <ModalHeader
@@ -157,7 +157,7 @@ export const AddConsultantModal: React.FC<AddConsultantModalProps> = ({
 
         {/* Modal Body Form */}
         <form noValidate onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+          <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1 bg-[#fafaf8] custom-scrollbar [&_input]:rounded-xl">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -327,10 +327,10 @@ export const AddConsultantModal: React.FC<AddConsultantModalProps> = ({
               <label className="block font-semibold text-slate-700 mb-1">
                 Original CV / Resume File <span className="text-slate-400 font-normal">(Optional)</span>
               </label>
-              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/70">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-dashed border-[#d5d4ce] bg-white">
                 <div className="flex items-center gap-2 min-w-0">
-                  <FileText className="w-4 h-4 text-slate-500 flex-shrink-0" />
-                  <span className="text-[11px] text-slate-700 truncate font-medium">
+                  <FileText className="w-4 h-4 text-[#7c817f] flex-shrink-0" />
+                  <span className="text-[11px] text-[#0e100f] truncate font-medium">
                     {selectedCvFile
                       ? `${selectedCvFile.name} (${(selectedCvFile.size / 1024).toFixed(1)} KB)`
                       : 'Attach PDF, DOC, DOCX, TXT, or RTF (auto-saved with profile)'}
@@ -341,14 +341,14 @@ export const AddConsultantModal: React.FC<AddConsultantModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedCvFile(null)}
-                      className="px-2 py-1 rounded border border-slate-200 bg-white text-rose-600 hover:bg-rose-50 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                      className="h-7 px-2.5 rounded-full border border-[#e8e7e2] bg-white text-rose-600 hover:bg-rose-50 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                       <span>Remove</span>
                     </button>
                   )}
-                  <label className="px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors">
-                    <Upload className="w-3 h-3 text-brand-600" />
+                  <label className="h-7 px-3 rounded-full bg-white border border-[#d5d4ce] hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors">
+                    <Upload className="w-3 h-3 text-[#0f5c56]" />
                     <span>{selectedCvFile ? 'Change File' : 'Upload CV'}</span>
                     <input
                       type="file"
@@ -370,18 +370,18 @@ export const AddConsultantModal: React.FC<AddConsultantModalProps> = ({
           </div>
 
           {/* Modal Footer */}
-          <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between text-xs shrink-0">
+          <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-between text-xs shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#fafaf8] text-xs font-semibold transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-60 disabled:cursor-not-allowed text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] active:bg-[#060707] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               {isSaving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

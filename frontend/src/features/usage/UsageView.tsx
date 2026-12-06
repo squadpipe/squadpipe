@@ -120,8 +120,8 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-brand-600" />
+      <div className="max-w-7xl mx-auto py-16 text-center text-xs text-[#7c817f] flex items-center justify-center gap-2">
+        <Loader2 className="w-4 h-4 animate-spin text-[#0f5c56]" />
         <span>Loading workspace storage and usage metrics...</span>
       </div>
     );
@@ -187,9 +187,9 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
               <button
                 type="button"
                 onClick={onOpenBilling}
-                className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-brand-600 hover:bg-slate-50 inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+                className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
               >
-                <CreditCard className="w-3.5 h-3.5" />
+                <CreditCard className="w-3.5 h-3.5 text-[#0f5c56]" />
                 <span>Billing &amp; Plans</span>
               </button>
             )}
@@ -197,9 +197,9 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
               type="button"
               disabled={refreshing}
               onClick={() => void loadUsageData(true)}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-brand-600 hover:bg-slate-50 disabled:opacity-60 inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] disabled:opacity-60 inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[#555958] ${refreshing ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </button>
           </div>
@@ -207,7 +207,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
       />
 
       {aiUsage?.quotaExceeded && aiUsage.quotaReason && (
-        <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 font-medium">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>{aiUsage.quotaReason}</span>
@@ -216,7 +216,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
             <button
               type="button"
               onClick={onOpenBilling}
-              className="px-3 py-1.5 rounded-lg bg-amber-900 text-white font-semibold text-[11px] hover:bg-amber-800 transition-colors cursor-pointer shrink-0"
+              className="px-3.5 py-1.5 rounded-full bg-[#0e100f] text-white font-semibold text-[11px] hover:bg-[#1c1f1e] transition-colors cursor-pointer shrink-0"
             >
               Go to Billing &amp; Plans
             </button>
@@ -225,44 +225,44 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
       )}
 
       {/* Unified 3-Column Quota Overview */}
-      <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100 text-xs">
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#eeede7] text-xs">
           {/* CV Storage */}
           <div className="p-5 sm:p-6 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                 CV Storage
               </span>
               {storageUsedPct !== null && (
-                <span className="text-[11px] font-mono font-semibold text-slate-500 tabular-nums">
+                <span className="text-[11px] font-mono font-semibold text-[#555958] tabular-nums">
                   {storageUsedPct}%
                 </span>
               )}
             </div>
-            <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+            <div className="text-xl font-bold font-mono text-[#0e100f] tabular-nums">
               {storage
                 ? storage.measuredFileCount > 0 || storage.provider === 'local'
                   ? formatBytes(storage.measuredBytes)
                   : `${storage.totalFiles} Files`
                 : '—'}
               {storageLimitBytes && (
-                <span className="text-xs font-semibold text-slate-400">
+                <span className="text-xs font-semibold text-[#7c817f]">
                   {' '}
                   / {formatBytes(storageLimitBytes)}
                 </span>
               )}
             </div>
             {storageUsedPct !== null && (
-              <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-[#eeede7] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${
-                    storageUsedPct >= 90 ? 'bg-amber-500' : 'bg-brand-600'
+                    storageUsedPct >= 90 ? 'bg-amber-500' : 'bg-[#0f5c56]'
                   }`}
                   style={{ width: `${storageUsedPct}%` }}
                 />
               </div>
             )}
-            <div className="text-[11px] text-slate-500">
+            <div className="text-[11px] text-[#555958]">
               {storage
                 ? `${storage.totalFiles.toLocaleString()} ${
                     storage.totalFiles === 1 ? 'resume' : 'resumes'
@@ -274,35 +274,35 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
           {/* Consultants & Pipeline Quota */}
           <div className="p-5 sm:p-6 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                 Consultants
               </span>
               {candidateUsedPct !== null && (
-                <span className="text-[11px] font-mono font-semibold text-slate-500 tabular-nums">
+                <span className="text-[11px] font-mono font-semibold text-[#555958] tabular-nums">
                   {candidateUsedPct}%
                 </span>
               )}
             </div>
-            <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+            <div className="text-xl font-bold font-mono text-[#0e100f] tabular-nums">
               {candidateCount.toLocaleString()}
               {maxCandidates !== null && (
-                <span className="text-xs font-semibold text-slate-400">
+                <span className="text-xs font-semibold text-[#7c817f]">
                   {' '}
                   / {maxCandidates.toLocaleString()}
                 </span>
               )}
             </div>
             {candidateUsedPct !== null && (
-              <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-[#eeede7] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${
-                    candidateUsedPct >= 90 ? 'bg-amber-500' : 'bg-brand-600'
+                    candidateUsedPct >= 90 ? 'bg-amber-500' : 'bg-[#0f5c56]'
                   }`}
                   style={{ width: `${candidateUsedPct}%` }}
                 />
               </div>
             )}
-            <div className="text-[11px] text-slate-500 tabular-nums">
+            <div className="text-[11px] text-[#555958] tabular-nums">
               {activeRequirementsCount.toLocaleString()}
               {maxActiveRequirements !== null ? ` / ${maxActiveRequirements.toLocaleString()}` : ''}{' '}
               open {activeRequirementsCount === 1 && maxActiveRequirements === null ? 'req' : 'reqs'} ·{' '}
@@ -314,7 +314,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
           {/* SquadAI Credits */}
           <div className="p-5 sm:p-6 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                 <AiMark size="sm" />
                 <span>SquadAI Credits</span>
               </span>
@@ -345,18 +345,18 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
 
             {!aiUsage || aiUsage.aiDisabledByPlan ? (
               <>
-                <div className="text-xl font-bold font-mono text-slate-400">Disabled</div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-xl font-bold font-mono text-[#7c817f]">Disabled</div>
+                <div className="text-[11px] text-[#555958]">
                   AI features are not included in your current plan.
                 </div>
               </>
             ) : aiUsage.creditLimit <= 0 || aiUsage.usingByoKey ? (
               <>
-                <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+                <div className="text-xl font-bold font-mono text-[#0e100f] tabular-nums">
                   {aiUsage.creditsUsed.toLocaleString()}{' '}
-                  <span className="text-xs font-sans font-semibold text-slate-400">used</span>
+                  <span className="text-xs font-sans font-semibold text-[#7c817f]">used</span>
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-[#555958]">
                   {aiUsage.usingByoKey
                     ? 'Unlimited actions via BYO API key'
                     : 'Unlimited monthly workspace allowance'}
@@ -364,23 +364,23 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
               </>
             ) : (
               <>
-                <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
+                <div className="text-xl font-bold font-mono text-[#0e100f] tabular-nums">
                   {(aiUsage.totalCreditsRemaining ?? 0).toLocaleString()}{' '}
-                  <span className="text-xs font-sans font-semibold text-slate-400">left</span>
+                  <span className="text-xs font-sans font-semibold text-[#7c817f]">left</span>
                 </div>
                 {aiPlanUsedPct !== null && (
-                  <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="w-full h-1.5 rounded-full bg-[#eeede7] overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all ${
                         (aiUsage.totalCreditsRemaining ?? 0) === 0 || aiPlanUsedPct >= 90
                           ? 'bg-amber-500'
-                          : 'bg-brand-600'
+                          : 'bg-[#0f5c56]'
                       }`}
                       style={{ width: `${aiPlanUsedPct}%` }}
                     />
                   </div>
                 )}
-                <div className="text-[11px] text-slate-500 tabular-nums">
+                <div className="text-[11px] text-[#555958] tabular-nums">
                   {aiUsage.planCreditsUsed.toLocaleString()} / {aiUsage.creditLimit.toLocaleString()}{' '}
                   used
                   {aiUsage.purchasedCreditsRemaining > 0
@@ -396,19 +396,19 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
       {/* Symmetrical 2-Column Breakdown Strip */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
         {/* Left: Storage by Format */}
-        <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs flex flex-col">
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs flex flex-col">
+          <div className="px-5 py-3.5 border-b border-[#eeede7] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-brand-600" />
-              <h2 className="font-semibold text-slate-900">Storage by File Format</h2>
+              <FileText className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-semibold text-[#0e100f]">Storage by File Format</h2>
             </div>
-            <span className="text-[11px] text-slate-400 tabular-nums">
+            <span className="text-[11px] text-[#7c817f] tabular-nums">
               {storage ? `${storage.totalFiles.toLocaleString()} files` : '0 files'}
             </span>
           </div>
 
           {!storage || storage.byFormat.length === 0 ? (
-            <div className="py-10 px-5 text-center text-slate-400 flex-1 flex items-center justify-center">
+            <div className="py-10 px-5 text-center text-[#7c817f] flex-1 flex items-center justify-center">
               No uploaded CV files stored yet.
             </div>
           ) : (
@@ -424,20 +424,20 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
                   <div key={bucket.format} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-700">
+                        <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f]">
                           {bucket.format}
                         </span>
-                        <span className="text-slate-600">
+                        <span className="text-[#555958]">
                           {bucket.count} {bucket.count === 1 ? 'file' : 'files'}
                         </span>
                       </div>
-                      <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                      <span className="font-mono font-semibold text-[#0e100f] tabular-nums">
                         {bucket.bytes > 0 ? formatBytes(bucket.bytes) : `${pct}%`}
                       </span>
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="w-full h-1.5 rounded-full bg-[#eeede7] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-brand-600"
+                        className="h-full rounded-full bg-[#0f5c56]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -449,27 +449,27 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
         </div>
 
         {/* Right: AI Credits by Feature */}
-        <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs flex flex-col">
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs flex flex-col">
+          <div className="px-5 py-3.5 border-b border-[#eeede7] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Coins className="w-3.5 h-3.5 text-brand-600" />
-              <h2 className="font-semibold text-slate-900">AI Usage by Feature</h2>
+              <Coins className="w-3.5 h-3.5 text-[#0f5c56]" />
+              <h2 className="font-semibold text-[#0e100f]">AI Usage by Feature</h2>
             </div>
             {isAiActive && aiUsage && (
-              <span className="text-[11px] text-slate-400 tabular-nums">
+              <span className="text-[11px] text-[#7c817f] tabular-nums">
                 {aiUsage.creditsUsed.toLocaleString()} credits this cycle
               </span>
             )}
           </div>
 
           {!isAiActive ? (
-            <div className="py-10 px-5 text-center text-slate-400 flex-1 flex items-center justify-center">
+            <div className="py-10 px-5 text-center text-[#7c817f] flex-1 flex items-center justify-center">
               {isAiDisabled
                 ? 'SquadAI is not available on your current plan.'
                 : 'AI usage tracking is not configured yet.'}
             </div>
           ) : activeFeatureEntries.length === 0 ? (
-            <div className="py-10 px-5 text-center text-slate-400 flex-1 flex items-center justify-center">
+            <div className="py-10 px-5 text-center text-[#7c817f] flex-1 flex items-center justify-center">
               No AI credits used in the current cycle.
             </div>
           ) : (
@@ -483,20 +483,20 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
                   <div key={feature} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-medium text-slate-800">
+                        <span className="font-medium text-[#0e100f]">
                           {AI_FEATURE_LABELS[feature] || feature}
                         </span>
-                        <span className="text-[11px] text-slate-400 tabular-nums">
+                        <span className="text-[11px] text-[#7c817f] tabular-nums">
                           {stats.actions} {stats.actions === 1 ? 'run' : 'runs'}
                         </span>
                       </div>
-                      <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                      <span className="font-mono font-semibold text-[#0e100f] tabular-nums">
                         {stats.credits.toLocaleString()} cr
                       </span>
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="w-full h-1.5 rounded-full bg-[#eeede7] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-brand-600"
+                        className="h-full rounded-full bg-[#0f5c56]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -510,14 +510,14 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
 
       {/* Unified Tabbed Details Grid */}
       <div className={`${STAFFING_GRID_FRAME_CLASS} text-xs`}>
-        <div className="px-5 py-3 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-b border-[#eeede7] bg-[#f5f4f0] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {effectiveTab === 'ai' ? (
-              <Coins className="w-3.5 h-3.5 text-brand-600" />
+              <Coins className="w-3.5 h-3.5 text-[#0f5c56]" />
             ) : (
-              <FileText className="w-3.5 h-3.5 text-brand-600" />
+              <FileText className="w-3.5 h-3.5 text-[#0f5c56]" />
             )}
-            <h2 className="font-semibold text-slate-900">
+            <h2 className="font-semibold text-[#0e100f]">
               {effectiveTab === 'ai' ? 'AI Credit Activity' : 'Stored CV Files'}
             </h2>
           </div>
@@ -543,7 +543,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
 
         {effectiveTab === 'ai' ? (
           historyPg.total === 0 ? (
-            <div className="py-10 px-5 text-center text-slate-400">
+            <div className="py-10 px-5 text-center text-[#7c817f]">
               No AI activity recorded in the current billing cycle.
             </div>
           ) : (
@@ -573,7 +573,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
                       />
                     </tr>
                   </thead>
-                  <tbody className="text-slate-700">
+                  <tbody className="text-[#555958]">
                     {historyPg.pagedItems.map((entry) => {
                       const showSourceTag =
                         entry.creditSource === 'purchased' || entry.creditSource === 'byo';
@@ -585,19 +585,19 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
                           <td
                             className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} whitespace-nowrap`}
                           >
-                            <span className="inline-flex items-center px-2 py-0.5 rounded bg-brand-50 border border-brand-100 text-brand-700 font-semibold text-[11px]">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] font-semibold text-[11px]">
                               {AI_FEATURE_LABELS[entry.feature] || entry.feature}
                             </span>
                           </td>
-                          <td className={`${STAFFING_GRID_CELL_CLASS} font-medium text-slate-800 whitespace-nowrap`}>
+                          <td className={`${STAFFING_GRID_CELL_CLASS} font-medium text-[#0e100f] whitespace-nowrap`}>
                             {entry.userName}
                           </td>
                           <td
-                            className={`${STAFFING_GRID_CELL_CLASS} text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap`}
+                            className={`${STAFFING_GRID_CELL_CLASS} text-right font-mono font-semibold text-[#0e100f] tabular-nums whitespace-nowrap`}
                           >
                             {srcMeta && (
                               <span
-                                className={`mr-2 inline-flex items-center px-1.5 py-0.5 rounded border font-sans font-semibold text-[10px] ${srcMeta.badgeClass}`}
+                                className={`mr-2 inline-flex items-center px-2 py-0.5 rounded-full border font-sans font-semibold text-[10px] ${srcMeta.badgeClass}`}
                               >
                                 {srcMeta.label}
                               </span>
@@ -606,7 +606,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
                             {entry.creditsUsed === 1 ? 'credit' : 'credits'}
                           </td>
                           <td
-                            className={`${STAFFING_GRID_CELL_CLASS} text-right text-slate-500 tabular-nums whitespace-nowrap`}
+                            className={`${STAFFING_GRID_CELL_CLASS} text-right text-[#555958] tabular-nums whitespace-nowrap`}
                           >
                             {new Date(entry.createdAt).toLocaleString(undefined, {
                               month: 'short',
@@ -633,7 +633,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
             </>
           )
         ) : filesPg.total === 0 ? (
-          <div className="py-10 px-5 text-center text-slate-400">
+          <div className="py-10 px-5 text-center text-[#7c817f]">
             No CV documents stored yet.
           </div>
         ) : (
@@ -662,27 +662,27 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
                     />
                   </tr>
                 </thead>
-                <tbody className="text-slate-700">
+                <tbody className="text-[#555958]">
                   {filesPg.pagedItems.map((file) => (
                     <tr key={file.candidateId} className={STAFFING_GRID_ROW_STATIC_CLASS}>
                       <td
-                        className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-semibold text-slate-900 whitespace-nowrap`}
+                        className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} font-semibold text-[#0e100f] whitespace-nowrap`}
                       >
                         {file.fullName}
                       </td>
-                      <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-600 max-w-md`}>
+                      <td className={`${STAFFING_GRID_CELL_CLASS} text-[#555958] max-w-md`}>
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-600 shrink-0">
+                          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] shrink-0">
                             {file.format}
                           </span>
                           <span className="truncate">{file.fileName}</span>
                         </div>
                       </td>
-                      <td className={`${STAFFING_GRID_CELL_CLASS} text-slate-500 whitespace-nowrap`}>
+                      <td className={`${STAFFING_GRID_CELL_CLASS} text-[#555958] whitespace-nowrap`}>
                         {file.updatedAt ? new Date(file.updatedAt).toLocaleDateString() : '—'}
                       </td>
                       <td
-                        className={`${STAFFING_GRID_CELL_CLASS} text-right font-mono font-semibold text-slate-800 whitespace-nowrap tabular-nums`}
+                        className={`${STAFFING_GRID_CELL_CLASS} text-right font-mono font-semibold text-[#0e100f] whitespace-nowrap tabular-nums`}
                       >
                         {formatBytes(file.bytes)}
                       </td>

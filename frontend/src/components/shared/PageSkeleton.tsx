@@ -16,35 +16,35 @@ export const PageSkeleton: React.FC<PageSkeletonProps> = ({ variant = 'workspace
         aria-label="Loading record details"
       >
         <div className="flex items-center gap-2">
-          <div className="h-4 w-20 rounded bg-slate-200/80" />
-          <span className="text-slate-200">/</span>
-          <div className="h-4 w-24 rounded bg-slate-200/70" />
+          <div className="h-4 w-20 rounded bg-[#e8e7e2]" />
+          <span className="text-[#d5d4ce]">/</span>
+          <div className="h-4 w-24 rounded bg-[#e8e7e2]" />
         </div>
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-2 flex-1">
-            <div className="h-6 w-72 max-w-full rounded-md bg-slate-200/80" />
-            <div className="h-3.5 w-80 max-w-full rounded bg-slate-100" />
+            <div className="h-6 w-72 max-w-full rounded-md bg-[#e8e7e2]" />
+            <div className="h-3.5 w-80 max-w-full rounded bg-[#eeede7]" />
           </div>
           <div className="flex items-center gap-2">
-            <div className="h-8 w-20 rounded-lg bg-white border border-slate-200" />
-            <div className="h-8 w-32 rounded-lg bg-slate-200/80" />
+            <div className="h-8 w-20 rounded-full bg-white border border-[#e8e7e2]" />
+            <div className="h-8 w-32 rounded-full bg-[#e8e7e2]" />
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7]">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="px-6 py-4 space-y-2.5">
-                <div className="h-3 w-20 rounded bg-slate-100" />
-                <div className="h-4 w-32 rounded bg-slate-200/70" />
+                <div className="h-3 w-20 rounded bg-[#eeede7]" />
+                <div className="h-4 w-32 rounded bg-[#e8e7e2]" />
               </div>
             ))}
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200/90 card-shadow p-5 space-y-3">
-          <div className="h-4 w-40 rounded bg-slate-200/80" />
-          <div className="h-10 w-full rounded-lg bg-slate-100" />
-          <div className="h-10 w-full rounded-lg bg-slate-100" />
-          <div className="h-10 w-full rounded-lg bg-slate-100" />
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3">
+          <div className="h-4 w-40 rounded bg-[#e8e7e2]" />
+          <div className="h-10 w-full rounded-xl bg-[#f5f4f0]" />
+          <div className="h-10 w-full rounded-xl bg-[#f5f4f0]" />
+          <div className="h-10 w-full rounded-xl bg-[#f5f4f0]" />
         </div>
       </div>
     );
@@ -58,14 +58,14 @@ export const PageSkeleton: React.FC<PageSkeletonProps> = ({ variant = 'workspace
     >
       <div className="flex items-end justify-between gap-4">
         <div className="space-y-2">
-          <div className="h-6 w-52 rounded-md bg-slate-200/80" />
-          <div className="h-3.5 w-80 max-w-full rounded bg-slate-200/60" />
+          <div className="h-6 w-52 rounded-md bg-[#e8e7e2]" />
+          <div className="h-3.5 w-80 max-w-full rounded bg-[#eeede7]" />
         </div>
-        <div className="h-8 w-32 rounded-lg bg-slate-200/80" />
+        <div className="h-8 w-32 rounded-full bg-[#e8e7e2]" />
       </div>
-      <div className="bg-white rounded-xl border border-slate-200/90 card-shadow p-5 space-y-3">
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3">
         {[0, 1, 2, 3, 4].map((row) => (
-          <div key={row} className="h-11 rounded-lg bg-slate-100" />
+          <div key={row} className="h-11 rounded-xl bg-[#f5f4f0]" />
         ))}
       </div>
     </div>

@@ -224,8 +224,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Top Header matching prototype lines 1965-1980 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">Dashboard</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">Dashboard</h1>
+          <p className="text-xs text-[#7c817f] mt-0.5">
             Overview of open job requirements, candidate pipeline, and billable placements.
           </p>
         </div>
@@ -236,33 +236,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Card 1: Active Reqs */}
         <div
           onClick={() => setStatusFilter('all')}
-          className="p-4 rounded-xl border border-slate-200/90 bg-white card-shadow card-hover cursor-pointer group"
+          className="p-4 rounded-2xl border border-[#e8e7e2] bg-white card-shadow card-hover cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Active Reqs</span>
-            <div className="w-6 h-6 rounded-md bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-600 group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors">
-              <Briefcase className="w-3.5 h-3.5" />
-            </div>
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Active Reqs</span>
+            <Briefcase className="w-4 h-4 text-[#7c817f] group-hover:text-[#0f5c56] transition-colors" strokeWidth={1.75} />
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums">{activeReqsCount}</div>
-          <div className="text-[11px] text-slate-500 mt-1">
-            <span className="text-brand-700 font-medium">Open pipeline</span> orders
+          <div className="text-2xl font-bold font-mono text-[#0e100f] tabular-nums">{activeReqsCount}</div>
+          <div className="text-[11px] text-[#7c817f] mt-1">
+            <span className="text-[#0f5c56] font-medium">Open pipeline</span> orders
           </div>
         </div>
 
         {/* Card 2: Submitted */}
         <div
           onClick={() => setStatusFilter('Submitted')}
-          className="p-4 rounded-xl border border-slate-200/90 bg-white card-shadow card-hover cursor-pointer group"
+          className="p-4 rounded-2xl border border-[#e8e7e2] bg-white card-shadow card-hover cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Submitted</span>
-            <div className="w-6 h-6 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 group-hover:bg-amber-50 group-hover:text-amber-700 flex items-center justify-center transition-colors">
-              <Send className="w-3.5 h-3.5" />
-            </div>
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Submitted</span>
+            <Send className="w-4 h-4 text-[#7c817f] group-hover:text-amber-600 transition-colors" strokeWidth={1.75} />
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums">{submittedCount}</div>
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-2xl font-bold font-mono text-[#0e100f] tabular-nums">{submittedCount}</div>
+          <div className="text-[11px] text-[#7c817f] mt-1">
             <span className="text-amber-700 font-medium">Client review</span>
           </div>
         </div>
@@ -270,76 +266,68 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Card 3: Interviews */}
         <div
           onClick={() => setStatusFilter('Interview')}
-          className="p-4 rounded-xl border border-slate-200/90 bg-white card-shadow card-hover cursor-pointer group"
+          className="p-4 rounded-2xl border border-[#e8e7e2] bg-white card-shadow card-hover cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Interviews</span>
-            <div className="w-6 h-6 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 group-hover:bg-brand-50 group-hover:text-brand-600 flex items-center justify-center transition-colors">
-              <CalendarCheck className="w-3.5 h-3.5" />
-            </div>
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Interviews</span>
+            <CalendarCheck className="w-4 h-4 text-[#7c817f] group-hover:text-[#0f5c56] transition-colors" strokeWidth={1.75} />
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums">{interviewsCount}</div>
-          <div className="text-[11px] text-slate-500 mt-1">
-            <span className="text-brand-700 font-medium">Active rounds</span>
+          <div className="text-2xl font-bold font-mono text-[#0e100f] tabular-nums">{interviewsCount}</div>
+          <div className="text-[11px] text-[#7c817f] mt-1">
+            <span className="text-[#0f5c56] font-medium">Active rounds</span>
           </div>
         </div>
 
         {/* Card 4: Selected */}
         <div
           onClick={() => setStatusFilter('Selected')}
-          className="p-4 rounded-xl border border-slate-200/90 bg-white card-shadow card-hover cursor-pointer group"
+          className="p-4 rounded-2xl border border-[#e8e7e2] bg-white card-shadow card-hover cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Selected</span>
-            <div className="w-6 h-6 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 group-hover:bg-slate-100 group-hover:text-slate-800 flex items-center justify-center transition-colors">
-              <Award className="w-3.5 h-3.5" />
-            </div>
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Selected</span>
+            <Award className="w-4 h-4 text-[#7c817f] group-hover:text-[#0e100f] transition-colors" strokeWidth={1.75} />
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums">{selectedCount}</div>
-          <div className="text-[11px] text-slate-500 mt-1">
-            <span className="text-slate-700 font-medium">Offers finalized</span>
+          <div className="text-2xl font-bold font-mono text-[#0e100f] tabular-nums">{selectedCount}</div>
+          <div className="text-[11px] text-[#7c817f] mt-1">
+            <span className="text-[#555958] font-medium">Offers finalized</span>
           </div>
         </div>
 
         {/* Card 5: Onboarding */}
         <div
           onClick={() => setStatusFilter('Onboarding')}
-          className="p-4 rounded-xl border border-slate-200/90 bg-white card-shadow card-hover cursor-pointer group"
+          className="p-4 rounded-2xl border border-[#e8e7e2] bg-white card-shadow card-hover cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Onboarding</span>
-            <div className="w-6 h-6 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 group-hover:bg-slate-100 group-hover:text-slate-800 flex items-center justify-center transition-colors">
-              <UserCheck className="w-3.5 h-3.5" />
-            </div>
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Onboarding</span>
+            <UserCheck className="w-4 h-4 text-[#7c817f] group-hover:text-[#0e100f] transition-colors" strokeWidth={1.75} />
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums">{onboardingCount}</div>
-          <div className="text-[11px] text-slate-500 mt-1">
-            <span className="text-slate-600 font-medium">Background check</span>
+          <div className="text-2xl font-bold font-mono text-[#0e100f] tabular-nums">{onboardingCount}</div>
+          <div className="text-[11px] text-[#7c817f] mt-1">
+            <span className="text-[#555958] font-medium">Background check</span>
           </div>
         </div>
 
         {/* Card 6: Active Billable */}
         <div
           onClick={() => onNavigate('billable', { status: 'Active' })}
-          className="p-4 rounded-xl border border-slate-200/90 bg-white card-shadow card-hover cursor-pointer group"
+          className="p-4 rounded-2xl border border-[#e8e7e2] bg-white card-shadow card-hover cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Active Billable</span>
-            <div className="w-6 h-6 rounded-md bg-slate-50 border border-slate-200/80 text-emerald-700 group-hover:bg-emerald-50 flex items-center justify-center transition-colors">
-              <DollarSign className="w-3.5 h-3.5" />
-            </div>
+          <div className="flex items-center justify-between text-[#7c817f] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">Active Billable</span>
+            <DollarSign className="w-4 h-4 text-emerald-700 group-hover:text-emerald-800 transition-colors" strokeWidth={1.75} />
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums">{activeBillableCount}</div>
+          <div className="text-2xl font-bold font-mono text-[#0e100f] tabular-nums">{activeBillableCount}</div>
           <div className="text-[11px] text-emerald-700 font-medium mt-1">Generating revenue</div>
         </div>
       </div>
 
       {/* Requirements Overview Table matching prototype lines 2052-2134 */}
       <div className={STAFFING_GRID_FRAME_CLASS}>
-        <div className="px-5 py-3 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
+        <div className="px-5 py-3 border-b border-[#e8e7e2] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f5f4f0]">
           <div className="flex items-center gap-2.5">
-            <span className="font-semibold text-xs text-slate-900">Requirements Overview</span>
-            <span className="text-xs font-medium text-slate-400 tabular-nums">
+            <span className="font-semibold text-xs text-[#0e100f]">Requirements Overview</span>
+            <span className="text-[11px] font-medium text-[#555958] bg-white border border-[#e8e7e2] px-2 py-0.5 rounded-full tabular-nums">
               {totalRows} rows
             </span>
           </div>
@@ -350,7 +338,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               value={tableSearch}
               onChange={(e) => setTableSearch(e.target.value)}
               placeholder="Filter rows..."
-              className="h-8 px-2.5 text-xs border border-slate-200 rounded-lg bg-white w-48 text-slate-700 focus:outline-none focus:border-brand-600"
+              className="h-8 px-3 text-xs border border-[#d5d4ce] rounded-xl bg-white w-48 text-[#0e100f] placeholder-[#7c817f] focus:outline-none focus:border-[#0f5c56]"
             />
             <CustomSelect
               value={statusFilter}
@@ -370,9 +358,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             />
             <button
               onClick={onOpenCreateReq}
-              className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer inline-flex items-center gap-1"
+              className="h-8 px-3.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-[11px] font-semibold text-white transition-colors cursor-pointer inline-flex items-center gap-1"
             >
-              <Plus className="w-3 h-3" strokeWidth={1.75} /> Add Req
+              <Plus className="w-3 h-3" strokeWidth={2} /> Add Req
             </button>
           </div>
         </div>
@@ -592,7 +580,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 setEditingReq({ ...req });
                               }}
                               title="Edit requirement"
-                              className="p-1.5 rounded-md text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0f5c56] hover:bg-[#eef7f5] transition-colors cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -608,10 +596,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     ? `Protected: ${rowFilledPos} active billable consultant(s) attached`
                                     : 'Delete requirement'
                                 }
-                                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                                className={`p-1.5 rounded-full transition-colors cursor-pointer ${
                                   rowFilledPos > 0
                                     ? 'text-amber-500 hover:text-amber-700 hover:bg-amber-50'
-                                    : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+                                    : 'text-[#7c817f] hover:text-rose-600 hover:bg-rose-50'
                                 }`}
                               >
                                 {rowFilledPos > 0 ? (
@@ -648,22 +636,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* 2-Column Dashboard Lower Section matching prototype lines 2135-2220 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-1">
         {/* Left: Today's Priority Action Queue */}
-        <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200/90 card-shadow p-5 space-y-3.5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="lg:col-span-6 bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-[#eeede7] pb-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200/80 text-rose-600 flex items-center justify-center">
-                <ListChecks className="w-3.5 h-3.5" />
-              </div>
+              <ListChecks className="w-4 h-4 text-rose-600 flex-shrink-0" strokeWidth={1.75} />
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-xs text-slate-900">Action Items &amp; Reminders</h3>
+                  <h3 className="font-semibold text-xs text-[#0e100f]">Action Items &amp; Reminders</h3>
                   <StatusBadge
                     label={`${slaTasks.filter((t) => !t.done).length} Pending`}
                     tone="emerald"
                     size="xs"
                   />
                 </div>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-[#7c817f]">
                   Client follow-ups, upcoming interviews, and ending contracts
                 </span>
               </div>
@@ -686,13 +672,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 }}
                 disabled={isEvaluatingSla}
                 title="Check pipeline reminders now"
-                className="w-6 h-6 rounded border border-slate-200 text-slate-600 hover:text-brand-600 hover:bg-slate-50 disabled:opacity-60 flex items-center justify-center text-[11px] transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-full border border-[#d5d4ce] bg-white text-[#555958] hover:text-[#0f5c56] hover:bg-[#f5f4f0] disabled:opacity-60 flex items-center justify-center text-[11px] transition-colors cursor-pointer"
               >
                 <RefreshCw className={`w-3 h-3 ${isEvaluatingSla ? 'animate-spin' : ''}`} />
               </button>
               <button
                 onClick={onOpenSlaDrawer}
-                className="text-xs font-semibold text-brand-600 hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-[#0f5c56] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <span>View All</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -702,7 +688,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="space-y-2">
             {slaTasks.filter((t) => !t.done).length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400 bg-slate-50/50 rounded-lg border border-dashed border-slate-200">
+              <div className="py-8 text-center text-xs text-[#7c817f] bg-[#fafaf8] rounded-xl border border-dashed border-[#e8e7e2]">
                 No pending reminders right now.
               </div>
             ) : (
@@ -720,7 +706,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className="p-2.5 bg-slate-50/80 hover:bg-slate-100/70 rounded-lg border border-slate-200/60 flex items-center justify-between text-xs transition-colors"
+                      className="p-2.5 bg-[#fafaf8] hover:bg-[#f5f4f0] rounded-xl border border-[#eeede7] flex items-center justify-between text-xs transition-colors"
                     >
                       <div className="space-y-0.5 overflow-hidden pr-2">
                         <div className="flex items-center gap-1.5">
@@ -729,9 +715,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             dotClass={getSlaDotClass(item.badgeClass)}
                             size="xs"
                           />
-                          <span className="font-semibold text-slate-800 text-[11px] truncate">{item.title}</span>
+                          <span className="font-semibold text-[#0e100f] text-[11px] truncate">{item.title}</span>
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">{item.desc}</div>
+                        <div className="text-[11px] text-[#555958] truncate">{item.desc}</div>
                       </div>
                       {actionType === 'matcher' ? (
                         <button
@@ -746,7 +732,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 : undefined) || requirements[0];
                             if (r) onOpenMatcher(r);
                           }}
-                          className="flex-shrink-0 px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="flex-shrink-0 px-3 py-1 rounded-full bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#d5d4ce] text-[11px] font-semibold transition-colors cursor-pointer"
                         >
                           Match
                         </button>
@@ -757,14 +743,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               ? onTaskAction(item)
                               : onNavigate('billable', { status: 'Active' })
                           }
-                          className="flex-shrink-0 px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="flex-shrink-0 px-3 py-1 rounded-full bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#d5d4ce] text-[11px] font-semibold transition-colors cursor-pointer"
                         >
                           Review
                         </button>
                       ) : actionType === 'checklist' ? (
                         <button
                           onClick={() => (onTaskAction ? onTaskAction(item) : onNavigate('vendors'))}
-                          className="flex-shrink-0 px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="flex-shrink-0 px-3 py-1 rounded-full bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#d5d4ce] text-[11px] font-semibold transition-colors cursor-pointer"
                         >
                           Audit
                         </button>
@@ -781,7 +767,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             if (r) onSelectReq(r);
                             else onNavigate('pipeline');
                           }}
-                          className="flex-shrink-0 px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="flex-shrink-0 px-3 py-1 rounded-full bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#d5d4ce] text-[11px] font-semibold transition-colors cursor-pointer"
                         >
                           View
                         </button>
@@ -794,20 +780,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Right: Live Billable Consultants Summary */}
-        <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200/90 card-shadow p-5 space-y-3.5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="lg:col-span-6 bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-[#eeede7] pb-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200/80 text-emerald-700 flex items-center justify-center">
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-              </div>
+              <FileSpreadsheet className="w-4 h-4 text-[#0f5c56] flex-shrink-0" strokeWidth={1.75} />
               <div>
-                <h3 className="font-semibold text-xs text-slate-900">Active Billable Consultants (Live Sync)</h3>
-                <span className="text-[11px] text-slate-400">Auto-updated when candidates complete onboarding</span>
+                <h3 className="font-semibold text-xs text-[#0e100f]">Active Billable Consultants (Live Sync)</h3>
+                <span className="text-[11px] text-[#7c817f]">Auto-updated when candidates complete onboarding</span>
               </div>
             </div>
             <button
               onClick={() => onNavigate('billable', { status: 'Active' })}
-              className="text-xs font-semibold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-semibold text-[#0f5c56] hover:underline flex items-center gap-1 cursor-pointer"
             >
               <span>View Active ({activePlacements.length})</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -816,28 +800,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="space-y-2">
             {activePlacements.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400 bg-slate-50/50 rounded-lg border border-dashed border-slate-200">
+              <div className="py-8 text-center text-xs text-[#7c817f] bg-[#fafaf8] rounded-xl border border-dashed border-[#e8e7e2]">
                 No active billable consultants yet.
               </div>
             ) : (
               activePlacements.slice(0, 3).map((b) => (
                 <div
                   key={b.id}
-                  className="p-2.5 bg-slate-50/70 hover:bg-slate-100/70 rounded-lg border border-slate-200/70 flex items-center justify-between text-xs transition-colors"
+                  className="p-2.5 bg-[#fafaf8] hover:bg-[#f5f4f0] rounded-xl border border-[#eeede7] flex items-center justify-between text-xs transition-colors"
                 >
                   <div>
                     <div className="flex items-center gap-1.5">
                       <span
                         onClick={() => onPreviewResumeByName(b.resourceName)}
-                        className="font-bold text-slate-900 text-xs cursor-pointer hover:text-brand-600 transition-colors"
+                        className="font-bold text-[#0e100f] text-xs cursor-pointer hover:text-[#0f5c56] transition-colors"
                       >
                         {b.resourceName}
                       </span>
-                      <span className="text-[11px] bg-white border border-slate-200 px-1 py-0.5 rounded text-slate-600">
+                      <span className="text-[11px] bg-white border border-[#e8e7e2] px-2 py-0.5 rounded-full text-[#555958]">
                         {b.deployment}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-[#555958]">
                       {b.customer} &bull; {b.skillRole}
                     </div>
                   </div>
@@ -845,7 +829,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <span className="font-bold text-emerald-700 text-xs">
                       <MaskedValue value={b.billing} isMasked={rateMasked} />
                     </span>
-                    <div className="text-[11px] text-slate-400">Ends {b.endDate}</div>
+                    <div className="text-[11px] text-[#7c817f]">Ends {b.endDate}</div>
                   </div>
                 </div>
               ))
@@ -859,23 +843,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         isOpen={Boolean(editingReq)}
         onBackdropClick={() => setEditingReq(null)}
         zIndexClass="z-50"
-        panelClassName="bg-white rounded-xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        panelClassName="bg-white rounded-2xl max-w-2xl w-full border border-[#e8e7e2] popover-shadow overflow-hidden flex flex-col max-h-[92vh]"
         ariaLabel="Edit Requisition"
       >
         {editingReq && (
           <>
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="text-[11px] font-mono font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded">
+                <span className="text-[11px] font-mono font-semibold text-[#555958] bg-[#f5f4f0] border border-[#e8e7e2] px-2.5 py-0.5 rounded-full">
                   {editingReq.code}
                 </span>
-                <h3 className="text-sm font-semibold text-slate-900">Edit Requisition</h3>
+                <h3 className="text-sm font-semibold text-[#0e100f]">Edit Requisition</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingReq(null)}
                 aria-label="Close modal"
-                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -905,100 +889,103 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   setIsUpdatingReq(false);
                 }
               }}
-              className="p-6 space-y-4 text-xs"
+              className="flex flex-col flex-1 min-h-0 text-xs"
             >
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-semibold text-slate-700">Opportunity Title *</label>
-                  {reqValidationAttempted && !editingReq.opportunityTitle.trim() && (
-                    <span className="text-[11px] font-semibold text-rose-600">Required</span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={editingReq.opportunityTitle}
-                  onChange={(e) => setEditingReq({ ...editingReq, opportunityTitle: e.target.value })}
-                  className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none ${
-                    reqValidationAttempted && !editingReq.opportunityTitle.trim()
-                      ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 focus:border-brand-600'
-                  }`}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-6 space-y-4 bg-[#fafaf8] overflow-y-auto flex-1">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700">Client Company *</label>
-                    {reqValidationAttempted && !editingReq.companyName.trim() && (
+                    <label className="block text-[11px] font-semibold text-[#555958]">Opportunity Title *</label>
+                    {reqValidationAttempted && !editingReq.opportunityTitle.trim() && (
                       <span className="text-[11px] font-semibold text-rose-600">Required</span>
                     )}
                   </div>
                   <input
                     type="text"
-                    value={editingReq.companyName}
-                    onChange={(e) => setEditingReq({ ...editingReq, companyName: e.target.value })}
-                    className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none ${
-                      reqValidationAttempted && !editingReq.companyName.trim()
+                    value={editingReq.opportunityTitle}
+                    onChange={(e) => setEditingReq({ ...editingReq, opportunityTitle: e.target.value })}
+                    className={`w-full px-3 py-2 bg-white border rounded-xl text-xs text-[#0e100f] focus:outline-none ${
+                      reqValidationAttempted && !editingReq.opportunityTitle.trim()
                         ? INVALID_FIELD_CLASSES
-                        : 'border-slate-200 focus:border-brand-600'
+                        : 'border-[#d5d4ce] focus:border-[#0f5c56]'
                     }`}
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Location</label>
-                  <input
-                    type="text"
-                    value={editingReq.location}
-                    onChange={(e) => setEditingReq({ ...editingReq, location: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:border-brand-600 focus:outline-none"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[11px] font-semibold text-[#555958]">Client Company *</label>
+                      {reqValidationAttempted && !editingReq.companyName.trim() && (
+                        <span className="text-[11px] font-semibold text-rose-600">Required</span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={editingReq.companyName}
+                      onChange={(e) => setEditingReq({ ...editingReq, companyName: e.target.value })}
+                      className={`w-full px-3 py-2 bg-white border rounded-xl text-xs text-[#0e100f] focus:outline-none ${
+                        reqValidationAttempted && !editingReq.companyName.trim()
+                          ? INVALID_FIELD_CLASSES
+                          : 'border-[#d5d4ce] focus:border-[#0f5c56]'
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">Location</label>
+                    <input
+                      type="text"
+                      value={editingReq.location}
+                      onChange={(e) => setEditingReq({ ...editingReq, location: e.target.value })}
+                      className="w-full px-3 py-2 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">Stage</label>
+                    <CustomSelect
+                      value={editingReq.status}
+                      onChange={(val) =>
+                        setEditingReq({ ...editingReq, status: val as Requirement['status'] })
+                      }
+                      ariaLabel="Stage"
+                      options={buildRequirementStageOptions(taxonomies.stages, editingReq.status).map(
+                        (st) => ({
+                          value: st,
+                          label: st,
+                          dotClass: getStageDotClass(st, getStageIndex(st, taxonomies.stages)),
+                        })
+                      )}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#555958] mb-1">Required Skills</label>
+                    <input
+                      type="text"
+                      value={editingReq.skillsRequired}
+                      onChange={(e) => setEditingReq({ ...editingReq, skillsRequired: e.target.value })}
+                      className="w-full px-3 py-2 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Stage</label>
-                  <CustomSelect
-                    value={editingReq.status}
-                    onChange={(val) =>
-                      setEditingReq({ ...editingReq, status: val as Requirement['status'] })
-                    }
-                    ariaLabel="Stage"
-                    options={buildRequirementStageOptions(taxonomies.stages, editingReq.status).map(
-                      (st) => ({
-                        value: st,
-                        label: st,
-                        dotClass: getStageDotClass(st, getStageIndex(st, taxonomies.stages)),
-                      })
-                    )}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Required Skills</label>
-                  <input
-                    type="text"
-                    value={editingReq.skillsRequired}
-                    onChange={(e) => setEditingReq({ ...editingReq, skillsRequired: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:border-brand-600 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end gap-2.5 flex-shrink-0">
                 <button
                   type="button"
                   disabled={isUpdatingReq}
                   onClick={() => setEditingReq(null)}
-                  className="h-8 px-3.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 transition-colors cursor-pointer"
+                  className="h-9 px-4 bg-white border border-[#d5d4ce] rounded-full text-xs font-semibold text-[#0e100f] hover:bg-[#eeede7] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <ActionButton
                   type="submit"
+                  variant="primary"
+                  size="md"
                   loading={isUpdatingReq}
                   loadingText="Saving..."
-                  className="h-8 px-4 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-semibold cursor-pointer"
                 >
                   Save Changes
                 </ActionButton>

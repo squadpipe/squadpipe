@@ -759,12 +759,12 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     }).format(completedAt || new Date());
 
     return (
-      <div className="min-h-screen bg-slate-50/70 flex flex-col text-slate-900">
-        <header className="w-full bg-white/90 backdrop-blur border-b border-slate-100">
+      <div className="min-h-screen bg-[#fafaf8] flex flex-col text-[#0e100f]">
+        <header className="w-full bg-[#f5f4f0] border-b border-[#e8e7e2]">
           <div className="max-w-6xl mx-auto px-6 sm:px-10 h-14 flex items-center justify-between">
             <span className="w-24 hidden sm:inline-block" aria-hidden="true" />
             <BrandLogo size="sm" surface="light" />
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#555958] font-medium">
               <Lock className="w-3 h-3 text-emerald-600" />
               <span>Encrypted receipt</span>
             </span>
@@ -772,17 +772,17 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         </header>
 
         <main className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-[430px] w-full bg-white border border-slate-200/80 rounded-2xl shadow-sm px-6 py-8 sm:px-8 text-center space-y-5">
+          <div className="max-w-[430px] w-full bg-white border border-[#e8e7e2] rounded-2xl card-shadow px-6 py-8 sm:px-8 text-center space-y-5">
             {/* Green Tick Header */}
             <div className="space-y-3">
-              <div className="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center mx-auto shadow-2xs">
+              <div className="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-7 h-7 stroke-[2.2]" />
               </div>
               <div className="space-y-1">
-                <h1 className="text-xl font-bold tracking-tight text-emerald-600">
+                <h1 className="text-xl font-bold tracking-tight text-emerald-700">
                   {isUpgradeSuccess ? 'Plan Upgraded & Paid!' : 'Payment Successful!'}
                 </h1>
-                <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
+                <p className="text-xs text-[#555958] leading-relaxed max-w-xs mx-auto">
                   {isUpgradeSuccess
                     ? isUpgrade3ds
                       ? 'Your existing subscription was upgraded immediately with zero duplicate billing.'
@@ -793,18 +793,18 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
             </div>
 
             {/* Clean Receipt Breakdown Card */}
-            <div className="rounded-xl border border-slate-200/70 bg-slate-50/80 p-4 text-left space-y-3">
-              <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
-                <span className="text-xs font-medium text-slate-500">Amount</span>
-                <span className="text-base font-bold text-slate-900 tabular-nums">
+            <div className="rounded-xl border border-[#e8e7e2] bg-[#fafaf8] p-4 text-left space-y-3">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#eeede7]">
+                <span className="text-xs font-medium text-[#555958]">Amount</span>
+                <span className="text-base font-bold text-[#0e100f] tabular-nums">
                   {paidAmountDisplay}
                 </span>
               </div>
 
               <div className="space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-500">Plan / Item</span>
-                  <span className="font-medium text-slate-800 text-right truncate max-w-[210px]">
+                  <span className="text-[#555958]">Plan / Item</span>
+                  <span className="font-medium text-[#0e100f] text-right truncate max-w-[210px]">
                     {heroTitle}
                   </span>
                 </div>
@@ -813,8 +813,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   resolvedProductContext.extraSeatCount > 0 &&
                   'includedSeatCount' in resolvedProductContext && (
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-slate-500">Total Seats</span>
-                      <span className="font-semibold text-slate-800 text-right">
+                      <span className="text-[#555958]">Total Seats</span>
+                      <span className="font-semibold text-[#0e100f] text-right">
                         {resolvedProductContext.includedSeatCount +
                           resolvedProductContext.extraSeatCount}{' '}
                         total ({resolvedProductContext.includedSeatCount} plan +{' '}
@@ -825,8 +825,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
                 {isUpgradeSuccess && queryParams.prevPlan && (
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-500">Previous Plan</span>
-                    <span className="font-medium text-slate-600 text-right">
+                    <span className="text-[#555958]">Previous Plan</span>
+                    <span className="font-medium text-[#555958] text-right">
                       {queryParams.prevPlan} ({isUpgrade3ds ? 'Upgraded' : 'Replaced'})
                     </span>
                   </div>
@@ -834,7 +834,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
                 {queryParams.balanceCreditCents > 0 && (
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-500">Balance Credit Applied</span>
+                    <span className="text-[#555958]">Balance Credit Applied</span>
                     <span className="font-semibold text-emerald-700 tabular-nums">
                       -{formatCurrencyAmount(balanceAdjustmentUsd, currencyCode)}
                     </span>
@@ -843,10 +843,10 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
                 {finalTxnId && (
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-500 shrink-0">Transaction ID</span>
+                    <span className="text-[#555958] shrink-0">Transaction ID</span>
                     <span
                       title={finalTxnId}
-                      className="px-2 py-0.5 rounded-md border border-slate-200 bg-white font-mono text-[11px] font-medium text-slate-700 truncate max-w-[190px]"
+                      className="px-2.5 py-0.5 rounded-full border border-[#e8e7e2] bg-white font-mono text-[11px] font-medium text-[#555958] truncate max-w-[190px]"
                     >
                       {finalTxnId}
                     </span>
@@ -855,28 +855,28 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
                 {paymentMethodDisplay && (
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-500">Payment Method</span>
-                    <span className="font-medium text-slate-800 tabular-nums">
+                    <span className="text-[#555958]">Payment Method</span>
+                    <span className="font-medium text-[#0e100f] tabular-nums">
                       {paymentMethodDisplay}
                     </span>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-500">Date</span>
-                  <span className="font-medium text-slate-800">{formattedPaidDate}</span>
+                  <span className="text-[#555958]">Date</span>
+                  <span className="font-medium text-[#0e100f]">{formattedPaidDate}</span>
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-500">Merchant</span>
-                  <span className="font-medium text-slate-800">{merchantOfRecordLabel}</span>
+                  <span className="text-[#555958]">Merchant</span>
+                  <span className="font-medium text-[#0e100f]">{merchantOfRecordLabel}</span>
                 </div>
               </div>
             </div>
 
             {/* Confirmation Email / Receipt Notice */}
-            <div className="rounded-xl bg-sky-50/80 border border-sky-100 px-3.5 py-2.5 text-left flex items-start gap-2 text-[11px] text-slate-600 leading-relaxed">
-              <Mail className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
+            <div className="rounded-xl bg-[#eef7f5] border border-[#cde6df] px-3.5 py-2.5 text-left flex items-start gap-2 text-[11px] text-[#0e100f] leading-relaxed">
+              <Mail className="w-3.5 h-3.5 text-[#0f5c56] shrink-0 mt-0.5" />
               <span>
                 {isUpgradeSuccess ? (
                   <>
@@ -895,12 +895,12 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               <button
                 type="button"
                 onClick={() => onBackToUsage('success', finalTxnId)}
-                className="w-full h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs inline-flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+                className="w-full h-10 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <span>Go to Billing &amp; Plans</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
-              <p className="text-[11px] text-slate-400 tabular-nums">
+              <p className="text-[11px] text-[#7c817f] tabular-nums">
                 Redirecting automatically in {redirectSecondsLeft}s...
               </p>
             </div>
@@ -911,18 +911,18 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col">
-      {/* Minimal Top Bar */}
-      <header className="w-full">
+    <div className="min-h-screen bg-[#fafaf8] text-[#0e100f] flex flex-col">
+      {/* Warm Stone Top Bar */}
+      <header className="w-full bg-[#f5f4f0] border-b border-[#e8e7e2]">
         <div className="max-w-[1140px] mx-auto px-6 sm:px-10 h-14 flex items-center justify-between gap-4">
           <div className="flex-1 flex items-center">
             <button
               type="button"
               onClick={() => onBackToUsage('cancelled', queryParams.transactionId)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#555958] hover:text-[#0e100f] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="underline underline-offset-4 decoration-slate-500 hover:decoration-slate-900">
+              <span className="underline underline-offset-4 decoration-[#b8b7af] hover:decoration-[#0e100f]">
                 Back
               </span>
             </button>
@@ -931,8 +931,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
           <BrandLogo size="sm" surface="light" />
 
           <div className="flex-1 flex items-center justify-end gap-2 text-xs">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-              <Lock className="w-3 h-3 text-brand-600" />
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#555958]">
+              <Lock className="w-3 h-3 text-[#0f5c56]" />
               <span>Encrypted checkout</span>
             </span>
           </div>
@@ -941,13 +941,13 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
       {/* Two-Column Clean Checkout Grid */}
       <main className="flex-1 w-full">
-        <div className="max-w-[1140px] mx-auto px-6 sm:px-10 pt-2 pb-12 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+        <div className="max-w-[1140px] mx-auto px-6 sm:px-10 pt-6 pb-12 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           {/* Left Column: Pay with (Inline Hosted Checkout Form) */}
           <section className="lg:col-span-6 order-2 lg:order-1 space-y-3">
-            <h2 className="text-base font-medium tracking-tight text-slate-900">Pay with</h2>
+            <h2 className="text-base font-medium tracking-tight text-[#0e100f]">Pay with</h2>
 
             {paymentWarning && !errorMessage && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900">
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900">
                 <div className="flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
                   <div>
@@ -960,7 +960,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                     <button
                       type="button"
                       onClick={() => onBackToUsage('cancelled', queryParams.transactionId)}
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 text-[11px] font-semibold cursor-pointer"
+                      className="px-3 py-1.5 rounded-full bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 text-[11px] font-semibold cursor-pointer"
                     >
                       Go Back
                     </button>
@@ -969,7 +969,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                     type="button"
                     aria-label="Dismiss message"
                     onClick={() => setPaymentWarning(null)}
-                    className="p-1 rounded-md text-amber-700 hover:bg-amber-100/80 cursor-pointer"
+                    className="p-1 rounded-full text-amber-700 hover:bg-amber-100/80 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -978,7 +978,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
             )}
 
             {errorMessage ? (
-              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 space-y-3">
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-3">
                 <div className="flex items-start gap-2.5 text-rose-800">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div className="space-y-1 text-xs">
@@ -989,7 +989,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onBackToUsage()}
-                  className="px-3.5 py-2 rounded-lg bg-white border border-rose-200 text-rose-800 hover:bg-rose-100 text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-white border border-rose-200 text-rose-800 hover:bg-rose-100 text-xs font-semibold cursor-pointer"
                 >
                   Return to Billing &amp; Plans
                 </button>
@@ -997,8 +997,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
             ) : (
               <div className="relative">
                 {(loadingConfig || !frameReady) && (
-                  <div className="py-10 flex flex-col items-center justify-center gap-2.5 text-xs text-slate-500">
-                    <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
+                  <div className="py-10 flex flex-col items-center justify-center gap-2.5 text-xs text-[#555958]">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#0f5c56]" />
                     <span>Loading secure payment form...</span>
                   </div>
                 )}
@@ -1009,17 +1009,17 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
           {/* Right Column: Plan Details Summary Card */}
           <aside className="lg:col-span-6 order-1 lg:order-2 lg:sticky lg:top-6 space-y-3">
-            <h2 className="text-base font-medium tracking-tight text-slate-900">Plan details</h2>
+            <h2 className="text-base font-medium tracking-tight text-[#0e100f]">Plan details</h2>
 
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-7 space-y-5">
+            <div className="rounded-2xl border border-[#e8e7e2] bg-white card-shadow p-6 sm:p-7 space-y-5">
               {/* Plan Identity Lockup */}
               <div className="flex items-center gap-3.5">
                 <BrandMark className="w-12 h-12 rounded-xl shrink-0" surface="light" />
                 <div className="min-w-0 space-y-0.5">
-                  <div className="text-sm font-medium text-slate-900 truncate">
+                  <div className="text-sm font-medium text-[#0e100f] truncate">
                     {heroTitle}
                   </div>
-                  <div className="text-xs text-slate-500 leading-snug">
+                  <div className="text-xs text-[#555958] leading-snug">
                     {!isUpgrade3dsOneTime &&
                       resolvedProductContext?.kind === 'plan' &&
                       queryParams.balanceCreditCents > 0 &&
@@ -1028,7 +1028,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                       ? `${resolvedProductContext.periodSuffix === '/yr' ? 'Annual' : 'Monthly'} Workspace Plan`
                       : resolvedProductContext?.kicker || 'Workspace Subscription'}
                   </div>
-                  <div className="text-xs text-slate-500 leading-snug">
+                  <div className="text-xs text-[#555958] leading-snug">
                     {!isUpgrade3dsOneTime &&
                       checkoutData?.formatted_recurring_totals?.total &&
                       resolvedProductContext?.periodSuffix
@@ -1044,9 +1044,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   {resolvedProductContext.features.map((feat) => (
                     <li
                       key={feat}
-                      className="flex items-start gap-2.5 text-[12.5px] text-slate-600 leading-snug"
+                      className="flex items-start gap-2.5 text-[12.5px] text-[#555958] leading-snug"
                     >
-                      <span className="w-4 h-4 rounded-full bg-slate-700 text-white flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-4 h-4 rounded-full bg-[#0f5c56] text-white flex items-center justify-center shrink-0 mt-0.5">
                         <Check className="w-2.5 h-2.5 stroke-[2.75]" />
                       </span>
                       <span>{feat}</span>
@@ -1056,7 +1056,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               )}
 
               {showUpgradeCreditBanner && (
-                <div className="rounded-xl bg-[#EEF6F4]/70 border border-[#DCECE7] px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed">
+                <div className="rounded-xl bg-[#eef7f5] border border-[#cde6df] px-3.5 py-2.5 text-xs text-[#0e100f] leading-relaxed">
                   {isUpgrade3dsOneTime ? (
                     <>
                       Unused balance credit from <strong className="font-semibold">{queryParams.prevPlan || 'your current plan'}</strong> ({formatCurrencyAmount(balanceAdjustmentUsd, currencyCode)}) is adjusted below before tax.
@@ -1072,9 +1072,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               {resolvedProductContext?.kind === 'plan' &&
                 resolvedProductContext.extraSeatCount > 0 &&
                 'includedSeatCount' in resolvedProductContext && (
-                  <div className="rounded-xl bg-brand-50/60 border border-brand-200/80 px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed">
+                  <div className="rounded-xl bg-[#eef7f5] border border-[#cde6df] px-3.5 py-2.5 text-xs text-[#0e100f] leading-relaxed">
                     Seat total after upgrade:{' '}
-                    <strong className="font-semibold text-slate-900">
+                    <strong className="font-semibold text-[#0e100f]">
                       {resolvedProductContext.includedSeatCount +
                         resolvedProductContext.extraSeatCount}{' '}
                       total seats
@@ -1085,23 +1085,23 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                 )}
 
               {/* Order Line Items & Subtotal */}
-              <div className="border-t border-slate-200 pt-4 space-y-2.5 text-[13px]">
+              <div className="border-t border-[#eeede7] pt-4 space-y-2.5 text-[13px]">
                 {!frameReady && !hasLiveTotals ? (
                   <div className="space-y-2.5 py-1">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="h-3.5 w-36 rounded bg-slate-100 animate-pulse" />
-                      <span className="h-3.5 w-16 rounded bg-slate-100 animate-pulse" />
+                      <span className="h-3.5 w-36 rounded bg-[#f5f4f0] animate-pulse" />
+                      <span className="h-3.5 w-16 rounded bg-[#f5f4f0] animate-pulse" />
                     </div>
                     {queryParams.balanceCreditCents > 0 && (
                       <div className="flex items-center justify-between gap-3">
-                        <span className="h-3.5 w-32 rounded bg-brand-50 animate-pulse" />
-                        <span className="h-3.5 w-14 rounded bg-brand-50 animate-pulse" />
+                        <span className="h-3.5 w-32 rounded bg-[#eef7f5] animate-pulse" />
+                        <span className="h-3.5 w-14 rounded bg-[#eef7f5] animate-pulse" />
                       </div>
                     )}
-                    <div className="flex items-center justify-between gap-3 text-slate-400 text-xs">
+                    <div className="flex items-center justify-between gap-3 text-[#7c817f] text-xs">
                       <span>Estimated Tax / VAT / GST</span>
                       <span className="inline-flex items-center gap-1.5">
-                        <Loader2 className="w-3 h-3 animate-spin text-brand-600" />
+                        <Loader2 className="w-3 h-3 animate-spin text-[#0f5c56]" />
                         <span>Loading...</span>
                       </span>
                     </div>
@@ -1110,14 +1110,14 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   <>
                     {isUpgrade3dsOneTime && queryParams.balanceCreditCents > 0 ? (
                       <>
-                        <div className="flex items-center justify-between gap-3 text-slate-700">
+                        <div className="flex items-center justify-between gap-3 text-[#555958]">
                           <span>
                             Prorated {heroTitle}
                             {queryParams.extraSeats > 0
                               ? ` · +${queryParams.extraSeats} extra`
                               : ''}
                           </span>
-                          <span className="tabular-nums text-slate-900">
+                          <span className="tabular-nums text-[#0e100f]">
                             {formatCurrencyAmount(grossUpgradeChargeUsd, currencyCode)}
                           </span>
                         </div>
@@ -1130,9 +1130,9 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                             -{formatCurrencyAmount(balanceAdjustmentUsd, currencyCode)}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-dashed border-slate-200 font-medium text-slate-800">
+                        <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-dashed border-[#d5d4ce] font-medium text-[#0e100f]">
                           <span>Net Upgrade Subtotal (excl. tax)</span>
-                          <span className="tabular-nums text-slate-900">
+                          <span className="tabular-nums text-[#0e100f]">
                             {formattedTotals?.subtotal ||
                               formatCurrencyAmount(currentLiveSubtotalUsd, currencyCode)}
                           </span>
@@ -1160,13 +1160,13 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                         return (
                           <div
                             key={`${item.price_id || idx}`}
-                            className="flex items-center justify-between gap-3 text-slate-700"
+                            className="flex items-center justify-between gap-3 text-[#555958]"
                           >
                             <span>
                               {itemTitle}
                               {(item.quantity ?? 1) > 1 ? ` × ${item.quantity}` : ''}
                             </span>
-                            <span className="tabular-nums text-slate-900">
+                            <span className="tabular-nums text-[#0e100f]">
                               {item.formatted_totals?.subtotal ||
                                 formatCurrencyAmount(item.totals?.subtotal, currencyCode)}
                             </span>
@@ -1177,23 +1177,23 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                       resolvedProductContext.kind === 'plan' &&
                       resolvedProductContext.extraSeatCount > 0 ? (
                       <>
-                        <div className="flex items-center justify-between gap-3 text-slate-700">
+                        <div className="flex items-center justify-between gap-3 text-[#555958]">
                           <span>{heroTitle}</span>
-                          <span className="tabular-nums text-slate-900">
+                          <span className="tabular-nums text-[#0e100f]">
                             {formatCurrencyAmount(resolvedProductContext.baseAmountUsd, currencyCode)}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between gap-3 text-slate-700">
+                        <div className="flex items-center justify-between gap-3 text-[#555958]">
                           <span>Extra Team Seats × {resolvedProductContext.extraSeatCount}</span>
-                          <span className="tabular-nums text-slate-900">
+                          <span className="tabular-nums text-[#0e100f]">
                             {formatCurrencyAmount(resolvedProductContext.extraSeatSubtotalUsd, currencyCode)}
                           </span>
                         </div>
                       </>
                     ) : (
-                      <div className="flex items-center justify-between gap-3 text-slate-700">
+                      <div className="flex items-center justify-between gap-3 text-[#555958]">
                         <span>{heroTitle}</span>
-                        <span className="tabular-nums text-slate-900">
+                        <span className="tabular-nums text-[#0e100f]">
                           {formattedTotals?.subtotal ||
                             (liveTotals
                               ? formatCurrencyAmount(liveTotals.subtotal, currencyCode)
@@ -1206,7 +1206,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
                     {hasBalanceAdjustment &&
                       !(isUpgrade3dsOneTime && queryParams.balanceCreditCents > 0) && (
-                        <div className="flex items-center justify-between gap-3 text-brand-700 font-medium">
+                        <div className="flex items-center justify-between gap-3 text-[#0f5c56] font-medium">
                           <span>
                             {checkoutData?.discount?.code || queryParams.discountCode
                               ? `Discount (${checkoutData?.discount?.code || queryParams.discountCode})${queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''
@@ -1227,14 +1227,14 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                         </div>
                       )}
 
-                    <div className="flex items-center justify-between gap-3 text-slate-500">
+                    <div className="flex items-center justify-between gap-3 text-[#555958]">
                       <span className="inline-flex items-center gap-1.5">
                         <span>Estimated Tax / VAT / GST</span>
                         {recalculatingTax && (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
                         )}
                       </span>
-                      <span className="tabular-nums text-slate-700">
+                      <span className="tabular-nums text-[#0e100f]">
                         {recalculatingTax
                           ? 'Calculating...'
                           : liveTotals?.tax !== undefined || formattedTotals?.tax
@@ -1247,20 +1247,20 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               </div>
 
               {/* Total Due Today */}
-              <div className="border-t border-slate-200 pt-3.5 flex items-center justify-between gap-3">
-                <span className="text-[13px] font-semibold text-slate-900 inline-flex items-center gap-2">
+              <div className="border-t border-[#eeede7] pt-3.5 flex items-center justify-between gap-3">
+                <span className="text-[13px] font-semibold text-[#0e100f] inline-flex items-center gap-2">
                   <span>Total Due Today ({currencyCode})</span>
                   {submittingPayment && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-700">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0f5c56]">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       Processing...
                     </span>
                   )}
                 </span>
-                <span className="text-sm font-semibold tabular-nums text-slate-900">
+                <span className="text-sm font-semibold tabular-nums text-[#0e100f]">
                   {(!frameReady && !hasLiveTotals) || recalculatingTax ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#555958]">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
                       Updating...
                     </span>
                   ) : (
@@ -1275,7 +1275,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-400 text-center">
+            <p className="text-[11px] text-[#7c817f] text-center">
               Merchant of Record: {merchantOfRecordLabel} · Tax calculated by billing address.
             </p>
           </aside>

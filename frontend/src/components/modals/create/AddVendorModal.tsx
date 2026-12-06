@@ -102,8 +102,8 @@ export const AddVendorModal: React.FC<AddVendorModalProps> = ({
       isOpen={isOpen}
       onBackdropClick={onClose}
       zIndexClass="z-50"
-      backdropClassName="bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 select-none"
-      panelClassName="bg-white rounded-xl shadow-2xl max-w-3xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+      backdropClassName="bg-[#060707]/50 backdrop-blur-[2px] flex items-center justify-center p-4 select-none"
+      panelClassName="bg-white rounded-2xl popover-shadow max-w-3xl w-full border border-[#e8e7e2] overflow-hidden flex flex-col max-h-[92vh]"
       ariaLabel="Register Staffing Vendor Partner"
     >
         <ModalHeader
@@ -116,7 +116,7 @@ export const AddVendorModal: React.FC<AddVendorModalProps> = ({
 
         {/* Modal Body Form */}
         <form noValidate onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+          <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1 bg-[#fafaf8] custom-scrollbar [&_input]:rounded-xl">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -242,21 +242,22 @@ export const AddVendorModal: React.FC<AddVendorModalProps> = ({
           </div>
 
           {/* Modal Footer */}
-          <div className="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between text-xs shrink-0">
+          <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-between text-xs shrink-0">
             <button
               type="button"
               disabled={isSaving}
               onClick={onClose}
-              className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-60 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#fafaf8] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <ActionButton
               type="submit"
+              variant="primary"
+              size="md"
               loading={isSaving}
               loadingText="Saving Vendor..."
               icon={<Plus className="w-3.5 h-3.5" strokeWidth={1.75} />}
-              className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               Save &amp; Register Vendor Partner
             </ActionButton>

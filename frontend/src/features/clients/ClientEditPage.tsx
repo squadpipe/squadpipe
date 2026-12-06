@@ -257,11 +257,11 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
   if (!client) {
     return (
       <section className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 py-16 text-center space-y-3 animate-fade-in">
-        <p className="text-sm font-semibold text-slate-700">Client record not found.</p>
+        <p className="text-sm font-semibold text-[#555958]">Client record not found.</p>
         <button
           type="button"
           onClick={onBack}
-          className="h-8 px-4 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -274,7 +274,7 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
   const isLocationInvalid = validationAttempted && !location.trim();
   const primaryLead = contacts.find((c) => c.isPrimary) || contacts[0];
   const inputBaseClass =
-    'w-full h-9 px-3 bg-white border rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors';
+    'w-full h-9 px-3 bg-white border rounded-xl text-xs text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none transition-colors';
 
   return (
     <div className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 space-y-5 pb-8 animate-fade-in">
@@ -289,16 +289,17 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
               type="button"
               disabled={isSaving}
               onClick={() => guardNavigation(onBack)}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <ActionButton
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => void handleSubmit()}
               loading={isSaving}
               loadingText="Saving..."
-              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
             >
               Save Changes
             </ActionButton>
@@ -310,7 +311,7 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
         title={`Edit Client · ${client.name}`}
         subtitle="Update corporate account details, website, hiring leads, and custom metadata."
         badges={
-          <span className="hidden md:inline text-[11px] text-slate-400">
+          <span className="hidden md:inline text-[11px] text-[#7c817f]">
             Press ⌘S to save
           </span>
         }
@@ -324,12 +325,12 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
         {/* Left Main Form */}
         <div className="lg:col-span-8 space-y-5 text-xs">
           {/* Card 1: Company Profile */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-3 border-b border-slate-100 flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-brand-600 shrink-0" />
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-3 border-b border-[#eeede7] flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-[#0f5c56] shrink-0" />
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">Company &amp; HQ Profile</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h2 className="text-sm font-semibold text-[#0e100f]">Company &amp; HQ Profile</h2>
+                <p className="text-xs text-[#7c817f] mt-0.5">
                   Core corporate account identity, website, and main phone channel.
                 </p>
               </div>
@@ -347,7 +348,7 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
                   className={`${inputBaseClass} ${
                     isNameInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 focus:border-brand-600'
+                      : 'border-[#d5d4ce] focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -363,7 +364,7 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
                   className={`${inputBaseClass} ${
                     isLocationInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 focus:border-brand-600'
+                      : 'border-[#d5d4ce] focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -375,7 +376,7 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
                   placeholder="e.g. www.company.com"
-                  className={`${inputBaseClass} border-slate-200 focus:border-brand-600`}
+                  className={`${inputBaseClass} border-[#d5d4ce] focus:border-[#0f5c56]`}
                 />
               </FormField>
 
@@ -386,7 +387,7 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
                   value={boardNumber}
                   onChange={(e) => setBoardNumber(e.target.value)}
                   placeholder="(555) 123-4567"
-                  className={`${inputBaseClass} border-slate-200 focus:border-brand-600`}
+                  className={`${inputBaseClass} border-[#d5d4ce] focus:border-[#0f5c56]`}
                 />
               </FormField>
             </div>
@@ -400,7 +401,7 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
           </div>
 
           {/* Card 2: Hiring Contacts */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow">
             <EntityContactsEditor
               title="Hiring Contacts"
               subtitle="Add, edit, or designate the Primary Lead linked to job requisitions and approvals."
@@ -419,11 +420,11 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
 
         {/* Right Sidebar */}
         <aside className="lg:col-span-4 space-y-5 text-xs">
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-3 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-3 border-b border-[#eeede7] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-brand-600 shrink-0" />
-                <h2 className="text-sm font-semibold text-slate-900">Account Snapshot</h2>
+                <ShieldCheck className="w-4 h-4 text-[#0f5c56] shrink-0" />
+                <h2 className="text-sm font-semibold text-[#0e100f]">Account Snapshot</h2>
               </div>
               {activePlacementsCount > 0 && (
                 <StatusBadge
@@ -435,34 +436,34 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
             </div>
 
             <div className="space-y-2.5">
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                <span className="text-slate-600 inline-flex items-center gap-1.5">
-                  <Briefcase className="w-3.5 h-3.5 text-slate-400" />
+              <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between">
+                <span className="text-[#555958] inline-flex items-center gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-[#7c817f]" />
                   <span>Job Requisitions</span>
                 </span>
-                <span className="font-bold font-mono text-slate-900">{clientReqsCount}</span>
+                <span className="font-bold font-mono text-[#0e100f]">{clientReqsCount}</span>
               </div>
 
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                <span className="text-slate-600 inline-flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-slate-400" />
+              <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between">
+                <span className="text-[#555958] inline-flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[#7c817f]" />
                   <span>Hiring Contacts</span>
                 </span>
-                <span className="font-bold font-mono text-slate-900">{contacts.length}</span>
+                <span className="font-bold font-mono text-[#0e100f]">{contacts.length}</span>
               </div>
 
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-                <span className="text-slate-600 inline-flex items-center gap-1.5 shrink-0">
-                  <Globe className="w-3.5 h-3.5 text-slate-400" />
+              <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between gap-2">
+                <span className="text-[#555958] inline-flex items-center gap-1.5 shrink-0">
+                  <Globe className="w-3.5 h-3.5 text-[#7c817f]" />
                   <span>Primary Lead</span>
                 </span>
-                <span className="font-semibold text-slate-900 truncate">
+                <span className="font-semibold text-[#0e100f] truncate">
                   {primaryLead?.fullName?.trim() || 'Not assigned'}
                 </span>
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
+            <p className="text-[11px] text-[#7c817f] leading-relaxed pt-2 border-t border-[#eeede7]">
               Existing requisition links are preserved when updating kept contacts in place.
             </p>
           </div>

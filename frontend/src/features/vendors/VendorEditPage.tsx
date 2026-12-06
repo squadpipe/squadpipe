@@ -304,11 +304,11 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
   if (!vendor || !form) {
     return (
       <section className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 py-16 text-center space-y-3 animate-fade-in">
-        <p className="text-sm font-semibold text-slate-700">Vendor record not found.</p>
+        <p className="text-sm font-semibold text-[#555958]">Vendor record not found.</p>
         <button
           type="button"
           onClick={onBack}
-          className="h-8 px-4 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -321,7 +321,7 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
   const isMsaExecuted = form.msa === 'Yes' || form.msa === 'Active';
   const coiDaysRemaining = form.coiExpiryDate ? getDaysRemaining(form.coiExpiryDate) : null;
   const inputBaseClass =
-    'w-full h-9 px-3 bg-white border rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors';
+    'w-full h-9 px-3 bg-white border rounded-xl text-xs text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none transition-colors';
 
   return (
     <div className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 space-y-5 pb-8 animate-fade-in">
@@ -336,16 +336,17 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
               type="button"
               disabled={isSaving}
               onClick={() => guardNavigation(onBack)}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <ActionButton
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => void handleSubmit()}
               loading={isSaving}
               loadingText="Saving..."
-              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
             >
               Save Changes
             </ActionButton>
@@ -357,7 +358,7 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
         title={`Edit Vendor · ${vendor.name}`}
         subtitle="Update partner agency details, MSA & COI compliance status, payment terms, and contacts."
         badges={
-          <span className="hidden md:inline text-[11px] text-slate-400">
+          <span className="hidden md:inline text-[11px] text-[#7c817f]">
             Press ⌘S to save
           </span>
         }
@@ -371,12 +372,12 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
         {/* Left Main Form */}
         <div className="lg:col-span-8 space-y-5 text-xs">
           {/* Card 1: Agency Profile */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-3 border-b border-slate-100 flex items-center gap-2">
-              <Handshake className="w-4 h-4 text-brand-600 shrink-0" />
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-3 border-b border-[#eeede7] flex items-center gap-2">
+              <Handshake className="w-4 h-4 text-[#0f5c56] shrink-0" />
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">Agency Profile</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h2 className="text-sm font-semibold text-[#0e100f]">Agency Profile</h2>
+                <p className="text-xs text-[#7c817f] mt-0.5">
                   Staffing partner company identity, HQ location, and technical core capabilities.
                 </p>
               </div>
@@ -394,7 +395,7 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
                   className={`${inputBaseClass} ${
                     isVendorNameInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 focus:border-brand-600'
+                      : 'border-[#d5d4ce] focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -406,7 +407,7 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
                   value={form.location}
                   onChange={(e) => setForm({ ...form, location: e.target.value })}
                   placeholder="e.g. Chicago, IL"
-                  className={`${inputBaseClass} border-slate-200 focus:border-brand-600`}
+                  className={`${inputBaseClass} border-[#d5d4ce] focus:border-[#0f5c56]`}
                 />
               </FormField>
 
@@ -421,7 +422,7 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
                     value={form.skillSpecialization}
                     onChange={(e) => setForm({ ...form, skillSpecialization: e.target.value })}
                     placeholder="e.g. Cloud Engineering, Data Platform, ERP"
-                    className={`${inputBaseClass} border-slate-200 focus:border-brand-600`}
+                    className={`${inputBaseClass} border-[#d5d4ce] focus:border-[#0f5c56]`}
                   />
                 </FormField>
               </div>
@@ -436,7 +437,7 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
           </div>
 
           {/* Card 2: Vendor Contacts */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow">
             <EntityContactsEditor
               title="Vendor Contacts"
               subtitle="Designate a primary account executive for partner submissions and billing notices."
@@ -457,12 +458,12 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
         <aside className="lg:col-span-4 space-y-5 text-xs">
           <div
             ref={complianceSectionRef}
-            className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4"
+            className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4"
           >
-            <div className="pb-3 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div className="pb-3 border-b border-[#eeede7] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-brand-600 shrink-0" />
-                <h2 className="text-sm font-semibold text-slate-900">Commercial &amp; Compliance</h2>
+                <ShieldCheck className="w-4 h-4 text-[#0f5c56] shrink-0" />
+                <h2 className="text-sm font-semibold text-[#0e100f]">Commercial &amp; Compliance</h2>
               </div>
               <StatusBadge
                 tone={isMsaExecuted ? 'emerald' : 'amber'}
@@ -473,22 +474,22 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
 
             <div className="space-y-4">
               <div>
-                <span className="block text-[11px] font-semibold text-slate-700 mb-1.5">
+                <span className="block text-[11px] font-semibold text-[#555958] mb-1.5">
                   Agreement (MSA) Status
                 </span>
-                <div className="h-[34px] p-0.5 bg-slate-100/90 border border-slate-200/80 rounded-lg grid grid-cols-2 gap-0.5">
+                <div className="h-[36px] p-0.5 bg-[#f5f4f0] border border-[#e8e7e2] rounded-full grid grid-cols-2 gap-0.5">
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, msa: 'Active' })}
-                    className={`rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    className={`rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       isMsaExecuted
-                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                        : 'text-slate-500 hover:text-slate-700'
+                        ? 'bg-[#0e100f] text-white'
+                        : 'text-[#555958] hover:text-[#0e100f]'
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        isMsaExecuted ? 'bg-emerald-500' : 'bg-slate-300'
+                        isMsaExecuted ? 'bg-emerald-400' : 'bg-[#a8aba9]'
                       }`}
                     />
                     <span>MSA Executed</span>
@@ -496,15 +497,15 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, msa: 'Pending' })}
-                    className={`rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    className={`rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       !isMsaExecuted
-                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                        : 'text-slate-500 hover:text-slate-700'
+                        ? 'bg-[#0e100f] text-white'
+                        : 'text-[#555958] hover:text-[#0e100f]'
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        !isMsaExecuted ? 'bg-amber-500' : 'bg-slate-300'
+                        !isMsaExecuted ? 'bg-amber-400' : 'bg-[#a8aba9]'
                       }`}
                     />
                     <span>Pending Review</span>
@@ -516,9 +517,9 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <label
                     htmlFor="page-edit-vendor-coi-date"
-                    className="text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1"
+                    className="text-[11px] font-semibold text-[#555958] inline-flex items-center gap-1"
                   >
-                    <Calendar className="w-3 h-3 text-slate-400" />
+                    <Calendar className="w-3 h-3 text-[#7c817f]" />
                     <span>Insurance (COI) Expiry</span>
                   </label>
                   {coiDaysRemaining !== null && (
@@ -546,7 +547,7 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
                   type="date"
                   value={form.coiExpiryDate || ''}
                   onChange={(e) => setForm({ ...form, coiExpiryDate: e.target.value })}
-                  className="w-full h-[34px] px-3 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 focus:border-brand-600 focus:outline-none transition-colors"
+                  className="w-full h-9 px-3 bg-white border border-[#d5d4ce] rounded-xl text-xs text-[#0e100f] focus:border-[#0f5c56] focus:outline-none transition-colors"
                 />
               </div>
 
@@ -571,17 +572,17 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
               </FormField>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                <span className="text-slate-600 inline-flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-slate-400" />
+            <div className="pt-3 border-t border-[#eeede7] space-y-2">
+              <div className="p-2.5 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between">
+                <span className="text-[#555958] inline-flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[#7c817f]" />
                   <span>Supplied Consultants</span>
                 </span>
-                <span className="font-bold font-mono text-slate-900">{vendorCandidatesCount}</span>
+                <span className="font-bold font-mono text-[#0e100f]">{vendorCandidatesCount}</span>
               </div>
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                <span className="text-slate-600 inline-flex items-center gap-1.5">
-                  <Briefcase className="w-3.5 h-3.5 text-slate-400" />
+              <div className="p-2.5 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between">
+                <span className="text-[#555958] inline-flex items-center gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-[#7c817f]" />
                   <span>Active Placements</span>
                 </span>
                 <span className="font-bold font-mono text-emerald-700">

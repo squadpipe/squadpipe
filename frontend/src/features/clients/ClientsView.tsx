@@ -138,27 +138,27 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">Clients</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">Clients</h1>
+          <p className="text-xs text-[#7c817f] mt-0.5">
             Manage client companies, hiring contacts, and active staffing agreements.
           </p>
         </div>
         <div className="flex items-center gap-3">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#7c817f] pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search enterprise clients..."
-              className="h-8 pl-8 pr-3 bg-white border border-slate-200 rounded-lg text-xs w-64 text-slate-700 outline-none focus:border-brand-500"
+              className="h-9 pl-8 pr-3 bg-white border border-[#d5d4ce] rounded-xl text-xs w-64 text-[#0e100f] placeholder:text-[#7c817f] outline-none focus:border-[#0f5c56]"
             />
           </div>
           <button
             onClick={onOpenAddClient}
-            className="h-8 px-3.5 rounded-lg bg-brand-600 text-white text-[11px] font-semibold hover:bg-brand-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <Plus className="w-3.5 h-3.5" strokeWidth={2} />
             <span>Add Client</span>
           </button>
         </div>
@@ -296,7 +296,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                             {primaryContact?.name || (primaryContact as any)?.fullName || '—'}
                           </span>
                           {extraContactsCount > 0 && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-600 text-[11px] font-semibold">
+                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#555958] text-[11px] font-semibold">
                               <Users className="w-2.5 h-2.5" />+{extraContactsCount}
                             </span>
                           )}
@@ -340,7 +340,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                             type="button"
                             onClick={() => onSelectClient(client, false)}
                             title="View client details"
-                            className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            className="h-7 px-3 rounded-full border border-[#d5d4ce] bg-white text-[11px] font-semibold text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center gap-1 transition-colors cursor-pointer"
                           >
                             <span>View</span>
                             <ChevronRight className="w-3 h-3" />
@@ -351,7 +351,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                               onEditClient ? onEditClient(client) : onSelectClient(client, true)
                             }
                             title="Edit client"
-                            className="p-1.5 rounded text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-full text-[#7c817f] hover:text-[#0f5c56] hover:bg-[#eef7f5] transition-colors cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -360,7 +360,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                               type="button"
                               onClick={() => setClientToDelete(client)}
                               title="Delete client"
-                              className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-full text-[#7c817f] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -397,7 +397,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
           description={
             clientToDelete ? (
               <>
-                Permanently remove <strong className="text-slate-800">{clientToDelete.name}</strong>{' '}
+                Permanently remove <strong className="text-[#0e100f]">{clientToDelete.name}</strong>{' '}
                 from your Client Directory?
               </>
             ) : null

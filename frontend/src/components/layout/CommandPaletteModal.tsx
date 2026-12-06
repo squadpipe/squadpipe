@@ -354,12 +354,12 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       isOpen={isOpen}
       onBackdropClick={onClose}
       zIndexClass="z-[75]"
-      backdropClassName="bg-slate-900/50 backdrop-blur-[2px] flex items-start justify-center pt-[10vh] p-4"
-      panelClassName="bg-white rounded-xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[75vh]"
+      backdropClassName="bg-[#060707]/50 backdrop-blur-[2px] flex items-start justify-center pt-[10vh] p-4"
+      panelClassName="bg-white rounded-2xl popover-shadow max-w-2xl w-full border border-[#e8e7e2] overflow-hidden flex flex-col max-h-[75vh]"
       ariaLabel="Global Search"
     >
-      <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2.5 bg-white">
-        <MagnifyingGlass className="w-4 h-4 text-brand-600 shrink-0" />
+      <div className="px-4 py-3 border-b border-[#eeede7] flex items-center gap-2.5 bg-white">
+        <MagnifyingGlass className="w-4 h-4 text-[#0f5c56] shrink-0" />
         <input
           ref={inputRef}
           type="text"
@@ -367,10 +367,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Search anything — requirements, consultants, resumes, placements, clients, vendors..."
-          className="flex-1 text-xs text-slate-900 placeholder:text-slate-400 bg-transparent focus:outline-none"
+          className="flex-1 text-xs text-[#0e100f] placeholder:text-[#a8aba9] bg-transparent focus:outline-none"
         />
         {(isSearching || isWaitingDebounce) && (
-          <span className="text-[11px] text-slate-400 font-medium shrink-0">Searching...</span>
+          <span className="text-[11px] text-[#7c817f] font-medium shrink-0">Searching...</span>
         )}
         {query && (
           <button
@@ -380,18 +380,18 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               inputRef.current?.focus();
             }}
             aria-label="Clear search query"
-            className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
+            className="p-1 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         )}
-        <kbd className="px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500 shrink-0">
+        <kbd className="px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[10px] font-semibold text-[#7c817f] shrink-0">
           ESC
         </kbd>
       </div>
 
       {/* Category Filter Strip */}
-      <div className="px-4 py-2 border-b border-slate-100 bg-slate-50/50 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <div className="px-4 py-2 border-b border-[#e8e7e2] bg-[#f5f4f0] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         {categories.map((cat) => {
           const active = category === cat;
           return (
@@ -399,10 +399,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer border ${
                 active
-                  ? 'bg-brand-600 text-white border-brand-600'
-                  : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-[#0e100f] text-white border-[#0e100f]'
+                  : 'bg-white text-[#555958] border-[#e8e7e2] hover:text-[#0e100f]'
               }`}
             >
               {cat}
@@ -411,9 +411,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         })}
       </div>
 
-      <div className="overflow-y-auto p-2 space-y-0.5 flex-1">
+      <div className="overflow-y-auto p-2 space-y-0.5 flex-1 bg-white custom-scrollbar">
         {filteredItems.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-400">
+          <div className="py-12 text-center text-xs text-[#7c817f]">
             {isSearching
               ? 'Searching workspace records...'
               : query.trim()
@@ -428,7 +428,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             return (
               <React.Fragment key={item.id}>
                 {showGroupHeader && (
-                  <div className="px-2.5 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="px-2.5 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                     {item.group}
                   </div>
                 )}
@@ -439,18 +439,18 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                     onClose();
                     item.onSelect();
                   }}
-                  className={`w-full px-2.5 py-2 rounded-lg text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                    isSelected ? 'bg-slate-100 text-slate-900' : 'text-slate-700 hover:bg-slate-50'
+                  className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                    isSelected ? 'bg-[#f5f4f0] text-[#0e100f]' : 'text-[#555958] hover:bg-[#fafaf8]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="shrink-0">{item.icon}</span>
                     <div className="min-w-0">
-                      <div className="text-xs font-medium text-slate-900 truncate">
+                      <div className="text-xs font-medium text-[#0e100f] truncate">
                         {item.label}
                       </div>
                       {item.subtitle && (
-                        <div className="text-[11px] text-slate-400 truncate">
+                        <div className="text-[11px] text-[#7c817f] truncate">
                           {item.subtitle}
                         </div>
                       )}
@@ -458,7 +458,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {item.badge && <StatusBadge stage={item.badge} size="xs" />}
-                    {isSelected && <ArrowRight className="w-3.5 h-3.5 text-slate-400" />}
+                    {isSelected && <ArrowRight className="w-3.5 h-3.5 text-[#7c817f]" />}
                   </div>
                 </button>
               </React.Fragment>
@@ -467,7 +467,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         )}
       </div>
 
-      <div className="px-4 py-2 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between text-[11px] text-slate-400">
+      <div className="px-4 py-2.5 border-t border-[#e8e7e2] bg-[#f5f4f0] flex items-center justify-between text-[11px] text-[#7c817f]">
         <span>
           {query.trim()
             ? `${filteredItems.length} result${filteredItems.length === 1 ? '' : 's'} across workspace data`

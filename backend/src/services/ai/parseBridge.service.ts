@@ -377,9 +377,19 @@ export async function buildEnhancedResumeParseResponse(
       ? {
           ...upstreamPayload,
           aiUsed: false,
-          data: { ...profileObj, fullName: baselineFullName, aiUsed: false },
+          data: {
+            ...profileObj,
+            fullName: baselineFullName,
+            ...(rateMasked ? { hourlyRate: '', hourly_rate: '' } : {}),
+            aiUsed: false,
+          },
         }
-      : { ...upstreamPayload, full_name: baselineFullName, aiUsed: false };
+      : {
+          ...upstreamPayload,
+          full_name: baselineFullName,
+          ...(rateMasked ? { hourlyRate: '', hourly_rate: '' } : {}),
+          aiUsed: false,
+        };
   }
 
   const aiResult = await aiSvc.enhanceResumeParse(safeAiText, baselineFields, {
@@ -394,11 +404,17 @@ export async function buildEnhancedResumeParseResponse(
           ...upstreamPayload,
           aiUsed: false,
           ...(quotaNotice ? { quotaNotice } : {}),
-          data: { ...profileObj, fullName: baselineFullName, aiUsed: false },
+          data: {
+            ...profileObj,
+            fullName: baselineFullName,
+            ...(rateMasked ? { hourlyRate: '', hourly_rate: '' } : {}),
+            aiUsed: false,
+          },
         }
       : {
           ...upstreamPayload,
           full_name: baselineFullName,
+          ...(rateMasked ? { hourlyRate: '', hourly_rate: '' } : {}),
           aiUsed: false,
           ...(quotaNotice ? { quotaNotice } : {}),
         };
@@ -407,7 +423,7 @@ export async function buildEnhancedResumeParseResponse(
   const mergedSkills =
     aiResult.data.skills.length > 0 ? aiResult.data.skills : baselineFields.skills || [];
   const mergedRate = rateMasked
-    ? profileObj.hourlyRate ?? profileObj.hourly_rate
+    ? ''
     : aiResult.data.hourlyRate || profileObj.hourlyRate || profileObj.hourly_rate || '';
   const mergedTitle = aiResult.data.currentTitle || baselineTitle || '';
   const mergedFullName =

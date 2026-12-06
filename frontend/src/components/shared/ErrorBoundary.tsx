@@ -38,14 +38,14 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200/90 rounded-xl p-6 card-shadow space-y-4 text-center">
+        <div className="min-h-screen bg-[#fafaf8] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border border-[#e8e7e2] rounded-2xl p-6 card-shadow space-y-4 text-center">
             <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto text-base font-semibold">
               !
             </div>
             <div className="space-y-1.5">
-              <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight">Something went wrong</h1>
-              <p className="text-xs text-slate-500">
+              <h1 className="text-lg sm:text-[19px] font-semibold text-[#0e100f] tracking-[-0.024em]">Something went wrong</h1>
+              <p className="text-xs text-[#7c817f]">
                 The workspace encountered an unexpected error. Your saved CRM records are safe.
               </p>
             </div>
@@ -53,14 +53,14 @@ export class ErrorBoundary extends React.Component<
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold cursor-pointer"
+                className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold cursor-pointer transition-colors"
               >
                 Reload Workspace
               </button>
               <button
                 type="button"
                 onClick={this.handleResetSession}
-                className="h-8 px-4 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                className="h-9 px-4 rounded-full bg-white border border-[#d5d4ce] hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold cursor-pointer transition-colors"
               >
                 Sign Out & Reset
               </button>

@@ -754,7 +754,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
         setEndingTarget({ placement });
       }}
       title="End active consultant agreement"
-      className="h-7 px-2.5 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 hover:border-rose-200 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+      className="h-7 px-3 inline-flex items-center gap-1 rounded-full border border-[#d5d4ce] bg-white hover:bg-rose-50 text-[#0e100f] hover:text-rose-700 hover:border-rose-200 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
     >
       <CalendarX className="w-3 h-3 text-rose-500 shrink-0" />
       <span>End Agreement</span>
@@ -842,11 +842,11 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
   if (!requirement) {
     return (
       <section className="max-w-7xl mx-auto py-16 text-center space-y-3">
-        <p className="text-sm font-semibold text-slate-700">Requisition not found.</p>
+        <p className="text-sm font-semibold text-[#555958]">Requisition not found.</p>
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer"
+          className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -1022,8 +1022,8 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     <div className="flex items-start gap-3.5 min-w-0">
       <div
         className={`w-9 h-9 rounded-full border flex items-center justify-center font-bold text-[11px] flex-shrink-0 ${placed
-          ? 'bg-white border-emerald-300 text-emerald-700'
-          : 'bg-white border-slate-200 text-slate-700'
+          ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+          : 'bg-[#f5f4f0] border-[#e8e7e2] text-[#0e100f]'
           }`}
       >
         {initials}
@@ -1034,12 +1034,12 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             <button
               type="button"
               onClick={() => onOpenResumePreview(candObj)}
-              className="font-bold text-slate-900 hover:text-brand-600 text-sm text-left cursor-pointer truncate"
+              className="font-bold text-[#0e100f] hover:text-[#0f5c56] text-sm text-left cursor-pointer truncate"
             >
               {displayName}
             </button>
           ) : (
-            <span className="font-bold text-slate-900 text-sm truncate">{displayName}</span>
+            <span className="font-bold text-[#0e100f] text-sm truncate">{displayName}</span>
           )}
           {placed && (
             <StatusBadge
@@ -1064,10 +1064,10 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
           )}
           {sub.intakeSource === 'PUBLIC_FORM' && (
             <>
-              <span className="text-slate-300" aria-hidden="true">
+              <span className="text-[#d5d4ce]" aria-hidden="true">
                 &middot;
               </span>
-              <span className="inline-flex items-center gap-1 text-brand-700 font-medium whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-[#0f5c56] font-medium whitespace-nowrap">
                 <Globe className="w-3 h-3 shrink-0" />
                 <span>Applied Online</span>
               </span>
@@ -1095,14 +1095,14 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                   type="button"
                   onClick={() => openNotesEditor(sub, 'interview')}
                   title="Click to update interview schedule"
-                  className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-medium whitespace-nowrap cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-white hover:bg-[#f5f4f0] text-[#0e100f] border border-[#e8e7e2] font-medium whitespace-nowrap cursor-pointer transition-colors"
                 >
-                  <Calendar className="w-3 h-3 text-brand-600 shrink-0" />
+                  <Calendar className="w-3 h-3 text-[#0f5c56] shrink-0" />
                   <span>Interview: {formattedInterview}</span>
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200/90 font-medium whitespace-nowrap">
-                  <Calendar className="w-3 h-3 text-brand-600 shrink-0" />
+                <span className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-white text-[#0e100f] border border-[#e8e7e2] font-medium whitespace-nowrap">
+                  <Calendar className="w-3 h-3 text-[#0f5c56] shrink-0" />
                   <span>Interview: {formattedInterview}</span>
                 </span>
               ))}
@@ -1111,7 +1111,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => openNotesEditor(sub, 'notes')}
-                className="inline-flex items-center gap-1.5 max-w-md text-[11px] px-2 py-0.5 rounded-md bg-white hover:bg-slate-50 border border-slate-300/90 text-slate-600 transition-colors cursor-pointer min-w-0"
+                className="inline-flex items-center gap-1.5 max-w-md text-[11px] px-2.5 py-0.5 rounded-full bg-white hover:bg-[#f5f4f0] border border-[#d5d4ce] text-[#555958] transition-colors cursor-pointer min-w-0"
               >
                 <MessageSquare className="w-3 h-3 text-slate-400 shrink-0" />
                 <span className="truncate">
@@ -1331,7 +1331,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             type="button"
             onClick={() => onOpenPlacementWizard(reqView, resolvePlacementCandidateForSubmission(sub, candObj))}
             title="Start placement onboarding for this candidate"
-            className="h-7 px-2.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50/50 text-emerald-700 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+            className="h-7 px-3 rounded-full border border-emerald-300 bg-white hover:bg-emerald-50/60 text-emerald-700 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
           >
             <CheckCircle2 className="w-3 h-3 shrink-0" />
             <span>Place</span>
@@ -1345,7 +1345,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             type="button"
             onClick={() => setPitchTargetSub(sub)}
             title="Prepare client pitch email draft"
-            className="h-7 px-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="h-7 px-3 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Mail className="w-3 h-3 shrink-0" />
             <span>Prepare pitch</span>
@@ -1362,9 +1362,9 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 : `Add note for ${displayName}`
             }
             aria-label={`Notes for ${displayName}`}
-            className={`h-7 px-2 rounded-lg border inline-flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${editingNotesSub?.id === sub.id || subNotes.length > 0
-                ? 'bg-white border-brand-300 text-brand-700 hover:bg-brand-50/40'
-                : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+            className={`h-7 px-2.5 rounded-full border inline-flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${editingNotesSub?.id === sub.id || subNotes.length > 0
+                ? 'bg-white border-[#0f5c56]/40 text-[#0f5c56] hover:bg-[#eef7f5]'
+                : 'bg-white border-[#d5d4ce] text-[#555958] hover:text-[#0e100f] hover:bg-[#f5f4f0]'
               }`}
           >
             <MessageSquare className="w-3 h-3" />
@@ -1378,7 +1378,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             onClick={() => setSubToDetach({ sub, displayName })}
             title={`Remove ${displayName} from requirement`}
             aria-label={`Remove ${displayName}`}
-            className="h-7 w-7 rounded-lg border border-slate-200 bg-white inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50/40 transition-colors cursor-pointer shrink-0"
+            className="h-7 w-7 rounded-full border border-[#d5d4ce] bg-white inline-flex items-center justify-center text-[#7c817f] hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50/60 transition-colors cursor-pointer shrink-0"
           >
             <Trash2 className="w-3 h-3" />
           </button>
@@ -1406,9 +1406,9 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     const enabledClasses =
       variant === 'card'
         ? 'border-emerald-300 bg-white hover:bg-emerald-50/50 text-emerald-700 cursor-pointer'
-        : 'border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 cursor-pointer';
+        : 'border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] cursor-pointer';
     const disabledClasses =
-      'border-slate-200 bg-slate-100/80 text-slate-400 cursor-not-allowed';
+      'border-[#e8e7e2] bg-[#f5f4f0] text-[#a8aba9] cursor-not-allowed';
 
     return (
       <div
@@ -1421,12 +1421,12 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
           disabled={isPositionsFull}
           aria-disabled={isPositionsFull}
           onClick={handleActivateClick}
-          className={`h-8 px-3 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors ${isPositionsFull ? disabledClasses : enabledClasses
+          className={`h-9 px-4 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${isPositionsFull ? disabledClasses : enabledClasses
             }`}
         >
           <FileSpreadsheet
-            className={`${variant === 'card' ? 'w-3.5 h-3.5' : 'w-3 h-3'
-              } ${isPositionsFull ? 'text-slate-400' : 'text-emerald-600'}`}
+            className={`${variant === 'card' ? 'w-3.5 h-3.5' : 'w-3.5 h-3.5'
+              } ${isPositionsFull ? 'text-[#a8aba9]' : 'text-emerald-600'}`}
           />
           <span>Activate placement</span>
         </button>
@@ -1434,7 +1434,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
         {isPositionsFull && (
           <div
             role="tooltip"
-            className="pointer-events-none opacity-0 invisible group-hover/full:opacity-100 group-hover/full:visible group-focus-within/full:opacity-100 group-focus-within/full:visible transition-all duration-150 absolute right-0 top-full mt-2 z-40 w-64 rounded-xl bg-slate-900 text-white px-3 py-2 text-[11px] leading-snug shadow-lg"
+            className="pointer-events-none opacity-0 invisible group-hover/full:opacity-100 group-hover/full:visible group-focus-within/full:opacity-100 group-focus-within/full:visible transition-all duration-150 absolute right-0 top-full mt-2 z-40 w-64 rounded-2xl bg-[#0e100f] text-white px-3 py-2 text-[11px] leading-snug shadow-lg"
           >
             <div className="font-semibold text-white">All positions are filled</div>
             <div className="text-slate-300 mt-0.5">
@@ -1481,7 +1481,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-[19px] font-semibold text-slate-900 tracking-tight leading-snug">
+            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
               {reqView.opportunityTitle}
             </h1>
             <StatusBadge
@@ -1494,21 +1494,21 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             />
           </div>
 
-          <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-[#7c817f]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#555958]">
+              <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
               <span>{reqView.companyName}</span>
             </span>
             {locationLabel && (
               <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
                 <span>{locationLabel}</span>
               </span>
             )}
             {workModelLabel &&
               !locationLabel.toLowerCase().includes(workModelLabel.toLowerCase()) && (
-                <span className="inline-flex items-center gap-1.5 text-slate-500">
-                  <span className="text-slate-300" aria-hidden="true">
+                <span className="inline-flex items-center gap-1.5 text-[#7c817f]">
+                  <span className="text-[#d5d4ce]" aria-hidden="true">
                     &middot;
                   </span>
                   <span>{workModelLabel}</span>
@@ -1532,9 +1532,9 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 setEditOpenPosError('');
                 setIsEditing(true);
               }}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#f5f4f0] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Pencil className="w-3 h-3" />
+              <Pencil className="w-3 h-3 text-[#555958]" />
               <span>Edit</span>
             </button>
           )}
@@ -1544,7 +1544,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
           <button
             type="button"
             onClick={() => setShowBenchPicker(true)}
-            className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>
@@ -1555,23 +1555,23 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
       </div>
 
       {/* Standalone 4-Column Summary Card + Embedded Required Skills */}
-      <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 text-xs">
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
           {/* 1. Hiring Lead */}
           <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Hiring lead
             </div>
             <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold text-[11px] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
                 {hiringLeadInitials}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-slate-900 leading-snug break-words">
+                <div className="font-semibold text-[#0e100f] leading-snug break-words">
                   {clientContactLabel}
                 </div>
                 {clientContactTitle && (
-                  <div className="text-[11px] text-slate-500 leading-snug break-words mt-0.5">
+                  <div className="text-[11px] text-[#7c817f] leading-snug break-words mt-0.5">
                     {clientContactTitle}
                   </div>
                 )}
@@ -1581,15 +1581,15 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
 
           {/* 2. Owner */}
           <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Owner
             </div>
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold text-[11px] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
                 {ownerInitials}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-slate-900 leading-snug break-words">
+                <div className="font-semibold text-[#0e100f] leading-snug break-words">
                   {assignedRecruiterLabel}
                 </div>
               </div>
@@ -1598,36 +1598,36 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
 
           {/* 3. Commercial Rates */}
           <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Commercial rates
             </div>
             {rateMasked ? (
               <>
                 <MaskedValue value="" isMasked={true} className="text-base font-bold block" />
-                <div className="text-[11px] text-slate-400">Rate protected for your role</div>
+                <div className="text-[11px] text-[#7c817f]">Rate protected for your role</div>
               </>
             ) : reqView.targetBillRate || reqView.maxBillRate || reqView.targetPayRate ? (
               <>
                 <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="text-lg font-bold font-mono text-slate-900 tabular-nums leading-none">
+                  <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums leading-none">
                     {reqView.targetBillRate
                       ? `${currencySymbol}${reqView.targetBillRate}`
                       : 'TBD'}
                   </span>
                   {reqView.targetBillRate ? (
-                    <span className="text-[11px] text-slate-500 font-medium">/hr billed</span>
+                    <span className="text-[11px] text-[#7c817f] font-medium">/hr billed</span>
                   ) : null}
                   {reqView.maxBillRate && reqView.maxBillRate !== reqView.targetBillRate ? (
-                    <span className="text-[11px] font-medium text-slate-400">
+                    <span className="text-[11px] font-medium text-[#7c817f]">
                       (Max {currencySymbol}
                       {reqView.maxBillRate})
                     </span>
                   ) : null}
                 </div>
-                <div className="text-[11px] text-slate-500 flex items-center gap-3 flex-wrap">
+                <div className="text-[11px] text-[#7c817f] flex items-center gap-3 flex-wrap">
                   <span>
                     Target pay{' '}
-                    <strong className="font-semibold text-slate-700 font-mono">
+                    <strong className="font-semibold text-[#555958] font-mono">
                       {reqView.targetPayRate
                         ? `${currencySymbol}${reqView.targetPayRate}/hr`
                         : 'TBD'}
@@ -1645,27 +1645,27 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 </div>
               </>
             ) : (
-              <div className="text-[11px] text-slate-400 pt-0.5">Rates not specified</div>
+              <div className="text-[11px] text-[#7c817f] pt-0.5">Rates not specified</div>
             )}
           </div>
 
           {/* 4. Fulfillment & Public Link */}
           <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
               Fulfillment
             </div>
             <div className="flex items-baseline justify-between gap-2">
               <div className="leading-none">
-                <span className="text-lg font-bold font-mono text-slate-900 tabular-nums">
+                <span className="text-lg font-bold font-mono text-[#0e100f] tabular-nums">
                   {filledPositions}/{openPositions}
                 </span>
-                <span className="text-[11px] text-slate-500 ml-1.5">filled</span>
+                <span className="text-[11px] text-[#7c817f] ml-1.5">filled</span>
               </div>
               {publicFormEnabled && publicShareUrl ? (
                 <button
                   type="button"
                   onClick={handleCopyPublicLink}
-                  className="text-[11px] font-semibold text-slate-700 hover:text-brand-700 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  className="text-[11px] font-semibold text-[#555958] hover:text-[#0f5c56] inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   {copiedPublicLink ? (
                     <>
@@ -1674,7 +1674,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3 h-3 text-slate-400" />
+                      <Copy className="w-3 h-3 text-[#7c817f]" />
                       <span>Copy link</span>
                     </>
                   )}
@@ -1684,15 +1684,15 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                   type="button"
                   disabled={isUpdatingPublicForm}
                   onClick={() => updatePublicFormConfig({ enabled: true })}
-                  className="text-[11px] font-semibold text-brand-600 hover:underline cursor-pointer disabled:opacity-50"
+                  className="text-[11px] font-semibold text-[#0f5c56] hover:underline cursor-pointer disabled:opacity-50"
                 >
                   {isUpdatingPublicForm ? 'Enabling...' : 'Enable link'}
                 </button>
               )}
             </div>
-            <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[#f5f4f0] overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all ${isPositionsFull ? 'bg-emerald-600' : 'bg-brand-600'
+                className={`h-full rounded-full transition-all ${isPositionsFull ? 'bg-emerald-600' : 'bg-[#0f5c56]'
                   }`}
                 style={{ width: `${fillPercent}%` }}
               />
@@ -1736,13 +1736,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
       {workspaceTab === 'applicants' && (
         <div className="space-y-6">
           {/* Full-Width Submitted Applicants Card */}
-          <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+            <div className="px-6 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 flex-wrap">
-                <h2 className="font-bold text-slate-900 text-xs">
+                <h2 className="font-bold text-[#0e100f] text-xs">
                   Submitted applicants
                 </h2>
-                <div className="flex items-center gap-1 bg-slate-50/90 p-0.5 rounded-lg border border-slate-200 flex-wrap">
+                <div className="flex items-center gap-1 bg-white p-0.5 rounded-full border border-[#d5d4ce] flex-wrap">
                   {(
                     [
                       { id: 'All' as const, count: submissions.length },
@@ -1761,9 +1761,9 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                       key={t.id}
                       type="button"
                       onClick={() => setApplicantTab(t.id)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${applicantTab === t.id
-                        ? 'bg-white text-slate-900 border border-slate-200/90 font-semibold'
-                        : 'text-slate-500 hover:text-slate-800 border border-transparent'
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${applicantTab === t.id
+                        ? 'bg-[#0e100f] text-white'
+                        : 'text-[#555958] hover:text-[#0e100f]'
                         }`}
                     >
                       {t.id} {t.count}
@@ -1775,13 +1775,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
               {submissions.length > 0 && (
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="relative flex-1 sm:flex-initial">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={applicantSearch}
                       onChange={(e) => setApplicantSearch(e.target.value)}
                       placeholder="Filter applicants or notes..."
-                      className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white w-full sm:w-56 text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-brand-600"
+                      className="h-9 pl-8 pr-3 text-xs border border-[#d5d4ce] rounded-xl bg-white w-full sm:w-56 text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none focus:border-[#0f5c56]"
                     />
                   </div>
                 </div>
@@ -1790,13 +1790,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
 
             {submissions.length === 0 ? (
               <div className="p-5">
-                <div className="py-12 px-4 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200 space-y-3">
+                <div className="py-12 px-4 text-center text-xs text-[#555958] bg-[#fafaf8] rounded-xl border border-dashed border-[#d5d4ce] space-y-3">
                   <p>No applicants attached yet. Open the candidate picker to attach bench consultants or enable the Public CV Link.</p>
                   <div className="flex items-center justify-center gap-2 flex-wrap">
                     <button
                       type="button"
                       onClick={() => setShowBenchPicker(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>Attach Bench Applicants</span>
@@ -1804,7 +1804,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setWorkspaceTab('details')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <Link2 className="w-3.5 h-3.5" />
                       <span>Configure Public Form</span>
@@ -1814,7 +1814,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
               </div>
             ) : filteredSubmissions.length === 0 ? (
               <div className="p-5">
-                <div className="py-10 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <div className="py-10 text-center text-xs text-[#7c817f] bg-[#fafaf8] rounded-xl border border-dashed border-[#d5d4ce]">
                   No applicants match your current tab/search.{' '}
                   <button
                     type="button"
@@ -1822,7 +1822,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                       setApplicantTab('All');
                       setApplicantSearch('');
                     }}
-                    className="font-semibold text-brand-600 hover:underline cursor-pointer"
+                    className="font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                   >
                     Show all applicants
                   </button>
@@ -1911,7 +1911,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                       </div>
 
                       {/* Compact / Mobile Stacked Cards */}
-                      <div className="lg:hidden divide-y divide-slate-100">
+                      <div className="lg:hidden divide-y divide-[#eeede7]">
                         {preparedRows.map((row) => (
                           <div key={row.sub.id} className="px-5 py-4 space-y-3">
                             {renderApplicantIdentity(row)}
@@ -1948,13 +1948,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
 
       {/* TAB 2: Placed Candidates (Full Width) */}
       {workspaceTab === 'placed' && (
-        <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-          <div className="px-5 py-3.5 border-b border-slate-200/80 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+          <div className="px-5 py-3.5 border-b border-[#e8e7e2] bg-[#f5f4f0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="font-bold text-slate-900 text-xs">
+              <h2 className="font-bold text-[#0e100f] text-xs">
                 Placed candidates
               </h2>
-              <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-mono font-semibold text-slate-600">
+              <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e8e7e2] text-[11px] font-mono font-semibold text-[#555958]">
                 {filledPositions} / {openPositions} filled
               </span>
             </div>
@@ -1964,16 +1964,16 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
 
           {linkedPlacements.length === 0 ? (
             <div className="p-6">
-              <div className="py-12 px-4 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200 space-y-3">
+              <div className="py-12 px-4 text-center text-xs text-[#555958] bg-[#fafaf8] rounded-xl border border-dashed border-[#d5d4ce] space-y-3">
                 <p>
                   No candidates placed on this requisition yet. Click{' '}
-                  <strong className="font-semibold text-slate-700">Place</strong> on a shortlisted candidate or move them to Onboarding.
+                  <strong className="font-semibold text-[#0e100f]">Place</strong> on a shortlisted candidate or move them to Onboarding.
                 </p>
                 <div className="flex items-center justify-center gap-2.5 flex-wrap">
                   <button
                     type="button"
                     onClick={() => handleWorkspaceTabChange('applicants')}
-                    className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                    className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <span>View Applicants Pipeline</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1984,7 +1984,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                       onClick={() =>
                         onOpenPlacementWizard(reqView, resolvePlacementCandidateForSubmission(submissions[0]))
                       }
-                      className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Activate placement</span>
@@ -2121,7 +2121,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         e.stopPropagation();
                         onSelectPlacement(p);
                       }}
-                      className="h-7 px-2.5 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white group-hover:border-brand-300 group-hover:text-brand-700 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      className="h-7 px-3 inline-flex items-center gap-1 rounded-full border border-[#d5d4ce] bg-white group-hover:border-[#0f5c56]/40 group-hover:text-[#0f5c56] text-[#0e100f] text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <span>View Details</span>
                       <ArrowRight className="w-3 h-3" />
@@ -2267,7 +2267,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 </div>
 
                 {/* Compact / Mobile Stacked Cards */}
-                <div className="lg:hidden divide-y divide-slate-100">
+                <div className="lg:hidden divide-y divide-[#eeede7]">
                   {preparedPlacements.map((row) => {
                     const { p } = row;
                     return (
@@ -2328,13 +2328,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 space-y-5">
             {/* Card 1: Public Job Application Link & Attached Form Template */}
-            <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-              <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-3">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+              <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <Link2 className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
+                  <Link2 className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="font-bold text-slate-900 text-sm">
+                      <h2 className="font-bold text-[#0e100f] text-sm">
                         Public Job Application Link
                       </h2>
                       <StatusBadge
@@ -2343,7 +2343,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         size="xs"
                       />
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-[#7c817f] mt-0.5">
                       Share a client-safe application link for candidates or partner vendors to submit resumes directly into {reqView.code}.
                     </p>
                   </div>
@@ -2356,7 +2356,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                   aria-label="Toggle public CV form"
                   disabled={isUpdatingPublicForm}
                   onClick={() => updatePublicFormConfig({ enabled: !publicFormEnabled })}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${publicFormEnabled ? 'bg-emerald-600' : 'bg-slate-300'
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${publicFormEnabled ? 'bg-emerald-600' : 'bg-[#d5d4ce]'
                     }`}
                 >
                   <span
@@ -2376,13 +2376,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         value={publicShareUrl}
                         aria-label="Shareable public application link"
                         onClick={(e) => (e.target as HTMLInputElement).select()}
-                        className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700 font-mono focus:outline-none"
+                        className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-[#d5d4ce] bg-[#fafaf8] text-xs text-[#0e100f] font-mono focus:outline-none focus:border-[#0f5c56]"
                       />
                       <button
                         type="button"
                         onClick={handleCopyPublicLink}
                         title="Copy Form Link"
-                        className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+                        className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0 transition-colors"
                       >
                         {copiedPublicLink ? (
                           <>
@@ -2400,7 +2400,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         href={`/apply/${publicFormToken}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs inline-flex items-center gap-1.5 flex-shrink-0"
+                        className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center gap-1.5 flex-shrink-0 transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>Open Form</span>
@@ -2408,7 +2408,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="inline-flex items-center gap-1.5 text-slate-500">
+                      <span className="inline-flex items-center gap-1.5 text-[#7c817f]">
                         <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                         <span>Client company name, contact emails, and internal rates are never exposed.</span>
                       </span>
@@ -2418,7 +2418,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         onClick={() =>
                           updatePublicFormConfig({ enabled: true, regenerateToken: true })
                         }
-                        className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800 font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                        className="inline-flex items-center gap-1 text-[#7c817f] hover:text-[#0e100f] font-semibold cursor-pointer disabled:opacity-50 shrink-0"
                       >
                         <RefreshCw
                           className={`w-3 h-3 ${isUpdatingPublicForm ? 'animate-spin' : ''}`}
@@ -2428,15 +2428,15 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-slate-600 leading-relaxed">
+                  <div className="p-3.5 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-[#555958] leading-relaxed">
                       Turn on the link above to create a shareable application page for candidates and partner vendors.
                     </div>
                     <button
                       type="button"
                       disabled={isUpdatingPublicForm}
                       onClick={() => updatePublicFormConfig({ enabled: true })}
-                      className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                      className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs shrink-0 cursor-pointer disabled:opacity-50"
                     >
                       Enable Link Now
                     </button>
@@ -2444,10 +2444,10 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 )}
 
                 {/* Attached Application Form Template Selector (Compact Single Row) */}
-                <div className="pt-3.5 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="pt-3.5 border-t border-[#eeede7] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-slate-900">Attached Application Form</span>
+                      <span className="font-bold text-[#0e100f]">Attached Application Form</span>
                       <StatusBadge
                         tone={explicitFormId ? 'brand' : 'emerald'}
                         shape="rounded"
@@ -2455,7 +2455,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         label={explicitFormId ? 'Custom Template' : 'Default Form'}
                       />
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-[#7c817f] mt-0.5">
                       {activeApplicationForm.name} &middot; {activeFormFieldChips.length} fields ({activeFormFieldChips.filter((c) => c.required).length} required)
                     </p>
                   </div>
@@ -2487,7 +2487,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                       disabled={isOpeningPreview}
                       onClick={() => void handleOpenPublicFormPreview()}
                       title="Open live application form preview in a new tab"
-                      className="px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-200 text-slate-700 hover:text-brand-700 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                      className="h-9 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#eef7f5] hover:border-[#0f5c56]/40 text-[#0e100f] hover:text-[#0f5c56] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-60"
                     >
                       {isOpeningPreview ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2506,15 +2506,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             </div>
 
             {/* Card 2: Role Scope & Public Summary (Clean Requirement Summary, No Redundant Header Box) */}
-            <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-              <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-2 flex-wrap">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+              <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0">
-                    <FileText className="w-4 h-4" />
-                  </div>
+                  <FileText className="w-4 h-4 text-[#0f5c56] shrink-0" />
                   <div>
-                    <h3 className="font-bold text-slate-900">Role Scope &amp; Public Summary</h3>
-                    <p className="text-[11px] text-slate-400">
+                    <h3 className="font-bold text-[#0e100f]">Role Scope &amp; Public Summary</h3>
+                    <p className="text-[11px] text-[#7c817f]">
                       Client-safe requirement summary shown on the left side of the public application page.
                     </p>
                   </div>
@@ -2530,9 +2528,9 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         setDraftPublicDesc(generated);
                         updatePublicFormConfig({ publicDescription: generated });
                       }}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                      className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
                     >
-                      <AiIcon className="w-3 h-3 text-brand-600" />
+                      <AiIcon className="w-3 h-3 text-[#0f5c56]" />
                       <span>Auto-Fill Summary</span>
                     </button>
                   )}
@@ -2543,7 +2541,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         setDraftPublicDesc(effectivePublicSummary);
                         setIsEditingPublicDesc(true);
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100/80 text-brand-700 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      className="h-8 px-3.5 rounded-full bg-[#eef7f5] hover:bg-[#eef7f5]/80 text-[#0f5c56] border border-[#0f5c56]/25 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
                     >
                       <Pencil className="w-3 h-3" />
                       <span>Edit Summary</span>
@@ -2569,9 +2567,9 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         type="button"
                         disabled={isUpdatingPublicForm}
                         onClick={() => setDraftPublicDesc(generateDefaultPublicSummary())}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                        className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
                       >
-                        <AiIcon className="w-3 h-3 text-brand-600" />
+                        <AiIcon className="w-3 h-3 text-[#0f5c56]" />
                         <span>Auto-Fill Summary</span>
                       </button>
                       <div className="flex items-center gap-2">
@@ -2579,7 +2577,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                           type="button"
                           disabled={isUpdatingPublicForm}
                           onClick={() => setIsEditingPublicDesc(false)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                          className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white text-xs font-semibold text-[#0e100f] hover:bg-[#f5f4f0] cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -2587,7 +2585,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                           type="button"
                           disabled={isUpdatingPublicForm}
                           onClick={() => updatePublicFormConfig({ publicDescription: draftPublicDesc })}
-                          className="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                         >
                           {isUpdatingPublicForm ? 'Saving...' : 'Save Summary'}
                         </button>
@@ -2595,7 +2593,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-4">
+                  <div className="bg-[#fafaf8] border border-[#eeede7] rounded-xl p-4">
                     <RichTextDisplay content={effectivePublicSummary} />
                   </div>
                 )}
@@ -2604,15 +2602,15 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
           </div>
 
           <aside className="lg:col-span-4 space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200/90 card-shadow overflow-hidden text-xs">
-              <div className="px-5 py-3.5 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+              <div className="px-5 py-3.5 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-brand-600" />
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <Globe className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                     Submitted Applications
                   </h3>
                 </div>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold font-mono bg-white text-slate-700 border border-slate-200/90">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold font-mono bg-[#f5f4f0] text-[#0e100f] border border-[#e8e7e2]">
                   {publicIntakeCount} Total &middot; {onlineActiveCount} Active
                 </span>
               </div>
@@ -2620,13 +2618,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
               <div className="p-4 space-y-3.5">
                 {onlineSubmissions.length > 0 ? (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                       <span>Latest 5 Submissions</span>
                       <span>
                         {Math.min(5, onlineSubmissions.length)} of {onlineSubmissions.length}
                       </span>
                     </div>
-                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 overflow-hidden">
+                    <div className="divide-y divide-[#eeede7] rounded-xl border border-[#eeede7] overflow-hidden">
                       {onlineSubmissions.slice(0, 5).map((sub) => {
                         const matchedCand = resolveCandidateForSubmission(sub);
                         return (
@@ -2639,13 +2637,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                                 setWorkspaceTab('applicants');
                               }
                             }}
-                            className="px-3 py-2.5 bg-white hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                            className="px-3 py-2.5 bg-white hover:bg-[#fafaf8] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                           >
                             <div className="min-w-0">
-                              <div className="font-semibold text-slate-900 leading-snug break-words">
+                              <div className="font-semibold text-[#0e100f] leading-snug break-words">
                                 {formatDisplayName(sub.fullName)}
                               </div>
-                              <div className="text-[11px] text-slate-500 leading-snug">
+                              <div className="text-[11px] text-[#7c817f] leading-snug">
                                 {[
                                   sub.workAuth || matchedCand?.workAuth,
                                   sub.submittedVendorName ? `via ${sub.submittedVendorName}` : 'Direct',
@@ -2668,7 +2666,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="py-4 px-3 rounded-xl bg-slate-50/70 border border-dashed border-slate-200 text-center text-[11px] text-slate-500 leading-relaxed">
+                  <div className="py-4 px-3 rounded-xl bg-[#fafaf8] border border-dashed border-[#d5d4ce] text-center text-[11px] text-[#7c817f] leading-relaxed">
                     No public link applications yet. Resumes submitted through the public link will appear here (latest 5 shown).
                   </div>
                 )}
@@ -2676,7 +2674,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setWorkspaceTab('applicants')}
-                  className="w-full py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs cursor-pointer transition-colors"
+                  className="w-full h-9 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs cursor-pointer transition-colors"
                 >
                   View All in Applicants Pipeline &rarr;
                 </button>
@@ -2684,8 +2682,8 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             </div>
 
             {customFieldEntries.length > 0 && (
-              <div className="bg-white rounded-xl border border-slate-200/80 card-shadow p-5 space-y-3 text-xs">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3 text-xs">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                   Custom Attributes
                 </h3>
                 <dl className="space-y-2.5">
@@ -2694,13 +2692,13 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     if (isHtmlContent(strVal)) {
                       return (
                         <div key={k} className="space-y-1">
-                          <dt className="text-slate-400 font-medium capitalize">
+                          <dt className="text-[#7c817f] font-medium capitalize">
                             {k.replace(/_/g, ' ')}
                           </dt>
                           <dd>
                             <RichTextDisplay
                               content={strVal}
-                              className="text-xs text-slate-700 bg-slate-50/70 border border-slate-200/70 rounded-lg p-2.5"
+                              className="text-xs text-[#555958] bg-[#fafaf8] border border-[#eeede7] rounded-xl p-2.5"
                             />
                           </dd>
                         </div>
@@ -2708,16 +2706,16 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     }
                     return (
                       <div key={k} className="flex items-start justify-between gap-2">
-                        <dt className="text-slate-400 font-medium capitalize shrink-0">
+                        <dt className="text-[#7c817f] font-medium capitalize shrink-0">
                           {k.replace(/_/g, ' ')}
                         </dt>
-                        <dd className="text-slate-800 font-medium text-right min-w-0 [overflow-wrap:anywhere]">
+                        <dd className="text-[#0e100f] font-medium text-right min-w-0 [overflow-wrap:anywhere]">
                           {/^https?:\/\/\S+$/i.test(strVal.trim()) ? (
                             <a
                               href={strVal.trim()}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-brand-600 hover:underline"
+                              className="text-[#0f5c56] hover:underline"
                             >
                               {strVal.trim()}
                             </a>
@@ -2865,8 +2863,8 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
           description={
             subToDetach ? (
               <>
-                Remove <strong className="text-slate-800">{subToDetach.displayName}</strong> from{' '}
-                <strong className="text-slate-800">{reqView.code}</strong> ({reqView.opportunityTitle})?
+                Remove <strong className="text-[#0e100f]">{subToDetach.displayName}</strong> from{' '}
+                <strong className="text-[#0e100f]">{reqView.code}</strong> ({reqView.opportunityTitle})?
               </>
             ) : null
           }

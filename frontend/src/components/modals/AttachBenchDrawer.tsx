@@ -131,8 +131,8 @@ export function computeCandidateSkillMatch(
 
 function getMatchScoreDotClass(score: number): string {
   if (score >= 70) return 'bg-emerald-500';
-  if (score >= 40) return 'bg-brand-600';
-  return 'bg-slate-400';
+  if (score >= 40) return 'bg-[#0f5c56]';
+  return 'bg-[#a8aba9]';
 }
 
 interface RankingProgressBodyProps {
@@ -159,21 +159,19 @@ const RankingProgressBody: React.FC<RankingProgressBodyProps> = ({
 
   return (
     <div className="space-y-2.5">
-      <div className="p-3.5 rounded-xl border border-slate-200/90 bg-white shadow-sm space-y-2.5">
+      <div className="p-3.5 rounded-2xl border border-[#e8e7e2] bg-white card-shadow space-y-2.5">
         <div className="flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-white border border-slate-200/90 flex items-center justify-center shrink-0">
-              <AiIcon className="w-3.5 h-3.5 text-teal-600 animate-pulse" />
-            </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <AiIcon className="w-4 h-4 text-[#0f5c56] animate-pulse shrink-0" />
             <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-900 truncate">
+              <div className="text-xs font-semibold text-[#0e100f] truncate">
                 SquadAI Rank is ordering best matches...
               </div>
-              <div className="text-[11px] text-slate-500 truncate">{stageText}</div>
+              <div className="text-[11px] text-[#7c817f] truncate">{stageText}</div>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/90 text-slate-700 text-[11px] font-semibold tabular-nums shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-teal-600 animate-pulse" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[#0e100f] text-[11px] font-semibold tabular-nums shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0f5c56] animate-pulse" />
             <span>{pct}%</span>
           </span>
         </div>
@@ -183,10 +181,10 @@ const RankingProgressBody: React.FC<RankingProgressBodyProps> = ({
           aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="w-full h-2 rounded-full bg-slate-100 overflow-hidden"
+          className="w-full h-2 rounded-full bg-[#eeede7] overflow-hidden"
         >
           <div
-            className="h-full rounded-full bg-teal-600 will-change-[width]"
+            className="h-full rounded-full bg-[#0f5c56] will-change-[width]"
             style={{ width: `${smoothWidth}%` }}
           />
         </div>
@@ -195,7 +193,7 @@ const RankingProgressBody: React.FC<RankingProgressBodyProps> = ({
       {Array.from({ length: skeletonCount }).map((_, idx) => (
         <div
           key={`rank-skeleton-${idx}`}
-          className="p-3 rounded-xl border border-slate-200/90 bg-white space-y-2.5 animate-pulse"
+          className="p-3 rounded-2xl border border-[#e8e7e2] bg-white space-y-2.5 animate-pulse"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -1174,8 +1172,8 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
       isOpen={Boolean(isOpen && currentReq)}
       onBackdropClick={() => !isAttaching && !isAnyFitChecking && onClose()}
       zIndexClass="z-50"
-      backdropClassName="bg-slate-900/40 backdrop-blur-[1px] flex justify-end"
-      panelClassName="relative w-full max-w-4xl bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+      backdropClassName="bg-[#060707]/45 backdrop-blur-[2px] flex justify-end"
+      panelClassName="relative w-full max-w-4xl bg-white h-full border-l border-[#e8e7e2] popover-shadow flex flex-col overflow-hidden"
       ariaLabel="Attach Bench Candidates"
     >
       {currentReq && (
@@ -1187,15 +1185,13 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
               onClick={(e) => e.stopPropagation()}
               className="absolute inset-0 z-40 bg-white/80 backdrop-blur-[2px] flex items-center justify-center p-6"
             >
-              <div className="bg-white border border-slate-200 rounded-2xl shadow-xl px-6 py-5 max-w-sm w-full text-center space-y-3">
-                <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center mx-auto">
-                  <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
-                </div>
+              <div className="bg-white border border-[#e8e7e2] rounded-2xl popover-shadow px-6 py-5 max-w-sm w-full text-center space-y-3">
+                <Loader2 className="w-5 h-5 animate-spin text-[#0f5c56] mx-auto" />
                 <div className="space-y-1">
-                  <div className="text-xs font-bold text-slate-900">
+                  <div className="text-xs font-bold text-[#0e100f]">
                     {aiModeEnabled ? 'Running SquadAI Fit Check...' : 'Running Skill Fit Check...'}
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                  <p className="text-[11px] text-[#7c817f] leading-relaxed">
                     {activeFitCheckCandidate
                       ? `Evaluating ${activeFitCheckCandidate.fullName} against ${currentReq.code}. Please wait until this check finishes.`
                       : 'Evaluating candidate fit against this requirement. Please wait until this check finishes.'}
@@ -1206,10 +1202,10 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
           )}
 
           {/* Header */}
-          <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-start justify-between gap-3">
+          <div className="px-6 py-4 bg-white border-b border-[#eeede7] flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="text-sm font-semibold text-slate-900">Attach Bench Candidates</h4>
+                <h4 className="text-sm font-bold text-[#0e100f] tracking-[-0.018em]">Attach Bench Candidates</h4>
                 <div className="flex items-center gap-1.5">
                   <StatusBadge tone="slate" size="xs" label={`${openPositions} Open`} />
                   <StatusBadge
@@ -1219,17 +1215,19 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                   />
                 </div>
               </div>
-              <p className="text-[11px] text-slate-500 leading-snug break-words mt-1">
-                <span className="font-mono font-semibold text-slate-700">{currentReq.code}</span>
+              <p className="text-[11px] text-[#7c817f] leading-snug break-words mt-1">
+                <span className="px-2 py-0.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] font-mono font-semibold text-[#0e100f] text-[10px]">
+                  {currentReq.code}
+                </span>
                 {' \u2022 '}
-                <span className="font-medium text-slate-700">{currentReq.opportunityTitle}</span>
+                <span className="font-medium text-[#555958]">{currentReq.opportunityTitle}</span>
                 {currentReq.companyName ? ` \u2022 ${currentReq.companyName}` : ''}
               </p>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
               {(onOpenResumeParser || onOpenCsvImport) && (
-                <div className="inline-flex items-center h-8 rounded-lg border border-slate-200 bg-white overflow-hidden">
+                <div className="inline-flex items-center h-8 rounded-full border border-[#e8e7e2] bg-white overflow-hidden">
                   {onOpenResumeParser && (
                     <button
                       type="button"
@@ -1237,11 +1235,11 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                       onClick={() => {
                         onOpenResumeParser(currentReq);
                       }}
-                      className={`h-full px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${onOpenCsvImport ? 'border-r border-slate-200' : ''
+                      className={`h-full px-3 text-[11px] font-semibold text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${onOpenCsvImport ? 'border-r border-[#e8e7e2]' : ''
                         }`}
                       title="Upload & parse resumes (PDF/DOCX) to add candidates"
                     >
-                      <AiIcon className="w-3.5 h-3.5 text-teal-600" />
+                      <AiIcon className="w-3.5 h-3.5 text-[#0f5c56]" />
                       <span>Parse Resumes</span>
                       {aiCapabilities.enabled && <AiTag />}
                     </button>
@@ -1253,10 +1251,10 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                       onClick={() => {
                         onOpenCsvImport(currentReq);
                       }}
-                      className="h-full px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                      className="h-full px-3 text-[11px] font-semibold text-[#0e100f] hover:bg-[#f5f4f0] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                       title="Bulk import candidates from CSV"
                     >
-                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                      <FileSpreadsheet className="w-3.5 h-3.5 text-[#0f5c56]" />
                       <span>Import CSV</span>
                     </button>
                   )}
@@ -1266,7 +1264,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                 type="button"
                 disabled={isAttaching || isAnyFitChecking}
                 onClick={onClose}
-                className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] transition-colors cursor-pointer disabled:opacity-50"
                 aria-label="Close candidate picker"
               >
                 <X className="w-4 h-4" />
@@ -1276,15 +1274,15 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
 
           {/* Required Skills Summary */}
           {reqSkillList.length > 0 && (
-            <div className="px-6 py-2.5 bg-white border-b border-slate-100">
+            <div className="px-6 py-2.5 bg-white border-b border-[#eeede7]">
               <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-0.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f] mr-0.5">
                   Required Skills
                 </span>
                 {(showAllReqSkills ? reqSkillList : reqSkillList.slice(0, 6)).map((skill, idx) => (
                   <span
                     key={idx}
-                    className="px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-slate-700 text-[11px] font-medium"
+                    className="px-2.5 py-0.5 rounded-full bg-[#fafaf8] border border-[#e8e7e2] text-[#555958] text-[11px] font-medium"
                   >
                     {skill}
                   </span>
@@ -1293,7 +1291,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAllReqSkills((prev) => !prev)}
-                    className="ml-0.5 text-[11px] font-semibold text-brand-600 hover:text-brand-700 underline underline-offset-2 cursor-pointer transition-colors"
+                    className="ml-0.5 text-[11px] font-semibold text-[#0f5c56] hover:text-[#0b4641] underline underline-offset-2 cursor-pointer transition-colors"
                   >
                     {showAllReqSkills ? 'Show less' : `+${reqSkillList.length - 6} more`}
                   </button>
@@ -1303,17 +1301,17 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
           )}
 
           {/* Search, Filter & AI Rank Bar */}
-          <div className="px-6 py-3 border-b border-slate-100 bg-white space-y-2.5">
+          <div className="px-6 py-3 border-b border-[#e8e7e2] bg-[#f5f4f0] space-y-2.5">
             <div className="flex items-center gap-2">
               <div className="relative flex-1 min-w-0">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#a8aba9] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   autoFocus
                   value={benchSearch}
                   onChange={(e) => setBenchSearch(e.target.value)}
                   placeholder="Search skills, boolean (AND / OR / NOT), or resume..."
-                  className="w-full h-8 pl-8 pr-3 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-brand-600 transition-colors"
+                  className="w-full h-8 pl-8 pr-3 text-xs bg-white border border-[#e8e7e2] rounded-xl text-[#0e100f] placeholder:text-[#a8aba9] focus:outline-none focus:border-[#0f5c56] transition-colors"
                 />
               </div>
               <div className="shrink-0">
@@ -1368,8 +1366,8 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
               )}
 
               {!rateMasked && (
-                <div className="inline-flex items-center h-8 bg-white border border-slate-200 rounded-lg px-2 gap-1 focus-within:border-brand-600 transition-all">
-                  <span className="text-[11px] font-semibold text-slate-400 pr-1 border-r border-slate-100 select-none whitespace-nowrap">
+                <div className="inline-flex items-center h-8 bg-white border border-[#e8e7e2] rounded-xl px-2.5 gap-1.5 focus-within:border-[#0f5c56] transition-all">
+                  <span className="text-[11px] font-semibold text-[#7c817f] pr-1.5 border-r border-[#eeede7] select-none whitespace-nowrap">
                     Max {currencySymbol}/hr
                   </span>
                   <input
@@ -1379,7 +1377,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                     onChange={(e) => setMaxRate(e.target.value.replace(/[^\d]/g, ''))}
                     placeholder="Any"
                     aria-label="Maximum hourly pay rate"
-                    className="w-12 text-center text-xs text-slate-700 placeholder:text-slate-400 bg-transparent outline-none"
+                    className="w-12 text-center text-xs text-[#0e100f] placeholder:text-[#a8aba9] bg-transparent outline-none"
                   />
                 </div>
               )}
@@ -1430,9 +1428,9 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                     disabled={isQuickRanking || isLoadingBench || isAttaching || isAnyFitChecking}
                     onClick={() => void handleInstantKeywordRank()}
                     title="Instant keyword & skill rank across all matching consultants"
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 disabled:opacity-60 ${justRankedPulse
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                      : 'border-teal-300 bg-white hover:bg-teal-50/70 text-teal-700'
+                    className={`h-8 px-3.5 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 disabled:opacity-60 ${justRankedPulse
+                      ? 'border-[#0f5c56] bg-[#eef7f5] text-[#0f5c56]'
+                      : 'border-[#cde6df] bg-white hover:bg-[#eef7f5] text-[#0f5c56]'
                       }`}
                   >
                     {isQuickRanking ? (
@@ -1525,7 +1523,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
           <div
             ref={benchListRef}
             onScroll={drawerTab === 'available' ? handleBenchScroll : undefined}
-            className={`p-4 overflow-y-auto space-y-2 flex-1 min-h-0 transition-opacity duration-150 ${isLoadingBench && !isQuickRanking && pagedCandidates.length > 0 ? 'opacity-65' : 'opacity-100'}`}
+            className={`p-5 overflow-y-auto space-y-2.5 flex-1 min-h-0 bg-[#fafaf8] custom-scrollbar transition-opacity duration-150 ${isLoadingBench && !isQuickRanking && pagedCandidates.length > 0 ? 'opacity-65' : 'opacity-100'}`}
           >
             {drawerTab === 'attached' ? (
               filteredAttachedEntries.length === 0 ? (
@@ -1651,19 +1649,19 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                     <React.Fragment key={con.id}>
                       <div
                         onClick={() => !isAttaching && toggleCandidateSelection(con.id)}
-                        className={`p-3 rounded-xl border flex flex-col gap-1.5 transition-all cursor-pointer ${isChecked
-                          ? 'bg-brand-50/60 border-brand-500'
+                        className={`p-3.5 rounded-2xl border flex flex-col gap-1.5 transition-all cursor-pointer ${isChecked
+                          ? 'bg-[#eef7f5] border-[#0f5c56]'
                           : latestDup
                             ? 'bg-amber-50/30 border-amber-200 hover:border-amber-400'
-                            : 'bg-white border-slate-200 hover:border-brand-400'
+                            : 'bg-white border-[#e8e7e2] hover:border-[#d5d4ce]'
                           }`}
                       >
                         <div className="flex items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span
                               className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${isChecked
-                                ? 'bg-brand-600 border-brand-600 text-white'
-                                : 'bg-white border-slate-300'
+                                ? 'bg-[#0f5c56] border-[#0f5c56] text-white'
+                                : 'bg-white border-[#d5d4ce]'
                                 }`}
                             >
                               {isChecked && <Check className="w-3 h-3" strokeWidth={3} />}
@@ -1727,46 +1725,46 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                                 )}
                               </button>
                             ) : (
-                              <button
+                                <button
+                                  type="button"
+                                  disabled={isAnyFitChecking || isAttaching}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleCheckCandidateFit(con);
+                                  }}
+                                  title={
+                                    aiModeEnabled
+                                      ? 'Run SquadAI Fit Check (0–100 Fit Score, strengths & gaps)'
+                                      : 'Run Skill Fit Check'
+                                  }
+                                  className="h-7 px-3 rounded-full border border-[#cde6df] bg-white hover:bg-[#eef7f5] text-[#0f5c56] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap"
+                                >
+                                  {isCheckingFit ? (
+                                    <Loader2 className="w-3 h-3 animate-spin text-[#0f5c56] shrink-0" />
+                                  ) : (
+                                    <AiIcon className="w-3 h-3 text-[#0f5c56] shrink-0" />
+                                  )}
+                                  <span>{isCheckingFit ? 'Checking...' : 'Fit Check'}</span>
+                                </button>
+                              )}
+
+                              <ActionButton
                                 type="button"
-                                disabled={isAnyFitChecking || isAttaching}
+                                loading={attachingCandId === con.id}
+                                loadingText="Attaching..."
+                                disabled={isAttaching || isAnyFitChecking}
+                                spinnerClassName="w-3 h-3 animate-spin shrink-0"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  void handleCheckCandidateFit(con);
+                                  void handleQuickSingleAttach(con);
                                 }}
-                                title={
-                                  aiModeEnabled
-                                    ? 'Run SquadAI Fit Check (0–100 Fit Score, strengths & gaps)'
-                                    : 'Run Skill Fit Check'
-                                }
-                                className="px-2 py-1 rounded-lg border border-teal-200 bg-white hover:bg-teal-50/70 text-teal-700 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap"
+                                className={`h-7 px-3 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${attachingCandId === con.id
+                                    ? 'bg-[#eef7f5] border-[#cde6df] text-[#0f5c56]'
+                                    : 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white border-[#0e100f]'
+                                  }`}
                               >
-                                {isCheckingFit ? (
-                                  <Loader2 className="w-3 h-3 animate-spin text-teal-600 shrink-0" />
-                                ) : (
-                                  <AiIcon className="w-3 h-3 text-teal-600 shrink-0" />
-                                )}
-                                <span>{isCheckingFit ? 'Checking...' : 'Fit Check'}</span>
-                              </button>
-                            )}
-
-                            <ActionButton
-                              type="button"
-                              loading={attachingCandId === con.id}
-                              loadingText="Attaching..."
-                              disabled={isAttaching || isAnyFitChecking}
-                              spinnerClassName="w-3 h-3 animate-spin shrink-0"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void handleQuickSingleAttach(con);
-                              }}
-                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${attachingCandId === con.id
-                                  ? 'bg-brand-50 border-brand-200 text-brand-700'
-                                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-                                }`}
-                            >
-                              {latestDup ? 'Attach Anyway' : 'Quick Attach'}
-                            </ActionButton>
+                                {latestDup ? 'Attach Anyway' : 'Quick Attach'}
+                              </ActionButton>
                           </div>
                         </div>
 
@@ -1960,7 +1958,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="bg-slate-50/60 border-t border-slate-100 flex-shrink-0">
+          <div className="bg-[#f5f4f0] border-t border-[#e8e7e2] flex-shrink-0">
             {drawerTab === 'available' && selectedDupCount > 0 && (
               <div className="px-6 py-2 bg-amber-50 border-b border-amber-200 flex items-center gap-2 text-[11px] text-amber-900 font-medium">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
@@ -1974,22 +1972,22 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
             <div className="px-6 py-3.5 flex items-center justify-between gap-3">
               {drawerTab === 'attached' ? (
                 <>
-                  <span className="text-xs font-medium text-slate-600">
+                  <span className="text-xs font-medium text-[#555958]">
                     {attachedEntries.length} applicant{attachedEntries.length === 1 ? '' : 's'} attached to{' '}
-                    <strong className="font-semibold text-slate-800">{currentReq.code}</strong>
+                    <strong className="font-semibold text-[#0e100f]">{currentReq.code}</strong>
                   </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setDrawerTab('available')}
-                      className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                      className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer"
                     >
                       Browse Available ({availableTabCount})
                     </button>
                     <button
                       type="button"
                       onClick={onClose}
-                      className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                      className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       Done
                     </button>
@@ -1997,7 +1995,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                 </>
               ) : (
                 <>
-                  <span className="text-xs font-medium text-slate-600">
+                  <span className="text-xs font-medium text-[#555958]">
                     {selectedCandidateIds.length > 0
                       ? `${selectedCandidateIds.length} consultant${selectedCandidateIds.length === 1 ? '' : 's'
                       } selected`
@@ -2009,7 +2007,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                         type="button"
                         disabled={isAttaching || isAnyFitChecking}
                         onClick={() => setSelectedCandidateIds([])}
-                        className="h-8 px-2.5 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                        className="h-9 px-3 rounded-full text-xs font-semibold text-[#555958] hover:text-[#0e100f] hover:bg-white/70 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         Clear
                       </button>
@@ -2018,7 +2016,7 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                       type="button"
                       disabled={isAttaching || isAnyFitChecking}
                       onClick={onClose}
-                      className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -2028,9 +2026,9 @@ export const AttachBenchDrawer: React.FC<AttachBenchDrawerProps> = ({
                       loadingText="Attaching..."
                       disabled={isAttaching || isAnyFitChecking || selectedCandidateIds.length === 0}
                       onClick={handleBatchAttach}
-                      className={`h-8 px-4 rounded-lg disabled:opacity-50 text-white text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center ${selectedDupCount > 0
+                      className={`h-9 px-5 rounded-full disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center ${selectedDupCount > 0
                         ? 'bg-amber-600 hover:bg-amber-700'
-                        : 'bg-brand-600 hover:bg-brand-700'
+                        : 'bg-[#0e100f] hover:bg-[#1c1f1e]'
                         }`}
                     >
                       {selectedDupCount > 0

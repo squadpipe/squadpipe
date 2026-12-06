@@ -241,17 +241,17 @@ export interface NormalizedWebhookEvent {
   eventId: string;
   eventType: string;
   action:
-    | 'sync_subscription'
-    | 'cancel_subscription'
-    | 'past_due'
-    | 'on_hold'
-    | 'pause_subscription'
-    | 'subscription_failed'
-    | 'payment_completed'
-    | 'upgrade_3ds_completed'
-    | 'add_extra_seats'
-    | 'refund_completed'
-    | 'ignore';
+  | 'sync_subscription'
+  | 'cancel_subscription'
+  | 'past_due'
+  | 'on_hold'
+  | 'pause_subscription'
+  | 'subscription_failed'
+  | 'payment_completed'
+  | 'upgrade_3ds_completed'
+  | 'add_extra_seats'
+  | 'refund_completed'
+  | 'ignore';
   tenantId: string | null;
   customerId: string | null;
   subscriptionId: string | null;
@@ -642,10 +642,10 @@ async function requestProviderJson(params: {
       const upstreamCode = String(parsed?.error?.code || parsed?.code || '').trim();
       const fieldErrors = Array.isArray(parsed?.error?.errors)
         ? parsed.error.errors
-            .map((e: any) => `${e?.field ? `${e.field}: ` : ''}${e?.message || ''}`.trim())
-            .filter(Boolean)
-            .slice(0, 3)
-            .join('; ')
+          .map((e: any) => `${e?.field ? `${e.field}: ` : ''}${e?.message || ''}`.trim())
+          .filter(Boolean)
+          .slice(0, 3)
+          .join('; ')
         : '';
       const rawUpstreamMsg =
         parsed?.error?.detail ||
@@ -766,7 +766,7 @@ function isInvoiceOwnedByTenant(
   }
   return Boolean(
     (sub?.billingCustomerId && meta.customerId === sub.billingCustomerId) ||
-      (sub?.billingSubscriptionId && meta.subscriptionId === sub.billingSubscriptionId)
+    (sub?.billingSubscriptionId && meta.subscriptionId === sub.billingSubscriptionId)
   );
 }
 
@@ -939,7 +939,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
   constructor(
     private readonly config: ResolvedPaymentConfig,
     private readonly fetchImpl: FetchLike
-  ) {}
+  ) { }
 
   async createCheckoutSession(params: ProviderCheckoutParams) {
     const items: Array<{ price_id: string; quantity: number }> = [
@@ -962,14 +962,14 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         ...(params.customerId ? { customer_id: params.customerId } : {}),
         ...(params.discount && params.discount.amountCents > 0
           ? {
-              currency_code: params.currencyCode || 'USD',
-              discount: {
-                description: params.discount.description.slice(0, 500),
-                type: 'flat',
-                amount: String(params.discount.amountCents),
-                recur: false,
-              },
-            }
+            currency_code: params.currencyCode || 'USD',
+            discount: {
+              description: params.discount.description.slice(0, 500),
+              type: 'flat',
+              amount: String(params.discount.amountCents),
+              recur: false,
+            },
+          }
           : {}),
         custom_data: params.metadata,
       },
@@ -1122,7 +1122,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     const totalsSubtotal = Math.max(
       0,
       (parseOptionalInt(immediateTotals?.subtotal) ?? 0) -
-        Math.max(0, parseOptionalInt(immediateTotals?.discount) ?? 0)
+      Math.max(0, parseOptionalInt(immediateTotals?.discount) ?? 0)
     );
 
     const immediateSubtotalCents =
@@ -1143,20 +1143,23 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         : positiveLineSubtotalsCents > immediateSubtotalCents
           ? positiveLineSubtotalsCents - immediateSubtotalCents
           : totalsCreditCents > 0 &&
-              grandTotalCents !== null &&
-              grandTotalTaxCents !== null &&
-              totalsSubtotal > immediateSubtotalCents
+            grandTotalCents !== null &&
+            grandTotalTaxCents !== null &&
+            totalsSubtotal > immediateSubtotalCents
             ? totalsSubtotal - immediateSubtotalCents
             : 0;
-    const unusedCreditCents = Math.max(summaryCreditCents, lineDerivedCreditCents);
+    const unusedCreditCents =
+      negativeLineSubtotalsCents > 0
+        ? negativeLineSubtotalsCents
+        : Math.max(summaryCreditCents, lineDerivedCreditCents);
     const rawChargeSubtotalCents =
       resultAction === 'credit'
         ? 0
         : Math.max(
-            positiveLineSubtotalsCents,
-            chargeAmt,
-            immediateSubtotalCents + unusedCreditCents
-          );
+          positiveLineSubtotalsCents,
+          immediateSubtotalCents + unusedCreditCents,
+          !immediateTotals || immediateTaxCents <= 0 ? chargeAmt : 0
+        );
     const immediateTotalCents =
       resultAction === 'credit'
         ? 0
@@ -1165,16 +1168,16 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
           : immediateSubtotalCents > 0 || !immediateTotals
             ? immediateSubtotalCents + immediateTaxCents
             : Math.max(
-                0,
-                parseOptionalInt(immediateTotals?.total) ?? immediateSubtotalCents + immediateTaxCents
-              );
+              0,
+              parseOptionalInt(immediateTotals?.total) ?? immediateSubtotalCents + immediateTaxCents
+            );
 
     const currencyCode = String(
       creditObj?.currency_code ||
-        summary?.result?.currency_code ||
-        immediateTotals?.currency_code ||
-        res?.data?.currency_code ||
-        'USD'
+      summary?.result?.currency_code ||
+      immediateTotals?.currency_code ||
+      res?.data?.currency_code ||
+      'USD'
     )
       .trim()
       .toUpperCase();
@@ -1364,9 +1367,9 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       }
       currencyCode = String(
         immediateTotals.currency_code ||
-          previewRes?.data?.immediate_transaction?.currency_code ||
-          previewRes?.data?.currency_code ||
-          'USD'
+        previewRes?.data?.immediate_transaction?.currency_code ||
+        previewRes?.data?.currency_code ||
+        'USD'
       )
         .trim()
         .toUpperCase();
@@ -1691,9 +1694,9 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     const unusedCreditCents = Math.max(0, parseOptionalInt(creditObj?.amount) ?? 0);
     const currencyCode = String(
       creditObj?.currency_code ||
-        res?.data?.currency_code ||
-        res?.data?.immediate_transaction?.currency_code ||
-        'USD'
+      res?.data?.currency_code ||
+      res?.data?.immediate_transaction?.currency_code ||
+      'USD'
     )
       .trim()
       .toUpperCase();
@@ -1904,7 +1907,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     const targetSubFromMeta =
       (customData?.itemKind === 'extra_seats_addon' ||
         customData?.itemKind === 'subscription_upgrade_3ds') &&
-      customData?.subscriptionId
+        customData?.subscriptionId
         ? String(customData.subscriptionId).trim()
         : null;
 
@@ -1929,7 +1932,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       billingInterval,
       extraSeats:
         customData?.itemKind === 'extra_seats_addon' ||
-        customData?.itemKind === 'subscription_upgrade_3ds'
+          customData?.itemKind === 'subscription_upgrade_3ds'
           ? parseOptionalInt(customData?.targetExtraSeats ?? customData?.extraSeats)
           : extraSeats,
       planExternalId: customData?.planExternalId ? String(customData.planExternalId).trim() : null,
@@ -1950,8 +1953,8 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       currentPeriodEnd: parseOptionalDate(
         scheduledCancel
           ? data?.scheduled_change?.effective_at ||
-              data?.current_billing_period?.ends_at ||
-              data?.billing_period?.ends_at
+          data?.current_billing_period?.ends_at ||
+          data?.billing_period?.ends_at
           : data?.current_billing_period?.ends_at || data?.billing_period?.ends_at
       ),
       cancelAtPeriodEnd: scheduledCancel,
@@ -2104,10 +2107,10 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     });
     const isRecurringPlanTxn = Boolean(
       preNormalized.planCode &&
-        !preNormalized.creditsToAdd &&
-        preNormalized.itemKind !== 'extra_seats_addon' &&
-        preNormalized.itemKind !== 'extra_seats_subscription' &&
-        preNormalized.itemKind !== 'subscription_upgrade_3ds'
+      !preNormalized.creditsToAdd &&
+      preNormalized.itemKind !== 'extra_seats_addon' &&
+      preNormalized.itemKind !== 'extra_seats_subscription' &&
+      preNormalized.itemKind !== 'subscription_upgrade_3ds'
     );
     const isRecurringSeatSubTxn = preNormalized.itemKind === 'extra_seats_subscription';
 
@@ -2121,10 +2124,10 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         event:
           status === 'past_due' && data?.subscription_id && !preNormalized.replaceSubscriptionId
             ? this.normalizePaddleTransactionData({
-                eventType: 'transaction.payment_failed',
-                eventId: `sync_${transactionId}`,
-                data,
-              })
+              eventType: 'transaction.payment_failed',
+              eventId: `sync_${transactionId}`,
+              data,
+            })
             : null,
       };
     }
@@ -2303,8 +2306,8 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     const quoteAgeMs = quotedAtMs !== null ? Date.now() - quotedAtMs : null;
     const quoteExpired = Boolean(
       isUpgradeReplace &&
-        quoteAgeMs !== null &&
-        (quoteAgeMs < 0 || quoteAgeMs > UPGRADE_CHECKOUT_MAX_AGE_MS)
+      quoteAgeMs !== null &&
+      (quoteAgeMs < 0 || quoteAgeMs > UPGRADE_CHECKOUT_MAX_AGE_MS)
     );
 
     return {
@@ -2380,8 +2383,8 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
       const candidateNext = String(res?.meta?.pagination?.next || '').trim();
       nextUrl =
         res?.meta?.pagination?.has_more &&
-        candidateNext &&
-        candidateNext.startsWith(this.config.apiBaseUrl)
+          candidateNext &&
+          candidateNext.startsWith(this.config.apiBaseUrl)
           ? candidateNext
           : null;
     }
@@ -2447,9 +2450,9 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
         billedAt,
         downloadable: Boolean(
           status === 'completed' ||
-            status === 'paid' ||
-            status === 'billed' ||
-            tx?.invoice_number
+          status === 'paid' ||
+          status === 'billed' ||
+          tx?.invoice_number
         ),
         provider: 'paddle',
       });
@@ -2522,7 +2525,7 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
   constructor(
     private readonly config: ResolvedPaymentConfig,
     private readonly fetchImpl: FetchLike
-  ) {}
+  ) { }
 
   async createCheckoutSession(params: ProviderCheckoutParams) {
     const productCartItem: Record<string, any> = {
@@ -2550,9 +2553,9 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
         return_url: params.returnUrl,
         ...(params.itemKind === 'plan'
           ? {
-              subscription_data: { trial_period_days: 0 },
-              feature_flags: { allow_editing_addons: true },
-            }
+            subscription_data: { trial_period_days: 0 },
+            feature_flags: { allow_editing_addons: true },
+          }
           : {}),
         metadata: params.metadata,
       },
@@ -2695,10 +2698,10 @@ class DodoPaymentsAdapter implements PaymentGatewayAdapter {
     const currencyCode =
       String(
         summary?.currency ||
-          summary?.settlement_currency ||
-          immediateCharge?.currency ||
-          res?.currency ||
-          'USD'
+        summary?.settlement_currency ||
+        immediateCharge?.currency ||
+        res?.currency ||
+        'USD'
       )
         .trim()
         .toUpperCase() || 'USD';
@@ -3809,9 +3812,9 @@ export class PaymentGatewayService {
 
     const isUpgradeFromActive = Boolean(
       params.sub?.billingSubscriptionId &&
-        params.sub.billingStatus === 'active' &&
-        params.sub.billingProvider === params.config.provider &&
-        params.sub.billingEnvironment === params.config.paymentEnvironment
+      params.sub.billingStatus === 'active' &&
+      params.sub.billingProvider === params.config.provider &&
+      params.sub.billingEnvironment === params.config.paymentEnvironment
     );
 
     if (!isUpgradeFromActive) {
@@ -3845,7 +3848,62 @@ export class PaymentGatewayService {
         });
         if (directPreview) {
           const proratedNewPlanChargeCents = Math.max(0, directPreview.rawChargeSubtotalCents);
-          const unusedCreditCents = Math.max(0, directPreview.unusedCreditCents);
+          let unusedCreditCents = Math.max(0, directPreview.unusedCreditCents);
+          let immediateSubtotalCents = directPreview.immediateSubtotalCents;
+
+          // Prior 3DS upgrades swap the Paddle item via `do_not_bill`, so Paddle's item ledger
+          // shows $0 billed on the new tier within that same cycle and omits proration credit.
+          const tenantIdForCredit = String(params.sub?.tenantId || '').trim();
+          if (
+            unusedCreditCents === 0 &&
+            currentRecurringCents > 0 &&
+            params.sub?.billingStatus === 'active' &&
+            params.sub?.billingCurrentPeriodEnd &&
+            tenantIdForCredit &&
+            typeof (prisma as any)?.paymentWebhookEvent?.findMany === 'function'
+          ) {
+            try {
+              const periodEnd = new Date(params.sub.billingCurrentPeriodEnd);
+              const cycleWindowMs = (currentInterval === 'annual' ? 367 : 32) * 24 * 60 * 60 * 1000;
+              const cycleWindowStart = new Date(periodEnd.getTime() - cycleWindowMs);
+              const priorUpgrades = await (prisma as any).paymentWebhookEvent
+                .findMany({
+                  where: {
+                    tenantId: tenantIdForCredit,
+                    provider: params.config.provider,
+                    eventType: 'upgrade_3ds.applied',
+                    processedAt: { gte: cycleWindowStart },
+                  },
+                  select: { id: true },
+                  take: 1,
+                })
+                .catch(() => []);
+              if (Array.isArray(priorUpgrades) && priorUpgrades.length > 0) {
+                const activeDiscount = await loadDiscountOnce();
+                const effectiveRecurringCents = applySubscriptionDiscount(
+                  currentRecurringCents,
+                  seatsIncludedInPlanCredit,
+                  activeDiscount
+                );
+                const restored = computeRemainingPeriodCreditCents({
+                  recurringCents: effectiveRecurringCents,
+                  currentPeriodEnd: periodEnd,
+                  billingInterval: currentInterval,
+                });
+                if (restored > 0) {
+                  unusedCreditCents = restored;
+                  const chargeBasis = proratedNewPlanChargeCents || params.targetSubtotalCents;
+                  immediateSubtotalCents = Math.max(
+                    0,
+                    chargeBasis - Math.min(unusedCreditCents, chargeBasis)
+                  );
+                }
+              }
+            } catch {
+              // Keep gateway preview values on DB read error
+            }
+          }
+
           const appliedCreditCents = Math.min(
             unusedCreditCents,
             proratedNewPlanChargeCents || params.targetSubtotalCents
@@ -3859,7 +3917,7 @@ export class PaymentGatewayService {
             currentRecurringCents,
             unusedCreditCents,
             appliedCreditCents,
-            estimatedDueTodayCents: directPreview.immediateSubtotalCents,
+            estimatedDueTodayCents: immediateSubtotalCents,
             proratedNewPlanChargeCents,
             immediateTaxCents: directPreview.immediateTaxCents,
             immediateTotalCents: directPreview.immediateTotalCents,
@@ -4022,11 +4080,11 @@ export class PaymentGatewayService {
             const effectiveAddonRecurringCents =
               activeDiscount?.type === 'percentage' && activeDiscount.amount > 0
                 ? Math.max(
-                    0,
-                    Math.round(
-                      (rawAddonRecurringCents * (100 - Math.min(100, activeDiscount.amount))) / 100
-                    )
+                  0,
+                  Math.round(
+                    (rawAddonRecurringCents * (100 - Math.min(100, activeDiscount.amount))) / 100
                   )
+                )
                 : rawAddonRecurringCents;
             const addonRemainingCredit = computeRemainingPeriodCreditCents({
               recurringCents: effectiveAddonRecurringCents,
@@ -4061,10 +4119,10 @@ export class PaymentGatewayService {
     const proratedTargetFallbackCents =
       isDirectSubUpdate && currentInterval === params.targetInterval
         ? computeRemainingPeriodCreditCents({
-            recurringCents: params.targetSubtotalCents,
-            currentPeriodEnd: params.sub?.billingCurrentPeriodEnd,
-            billingInterval: currentInterval,
-          }) || params.targetSubtotalCents
+          recurringCents: params.targetSubtotalCents,
+          currentPeriodEnd: params.sub?.billingCurrentPeriodEnd,
+          billingInterval: currentInterval,
+        }) || params.targetSubtotalCents
         : params.targetSubtotalCents;
     const appliedCreditCents = Math.min(unusedCreditCents, proratedTargetFallbackCents);
     const estimatedDueTodayCents = Math.max(0, proratedTargetFallbackCents - appliedCreditCents);
@@ -4081,11 +4139,11 @@ export class PaymentGatewayService {
       estimatedDueTodayCents,
       ...(isDirectSubUpdate
         ? {
-            proratedNewPlanChargeCents: proratedTargetFallbackCents,
-            immediateTaxCents: 0,
-            immediateTotalCents: estimatedDueTodayCents,
-            isDirectSubscriptionUpdate: true,
-          }
+          proratedNewPlanChargeCents: proratedTargetFallbackCents,
+          immediateTaxCents: 0,
+          immediateTotalCents: estimatedDueTodayCents,
+          isDirectSubscriptionUpdate: true,
+        }
         : {}),
       currencyCode,
       creditSource,
@@ -4134,9 +4192,9 @@ export class PaymentGatewayService {
     }
     const isSamePlanAndIntervalSeatBump = Boolean(
       ctx.isActivePaid &&
-        ctx.currentPlanCode === planCode &&
-        ctx.currentInterval === interval &&
-        rawExtra > ctx.currentExtraSeats
+      ctx.currentPlanCode === planCode &&
+      ctx.currentInterval === interval &&
+      rawExtra > ctx.currentExtraSeats
     );
     const isPlanOrIntervalChange = Boolean(
       ctx.isActivePaid && (ctx.currentPlanCode !== planCode || ctx.currentInterval !== interval)
@@ -4231,8 +4289,8 @@ export class PaymentGatewayService {
   private assertGatewaySubscriptionMutable(sub: any, config: ResolvedPaymentConfig): void {
     const hasSameGatewaySub = Boolean(
       sub?.billingSubscriptionId &&
-        sub.billingProvider === config.provider &&
-        sub.billingEnvironment === config.paymentEnvironment
+      sub.billingProvider === config.provider &&
+      sub.billingEnvironment === config.paymentEnvironment
     );
     if (!hasSameGatewaySub) return;
 
@@ -4319,9 +4377,9 @@ export class PaymentGatewayService {
   private isGatewaySubscriptionActive(sub: any, config: ResolvedPaymentConfig): boolean {
     return Boolean(
       sub?.billingSubscriptionId &&
-        sub.billingStatus === 'active' &&
-        sub.billingProvider === config.provider &&
-        sub.billingEnvironment === config.paymentEnvironment
+      sub.billingStatus === 'active' &&
+      sub.billingProvider === config.provider &&
+      sub.billingEnvironment === config.paymentEnvironment
     );
   }
 
@@ -4478,8 +4536,8 @@ export class PaymentGatewayService {
 
     const reusableCustomerId =
       sub?.billingCustomerId &&
-      sub.billingProvider === config.provider &&
-      sub.billingEnvironment === config.paymentEnvironment
+        sub.billingProvider === config.provider &&
+        sub.billingEnvironment === config.paymentEnvironment
         ? sub.billingCustomerId
         : null;
 
@@ -4682,35 +4740,35 @@ export class PaymentGatewayService {
         await aiUsageService.ensureDefaultPlansSeeded();
         const eventToApply: NormalizedWebhookEvent = live
           ? {
-              ...live,
-              tenantId: params.tenantId,
-              planCode: resolved.planCode,
-              billingInterval: resolved.interval,
-              extraSeats: resolved.extraSeats,
-              cancelAtPeriodEnd: false,
-              isExplicitInPlaceUpgrade: true,
-            }
+            ...live,
+            tenantId: params.tenantId,
+            planCode: resolved.planCode,
+            billingInterval: resolved.interval,
+            extraSeats: resolved.extraSeats,
+            cancelAtPeriodEnd: false,
+            isExplicitInPlaceUpgrade: true,
+          }
           : {
-              provider: 'paddle',
-              eventId: `inplace_upgrade_${resolved.sub!.billingSubscriptionId!}_${Date.now()}`,
-              eventType: 'subscription.updated',
-              action: 'sync_subscription',
-              tenantId: params.tenantId,
-              customerId: resolved.sub?.billingCustomerId || null,
-              subscriptionId: resolved.sub!.billingSubscriptionId!,
-              billingStatus: 'active',
-              planCode: resolved.planCode,
-              billingInterval: resolved.interval,
-              extraSeats: resolved.extraSeats,
-              creditsPackCode: null,
-              creditsToAdd: null,
-              paymentReferenceId: null,
-              currentPeriodEnd: resolved.sub?.billingCurrentPeriodEnd
-                ? new Date(resolved.sub.billingCurrentPeriodEnd)
-                : null,
-              cancelAtPeriodEnd: false,
-              isExplicitInPlaceUpgrade: true,
-            };
+            provider: 'paddle',
+            eventId: `inplace_upgrade_${resolved.sub!.billingSubscriptionId!}_${Date.now()}`,
+            eventType: 'subscription.updated',
+            action: 'sync_subscription',
+            tenantId: params.tenantId,
+            customerId: resolved.sub?.billingCustomerId || null,
+            subscriptionId: resolved.sub!.billingSubscriptionId!,
+            billingStatus: 'active',
+            planCode: resolved.planCode,
+            billingInterval: resolved.interval,
+            extraSeats: resolved.extraSeats,
+            creditsPackCode: null,
+            creditsToAdd: null,
+            paymentReferenceId: null,
+            currentPeriodEnd: resolved.sub?.billingCurrentPeriodEnd
+              ? new Date(resolved.sub.billingCurrentPeriodEnd)
+              : null,
+            cancelAtPeriodEnd: false,
+            isExplicitInPlaceUpgrade: true,
+          };
         const directOutcome = await prisma.$transaction((tx) =>
           this.applyNormalizedBillingEvent(tx, { config, normalized: eventToApply })
         );
@@ -4783,9 +4841,9 @@ export class PaymentGatewayService {
     const discount =
       creditSummary.isUpgradeFromActive && creditSummary.appliedCreditCents > 0
         ? {
-            amountCents: creditSummary.appliedCreditCents,
-            description: `Balance adjustment credit from ${creditSummary.currentPlanName}`,
-          }
+          amountCents: creditSummary.appliedCreditCents,
+          description: `Balance adjustment credit from ${creditSummary.currentPlanName}`,
+        }
         : null;
 
     const created = await adapter.createCheckoutSession({
@@ -4813,11 +4871,11 @@ export class PaymentGatewayService {
         extraSeats: String(resolved.extraSeats),
         ...(creditSummary.isUpgradeFromActive && resolved.sub?.billingSubscriptionId
           ? {
-              replaceSubscriptionId: resolved.sub.billingSubscriptionId,
-              balanceAdjustmentCents: String(creditSummary.appliedCreditCents),
-              prevPlanName: creditSummary.currentPlanName,
-              upgradeQuotedAt: String(Date.now()),
-            }
+            replaceSubscriptionId: resolved.sub.billingSubscriptionId,
+            balanceAdjustmentCents: String(creditSummary.appliedCreditCents),
+            prevPlanName: creditSummary.currentPlanName,
+            upgradeQuotedAt: String(Date.now()),
+          }
           : {}),
       },
     });
@@ -4902,24 +4960,24 @@ export class PaymentGatewayService {
 
     const planChanged = Boolean(
       scheduledPlan &&
-        (scheduledPlan === 'starter' ||
-          scheduledPlan === 'team' ||
-          scheduledPlan === 'growth' ||
-          scheduledPlan === 'enterprise') &&
-        scheduledPlan !== currentPlanCode
+      (scheduledPlan === 'starter' ||
+        scheduledPlan === 'team' ||
+        scheduledPlan === 'growth' ||
+        scheduledPlan === 'enterprise') &&
+      scheduledPlan !== currentPlanCode
     );
     const intervalChanged = Boolean(sub?.scheduledBillingInterval && scheduledInterval !== currentInterval);
     const hasDowngrade = isFuture && (planChanged || intervalChanged);
     const targetPlanCode: SelfServePlanCode | null =
       scheduledPlan === 'starter' ||
-      scheduledPlan === 'team' ||
-      scheduledPlan === 'growth' ||
-      scheduledPlan === 'enterprise'
+        scheduledPlan === 'team' ||
+        scheduledPlan === 'growth' ||
+        scheduledPlan === 'enterprise'
         ? scheduledPlan
         : currentPlanCode === 'starter' ||
-            currentPlanCode === 'team' ||
-            currentPlanCode === 'growth' ||
-            currentPlanCode === 'enterprise'
+          currentPlanCode === 'team' ||
+          currentPlanCode === 'growth' ||
+          currentPlanCode === 'enterprise'
           ? (currentPlanCode as SelfServePlanCode)
           : null;
 
@@ -4938,10 +4996,10 @@ export class PaymentGatewayService {
     if (!pending.hasDowngrade) return;
     const effectiveDateLabel = pending.effectiveAt
       ? pending.effectiveAt.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        })
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
       : 'the end of your billing period';
     const err: any = new Error(
       `You have a scheduled change to ${pending.targetPlanLabel} (${pending.targetInterval}) taking effect on ${effectiveDateLabel}. Cancel that scheduled change before adjusting extra team seats.`
@@ -5127,11 +5185,11 @@ export class PaymentGatewayService {
               purchasedExtraSeats: targetExtraSeats,
               ...(onlySeatReductionPending
                 ? {
-                    scheduledPlanCode: null,
-                    scheduledBillingInterval: null,
-                    scheduledExtraSeats: null,
-                    scheduledChangeEffectiveAt: null,
-                  }
+                  scheduledPlanCode: null,
+                  scheduledBillingInterval: null,
+                  scheduledExtraSeats: null,
+                  scheduledChangeEffectiveAt: null,
+                }
                 : {}),
             },
           });
@@ -5185,11 +5243,11 @@ export class PaymentGatewayService {
             purchasedExtraSeats: targetExtraSeats,
             ...(onlySeatReductionPending
               ? {
-                  scheduledPlanCode: null,
-                  scheduledBillingInterval: null,
-                  scheduledExtraSeats: null,
-                  scheduledChangeEffectiveAt: null,
-                }
+                scheduledPlanCode: null,
+                scheduledBillingInterval: null,
+                scheduledExtraSeats: null,
+                scheduledChangeEffectiveAt: null,
+              }
               : {}),
           },
         });
@@ -5525,7 +5583,7 @@ export class PaymentGatewayService {
       if (!planExternalId || (gatewayScheduledExtraSeats > 0 && !extraSeatExternalId)) {
         await prisma.tenantSubscription
           .update({ where: { tenantId }, data: previousScheduleState })
-          .catch(() => {});
+          .catch(() => { });
         const err: any = new Error(
           `Billing catalog ID missing for ${planCatalogKey} (${config.paymentEnvironment}).`
         );
@@ -5559,7 +5617,7 @@ export class PaymentGatewayService {
       } catch (err) {
         await prisma.tenantSubscription
           .update({ where: { tenantId }, data: previousScheduleState })
-          .catch(() => {});
+          .catch(() => { });
         throw err;
       }
     }
@@ -5605,19 +5663,19 @@ export class PaymentGatewayService {
         : null;
     const hasPendingPlanOrIntervalChange = Boolean(
       (sub.scheduledPlanCode && sub.scheduledPlanCode !== currentPlanCode) ||
-        (sub.scheduledBillingInterval && sub.scheduledBillingInterval !== currentInterval)
+      (sub.scheduledBillingInterval && sub.scheduledBillingInterval !== currentInterval)
     );
     const hasPendingSeparateSeatChange = Boolean(
       seatSub &&
-        seatSub.status !== 'canceled' &&
-        (seatSub.cancelAtPeriodEnd ||
-          (seatSub.scheduledSeats !== null && seatSub.scheduledSeats !== undefined))
+      seatSub.status !== 'canceled' &&
+      (seatSub.cancelAtPeriodEnd ||
+        (seatSub.scheduledSeats !== null && seatSub.scheduledSeats !== undefined))
     );
     const hasPendingLegacySeatOnlyChange = Boolean(
       !hasPendingPlanOrIntervalChange &&
-        sub.scheduledChangeEffectiveAt &&
-        sub.scheduledExtraSeats !== null &&
-        sub.scheduledExtraSeats !== undefined
+      sub.scheduledChangeEffectiveAt &&
+      sub.scheduledExtraSeats !== null &&
+      sub.scheduledExtraSeats !== undefined
     );
 
     const requestedScope = params?.scope || 'all';
@@ -5686,8 +5744,8 @@ export class PaymentGatewayService {
             : currentInterval;
         const hasPendingSeatReduction = Boolean(
           sub.scheduledExtraSeats !== null &&
-            sub.scheduledExtraSeats !== undefined &&
-            sub.scheduledExtraSeats < currentExtraSeats
+          sub.scheduledExtraSeats !== undefined &&
+          sub.scheduledExtraSeats < currentExtraSeats
         );
         const hasActiveLegacySeatSub = Boolean(seatSub?.subscriptionId && seatSub.status !== 'canceled');
         const gatewayPlanExtraSeats = hasActiveLegacySeatSub
@@ -6043,15 +6101,15 @@ export class PaymentGatewayService {
       const recipients =
         typeof (prisma.user as any)?.findMany === 'function'
           ? await prisma.user.findMany({
-              where: {
-                tenantId: notice.tenantId,
-                status: 'ACTIVE',
-                OR: [{ role: 'ADMINISTRATOR' }, { canManageBilling: true }],
-              },
-              select: { email: true, fullName: true, agencyName: true },
-              orderBy: { createdAt: 'asc' },
-              take: 5,
-            })
+            where: {
+              tenantId: notice.tenantId,
+              status: 'ACTIVE',
+              OR: [{ role: 'ADMINISTRATOR' }, { canManageBilling: true }],
+            },
+            select: { email: true, fullName: true, agencyName: true },
+            orderBy: { createdAt: 'asc' },
+            take: 5,
+          })
           : [];
       if (!recipients || recipients.length === 0) return;
 
@@ -6067,10 +6125,10 @@ export class PaymentGatewayService {
       const billingUrl = `${baseFrontend}/billing`;
       const renewalDateLabel = notice.currentPeriodEnd
         ? new Date(notice.currentPeriodEnd).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          })
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })
         : null;
 
       const sentEmails = new Set<string>();
@@ -6155,11 +6213,11 @@ export class PaymentGatewayService {
       if (err?.code === 'P2002') {
         const existing = canFindFirst
           ? await tx.paymentWebhookEvent
-              .findFirst({
-                where: { provider: params.provider, eventId: params.eventId },
-                select: { id: true, eventType: true },
-              })
-              .catch(() => null)
+            .findFirst({
+              where: { provider: params.provider, eventId: params.eventId },
+              select: { id: true, eventType: true },
+            })
+            .catch(() => null)
           : null;
         return { claimed: false, existing };
       }
@@ -6279,19 +6337,19 @@ export class PaymentGatewayService {
         : null;
     const isSeparateSeatSubEvent = Boolean(
       normalized.itemKind === 'extra_seats_subscription' ||
-        (normalized.subscriptionId &&
-          existingSeatSub?.subscriptionId &&
-          normalized.subscriptionId === existingSeatSub.subscriptionId) ||
-        (normalized.itemKind === 'extra_seats_addon' &&
-          existingSeatSub?.subscriptionId &&
-          (!normalized.subscriptionId ||
-            normalized.subscriptionId === existingSeatSub.subscriptionId)) ||
-        (!normalized.planCode &&
-          !normalized.creditsToAdd &&
-          normalized.extraSeats !== null &&
-          normalized.subscriptionId &&
-          targetSub.billingSubscriptionId &&
-          normalized.subscriptionId !== targetSub.billingSubscriptionId)
+      (normalized.subscriptionId &&
+        existingSeatSub?.subscriptionId &&
+        normalized.subscriptionId === existingSeatSub.subscriptionId) ||
+      (normalized.itemKind === 'extra_seats_addon' &&
+        existingSeatSub?.subscriptionId &&
+        (!normalized.subscriptionId ||
+          normalized.subscriptionId === existingSeatSub.subscriptionId)) ||
+      (!normalized.planCode &&
+        !normalized.creditsToAdd &&
+        normalized.extraSeats !== null &&
+        normalized.subscriptionId &&
+        targetSub.billingSubscriptionId &&
+        normalized.subscriptionId !== targetSub.billingSubscriptionId)
     );
 
     if (isSeparateSeatSubEvent && normalized.action !== 'refund_completed') {
@@ -6302,7 +6360,7 @@ export class PaymentGatewayService {
           : normalized.billingInterval === 'monthly'
             ? 'monthly'
             : existingSeatSub?.billingInterval ||
-              (targetSub.billingInterval === 'annual' ? 'annual' : 'monthly');
+            (targetSub.billingInterval === 'annual' ? 'annual' : 'monthly');
 
       if (normalized.action === 'cancel_subscription') {
         if (
@@ -6367,11 +6425,11 @@ export class PaymentGatewayService {
               purchasedExtraSeats: 0,
               ...(clearSeatSchedule
                 ? {
-                    scheduledPlanCode: null,
-                    scheduledBillingInterval: null,
-                    scheduledExtraSeats: null,
-                    scheduledChangeEffectiveAt: null,
-                  }
+                  scheduledPlanCode: null,
+                  scheduledBillingInterval: null,
+                  scheduledExtraSeats: null,
+                  scheduledChangeEffectiveAt: null,
+                }
                 : {}),
             },
           });
@@ -6431,25 +6489,25 @@ export class PaymentGatewayService {
           normalized.action === 'add_extra_seats' && normalized.itemKind === 'extra_seats_addon';
         const targetSeatsCount = isAddonDeltaOnExistingSeatSub
           ? Math.max(
-              Number(targetSub.purchasedExtraSeats ?? 0),
-              Math.max(0, Math.floor(normalized.extraSeats ?? 0))
-            )
+            Number(targetSub.purchasedExtraSeats ?? 0),
+            Math.max(0, Math.floor(normalized.extraSeats ?? 0))
+          )
           : Math.max(
-              0,
-              Math.floor(normalized.extraSeats ?? existingSeatSub?.seats ?? targetSub.purchasedExtraSeats ?? 0)
-            );
+            0,
+            Math.floor(normalized.extraSeats ?? existingSeatSub?.seats ?? targetSub.purchasedExtraSeats ?? 0)
+          );
 
         const hasScheduledSeatReduction = Boolean(
           existingSeatSub &&
-            existingSeatSub.scheduledSeats !== null &&
-            existingSeatSub.scheduledSeats !== undefined &&
-            existingSeatSub.scheduledEffectiveAt &&
-            new Date(existingSeatSub.scheduledEffectiveAt).getTime() > Date.now()
+          existingSeatSub.scheduledSeats !== null &&
+          existingSeatSub.scheduledSeats !== undefined &&
+          existingSeatSub.scheduledEffectiveAt &&
+          new Date(existingSeatSub.scheduledEffectiveAt).getTime() > Date.now()
         );
         const isMidCycleScheduledSeatReduction = Boolean(
           hasScheduledSeatReduction &&
-            normalized.action === 'sync_subscription' &&
-            targetSeatsCount <= (existingSeatSub?.scheduledSeats ?? 0)
+          normalized.action === 'sync_subscription' &&
+          targetSeatsCount <= (existingSeatSub?.scheduledSeats ?? 0)
         );
         if (isMidCycleScheduledSeatReduction && existingSeatSub) {
           await this.saveSeatSubscriptionRecord(tx, {
@@ -6479,7 +6537,7 @@ export class PaymentGatewayService {
           const addedSeatsCount = Math.max(
             0,
             normalized.addedSeats ??
-              targetSeatsCount - Number(targetSub.purchasedExtraSeats ?? 0)
+            targetSeatsCount - Number(targetSub.purchasedExtraSeats ?? 0)
           );
           const addonClaim = await this.claimIdempotentWebhookMarker(tx, {
             provider: normalized.provider,
@@ -6499,16 +6557,16 @@ export class PaymentGatewayService {
         } else if (normalized.action === 'payment_completed') {
           const isNewPurchaseOrIncrease = Boolean(
             !existingSeatSub ||
-              !existingSeatSub.initialRecorded ||
-              existingSeatSub.status === 'canceled' ||
-              existingSeatSub.subscriptionId !== seatSubId ||
-              targetSeatsCount > existingSeatSub.seats
+            !existingSeatSub.initialRecorded ||
+            existingSeatSub.status === 'canceled' ||
+            existingSeatSub.subscriptionId !== seatSubId ||
+            targetSeatsCount > existingSeatSub.seats
           );
           if (isNewPurchaseOrIncrease) {
             const previousActiveSeats =
               existingSeatSub &&
-              existingSeatSub.status !== 'canceled' &&
-              existingSeatSub.subscriptionId === seatSubId
+                existingSeatSub.status !== 'canceled' &&
+                existingSeatSub.subscriptionId === seatSubId
                 ? existingSeatSub.seats
                 : 0;
             const addedCount = Math.max(
@@ -6529,15 +6587,15 @@ export class PaymentGatewayService {
 
         const seatOnlyScheduleMatches = Boolean(
           existingSeatSub &&
-            existingSeatSub.scheduledSeats !== null &&
-            existingSeatSub.scheduledSeats !== undefined &&
-            (isAddonDeltaOnExistingSeatSub ||
-              targetSeatsCount === existingSeatSub.scheduledSeats)
+          existingSeatSub.scheduledSeats !== null &&
+          existingSeatSub.scheduledSeats !== undefined &&
+          (isAddonDeltaOnExistingSeatSub ||
+            targetSeatsCount === existingSeatSub.scheduledSeats)
         );
         const clearTenantSeatSchedule = Boolean(
           targetSub.scheduledChangeEffectiveAt &&
-            !targetSub.scheduledPlanCode &&
-            !targetSub.scheduledBillingInterval
+          !targetSub.scheduledPlanCode &&
+          !targetSub.scheduledBillingInterval
         );
 
         const currentSeatInDb = Math.max(0, Number(targetSub.purchasedExtraSeats ?? 0) || 0);
@@ -6604,11 +6662,11 @@ export class PaymentGatewayService {
             ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
             ...(clearTenantSeatSchedule
               ? {
-                  scheduledPlanCode: null,
-                  scheduledBillingInterval: null,
-                  scheduledExtraSeats: null,
-                  scheduledChangeEffectiveAt: null,
-                }
+                scheduledPlanCode: null,
+                scheduledBillingInterval: null,
+                scheduledExtraSeats: null,
+                scheduledChangeEffectiveAt: null,
+              }
               : {}),
           },
         });
@@ -6616,7 +6674,7 @@ export class PaymentGatewayService {
         const syncTargetSeatExt =
           normalized.extraSeatExternalId ||
           config.catalogIds[
-            seatInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
+          seatInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
           ] ||
           '';
 
@@ -6628,15 +6686,15 @@ export class PaymentGatewayService {
           planCode: targetSub.plan?.code || null,
           extraSeatSyncRequired:
             (isAddonDeltaOnExistingSeatSub || selfHealSeparateSeatSync) &&
-            seatSubId &&
-            syncTargetSeatExt
+              seatSubId &&
+              syncTargetSeatExt
               ? {
-                  subscriptionId: seatSubId,
-                  extraSeatExternalId: syncTargetSeatExt,
-                  extraSeats: resolvedTargetSeatsCount,
-                  provider: normalized.provider,
-                  tenantId: resolvedTenantId,
-                }
+                subscriptionId: seatSubId,
+                extraSeatExternalId: syncTargetSeatExt,
+                extraSeats: resolvedTargetSeatsCount,
+                provider: normalized.provider,
+                tenantId: resolvedTenantId,
+              }
               : null,
         };
       }
@@ -6701,9 +6759,9 @@ export class PaymentGatewayService {
       const nextExtraSeats =
         normalized.extraSeats !== null
           ? Math.max(
-              Number(targetSub.purchasedExtraSeats ?? 0),
-              Math.max(0, Math.floor(normalized.extraSeats))
-            )
+            Number(targetSub.purchasedExtraSeats ?? 0),
+            Math.max(0, Math.floor(normalized.extraSeats))
+          )
           : Math.max(0, Number(targetSub.purchasedExtraSeats ?? 0));
       const nextInterval: 'monthly' | 'annual' =
         normalized.billingInterval === 'annual'
@@ -6773,15 +6831,15 @@ export class PaymentGatewayService {
         extraSeatSyncRequired:
           resolvedSubId && syncPlanExt && (nextExtraSeats === 0 || syncSeatExt)
             ? {
-                subscriptionId: resolvedSubId,
-                planExternalId: syncPlanExt,
-                extraSeatExternalId: syncSeatExt || undefined,
-                extraSeats: nextExtraSeats,
-                provider: normalized.provider,
-                tenantId: resolvedTenantId,
-                syncPeriodEnd:
-                  nextInterval !== (targetSub.billingInterval === 'annual' ? 'annual' : 'monthly'),
-              }
+              subscriptionId: resolvedSubId,
+              planExternalId: syncPlanExt,
+              extraSeatExternalId: syncSeatExt || undefined,
+              extraSeats: nextExtraSeats,
+              provider: normalized.provider,
+              tenantId: resolvedTenantId,
+              syncPeriodEnd:
+                nextInterval !== (targetSub.billingInterval === 'annual' ? 'annual' : 'monthly'),
+            }
             : null,
       };
     }
@@ -6792,7 +6850,7 @@ export class PaymentGatewayService {
       const addedSeatsCount = Math.max(
         0,
         normalized.addedSeats ??
-          (Math.max(0, Math.floor(normalized.extraSeats)) - Number(targetSub.purchasedExtraSeats ?? 0))
+        (Math.max(0, Math.floor(normalized.extraSeats)) - Number(targetSub.purchasedExtraSeats ?? 0))
       );
       const addonClaim = await this.claimIdempotentWebhookMarker(tx, {
         provider: normalized.provider,
@@ -6833,11 +6891,11 @@ export class PaymentGatewayService {
           ...(normalized.customerId ? { billingCustomerId: normalized.customerId } : {}),
           ...(onlySeatReductionPending
             ? {
-                scheduledPlanCode: null,
-                scheduledBillingInterval: null,
-                scheduledExtraSeats: null,
-                scheduledChangeEffectiveAt: null,
-              }
+              scheduledPlanCode: null,
+              scheduledBillingInterval: null,
+              scheduledExtraSeats: null,
+              scheduledChangeEffectiveAt: null,
+            }
             : {}),
         },
       });
@@ -6845,20 +6903,20 @@ export class PaymentGatewayService {
       const pendingDowngrade = this.resolvePendingPlanOrIntervalDowngrade(targetSub);
       const syncTargetPlanExt = pendingDowngrade.hasDowngrade && pendingDowngrade.targetPlanCode
         ? config.catalogIds[
-            `${pendingDowngrade.targetPlanCode}_${pendingDowngrade.targetInterval}` as BillingCatalogKey
-          ] || ''
+        `${pendingDowngrade.targetPlanCode}_${pendingDowngrade.targetInterval}` as BillingCatalogKey
+        ] || ''
         : normalized.planExternalId ||
-          config.catalogIds[`${planCodeLower}_${intervalNorm}` as BillingCatalogKey] ||
-          '';
+        config.catalogIds[`${planCodeLower}_${intervalNorm}` as BillingCatalogKey] ||
+        '';
       const syncTargetSeatExt = pendingDowngrade.hasDowngrade
         ? config.catalogIds[
-            pendingDowngrade.targetInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
-          ] || ''
+        pendingDowngrade.targetInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
+        ] || ''
         : normalized.extraSeatExternalId ||
-          config.catalogIds[
-            intervalNorm === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
-          ] ||
-          '';
+        config.catalogIds[
+        intervalNorm === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
+        ] ||
+        '';
       const syncTargetSeats = pendingDowngrade.hasDowngrade
         ? pendingDowngrade.targetExtraSeats
         : nextExtraSeats;
@@ -6873,13 +6931,13 @@ export class PaymentGatewayService {
         extraSeatSyncRequired:
           resolvedSubId && syncTargetPlanExt && (syncTargetSeats === 0 || syncTargetSeatExt)
             ? {
-                subscriptionId: resolvedSubId,
-                planExternalId: syncTargetPlanExt,
-                extraSeatExternalId: syncTargetSeatExt || undefined,
-                extraSeats: syncTargetSeats,
-                provider: normalized.provider,
-                tenantId: resolvedTenantId,
-              }
+              subscriptionId: resolvedSubId,
+              planExternalId: syncTargetPlanExt,
+              extraSeatExternalId: syncTargetSeatExt || undefined,
+              extraSeats: syncTargetSeats,
+              provider: normalized.provider,
+              tenantId: resolvedTenantId,
+            }
             : null,
       };
     }
@@ -6905,9 +6963,9 @@ export class PaymentGatewayService {
             ...(preserveExistingProvider
               ? {}
               : {
-                  billingProvider: normalized.provider,
-                  billingEnvironment: config.paymentEnvironment,
-                }),
+                billingProvider: normalized.provider,
+                billingEnvironment: config.paymentEnvironment,
+              }),
           },
         });
         await tx.aiCreditPurchase.create({
@@ -6995,11 +7053,11 @@ export class PaymentGatewayService {
       const addonEvent =
         typeof tx.paymentWebhookEvent?.findFirst === 'function'
           ? await tx.paymentWebhookEvent
-              .findFirst({
-                where: { provider: normalized.provider, eventId: addonDedupeKey },
-                select: { eventType: true },
-              })
-              .catch(() => null)
+            .findFirst({
+              where: { provider: normalized.provider, eventId: addonDedupeKey },
+              select: { eventType: true },
+            })
+            .catch(() => null)
           : null;
       const seatsFromEvent = addonEvent?.eventType?.startsWith('extra_seats_addon.applied:')
         ? parseOptionalInt(addonEvent.eventType.split(':')[1])
@@ -7031,7 +7089,7 @@ export class PaymentGatewayService {
             const seatInterval: 'monthly' | 'annual' = existingSeatSub.billingInterval;
             const resolvedSeatExt =
               config.catalogIds[
-                seatInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
+              seatInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
               ] || '';
             if (nextExtraSeats === 0) {
               await this.saveSeatSubscriptionRecord(tx, {
@@ -7070,12 +7128,12 @@ export class PaymentGatewayService {
               tenantId: resolvedTenantId,
               extraSeatSyncRequired: resolvedSeatExt
                 ? {
-                    subscriptionId: existingSeatSub.subscriptionId,
-                    extraSeatExternalId: resolvedSeatExt,
-                    extraSeats: nextExtraSeats,
-                    provider: normalized.provider,
-                    tenantId: resolvedTenantId,
-                  }
+                  subscriptionId: existingSeatSub.subscriptionId,
+                  extraSeatExternalId: resolvedSeatExt,
+                  extraSeats: nextExtraSeats,
+                  provider: normalized.provider,
+                  tenantId: resolvedTenantId,
+                }
                 : null,
             };
           }
@@ -7086,7 +7144,7 @@ export class PaymentGatewayService {
             config.catalogIds[`${planCodeLower}_${intervalNorm}` as BillingCatalogKey] || '';
           const resolvedSeatExt =
             config.catalogIds[
-              intervalNorm === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
+            intervalNorm === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
             ] || '';
           const resolvedSubId = normalized.subscriptionId || targetSub.billingSubscriptionId || '';
           return {
@@ -7097,13 +7155,13 @@ export class PaymentGatewayService {
             extraSeatSyncRequired:
               resolvedSubId && resolvedPlanExt && resolvedSeatExt
                 ? {
-                    subscriptionId: resolvedSubId,
-                    planExternalId: resolvedPlanExt,
-                    extraSeatExternalId: resolvedSeatExt,
-                    extraSeats: nextExtraSeats,
-                    provider: normalized.provider,
-                    tenantId: resolvedTenantId,
-                  }
+                  subscriptionId: resolvedSubId,
+                  planExternalId: resolvedPlanExt,
+                  extraSeatExternalId: resolvedSeatExt,
+                  extraSeats: nextExtraSeats,
+                  provider: normalized.provider,
+                  tenantId: resolvedTenantId,
+                }
                 : null,
           };
         }
@@ -7179,8 +7237,8 @@ export class PaymentGatewayService {
 
       const alreadyActiveOnSameSubscription = Boolean(
         normalized.subscriptionId &&
-          targetSub.billingSubscriptionId === normalized.subscriptionId &&
-          targetSub.billingStatus === 'active'
+        targetSub.billingSubscriptionId === normalized.subscriptionId &&
+        targetSub.billingStatus === 'active'
       );
 
       if (
@@ -7212,9 +7270,9 @@ export class PaymentGatewayService {
           const existingLock =
             typeof tx.paymentWebhookEvent?.findFirst === 'function'
               ? await tx.paymentWebhookEvent.findFirst({
-                  where: { provider: normalized.provider, eventId: creditLockId },
-                  select: { id: true, eventType: true },
-                })
+                where: { provider: normalized.provider, eventId: creditLockId },
+                select: { id: true, eventType: true },
+              })
               : null;
 
           if (existingLock) {
@@ -7252,7 +7310,7 @@ export class PaymentGatewayService {
         if (!creditLockAcquired) {
           const duplicateSubId =
             normalized.subscriptionId &&
-            normalized.subscriptionId !== targetSub.billingSubscriptionId
+              normalized.subscriptionId !== targetSub.billingSubscriptionId
               ? normalized.subscriptionId
               : null;
           let duplicateTransactionToRefund: string | null = null;
@@ -7335,8 +7393,8 @@ export class PaymentGatewayService {
         pendingEffectiveMs > Date.now() &&
         Boolean(
           targetSub.scheduledPlanCode ||
-            targetSub.scheduledBillingInterval ||
-            (targetSub.scheduledExtraSeats !== null && targetSub.scheduledExtraSeats !== undefined)
+          targetSub.scheduledBillingInterval ||
+          (targetSub.scheduledExtraSeats !== null && targetSub.scheduledExtraSeats !== undefined)
         );
       const currentRank =
         PLAN_TIER_RANK[String(targetSub.plan?.code || 'free').trim().toLowerCase()] ?? 0;
@@ -7438,7 +7496,7 @@ export class PaymentGatewayService {
             config.catalogIds[`${healPlanLower}_${healInterval}` as BillingCatalogKey] || '';
           const healSeatExt =
             config.catalogIds[
-              healInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
+            healInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly'
             ] || '';
           if (healPlanExt && healSeatExt) {
             selfHealExtraSeatSync = {
@@ -7475,11 +7533,11 @@ export class PaymentGatewayService {
           ...(preserveLocalSchedule
             ? {}
             : {
-                scheduledPlanCode: null,
-                scheduledBillingInterval: null,
-                scheduledExtraSeats: null,
-                scheduledChangeEffectiveAt: null,
-              }),
+              scheduledPlanCode: null,
+              scheduledBillingInterval: null,
+              scheduledExtraSeats: null,
+              scheduledChangeEffectiveAt: null,
+            }),
         },
       });
       let upgradeEmailNotice: UpgradeConfirmationNotice | null = null;
@@ -7543,9 +7601,9 @@ export class PaymentGatewayService {
         extraSeatSyncRequired: selfHealExtraSeatSync,
         subscriptionIdToUncancel:
           isExplicitUpgradeEvent &&
-          normalized.cancelAtPeriodEnd &&
-          !previousSubscriptionIdToCancel &&
-          normalized.subscriptionId
+            normalized.cancelAtPeriodEnd &&
+            !previousSubscriptionIdToCancel &&
+            normalized.subscriptionId
             ? normalized.subscriptionId
             : null,
       };
@@ -7555,18 +7613,18 @@ export class PaymentGatewayService {
     // or a previously replaced subscription can NEVER cancel or suspend the active workspace plan.
     const isReplacedSubscription =
       Boolean(normalized.subscriptionId) &&
-      typeof tx.paymentWebhookEvent?.findFirst === 'function'
+        typeof tx.paymentWebhookEvent?.findFirst === 'function'
         ? Boolean(
-            await tx.paymentWebhookEvent
-              .findFirst({
-                where: {
-                  provider: normalized.provider,
-                  eventId: `replaced_sub:${normalized.subscriptionId}`,
-                },
-                select: { id: true },
-              })
-              .catch(() => null)
-          )
+          await tx.paymentWebhookEvent
+            .findFirst({
+              where: {
+                provider: normalized.provider,
+                eventId: `replaced_sub:${normalized.subscriptionId}`,
+              },
+              select: { id: true },
+            })
+            .catch(() => null)
+        )
         : false;
     const staleReplacedSubEvent =
       isReplacedSubscription ||
@@ -7709,8 +7767,8 @@ export class PaymentGatewayService {
   ): boolean {
     return Boolean(
       (meta.tenantId && meta.tenantId === expectedTenantId) ||
-        (!meta.tenantId &&
-          Boolean(sub?.billingCustomerId && meta.customerId === sub.billingCustomerId))
+      (!meta.tenantId &&
+        Boolean(sub?.billingCustomerId && meta.customerId === sub.billingCustomerId))
     );
   }
 
@@ -8085,21 +8143,21 @@ export class PaymentGatewayService {
               ...seatSub,
               ...(immediately
                 ? {
-                    seats: 0,
-                    status: 'canceled',
-                    cancelAtPeriodEnd: false,
-                    scheduledSeats: null,
-                    scheduledEffectiveAt: null,
-                  }
+                  seats: 0,
+                  status: 'canceled',
+                  cancelAtPeriodEnd: false,
+                  scheduledSeats: null,
+                  scheduledEffectiveAt: null,
+                }
                 : {
-                    cancelAtPeriodEnd: true,
-                    scheduledSeats: 0,
-                    scheduledEffectiveAt:
-                      seatSub.currentPeriodEnd ||
-                      (sub.billingCurrentPeriodEnd
-                        ? new Date(sub.billingCurrentPeriodEnd).toISOString()
-                        : null),
-                  }),
+                  cancelAtPeriodEnd: true,
+                  scheduledSeats: 0,
+                  scheduledEffectiveAt:
+                    seatSub.currentPeriodEnd ||
+                    (sub.billingCurrentPeriodEnd
+                      ? new Date(sub.billingCurrentPeriodEnd).toISOString()
+                      : null),
+                }),
             },
           })
         );

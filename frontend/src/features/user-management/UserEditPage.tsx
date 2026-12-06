@@ -143,11 +143,11 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
   if (!user || !form) {
     return (
       <section className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 py-16 text-center space-y-3 animate-fade-in">
-        <p className="text-sm font-semibold text-slate-700">Team member record not found.</p>
+        <p className="text-sm font-semibold text-[#555958]">Team member record not found.</p>
         <button
           type="button"
           onClick={onBack}
-          className="h-8 px-4 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -162,7 +162,7 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
   const isStatusLocked = Boolean(user.isSuperAdmin || user.isCurrentUser);
   const willSuspend = form.status === 'Suspended' && user.status !== 'Suspended';
   const inputBaseClass =
-    'w-full h-9 px-3 bg-white border rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors';
+    'w-full h-9 px-3 bg-white border rounded-xl text-xs text-[#0e100f] placeholder:text-[#7c817f] focus:outline-none transition-colors';
 
   const roleCapabilities = getUserRoleCapabilities(
     form.role,
@@ -183,16 +183,17 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
               type="button"
               disabled={isSaving}
               onClick={() => guardNavigation(onBack)}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <ActionButton
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => void handleSubmit()}
               loading={isSaving}
               loadingText="Saving..."
-              className="h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
             >
               Save Changes
             </ActionButton>
@@ -204,7 +205,7 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
         title={`Edit Member · ${user.name}`}
         subtitle="Update team member identity, desk assignment, workspace role, and commercial rate clearance."
         badges={
-          <span className="hidden md:inline text-[11px] text-slate-400">
+          <span className="hidden md:inline text-[11px] text-[#7c817f]">
             Press ⌘S to save
           </span>
         }
@@ -218,12 +219,12 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
         {/* Left Main Editor */}
         <div className="lg:col-span-8 space-y-5 text-xs">
           {/* Card 1: Member Identity & Desk */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-3 border-b border-slate-100 flex items-center gap-2">
-              <UserIcon className="w-4 h-4 text-brand-600 shrink-0" />
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-3 border-b border-[#eeede7] flex items-center gap-2">
+              <UserIcon className="w-4 h-4 text-[#0f5c56] shrink-0" />
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">Member Profile</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h2 className="text-sm font-semibold text-[#0e100f]">Member Profile</h2>
+                <p className="text-xs text-[#7c817f] mt-0.5">
                   Core identity, login email address, and recruiting or billing desk assignment.
                 </p>
               </div>
@@ -241,7 +242,7 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
                   className={`${inputBaseClass} ${
                     isNameInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 focus:border-brand-600'
+                      : 'border-[#d5d4ce] focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -257,7 +258,7 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
                   className={`${inputBaseClass} ${
                     isEmailInvalid
                       ? INVALID_FIELD_CLASSES
-                      : 'border-slate-200 focus:border-brand-600'
+                      : 'border-[#d5d4ce] focus:border-[#0f5c56]'
                   }`}
                 />
               </FormField>
@@ -278,16 +279,16 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
           {/* Card 2: Role, Status & Rate Access */}
           <div
             ref={accessSectionRef}
-            className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4"
+            className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4"
           >
-            <div className="pb-3 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div className="pb-3 border-b border-[#eeede7] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-brand-600 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-[#0f5c56] shrink-0" />
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900">
+                  <h2 className="text-sm font-semibold text-[#0e100f]">
                     Role, Status &amp; Rate Clearance
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-[#7c817f] mt-0.5">
                     Control operational privileges, account access state, and margin visibility.
                   </p>
                 </div>
@@ -333,7 +334,7 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
             </div>
 
             {willSuspend && (
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-[11px] text-rose-800">
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-[11px] text-rose-800">
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <span>
                   Saving this change will immediately suspend {user.name}&apos;s account and revoke
@@ -342,16 +343,16 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
               </div>
             )}
 
-            <label className="p-3.5 bg-slate-50 border border-slate-200/90 rounded-lg flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-100/60 transition-colors">
+            <label className="p-3.5 bg-[#fafaf8] border border-[#eeede7] rounded-xl flex items-center justify-between gap-3 cursor-pointer hover:bg-[#f5f4f0] transition-colors">
               <div className="flex items-start gap-2.5">
                 {form.rateMasked ? (
-                  <EyeOff className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                  <EyeOff className="w-4 h-4 text-[#7c817f] shrink-0 mt-0.5" />
                 ) : (
-                  <Eye className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <Eye className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
                 )}
                 <div>
-                  <div className="font-semibold text-slate-900">Mask Billing Rates</div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="font-semibold text-[#0e100f]">Mask Billing Rates</div>
+                  <div className="text-[11px] text-[#7c817f]">
                     Hide client bill rates, hourly spreads, and margin percentages from this member
                   </div>
                 </div>
@@ -360,30 +361,30 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
                 type="checkbox"
                 checked={form.rateMasked}
                 onChange={(e) => setForm({ ...form, rateMasked: e.target.checked })}
-                className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer shrink-0"
+                className="w-4 h-4 accent-[#0f5c56] rounded border-[#d5d4ce] cursor-pointer shrink-0"
               />
             </label>
 
             {(form.role === 'Administrator' || user.isSuperAdmin) && (
               <label
-                className={`p-3.5 border rounded-lg flex items-center justify-between gap-3 transition-colors ${
+                className={`p-3.5 border rounded-xl flex items-center justify-between gap-3 transition-colors ${
                   user.isSuperAdmin || !currentUserIsSuperAdmin
-                    ? 'bg-slate-50/70 border-slate-200/80 cursor-not-allowed opacity-90'
-                    : 'bg-slate-50 border-slate-200/90 cursor-pointer hover:bg-slate-100/60'
+                    ? 'bg-[#fafaf8]/70 border-[#eeede7] cursor-not-allowed opacity-90'
+                    : 'bg-[#fafaf8] border-[#eeede7] cursor-pointer hover:bg-[#f5f4f0]'
                 }`}
               >
                 <div className="flex items-start gap-2.5">
-                  <div className="mt-0.5 text-brand-600">
+                  <div className="mt-0.5 text-[#0f5c56]">
                     <CreditCard className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="font-semibold text-slate-900 flex items-center gap-2">
+                    <div className="font-semibold text-[#0e100f] flex items-center gap-2">
                       <span>Billing &amp; Subscription Management</span>
                       {user.isSuperAdmin && (
                         <StatusBadge tone="amber" size="xs" label="Super Admin Owner" />
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-[#7c817f]">
                       {user.isSuperAdmin
                         ? 'Super Admin always has full billing & subscription control.'
                         : currentUserIsSuperAdmin
@@ -397,7 +398,7 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
                   checked={Boolean(user.isSuperAdmin || form.canManageBilling)}
                   disabled={Boolean(user.isSuperAdmin || !currentUserIsSuperAdmin)}
                   onChange={(e) => setForm({ ...form, canManageBilling: e.target.checked })}
-                  className="w-4 h-4 text-brand-600 rounded border-slate-300 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                  className="w-4 h-4 accent-[#0f5c56] rounded border-[#d5d4ce] cursor-pointer disabled:cursor-not-allowed shrink-0"
                 />
               </label>
             )}
@@ -406,56 +407,56 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
 
         {/* Right Sidebar: Live Summary & Role Preview */}
         <aside className="lg:col-span-4 space-y-5 text-xs">
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 card-shadow space-y-4">
-            <div className="pb-3 border-b border-slate-100 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center shrink-0">
+          <div className="bg-white rounded-2xl border border-[#e8e7e2] p-5 card-shadow space-y-4">
+            <div className="pb-3 border-b border-[#eeede7] flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-xs flex items-center justify-center shrink-0">
                 {getInitials(form.name || user.name, 'TM')}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-slate-900 truncate">
+                <div className="font-semibold text-[#0e100f] truncate">
                   {form.name || user.name}
                 </div>
-                <div className="text-[11px] text-slate-500 truncate">{form.email}</div>
+                <div className="text-[11px] text-[#7c817f] truncate">{form.email}</div>
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                <span className="text-slate-600">Account Status</span>
+              <div className="p-2.5 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between">
+                <span className="text-[#555958]">Account Status</span>
                 <StatusBadge label={form.status} tone={getUserStatusTone(form.status)} size="xs" />
               </div>
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                <span className="text-slate-600">Rate Access</span>
+              <div className="p-2.5 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between">
+                <span className="text-[#555958]">Rate Access</span>
                 <span
                   className={`font-semibold ${
-                    form.rateMasked ? 'text-slate-600' : 'text-emerald-700'
+                    form.rateMasked ? 'text-[#555958]' : 'text-emerald-700'
                   }`}
                 >
                   {form.rateMasked ? 'Masked' : 'Visible'}
                 </span>
               </div>
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-                <span className="text-slate-600 inline-flex items-center gap-1.5 shrink-0">
-                  <Briefcase className="w-3.5 h-3.5 text-slate-400" />
+              <div className="p-2.5 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex items-center justify-between gap-2">
+                <span className="text-[#555958] inline-flex items-center gap-1.5 shrink-0">
+                  <Briefcase className="w-3.5 h-3.5 text-[#7c817f]" />
                   <span>Workload</span>
                 </span>
-                <span className="font-semibold font-mono text-slate-900 text-right truncate">
+                <span className="font-semibold font-mono text-[#0e100f] text-right truncate">
                   {user.workload || '0 Reqs • 0 Subs • 0 Placements'}
                 </span>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="pt-2 border-t border-[#eeede7] space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
                 Effective Access Preview
               </div>
-              <ul className="space-y-1.5 text-[11px] text-slate-600">
+              <ul className="space-y-1.5 text-[11px] text-[#555958]">
                 {roleCapabilities.map((cap) => (
                   <li key={cap.label} className="flex items-center justify-between gap-2">
                     <span className="truncate">{cap.label}</span>
                     <span
                       className={`font-semibold shrink-0 ${
-                        cap.allowed ? 'text-emerald-700' : 'text-slate-400'
+                        cap.allowed ? 'text-emerald-700' : 'text-[#7c817f]'
                       }`}
                     >
                       {cap.allowed ? 'Allowed' : 'Restricted'}
@@ -466,7 +467,7 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
             </div>
 
             {(user.isSuperAdmin || user.isCurrentUser) && (
-              <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200/80 flex items-start gap-2 text-[11px] text-amber-900">
+              <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-start gap-2 text-[11px] text-amber-900">
                 <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
                 <span>
                   {user.isSuperAdmin

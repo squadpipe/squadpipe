@@ -237,9 +237,9 @@ export const DynamicCustomFieldsSection: React.FC<DynamicCustomFieldsSectionProp
   const fieldSpans = computeCustomFieldSpans(fields);
 
   return (
-    <div className="pt-3.5 border-t border-slate-100 space-y-3">
+    <div className="pt-3.5 border-t border-[#eeede7] space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
           Custom Fields
         </span>
       </div>
@@ -254,7 +254,7 @@ export const DynamicCustomFieldsSection: React.FC<DynamicCustomFieldsSectionProp
 
           return (
             <div key={field.id || field.name} className={fieldSpans[index]}>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-[#555958] mb-1">
                 {field.name} {field.required ? '*' : ''}
               </label>
               <CustomQuestionFieldInput

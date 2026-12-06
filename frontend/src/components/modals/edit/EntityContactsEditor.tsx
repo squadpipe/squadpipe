@@ -177,23 +177,23 @@ export const EntityContactsEditor: React.FC<EntityContactsEditorProps> = ({
           onClick={handleAddContact}
           className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
         >
-          <Plus className="w-3 h-3 text-brand-600" />
+          <Plus className="w-3 h-3 text-[#0f5c56]" />
           <span>Add Contact</span>
         </button>
       </div>
 
       {contacts.length === 0 ? (
-        <div className="py-7 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center space-y-2">
-          <div className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center mx-auto text-slate-400">
+        <div className="py-7 px-4 rounded-2xl border border-dashed border-[#d5d4ce] bg-[#fafaf8] text-center space-y-2">
+          <div className="w-8 h-8 rounded-full bg-white border border-[#e8e7e2] flex items-center justify-center mx-auto text-[#a8aba9]">
             <Users className="w-4 h-4" />
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[#7c817f]">
             No contacts added yet. Add a primary contact for requirements and notifications.
           </p>
           <button
             type="button"
             onClick={handleAddContact}
-            className="h-7 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-brand-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+            className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0f5c56] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
             <Plus className="w-3 h-3" />
             <span>Add First Contact</span>
@@ -206,13 +206,13 @@ export const EntityContactsEditor: React.FC<EntityContactsEditorProps> = ({
             return (
               <div
                 key={cnt.id || `contact-${idx}`}
-                className={`rounded-xl border p-3.5 bg-white space-y-3 transition-colors ${
-                  cnt.isPrimary ? 'border-slate-300/90' : 'border-slate-200/90'
+                className={`rounded-2xl border p-4 bg-white space-y-3 transition-colors [&_input]:rounded-xl ${
+                  cnt.isPrimary ? 'border-[#d5d4ce]' : 'border-[#e8e7e2]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#eeede7]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-xs font-semibold text-slate-800">
+                    <span className="text-xs font-semibold text-[#0e100f]">
                       Contact #{idx + 1}
                     </span>
                     {cnt.isPrimary && (
@@ -225,9 +225,9 @@ export const EntityContactsEditor: React.FC<EntityContactsEditorProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSetPrimary(idx)}
-                        className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+                        className="h-7 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
                       >
-                        <Star className="w-3 h-3 text-slate-400" />
+                        <Star className="w-3 h-3 text-[#a8aba9]" />
                         <span>Set Primary</span>
                       </button>
                     )}
@@ -235,7 +235,7 @@ export const EntityContactsEditor: React.FC<EntityContactsEditorProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRemoveContact(idx)}
-                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/40 inline-flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-7 h-7 rounded-full border border-[#e8e7e2] bg-white text-[#a8aba9] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/40 inline-flex items-center justify-center transition-colors cursor-pointer"
                         aria-label={`Remove contact ${idx + 1}`}
                         title="Remove contact"
                       >

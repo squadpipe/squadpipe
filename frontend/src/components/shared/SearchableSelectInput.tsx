@@ -33,7 +33,7 @@ export const SearchableSelectInput: React.FC<SearchableSelectInputProps> = ({
   newOptionBadge = 'New',
   required = false,
   wrapperClassName = 'mt-0.5',
-  inputClassName = 'w-full pl-2.5 pr-7 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 font-medium focus:border-brand-600 focus:outline-none',
+  inputClassName = 'w-full pl-3 pr-7 py-1.5 text-xs bg-white border border-[#e8e7e2] rounded-xl text-[#0e100f] font-medium focus:border-[#0f5c56] focus:outline-none',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [filterActive, setFilterActive] = useState(false);
@@ -151,10 +151,10 @@ export const SearchableSelectInput: React.FC<SearchableSelectInputProps> = ({
             setHighlightedIdx(-1);
           }}
           aria-label="Toggle options"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[#a8aba9] hover:text-[#0e100f] transition-colors cursor-pointer"
         >
           <ChevronDown
-            className={`w-3.5 h-3.5 transition-transform duration-150 ${isOpen ? 'rotate-180 text-brand-600' : ''}`}
+            className={`w-3.5 h-3.5 transition-transform duration-150 ${isOpen ? 'rotate-180 text-[#0f5c56]' : ''}`}
           />
         </button>
       </div>
@@ -163,10 +163,10 @@ export const SearchableSelectInput: React.FC<SearchableSelectInputProps> = ({
         {isOpen && (
           <AnimatedPopover
             key="searchable-select-popover"
-            className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl popover-shadow py-1 max-h-48 overflow-y-auto z-50"
+            className="absolute left-0 right-0 mt-1 bg-white border border-[#e8e7e2] rounded-2xl popover-shadow py-1 max-h-48 overflow-y-auto z-50"
           >
           {filteredOptions.length === 0 && !value.trim() ? (
-            <div className="px-3 py-2 text-[11px] text-slate-400 text-center">
+            <div className="px-3 py-2 text-[11px] text-[#7c817f] text-center">
               {emptyLabel}
             </div>
           ) : (
@@ -184,10 +184,10 @@ export const SearchableSelectInput: React.FC<SearchableSelectInputProps> = ({
                     }}
                     className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-brand-50/70 text-brand-700'
+                        ? 'bg-[#eef7f5] text-[#0f5c56]'
                         : isHighlighted
-                          ? 'bg-slate-100 text-slate-900'
-                          : 'text-slate-700 hover:bg-slate-50'
+                          ? 'bg-[#f5f4f0] text-[#0e100f]'
+                          : 'text-[#555958] hover:bg-[#fafaf8]'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
@@ -195,12 +195,12 @@ export const SearchableSelectInput: React.FC<SearchableSelectInputProps> = ({
                         {opt.label}
                       </div>
                       {opt.sublabel && (
-                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                        <div className="text-[11px] text-[#7c817f] truncate mt-0.5">
                           {opt.sublabel}
                         </div>
                       )}
                     </div>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-brand-600 flex-shrink-0" />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-[#0f5c56] flex-shrink-0" />}
                   </button>
                 );
               })}
@@ -212,17 +212,17 @@ export const SearchableSelectInput: React.FC<SearchableSelectInputProps> = ({
                     e.preventDefault();
                     selectValueAndClose(value.trim());
                   }}
-                  className={`w-full px-3 py-2 text-left border-t border-slate-100 text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer ${
+                  className={`w-full px-3 py-2 text-left border-t border-[#eeede7] text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer ${
                     highlightedIdx === filteredOptions.length
-                      ? 'bg-brand-100/70 text-brand-800'
-                      : 'bg-brand-50/60 text-brand-700 hover:bg-brand-50'
+                      ? 'bg-[#eef7f5] text-[#0f5c56]'
+                      : 'bg-[#fafaf8] text-[#0f5c56] hover:bg-[#eef7f5]'
                   }`}
                 >
                   <span className="truncate inline-flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-brand-600 flex-shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0f5c56] flex-shrink-0" />
                     <span className="truncate">&ldquo;{value.trim()}&rdquo;</span>
                   </span>
-                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-white border border-brand-200 text-brand-700 font-medium flex-shrink-0">
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-white border border-[#cde6df] text-[#0f5c56] font-medium flex-shrink-0">
                     {newOptionBadge}
                   </span>
                 </button>

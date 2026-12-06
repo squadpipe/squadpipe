@@ -206,10 +206,10 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
   const sizeClasses =
     size === 'xs'
-      ? 'px-2 py-1 text-[11px] rounded-md'
+      ? 'px-2.5 py-1 text-[11px] rounded-full'
       : size === 'sm'
-      ? 'h-8 px-2.5 text-xs rounded-lg'
-      : 'h-9 px-3 text-xs rounded-lg';
+      ? 'h-8 px-3 text-xs rounded-xl'
+      : 'h-9 px-3.5 text-xs rounded-xl';
 
   return (
     <>
@@ -227,22 +227,22 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         }}
         className={`${fullWidth ? 'w-full' : 'w-auto'} ${sizeClasses} inline-flex items-center justify-between gap-2 bg-white border ${
           isOpen
-            ? 'border-brand-600 ring-2 ring-brand-500/15'
-            : 'border-slate-200 hover:border-slate-300'
-        } text-slate-700 font-medium transition-all outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap ${className}`}
+            ? 'border-[#0f5c56] ring-2 ring-[#0f5c56]/14'
+            : 'border-[#e8e7e2] hover:border-[#d5d4ce]'
+        } text-[#555958] font-medium transition-all outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap ${className}`}
       >
         <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
           {prefixNode}
           {!prefixNode && selectedOption?.dotClass && (
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${selectedOption.dotClass}`} />
           )}
-          <span className={`truncate ${selectedOption ? 'text-slate-800' : 'text-slate-400'}`}>
+          <span className={`truncate ${selectedOption ? 'text-[#0e100f]' : 'text-[#a8aba9]'}`}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
         </span>
         <ChevronDown
           className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
-            isOpen ? 'rotate-180 text-brand-600' : 'text-slate-400'
+            isOpen ? 'rotate-180 text-[#0f5c56]' : 'text-[#a8aba9]'
           }`}
         />
       </button>
@@ -266,12 +266,12 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                   maxHeight: coords.maxHeight,
                   zIndex: 9999,
                 }}
-                className="bg-white border border-slate-200/95 rounded-xl popover-shadow flex flex-col overflow-hidden select-none"
+                className="bg-white border border-[#e8e7e2] rounded-2xl popover-shadow flex flex-col overflow-hidden select-none"
               >
                 {searchable && (
-                  <div className="p-2 border-b border-slate-100 bg-white shrink-0">
+                  <div className="p-2 border-b border-[#eeede7] bg-white shrink-0">
                     <div className="relative flex items-center">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+                      <Search className="w-3.5 h-3.5 text-[#a8aba9] absolute left-2.5 pointer-events-none" />
                       <input
                         ref={searchInputRef}
                         type="text"
@@ -303,7 +303,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                         }}
                         placeholder={searchPlaceholder}
                         aria-label={searchPlaceholder}
-                        className="w-full h-8 pl-8 pr-7 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-brand-600 focus:outline-none transition-colors"
+                        className="w-full h-8 pl-8 pr-7 text-xs bg-[#fafaf8] border border-[#e8e7e2] rounded-xl text-[#0e100f] placeholder:text-[#a8aba9] focus:bg-white focus:border-[#0f5c56] focus:outline-none transition-colors"
                       />
                       {searchQuery && (
                         <button
@@ -314,7 +314,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                             searchInputRef.current?.focus();
                           }}
                           aria-label="Clear search"
-                          className="absolute right-2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer"
+                          className="absolute right-2 p-0.5 text-[#7c817f] hover:text-[#0e100f] rounded-full cursor-pointer"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -325,7 +325,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
                 <div className="py-1 overflow-y-auto custom-scrollbar flex-1">
                   {filteredOptions.length === 0 ? (
-                    <div className="px-3 py-4 text-[11px] text-slate-400 text-center">
+                    <div className="px-3 py-4 text-[11px] text-[#7c817f] text-center">
                       {searchable && searchQuery.trim() ? emptySearchText : 'No options'}
                     </div>
                   ) : (
@@ -345,10 +345,10 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                           onClick={() => handleSelectOption(opt)}
                           className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                             isSelected
-                              ? 'bg-brand-50/80 text-brand-700 font-semibold'
+                              ? 'bg-[#eef7f5] text-[#0f5c56] font-semibold'
                               : isHighlighted
-                              ? 'bg-slate-100 text-slate-900 font-medium'
-                              : 'text-slate-700 hover:bg-slate-50 font-medium'
+                              ? 'bg-[#f5f4f0] text-[#0e100f] font-medium'
+                              : 'text-[#555958] hover:bg-[#fafaf8] font-medium'
                           }`}
                         >
                           <span className="inline-flex items-start gap-2 min-w-0 flex-1">
@@ -364,7 +364,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                               {opt.description && (
                                 <span
                                   className={`block break-words whitespace-normal text-[10px] mt-0.5 ${
-                                    isSelected ? 'text-brand-600/80 font-normal' : 'text-slate-400 font-normal'
+                                    isSelected ? 'text-[#0f5c56]/80 font-normal' : 'text-[#7c817f] font-normal'
                                   }`}
                                 >
                                   {opt.description}
@@ -372,7 +372,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                               )}
                             </span>
                           </span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-brand-600 shrink-0" />}
+                          {isSelected && <Check className="w-3.5 h-3.5 text-[#0f5c56] shrink-0" />}
                         </button>
                       );
                     })
@@ -380,7 +380,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                 </div>
 
                 {searchable && normalizedOptions.length > 10 && (
-                  <div className="px-3 py-1.5 border-t border-slate-100 bg-slate-50/80 text-[10px] text-slate-400 flex items-center justify-between shrink-0">
+                  <div className="px-3 py-1.5 border-t border-[#eeede7] bg-[#f5f4f0] text-[10px] text-[#7c817f] flex items-center justify-between shrink-0">
                     <span>
                       {filteredOptions.length} of {normalizedOptions.length} options
                     </span>

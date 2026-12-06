@@ -376,10 +376,10 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center p-6">
-        <div className="bg-white border border-slate-200 rounded-xl px-8 py-10 text-center space-y-3 max-w-md w-full">
-          <Loader2 className="w-7 h-7 text-brand-600 animate-spin mx-auto" />
-          <p className="text-sm font-semibold text-slate-800">Loading position details...</p>
+      <div className="min-h-screen bg-[#fafaf8] flex items-center justify-center p-6">
+        <div className="bg-white border border-[#e8e7e2] card-shadow rounded-2xl px-8 py-10 text-center space-y-3 max-w-md w-full">
+          <Loader2 className="w-7 h-7 text-[#0f5c56] animate-spin mx-auto" />
+          <p className="text-sm font-semibold text-[#0e100f]">Loading position details...</p>
         </div>
       </div>
     );
@@ -387,14 +387,14 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
 
   if (unavailableMessage || !roleDetails) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center p-6">
-        <div className="bg-white border border-slate-200 rounded-xl px-8 py-10 text-center space-y-4 max-w-md w-full">
-          <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+      <div className="min-h-screen bg-[#fafaf8] flex items-center justify-center p-6">
+        <div className="bg-white border border-[#e8e7e2] card-shadow rounded-2xl px-8 py-10 text-center space-y-4 max-w-md w-full">
+          <div className="w-12 h-12 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#555958] flex items-center justify-center mx-auto">
             <Briefcase className="w-6 h-6" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-base font-bold text-slate-900">Application Link Unavailable</h1>
-            <p className="text-xs text-slate-500 leading-relaxed">
+            <h1 className="text-base font-bold text-[#0e100f]">Application Link Unavailable</h1>
+            <p className="text-xs text-[#555958] leading-relaxed">
               {unavailableMessage || 'This position is no longer accepting applications.'}
             </p>
           </div>
@@ -406,9 +406,9 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
   if (confirmation) {
     const isPreviewSubmission = confirmation.submissionId === 'preview-only' || isPreviewMode;
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center p-6">
-        <div className="bg-white border border-slate-200 rounded-xl p-8 max-w-lg w-full text-center space-y-5">
-          <div className="w-14 h-14 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+      <div className="min-h-screen bg-[#fafaf8] flex items-center justify-center p-6">
+        <div className="bg-white border border-[#e8e7e2] card-shadow rounded-2xl p-8 max-w-lg w-full text-center space-y-5">
+          <div className="w-14 h-14 rounded-full border bg-[#eef7f5] border-[#cde6df] text-[#0f5c56] flex items-center justify-center mx-auto">
             {isPreviewSubmission ? (
               <Eye className="w-7 h-7" />
             ) : (
@@ -416,21 +416,21 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
             )}
           </div>
           <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium border px-2.5 py-0.5 rounded-full text-slate-700 bg-white border-slate-200/90 leading-none">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium border px-2.5 py-0.5 rounded-full text-[#0e100f] bg-white border-[#e8e7e2] leading-none">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               {isPreviewSubmission ? 'Preview Complete' : 'Application Submitted'}
             </span>
-            <h1 className="text-xl font-bold text-slate-900 pt-1">
+            <h1 className="text-xl font-bold text-[#0e100f] pt-1">
               {isPreviewSubmission
                 ? `Everything looks good, ${confirmation.candidateName}`
                 : `Thank you, ${confirmation.candidateName}`}
             </h1>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-[#555958] leading-relaxed">
               {isPreviewSubmission ? (
                 <>
                   Your test entry on{' '}
-                  <span className="font-semibold text-slate-900">{formTemplate.name}</span> for{' '}
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-[#0e100f]">{formTemplate.name}</span> for{' '}
+                  <span className="font-semibold text-[#0e100f]">
                     {confirmation.opportunityTitle}
                   </span>{' '}
                   is ready. Since this is a preview, no application was saved.
@@ -438,9 +438,9 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
               ) : (
                 <>
                   Your resume has been received by{' '}
-                  <span className="font-semibold text-slate-900">{confirmation.agencyName}</span>{' '}
+                  <span className="font-semibold text-[#0e100f]">{confirmation.agencyName}</span>{' '}
                   for{' '}
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-[#0e100f]">
                     {confirmation.opportunityTitle}
                   </span>
                   . Our recruiting team will review your profile and follow up shortly.
@@ -448,19 +448,19 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
               )}
             </p>
           </div>
-          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-left text-xs space-y-1.5">
+          <div className="bg-[#f5f4f0] border border-[#e8e7e2] rounded-xl p-3.5 text-left text-xs space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-400">Position</span>
-              <span className="font-semibold text-slate-800">{confirmation.opportunityTitle}</span>
+              <span className="text-[#7c817f]">Position</span>
+              <span className="font-semibold text-[#0e100f]">{confirmation.opportunityTitle}</span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-400">Submitted To</span>
-              <span className="font-semibold text-slate-800">{confirmation.agencyName}</span>
+              <span className="text-[#7c817f]">Submitted To</span>
+              <span className="font-semibold text-[#0e100f]">{confirmation.agencyName}</span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-400">Status</span>
+              <span className="text-[#7c817f]">Status</span>
               <span
-                className={`font-semibold ${isPreviewSubmission ? 'text-slate-600' : 'text-emerald-700'
+                className={`font-semibold ${isPreviewSubmission ? 'text-[#555958]' : 'text-[#0f5c56]'
                   }`}
               >
                 {isPreviewSubmission ? 'Preview Only' : 'Received & Under Review'}
@@ -471,7 +471,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
             <button
               type="button"
               onClick={() => setConfirmation(null)}
-              className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-xs font-semibold text-[#0e100f] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Back to Form</span>
@@ -529,20 +529,20 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
     Boolean(plainSubheading) && plainSubheading !== defaultFormSubheadingPlain;
 
   const inputBaseClass =
-    'w-full px-3 py-2 rounded-md border text-xs text-slate-900 bg-white placeholder:text-slate-400 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600';
+    'w-full px-3 py-2 rounded-xl border text-xs text-[#0e100f] bg-white placeholder:text-[#7c817f] focus:outline-none focus:border-[#0f5c56] focus:ring-1 focus:ring-[#0f5c56]';
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col">
-      {/* Minimal Pure-White Top Header */}
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-[#fafaf8] text-[#0e100f] flex flex-col">
+      {/* Warm Stone Minimal Top Header */}
+      <header className="border-b border-[#e8e7e2] bg-[#f5f4f0]">
         <div className="max-w-6xl w-full mx-auto px-6 sm:px-8 h-14 flex items-center justify-between gap-4">
-          <span className="text-[15px] font-bold tracking-tight text-slate-900 truncate">
+          <span className="text-[15px] font-bold tracking-tight text-[#0e100f] truncate">
             {roleDetails.agencyName}
           </span>
 
           {isPreviewMode && (
             <div className="flex items-center gap-3 shrink-0">
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-500">
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[#555958]">
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${roleDetails.publicLinkEnabled ? 'bg-emerald-500' : 'bg-amber-500'
                     }`}
@@ -551,8 +551,8 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                   {roleDetails.publicLinkEnabled ? 'Live link active' : 'Draft mode'} &middot; Submissions aren&rsquo;t saved
                 </span>
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/90 text-[11px] font-medium text-slate-700 tracking-tight leading-none">
-                <Eye className="w-3 h-3 text-brand-600 shrink-0" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-[#e8e7e2] text-[11px] font-medium text-[#0e100f] tracking-tight leading-none">
+                <Eye className="w-3 h-3 text-[#0f5c56] shrink-0" />
                 <span>Preview</span>
               </span>
             </div>
@@ -563,25 +563,25 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
       <main className="max-w-6xl w-full mx-auto px-6 sm:px-8 py-8 sm:py-10 flex-1">
         {/* Clean Editorial Job Title & Metadata */}
         <div className="max-w-3xl">
-          <h1 className="text-2xl sm:text-[28px] font-bold text-slate-900 tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold text-[#0e100f] tracking-[-0.025em] leading-tight">
             {roleDetails.opportunityTitle}
           </h1>
-          <div className="mt-2 text-xs sm:text-sm text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="mt-2 text-xs sm:text-sm text-[#555958] flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>{roleDetails.workModel}</span>
             {cleanLocationLabel &&
               !cleanLocationLabel.toLowerCase().includes(roleDetails.workModel.toLowerCase()) && (
                 <>
-                  <span className="text-slate-400">&middot;</span>
+                  <span className="text-[#c8c6be]">&middot;</span>
                   <span>{cleanLocationLabel}</span>
                 </>
               )}
             {roleDetails.engagementSummary && (
               <>
-                <span className="text-slate-400">&middot;</span>
+                <span className="text-[#c8c6be]">&middot;</span>
                 <span>{roleDetails.engagementSummary}</span>
               </>
             )}
-            <span className="text-slate-400">&middot;</span>
+            <span className="text-[#c8c6be]">&middot;</span>
             <span>
               {roleDetails.openPositions}{' '}
               {roleDetails.openPositions === 1 ? 'opening' : 'openings'}
@@ -594,14 +594,14 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
           {/* LEFT COLUMN (5 cols): Open Editorial Role Overview & Skills */}
           <div className="lg:col-span-5 space-y-6">
             <section>
-              <h2 className="text-sm font-semibold text-slate-900 mb-2">About the role</h2>
+              <h2 className="text-sm font-semibold text-[#0e100f] mb-2">About the role</h2>
               <RichTextDisplay content={roleSummaryText} />
             </section>
 
             {highlights.length > 0 && !summaryAlreadyHasBullets && (
               <section>
-                <h2 className="text-sm font-semibold text-slate-900 mb-2">What you will do</h2>
-                <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700 leading-relaxed">
+                <h2 className="text-sm font-semibold text-[#0e100f] mb-2">What you will do</h2>
+                <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#555958] leading-relaxed">
                   {highlights.map((item, idx) => (
                     <li key={idx}>{item}</li>
                   ))}
@@ -611,10 +611,10 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
 
             {skillList.length > 0 && (
               <section>
-                <h2 className="text-sm font-semibold text-slate-900 mb-1.5">
+                <h2 className="text-sm font-semibold text-[#0e100f] mb-1.5">
                   Skills we are looking for
                 </h2>
-                <p className="text-sm text-slate-700 leading-relaxed">
+                <p className="text-sm text-[#555958] leading-relaxed">
                   {visibleSkills.join(', ')}
                   {hiddenSkillsCount > 0 && (
                     <>
@@ -622,7 +622,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                       <button
                         type="button"
                         onClick={() => setShowAllSkills((prev) => !prev)}
-                        className="text-xs font-semibold text-brand-600 hover:text-brand-700 underline underline-offset-2 cursor-pointer"
+                        className="text-xs font-semibold text-[#0f5c56] hover:text-[#0c4c47] underline underline-offset-2 cursor-pointer"
                       >
                         {showAllSkills ? 'Show less' : `+${hiddenSkillsCount} more`}
                       </button>
@@ -638,17 +638,17 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
             <form
               noValidate
               onSubmit={handleSubmit}
-              className="bg-white rounded-xl border border-slate-200 p-6 sm:p-7 space-y-4"
+              className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-6 sm:p-7 space-y-4"
             >
               <div>
-                <h2 className="text-base font-bold text-slate-900">{formHeading}</h2>
+                <h2 className="text-base font-bold text-[#0e100f]">{formHeading}</h2>
                 {hasCustomSubheading ? (
                   <RichTextDisplay
                     content={formTemplate.subheading}
-                    className="mt-1 text-xs text-slate-500 [&_p]:!text-xs [&_p]:!leading-relaxed [&_p]:!mb-1 [&_li]:!text-xs [&_ul]:!my-1"
+                    className="mt-1 text-xs text-[#555958] [&_p]:!text-xs [&_p]:!leading-relaxed [&_p]:!mb-1 [&_li]:!text-xs [&_ul]:!my-1"
                   />
                 ) : (
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-[#555958] mt-0.5">
                     Fields marked * are required.
                   </p>
                 )}
@@ -671,16 +671,16 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
               {/* Compact File Browser Bar + Drag-and-Drop Support */}
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-medium text-slate-900">
+                  <label className="block text-xs font-medium text-[#0e100f]">
                     Resume / CV *
                   </label>
                   {isParsingCv ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-600">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0f5c56]">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       <span>Reading resume...</span>
                     </span>
                   ) : cvAutoFilled ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0f5c56]">
                       <CheckCircle2 className="w-3 h-3" />
                       <span>Auto-filled</span>
                     </span>
@@ -690,11 +690,11 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                 </div>
 
                 {cvFile ? (
-                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-slate-300 bg-slate-50/70 text-xs">
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[#d5d4ce] bg-[#fafaf8] text-xs">
                     <div className="flex items-center gap-2 min-w-0">
-                      <FileText className="w-4 h-4 text-slate-500 shrink-0" />
-                      <span className="font-medium text-slate-900 truncate">{cvFile.name}</span>
-                      <span className="text-[11px] text-slate-400 shrink-0">
+                      <FileText className="w-4 h-4 text-[#555958] shrink-0" />
+                      <span className="font-medium text-[#0e100f] truncate">{cvFile.name}</span>
+                      <span className="text-[11px] text-[#7c817f] shrink-0">
                         ({(cvFile.size / 1024).toFixed(0)} KB)
                       </span>
                     </div>
@@ -707,7 +707,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                         setCvAutoFilled(false);
                         if (fileInputRef.current) fileInputRef.current.value = '';
                       }}
-                      className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer shrink-0"
+                      className="p-1 text-[#7c817f] hover:text-rose-600 rounded-full transition-colors cursor-pointer shrink-0"
                       aria-label="Remove resume file"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -721,15 +721,15 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                       e.preventDefault();
                       handleCvPick(e.dataTransfer.files?.[0]);
                     }}
-                    className={`px-2.5 py-1.5 rounded-md border flex items-center gap-3 cursor-pointer bg-white transition-colors ${isCvInvalid
+                    className={`px-2.5 py-1.5 rounded-xl border flex items-center gap-3 cursor-pointer bg-white transition-colors ${isCvInvalid
                       ? 'border-rose-400 bg-rose-50/30'
-                      : 'border-slate-300 hover:border-slate-400'
+                      : 'border-[#d5d4ce] hover:border-[#b8b7af]'
                       }`}
                   >
-                    <span className="px-2.5 py-1 rounded border border-slate-300 bg-slate-100 text-xs font-medium text-slate-800 shrink-0">
+                    <span className="px-3 py-1 rounded-full border border-[#d5d4ce] bg-[#f5f4f0] text-xs font-medium text-[#0e100f] shrink-0">
                       Browse...
                     </span>
-                    <span className="text-xs text-slate-500 truncate">No file selected.</span>
+                    <span className="text-xs text-[#555958] truncate">No file selected.</span>
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -740,7 +740,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                   </div>
                 )}
 
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#555958]">
                   PDF, DOCX, DOC, TXT or RTF. Up to 15 MB.
                 </p>
               </div>
@@ -748,7 +748,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3.5 gap-y-3.5 text-xs">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-medium text-slate-900">
+                    <label className="block text-xs font-medium text-[#0e100f]">
                       Full name *
                     </label>
                     {isFullNameInvalid && (
@@ -760,14 +760,14 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Jordan Patel"
-                    className={`${inputBaseClass} ${isFullNameInvalid ? INVALID_FIELD_CLASSES : 'border-slate-300'
+                    className={`${inputBaseClass} ${isFullNameInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce]'
                       }`}
                   />
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-medium text-slate-900">Email *</label>
+                    <label className="block text-xs font-medium text-[#0e100f]">Email *</label>
                     {isEmailInvalid && (
                       <span className="text-[11px] font-medium text-rose-600">Required</span>
                     )}
@@ -777,14 +777,14 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="candidate@email.com"
-                    className={`${inputBaseClass} ${isEmailInvalid ? INVALID_FIELD_CLASSES : 'border-slate-300'
+                    className={`${inputBaseClass} ${isEmailInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce]'
                       }`}
                   />
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-medium text-slate-900">Phone *</label>
+                    <label className="block text-xs font-medium text-[#0e100f]">Phone *</label>
                     {isPhoneInvalid && (
                       <span className="text-[11px] font-medium text-rose-600">Required</span>
                     )}
@@ -794,13 +794,13 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+1 (555) 234-5678"
-                    className={`${inputBaseClass} ${isPhoneInvalid ? INVALID_FIELD_CLASSES : 'border-slate-300'
+                    className={`${inputBaseClass} ${isPhoneInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce]'
                       }`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-900 mb-1">
+                  <label className="block text-xs font-medium text-[#0e100f] mb-1">
                     Work authorization *
                   </label>
                   <CustomSelect
@@ -808,7 +808,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                     onChange={setWorkAuth}
                     ariaLabel="Work Authorization"
                     size="sm"
-                    className="!rounded-md !border-slate-300 hover:!border-slate-400 !h-[34px] text-slate-900"
+                    className="!rounded-xl !border-[#d5d4ce] hover:!border-[#b8b7af] !h-[34px] text-[#0e100f]"
                     options={WORK_AUTH_OPTIONS}
                   />
                 </div>
@@ -851,12 +851,12 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                           className={getFieldWidthColSpanClass(entry.width)}
                         >
                           <div className="flex items-center justify-between mb-1">
-                            <label className="block text-xs font-medium text-slate-900">
+                            <label className="block text-xs font-medium text-[#0e100f]">
                               {entry.meta.applicantLabel}{' '}
                               {entry.required ? (
                                 '*'
                               ) : (
-                                <span className="text-slate-400 font-normal">(optional)</span>
+                                <span className="text-[#7c817f] font-normal">(optional)</span>
                               )}
                             </label>
                             {binding.invalid && (
@@ -870,7 +870,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                             value={binding.value}
                             onChange={(e) => binding.onChange(e.target.value)}
                             placeholder={entry.meta.placeholder}
-                            className={`${inputBaseClass} ${binding.invalid ? INVALID_FIELD_CLASSES : 'border-slate-300'
+                            className={`${inputBaseClass} ${binding.invalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce]'
                               }`}
                           />
                         </div>
@@ -887,12 +887,12 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                     return (
                       <div key={cf.key} className={getFieldWidthColSpanClass(entry.width)}>
                         <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs font-medium text-slate-900">
+                          <label className="block text-xs font-medium text-[#0e100f]">
                             {cf.name}{' '}
                             {cf.required ? (
                               '*'
                             ) : (
-                              <span className="text-slate-400 font-normal">(optional)</span>
+                              <span className="text-[#7c817f] font-normal">(optional)</span>
                             )}
                           </label>
                           {isCfInvalid && (
@@ -921,7 +921,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
               </div>
 
               {formError && (
-                <div className="flex items-start gap-2 p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
                   <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                   <span>{formError}</span>
                 </div>
@@ -929,21 +929,21 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
 
               <div className="pt-1 space-y-3">
                 <label
-                  className={`flex items-start gap-2.5 p-3 rounded-lg border text-xs cursor-pointer transition-colors ${
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-colors ${
                     validationAttempted && !privacyConsent
                       ? 'border-rose-400 bg-rose-50/40 text-rose-900'
-                      : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300'
+                      : 'border-[#e8e7e2] bg-[#fafaf8] text-[#555958] hover:border-[#d5d4ce]'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={privacyConsent}
                     onChange={(e) => setPrivacyConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-600 shrink-0 cursor-pointer"
+                    className="mt-0.5 h-4 w-4 rounded border-[#d5d4ce] accent-[#0f5c56] focus:ring-[#0f5c56] shrink-0 cursor-pointer"
                   />
                   <span className="leading-relaxed">
                     I consent to{' '}
-                    <strong className="font-semibold text-slate-900">
+                    <strong className="font-semibold text-[#0e100f]">
                       {roleDetails.agencyName}
                     </strong>{' '}
                     processing and storing my application, resume, and contact details for recruiting and bench consideration until I withdraw consent or request deletion in accordance with the{' '}
@@ -951,12 +951,12 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                       href={roleDetails.privacyNotice?.privacyPolicyUrl || 'https://squadpipe.com/privacy-policy'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-brand-600 hover:text-brand-700 underline underline-offset-2 font-medium"
+                      className="text-[#0f5c56] hover:text-[#0c4c47] underline underline-offset-2 font-medium"
                     >
                       Privacy Policy
                     </a>
                     . I may withdraw consent or request deletion anytime via{' '}
-                    <span className="font-medium text-slate-900">
+                    <span className="font-medium text-[#0e100f]">
                       {roleDetails.privacyNotice?.grievanceEmail || 'privacy@squadpipe.com'}
                     </span>
                     . *
@@ -964,8 +964,8 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                 </label>
 
                 {!isPreviewMode && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <ShieldCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#555958]">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#0f5c56] shrink-0" />
                     <span>
                       Your details will be shared directly with {roleDetails.agencyName}.
                     </span>
@@ -974,7 +974,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-2.5 px-4 rounded-md bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isSubmitting ? 'Submitting application...' : 'Submit application'}</span>
@@ -985,9 +985,9 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
         </div>
       </main>
 
-      {/* Minimal Footer */}
-      <footer className="border-t border-slate-200 bg-white mt-auto">
-        <div className="max-w-6xl w-full mx-auto px-6 sm:px-8 py-4 flex items-center justify-between gap-4 text-[11px] text-slate-400">
+      {/* Warm Stone Minimal Footer */}
+      <footer className="border-t border-[#e8e7e2] bg-[#f5f4f0] mt-auto">
+        <div className="max-w-6xl w-full mx-auto px-6 sm:px-8 py-4 flex items-center justify-between gap-4 text-[11px] text-[#7c817f]">
           <span>&copy; {roleDetails.agencyName}</span>
           <span>Powered by SquadPipe</span>
         </div>
