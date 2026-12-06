@@ -5080,11 +5080,16 @@ export class PaymentGatewayService {
     };
   }
 
-  async updateExtraSeatsForTenant(tenantId: string, targetExtraSeatsInput: number): Promise<{
+  async updateExtraSeatsForTenant(
+    tenantId: string,
+    targetExtraSeatsInput: number,
+    options?: { immediately?: boolean }
+  ): Promise<{
     provider?: Exclude<PaymentProviderName, 'none'>;
     purchasedExtraSeats: number;
     effectiveSeatsAllowed: number | null;
     scheduled?: boolean;
+    immediately?: boolean;
     effectiveAt?: string;
     scheduledExtraSeats?: number;
     completedDirectly?: boolean;
@@ -5140,8 +5145,165 @@ export class PaymentGatewayService {
       seatSub?.subscriptionId && seatSub.status !== 'canceled'
     );
 
-    // Reducing extra seats is a downgrade -> takes effect once current billing cycle ends
+    // Reducing extra seats: scheduled at cycle end (default) OR immediate proration credit when requested
     if (targetExtraSeats < currentExtraSeats) {
+      const immediately = Boolean(options?.immediately);
+
+      if (immediately) {
+        if (config.provider === 'none' || !config.configured) {
+          const err: any = new Error(
+            'Payment gateway is not enabled in server configuration yet. Cannot update extra seats.'
+          );
+          err.statusCode = 503;
+          throw err;
+        }
+        const onlySeatReductionPending =
+          Boolean(sub.scheduledChangeEffectiveAt) &&
+          (!sub.scheduledPlanCode || sub.scheduledPlanCode === planCode) &&
+          (!sub.scheduledBillingInterval ||
+            sub.scheduledBillingInterval === (sub.billingInterval || 'monthly'));
+
+        if (hasActiveSeatSub && seatSub?.subscriptionId) {
+          if (
+            seatSub.status === 'paused' ||
+            seatSub.status === 'on_hold' ||
+            seatSub.status === 'past_due'
+          ) {
+            throw createPlanUpgradeError({
+              code: 'SUBSCRIPTION_SUSPENDED',
+              statusCode: 403,
+              limitType: 'extra_seats',
+              requiredPlan: planCode,
+              message:
+                'Your Extra Team Seats subscription requires attention. Update payment details under Manage Billing & Invoices before adjusting seats.',
+            });
+          }
+          const seatInterval: 'monthly' | 'annual' = seatSub.billingInterval;
+          const seatCatalogKey: BillingCatalogKey =
+            seatInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+          const extraSeatExternalId = config.catalogIds[seatCatalogKey];
+          if (targetExtraSeats > 0 && !extraSeatExternalId) {
+            const err: any = new Error(
+              `Catalog ID missing to update extra seats for ${seatCatalogKey} (${config.paymentEnvironment}).`
+            );
+            err.statusCode = 503;
+            throw err;
+          }
+          const adapter = this.buildAdapter(config);
+          if (targetExtraSeats === 0 && typeof adapter.cancelSubscription === 'function') {
+            await adapter.cancelSubscription({
+              subscriptionId: seatSub.subscriptionId,
+              immediately: true,
+            });
+          } else {
+            if (seatSub.cancelAtPeriodEnd && typeof adapter.revokeCancellation === 'function') {
+              await adapter
+                .revokeCancellation({ subscriptionId: seatSub.subscriptionId })
+                .catch(() => null);
+            }
+            await adapter.updateExtraSeats({
+              subscriptionId: seatSub.subscriptionId,
+              extraSeatExternalId,
+              extraSeats: targetExtraSeats,
+              prorationMode: 'prorated_immediately',
+            });
+          }
+          await prisma.$transaction((tx) =>
+            this.saveSeatSubscriptionRecord(tx, {
+              provider: config.provider as Exclude<PaymentProviderName, 'none'>,
+              tenantId,
+              record: {
+                ...seatSub,
+                seats: targetExtraSeats,
+                status: targetExtraSeats === 0 ? 'canceled' : 'active',
+                cancelAtPeriodEnd: false,
+                scheduledSeats: null,
+                scheduledEffectiveAt: null,
+              },
+            })
+          );
+          await prisma.tenantSubscription.update({
+            where: { tenantId },
+            data: {
+              purchasedExtraSeats: targetExtraSeats,
+              ...(onlySeatReductionPending
+                ? {
+                    scheduledPlanCode: null,
+                    scheduledBillingInterval: null,
+                    scheduledExtraSeats: null,
+                    scheduledChangeEffectiveAt: null,
+                  }
+                : {}),
+            },
+          });
+          return {
+            provider: config.provider as Exclude<PaymentProviderName, 'none'>,
+            purchasedExtraSeats: targetExtraSeats,
+            effectiveSeatsAllowed: includedSeats + targetExtraSeats,
+            scheduled: false,
+            immediately: true,
+            completedDirectly: true,
+          };
+        }
+
+        if (!this.isGatewaySubscriptionActive(sub, config)) {
+          throw createPlanUpgradeError({
+            code: 'SUBSCRIPTION_SUSPENDED',
+            statusCode: 403,
+            limitType: 'extra_seats',
+            requiredPlan: planCode,
+            message:
+              'An active paid subscription in the current payment gateway is required to adjust extra team seats immediately.',
+          });
+        }
+
+        this.assertNoPendingPlanDowngradeForSeatAdd(sub);
+        const interval: 'monthly' | 'annual' =
+          sub.billingInterval === 'annual' ? 'annual' : 'monthly';
+        const planCatalogKey: BillingCatalogKey = `${planCode}_${interval}`;
+        const seatCatalogKey: BillingCatalogKey =
+          interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+        const planExternalId = config.catalogIds[planCatalogKey];
+        const extraSeatExternalId = config.catalogIds[seatCatalogKey];
+        if (!planExternalId || (targetExtraSeats > 0 && !extraSeatExternalId)) {
+          const err: any = new Error(
+            `Catalog ID missing to update seats for ${planCatalogKey} (${config.paymentEnvironment}).`
+          );
+          err.statusCode = 503;
+          throw err;
+        }
+        const adapter = this.buildAdapter(config);
+        await adapter.updateExtraSeats({
+          subscriptionId: sub.billingSubscriptionId!,
+          planExternalId,
+          extraSeatExternalId: targetExtraSeats > 0 ? extraSeatExternalId : undefined,
+          extraSeats: targetExtraSeats,
+          prorationMode: 'prorated_immediately',
+        });
+        await prisma.tenantSubscription.update({
+          where: { tenantId },
+          data: {
+            purchasedExtraSeats: targetExtraSeats,
+            ...(onlySeatReductionPending
+              ? {
+                  scheduledPlanCode: null,
+                  scheduledBillingInterval: null,
+                  scheduledExtraSeats: null,
+                  scheduledChangeEffectiveAt: null,
+                }
+              : {}),
+          },
+        });
+        return {
+          provider: config.provider as Exclude<PaymentProviderName, 'none'>,
+          purchasedExtraSeats: targetExtraSeats,
+          effectiveSeatsAllowed: includedSeats + targetExtraSeats,
+          scheduled: false,
+          immediately: true,
+          completedDirectly: true,
+        };
+      }
+
       if (hasActiveSeatSub && seatSub?.subscriptionId && config.provider !== 'none' && config.configured) {
         if (seatSub.status === 'paused' || seatSub.status === 'on_hold' || seatSub.status === 'past_due') {
           throw createPlanUpgradeError({

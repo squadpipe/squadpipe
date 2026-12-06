@@ -1591,6 +1591,59 @@ export const runPaymentBillingTests = async () => {
     await addOnDowngradeSvc.cancelScheduledDowngradeForTenant('tenant_addon_1');
     assert.equal(dbSubState.scheduledExtraSeats, null);
 
+    // Immediate partial seat reduction (5 -> 3) sends prorated_immediately and updates DB right away
+    recordedPlanPatchPayloads.length = 0;
+    const immediatePartialRes = await addOnDowngradeSvc.updateExtraSeatsForTenant(
+      'tenant_addon_1',
+      3,
+      { immediately: true }
+    );
+    assert.equal(immediatePartialRes.scheduled, false);
+    assert.equal(immediatePartialRes.immediately, true);
+    assert.equal(immediatePartialRes.completedDirectly, true);
+    assert.equal(immediatePartialRes.purchasedExtraSeats, 3);
+    assert.equal(dbSubState.purchasedExtraSeats, 3);
+    assert.equal(dbSubState.scheduledExtraSeats, null);
+    assert.equal(recordedPlanPatchPayloads.length, 1);
+    assert.equal(recordedPlanPatchPayloads[0]?.proration_billing_mode, 'prorated_immediately');
+    assert.deepEqual(recordedPlanPatchPayloads[0]?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
+      { price_id: 'pri_seat_mo', quantity: 3 },
+    ]);
+
+    // Immediate reduction blocks safely if active users exceed the target seat cap
+    (prisma.user as any).count = async () => 500;
+    try {
+      await assert.rejects(
+        () =>
+          addOnDowngradeSvc.updateExtraSeatsForTenant('tenant_addon_1', 1, { immediately: true }),
+        (err: any) => err?.code === 'ACTIVE_USERS_EXCEED_SEAT_LIMIT'
+      );
+    } finally {
+      (prisma.user as any).count = async () => 1;
+    }
+
+    // Immediate full cancellation of all extra seats (3 -> 0) drops pri_seat_mo right away
+    recordedPlanPatchPayloads.length = 0;
+    const immediateCancelAllRes = await addOnDowngradeSvc.updateExtraSeatsForTenant(
+      'tenant_addon_1',
+      0,
+      { immediately: true }
+    );
+    assert.equal(immediateCancelAllRes.scheduled, false);
+    assert.equal(immediateCancelAllRes.immediately, true);
+    assert.equal(immediateCancelAllRes.completedDirectly, true);
+    assert.equal(immediateCancelAllRes.purchasedExtraSeats, 0);
+    assert.equal(dbSubState.purchasedExtraSeats, 0);
+    assert.equal(recordedPlanPatchPayloads.length, 1);
+    assert.equal(recordedPlanPatchPayloads[0]?.proration_billing_mode, 'prorated_immediately');
+    assert.deepEqual(recordedPlanPatchPayloads[0]?.items, [
+      { price_id: 'pri_growth_mo', quantity: 1 },
+    ]);
+
+    // Restore 5 seats in mock state before scheduling tier downgrade assertions
+    dbSubState.purchasedExtraSeats = 5;
+
     // Scheduling a tier downgrade to Starter keeps Growth active until futureCycleEnd AND carries extra seats (or explicit 0)
     recordedPlanPatchPayloads.length = 0;
     const tierDowngradeRes = await addOnDowngradeSvc.scheduleDowngradeForTenant('tenant_addon_1', {

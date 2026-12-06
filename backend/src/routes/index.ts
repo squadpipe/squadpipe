@@ -2556,7 +2556,8 @@ router.post('/billing/extra-seats', billingRateLimiter, requireBillingManager, a
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const result = await paymentGatewayService.updateExtraSeatsForTenant(
       tenantId,
-      Number(req.body?.extraSeats)
+      Number(req.body?.extraSeats),
+      { immediately: Boolean(req.body?.immediately) }
     );
     res.json({
       success: true,
@@ -2565,7 +2566,9 @@ router.post('/billing/extra-seats', billingRateLimiter, requireBillingManager, a
         ? 'Complete checkout to activate your extra team seats.'
         : result.scheduled
           ? `Seat reduction scheduled to take effect at the end of your current billing period (${result.effectiveAt ? new Date(result.effectiveAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'period end'}).`
-          : 'Extra team seats added to your active plan.',
+          : result.immediately
+            ? `Extra team seats updated immediately to ${result.purchasedExtraSeats}. Any unused prorated value is credited to your billing balance.`
+            : 'Extra team seats added to your active plan.',
     });
   } catch (error: any) {
     sendControllerError(res, error, 500, 'Failed to update extra seats');
