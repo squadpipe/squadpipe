@@ -4576,9 +4576,12 @@ export class PaymentGatewayService {
     if (
       creditSummary.isUpgradeFromActive &&
       config.provider === 'paddle' &&
-      typeof adapter.applySubscriptionUpdate === 'function'
+      typeof adapter.createOneTimeUpgradeFallbackCheckout === 'function'
     ) {
-      try {
+      // Only execute an immediate in-place PATCH when nothing is owed today ($0 due).
+      // Any positive charge ALWAYS goes to /checkout (with saved-card customerAuthToken)
+      // so the client sees the final invoice/GST and confirms payment explicitly.
+      if (creditSummary.estimatedDueTodayCents <= 0 && typeof adapter.applySubscriptionUpdate === 'function') {
         if (resolved.sub?.billingCancelAtPeriodEnd && typeof adapter.revokeCancellation === 'function') {
           await adapter
             .revokeCancellation({ subscriptionId: resolved.sub!.billingSubscriptionId! })
@@ -4643,56 +4646,7 @@ export class PaymentGatewayService {
           completedDirectly: true,
           isDirectSubscriptionUpdate: true,
           balanceAdjustmentCents: creditSummary.appliedCreditCents,
-          estimatedDueTodayCents: creditSummary.estimatedDueTodayCents,
-          ...(creditSummary.immediateTotalCents !== undefined
-            ? { immediateTotalCents: creditSummary.immediateTotalCents }
-            : {}),
-          targetSubtotalCents: resolved.targetSubtotalCents,
-          isPlanSwitch: true,
-        };
-      } catch (err: any) {
-        if (
-          !isPaddlePaymentOr3dsError(err) ||
-          creditSummary.estimatedDueTodayCents <= 0 ||
-          typeof adapter.createOneTimeUpgradeFallbackCheckout !== 'function'
-        ) {
-          throw err;
-        }
-        const dueTodayCents = creditSummary.estimatedDueTodayCents;
-        const rawChargeCents = Math.max(
-          dueTodayCents,
-          creditSummary.proratedNewPlanChargeCents ?? dueTodayCents + creditSummary.appliedCreditCents
-        );
-        const fallback = await adapter.createOneTimeUpgradeFallbackCheckout({
-          tenantId: params.tenantId,
-          customerId: reusableCustomerId,
-          subscriptionId: resolved.sub!.billingSubscriptionId!,
-          referencePriceId: resolved.externalId,
-          planCode: resolved.planCode,
-          billingInterval: resolved.interval,
-          planExternalId: resolved.externalId,
-          extraSeatExternalId:
-            resolved.gatewayExtraSeats > 0 ? resolved.extraSeatExternalId : undefined,
-          extraSeats: resolved.gatewayExtraSeats,
-          prevPlanName: creditSummary.currentPlanName,
-          immediateSubtotalCents: dueTodayCents,
-          rawChargeSubtotalCents: rawChargeCents,
-          unusedCreditCents: creditSummary.appliedCreditCents,
-          currencyCode: creditSummary.currencyCode || 'USD',
-          returnUrl,
-        });
-        const customerAuthToken =
-          reusableCustomerId && typeof adapter.createCustomerAuthToken === 'function'
-            ? await adapter.createCustomerAuthToken(reusableCustomerId)
-            : null;
-        return {
-          provider: 'paddle',
-          paymentEnvironment: config.paymentEnvironment,
-          checkoutUrl: fallback.checkoutUrl,
-          sessionId: fallback.sessionId,
-          ...(customerAuthToken ? { customerAuthToken } : {}),
-          balanceAdjustmentCents: creditSummary.appliedCreditCents,
-          estimatedDueTodayCents: dueTodayCents,
+          estimatedDueTodayCents: 0,
           ...(creditSummary.immediateTotalCents !== undefined
             ? { immediateTotalCents: creditSummary.immediateTotalCents }
             : {}),
@@ -4700,6 +4654,48 @@ export class PaymentGatewayService {
           isPlanSwitch: true,
         };
       }
+
+      const dueTodayCents = creditSummary.estimatedDueTodayCents;
+      const rawChargeCents = Math.max(
+        dueTodayCents,
+        creditSummary.proratedNewPlanChargeCents ?? dueTodayCents + creditSummary.appliedCreditCents
+      );
+      const fallback = await adapter.createOneTimeUpgradeFallbackCheckout({
+        tenantId: params.tenantId,
+        customerId: reusableCustomerId,
+        subscriptionId: resolved.sub!.billingSubscriptionId!,
+        referencePriceId: resolved.externalId,
+        planCode: resolved.planCode,
+        billingInterval: resolved.interval,
+        planExternalId: resolved.externalId,
+        extraSeatExternalId:
+          resolved.gatewayExtraSeats > 0 ? resolved.extraSeatExternalId : undefined,
+        extraSeats: resolved.gatewayExtraSeats,
+        prevPlanName: creditSummary.currentPlanName,
+        immediateSubtotalCents: dueTodayCents,
+        rawChargeSubtotalCents: rawChargeCents,
+        unusedCreditCents: creditSummary.appliedCreditCents,
+        currencyCode: creditSummary.currencyCode || 'USD',
+        returnUrl,
+      });
+      const customerAuthToken =
+        reusableCustomerId && typeof adapter.createCustomerAuthToken === 'function'
+          ? await adapter.createCustomerAuthToken(reusableCustomerId)
+          : null;
+      return {
+        provider: 'paddle',
+        paymentEnvironment: config.paymentEnvironment,
+        checkoutUrl: fallback.checkoutUrl,
+        sessionId: fallback.sessionId,
+        ...(customerAuthToken ? { customerAuthToken } : {}),
+        balanceAdjustmentCents: creditSummary.appliedCreditCents,
+        estimatedDueTodayCents: dueTodayCents,
+        ...(creditSummary.immediateTotalCents !== undefined
+          ? { immediateTotalCents: creditSummary.immediateTotalCents }
+          : {}),
+        targetSubtotalCents: resolved.targetSubtotalCents,
+        isPlanSwitch: true,
+      };
     }
 
     const discount =
@@ -5369,62 +5365,6 @@ export class PaymentGatewayService {
         );
         err.statusCode = 503;
         throw err;
-      }
-
-      if (typeof adapter.applySubscriptionUpdate === 'function' && config.provider === 'paddle') {
-        let shouldFallbackToCheckout = false;
-        try {
-          if (sub.billingCancelAtPeriodEnd && typeof adapter.revokeCancellation === 'function') {
-            await adapter
-              .revokeCancellation({ subscriptionId: sub.billingSubscriptionId! })
-              .catch(() => null);
-          }
-          await adapter.applySubscriptionUpdate({
-            subscriptionId: sub.billingSubscriptionId!,
-            planExternalId,
-            extraSeatExternalId: extraSeatExternalId!,
-            extraSeats: targetExtraSeats,
-            prorationMode: 'prorated_immediately',
-            onPaymentFailure: 'prevent_change',
-          });
-        } catch (err: any) {
-          if (!isPaddlePaymentOr3dsError(err)) {
-            throw err;
-          }
-          shouldFallbackToCheckout = true;
-        }
-
-        if (!shouldFallbackToCheckout) {
-          const onlySeatReductionPending =
-            Boolean(sub.scheduledChangeEffectiveAt) &&
-            (!sub.scheduledPlanCode || sub.scheduledPlanCode === planCode) &&
-            (!sub.scheduledBillingInterval ||
-              sub.scheduledBillingInterval === (sub.billingInterval || 'monthly'));
-          await prisma.tenantSubscription.update({
-            where: { tenantId },
-            data: {
-              purchasedExtraSeats: targetExtraSeats,
-              ...(sub.billingCancelAtPeriodEnd ? { billingCancelAtPeriodEnd: false } : {}),
-              ...(onlySeatReductionPending
-                ? {
-                    scheduledPlanCode: null,
-                    scheduledBillingInterval: null,
-                    scheduledExtraSeats: null,
-                    scheduledChangeEffectiveAt: null,
-                  }
-                : {}),
-            },
-          });
-          return {
-            provider: config.provider as Exclude<PaymentProviderName, 'none'>,
-            purchasedExtraSeats: targetExtraSeats,
-            effectiveSeatsAllowed: includedSeats + targetExtraSeats,
-            scheduled: false,
-            completedDirectly: true,
-            requiresCheckout: false,
-            addedSeats: targetExtraSeats - currentExtraSeats,
-          };
-        }
       }
 
       if (typeof adapter.createExtraSeatAddOnCheckoutSession === 'function') {

@@ -3320,7 +3320,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         )}
 
                         <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
-                          <span>Due Today</span>
+                          <span>
+                            {previewSummary.estimatedDueTodayCents === 0
+                              ? 'Due Today'
+                              : 'Estimated Due at Checkout'}
+                          </span>
                           <span className="font-mono text-base">
                             {formatUsdFromCents(
                               previewSummary.immediateTotalCents ??
@@ -3330,7 +3334,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           </span>
                         </div>
                         <div className="text-[10px] text-slate-500">
-                          Updates your existing subscription directly using your saved payment method (with 3D Secure verification only if required by your bank).
+                          {previewSummary.estimatedDueTodayCents === 0
+                            ? 'Covered completely by your existing plan balance credit.'
+                            : 'You will review final tax/GST and complete payment safely on checkout (saved card pre-loaded if available) before any charge is applied.'}
                         </div>
                       </>
                     ) : (
@@ -3429,7 +3435,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       <span>
-                        {previewSummary.isDirectSubscriptionUpdate
+                        {previewSummary.isDirectSubscriptionUpdate &&
+                        previewSummary.estimatedDueTodayCents === 0
                           ? 'Applying Upgrade...'
                           : 'Opening Checkout...'}
                       </span>
@@ -3438,11 +3445,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <>
                       <span>
                         {previewSummary.isDirectSubscriptionUpdate
-                          ? `Confirm & Pay ${formatUsdFromCents(
-                              previewSummary.immediateTotalCents ??
-                                previewSummary.estimatedDueTodayCents,
-                              previewSummary.currencyCode
-                            )}`
+                          ? previewSummary.estimatedDueTodayCents === 0
+                            ? 'Confirm Upgrade ($0.00)'
+                            : `Continue to Checkout (${formatUsdFromCents(
+                                previewSummary.immediateTotalCents ??
+                                  previewSummary.estimatedDueTodayCents,
+                                previewSummary.currencyCode
+                              )})`
                           : 'Continue to Checkout'}
                       </span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -3818,8 +3827,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
 
                   <div className="rounded-xl bg-brand-50/60 border border-brand-200/70 p-3 text-[11px] text-slate-700 leading-relaxed">
-                    Updates your active{' '}
-                    <strong>{seatAddOnSummary.planName}</strong> subscription directly using your saved payment method (with 3D Secure verification only if required by your bank).
+                    You will review the final total (including tax/GST) and confirm payment safely on the checkout page — no charge is made until you submit checkout.
                   </div>
                 </>
               ) : null}
@@ -3844,13 +3852,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   {busyAction === 'extra_seats' ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Adding Seats...</span>
+                      <span>Opening Checkout...</span>
                     </>
                   ) : (
                     <>
                       <PlusCircle className="w-3.5 h-3.5" />
                       <span>
-                        {`Confirm & Add +${seatAddOnSummary.addedSeats} Seat${seatAddOnSummary.addedSeats === 1 ? '' : 's'} (${formatUsdFromCents(
+                        {`Continue to Checkout (+${seatAddOnSummary.addedSeats} Seat${seatAddOnSummary.addedSeats === 1 ? '' : 's'} · ${formatUsdFromCents(
                           seatAddOnSummary.immediateTotalCents,
                           seatAddOnSummary.currencyCode
                         )})`}
