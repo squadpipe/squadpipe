@@ -516,6 +516,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
       sessionId?: string | null;
       customerAuthToken?: string | null;
       balanceAdjustmentCents?: number;
+      rawChargeSubtotalCents?: number;
+      isUpgradeCreditCheckout?: boolean;
       completedDirectly?: boolean;
     },
     options?: {
@@ -549,8 +551,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
       saveCheckoutContextCache(checkoutData.sessionId, {
         catalog: options?.catalogKey || '',
+        ...(checkoutData.isUpgradeCreditCheckout ? { planParam: 'upgrade_3ds' } : {}),
         extraSeats: Math.max(0, options?.extraSeats ?? 0),
         balanceCreditCents: Math.max(0, checkoutData.balanceAdjustmentCents ?? 0),
+        ...(checkoutData.rawChargeSubtotalCents && checkoutData.rawChargeSubtotalCents > 0
+          ? { rawCents: checkoutData.rawChargeSubtotalCents }
+          : {}),
         prevPlan: options?.prevPlanName || '',
         ...(checkoutData.customerAuthToken
           ? { customerAuthToken: checkoutData.customerAuthToken }
@@ -3281,27 +3287,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             </span>
                           </div>
 
-                          {(previewSummary.immediateTaxCents ?? 0) > 0 && (
-                            <div className="flex items-center justify-between text-slate-600">
-                              <span>Estimated Tax / GST</span>
-                              <span className="font-mono text-slate-900">
-                                {formatUsdFromCents(
-                                  previewSummary.immediateTaxCents ?? 0,
-                                  previewSummary.currencyCode
-                                )}
-                              </span>
-                            </div>
-                          )}
-
                           <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
                             <span>
                               {previewSummary.estimatedDueTodayCents === 0
                                 ? 'Due Today'
-                                : 'Estimated Due at Checkout'}
+                                : 'Estimated Due Today (excl. tax)'}
                             </span>
                             <span className="font-mono text-base">
                               {formatUsdFromCents(
-                                previewSummary.immediateTotalCents ??
                                 previewSummary.estimatedDueTodayCents,
                                 previewSummary.currencyCode
                               )}
@@ -3310,7 +3303,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           <div className="text-[10px] text-slate-500">
                             {previewSummary.estimatedDueTodayCents === 0
                               ? 'Covered completely by your existing plan balance credit.'
-                              : 'You will review final tax/GST and complete payment safely on checkout (saved card pre-loaded if available) before any charge is applied.'}
+                              : 'Excluding tax — applicable VAT, GST, or sales tax is calculated by Paddle on the checkout page based on your billing address.'}
                           </div>
                         </>
                       ) : (
@@ -3422,7 +3415,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             ? previewSummary.estimatedDueTodayCents === 0
                               ? 'Confirm Upgrade ($0.00)'
                               : `Continue to Checkout (${formatUsdFromCents(
-                                previewSummary.immediateTotalCents ??
                                 previewSummary.estimatedDueTodayCents,
                                 previewSummary.currencyCode
                               )})`
@@ -3810,7 +3802,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             </>
                           )}
                           <div className="flex items-center justify-between text-slate-600">
-                            <span>Prorated for rest of current cycle</span>
+                            <span>Prorated for rest of current cycle (excl. tax)</span>
                             <span className="font-mono font-semibold text-slate-900">
                               {formatUsdFromCents(
                                 seatAddOnSummary.immediateSubtotalCents,
@@ -3818,22 +3810,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               )}
                             </span>
                           </div>
-                          {seatAddOnSummary.immediateTaxCents > 0 && (
-                            <div className="flex items-center justify-between text-slate-600">
-                              <span>Estimated Tax / GST</span>
-                              <span className="font-mono text-slate-900">
-                                {formatUsdFromCents(
-                                  seatAddOnSummary.immediateTaxCents,
-                                  seatAddOnSummary.currencyCode
-                                )}
-                              </span>
-                            </div>
-                          )}
                           <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-sm font-bold text-slate-900">
-                            <span>Due Today</span>
+                            <span>Due Today (excl. tax)</span>
                             <span className="font-mono text-base">
                               {formatUsdFromCents(
-                                seatAddOnSummary.immediateTotalCents,
+                                seatAddOnSummary.immediateSubtotalCents,
                                 seatAddOnSummary.currencyCode
                               )}
                             </span>
@@ -3845,13 +3826,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                 seatAddOnSummary.addedRecurringCents,
                               seatAddOnSummary.currencyCode
                             )}
-                            /{seatAddOnSummary.billingInterval === 'annual' ? 'yr' : 'mo'} to your{' '}
+                            /{seatAddOnSummary.billingInterval === 'annual' ? 'yr' : 'mo'} (excl. tax) to your{' '}
                             {seatAddOnSummary.planName} renewal.
                           </div>
                         </div>
 
                         <div className="rounded-xl bg-brand-50/60 border border-brand-200/70 px-3 py-2 text-[11px] text-slate-700 leading-relaxed">
-                          You will review the final total (including tax/GST) and confirm payment safely on checkout — no charge happens until you submit checkout.
+                          All seat charges are calculated excluding tax. Applicable VAT, GST, or sales tax is calculated by Paddle on the checkout page based on your billing address.
                         </div>
                       </>
                     ) : null}
@@ -3990,8 +3971,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       <>
                         <PlusCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          {`Continue to Checkout (${formatUsdFromCents(
-                            seatAddOnSummary.immediateTotalCents,
+                          {`Continue to Checkout (+${seatAddOnSummary.addedSeats} Seat${
+                            seatAddOnSummary.addedSeats === 1 ? '' : 's'
+                          } · ${formatUsdFromCents(
+                            seatAddOnSummary.immediateSubtotalCents,
                             seatAddOnSummary.currencyCode
                           )})`}
                         </span>

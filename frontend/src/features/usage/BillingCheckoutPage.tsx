@@ -653,7 +653,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
           : 'Billed monthly · cancel anytime',
       baseAmountUsd: fallbackRawUpgradeCents / 100,
       includedSeatCount: plan.includedUsers || 0,
-      extraSeatCount: isUpgrade3dsFallback ? 0 : queryParams.extraSeats,
+      extraSeatCount: queryParams.extraSeats,
       extraSeatSubtotalUsd: isUpgrade3dsFallback ? 0 : extraSeatCents / 100,
       extraSeatUnitUsd: seatUnitCents / 100,
       totalFallbackUsd: isUpgrade3dsFallback
@@ -687,9 +687,18 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
   const fallbackDueTodayUsd = resolvedProductContext
     ? Math.max(0, resolvedProductContext.totalFallbackUsd - balanceAdjustmentUsd - addonDiscountUsd)
     : 0;
-  const hasBalanceAdjustment = hasLiveTotals
-    ? hasLiveDiscount
-    : queryParams.balanceCreditCents > 0 || queryParams.discountAmountCents > 0;
+  const hasBalanceAdjustment =
+    queryParams.balanceCreditCents > 0 ||
+    hasLiveDiscount ||
+    (!hasLiveTotals && queryParams.discountAmountCents > 0);
+  const currentLiveSubtotalUsd =
+    typeof liveTotals?.subtotal === 'number' ? liveTotals.subtotal : fallbackDueTodayUsd;
+  const grossUpgradeChargeUsd =
+    isUpgrade3dsOneTime && queryParams.rawCents > 0
+      ? queryParams.rawCents / 100
+      : isUpgrade3dsOneTime && queryParams.balanceCreditCents > 0
+        ? currentLiveSubtotalUsd + balanceAdjustmentUsd
+        : resolvedProductContext?.baseAmountUsd ?? currentLiveSubtotalUsd;
 
   const heroTitle = useMemo(() => {
     if (resolvedProductContext?.title) return resolvedProductContext.title;
@@ -812,6 +821,15 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                     <span className="text-slate-500">Previous Plan</span>
                     <span className="font-medium text-slate-600 text-right">
                       {queryParams.prevPlan} ({isUpgrade3ds ? 'Upgraded' : 'Replaced'})
+                    </span>
+                  </div>
+                )}
+
+                {queryParams.balanceCreditCents > 0 && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500">Balance Credit Applied</span>
+                    <span className="font-semibold text-emerald-700 tabular-nums">
+                      -{formatCurrencyAmount(balanceAdjustmentUsd, currencyCode)}
                     </span>
                   </div>
                 )}
@@ -1034,7 +1052,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                 <div className="rounded-xl bg-[#EEF6F4]/70 border border-[#DCECE7] px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed">
                   {isUpgrade3dsOneTime ? (
                     <>
-                      Prorated credit from <strong className="font-semibold">{queryParams.prevPlan || 'your current plan'}</strong> ({formatCurrencyAmount(balanceAdjustmentUsd, currencyCode)}) is already applied — amount below reflects net due today.
+                      Unused balance credit from <strong className="font-semibold">{queryParams.prevPlan || 'your current plan'}</strong> ({formatCurrencyAmount(balanceAdjustmentUsd, currencyCode)}) is adjusted below before tax.
                     </>
                   ) : (
                     <>
@@ -1083,7 +1101,37 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   </div>
                 ) : (
                   <>
-                    {liveItems.length > 1 ? (
+                    {isUpgrade3dsOneTime && queryParams.balanceCreditCents > 0 ? (
+                      <>
+                        <div className="flex items-center justify-between gap-3 text-slate-700">
+                          <span>
+                            Prorated {heroTitle}
+                            {queryParams.extraSeats > 0
+                              ? ` · +${queryParams.extraSeats} extra`
+                              : ''}
+                          </span>
+                          <span className="tabular-nums text-slate-900">
+                            {formatCurrencyAmount(grossUpgradeChargeUsd, currencyCode)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 text-emerald-700 font-medium">
+                          <span>
+                            Balance Credit Adjusted
+                            {queryParams.prevPlan ? ` (${queryParams.prevPlan})` : ''}
+                          </span>
+                          <span className="tabular-nums">
+                            -{formatCurrencyAmount(balanceAdjustmentUsd, currencyCode)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-dashed border-slate-200 font-medium text-slate-800">
+                          <span>Net Upgrade Subtotal (excl. tax)</span>
+                          <span className="tabular-nums text-slate-900">
+                            {formattedTotals?.subtotal ||
+                              formatCurrencyAmount(currentLiveSubtotalUsd, currencyCode)}
+                          </span>
+                        </div>
+                      </>
+                    ) : liveItems.length > 1 ? (
                       liveItems.map((item, idx) => {
                         const mapped = item.price_id
                           ? config?.payment?.catalogLabelsByExternalId?.[item.price_id]
@@ -1149,7 +1197,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                       </div>
                     )}
 
-                    {hasBalanceAdjustment && (
+                    {hasBalanceAdjustment &&
+                      !(isUpgrade3dsOneTime && queryParams.balanceCreditCents > 0) && (
                       <div className="flex items-center justify-between gap-3 text-brand-700 font-medium">
                         <span>
                           {checkoutData?.discount?.code || queryParams.discountCode

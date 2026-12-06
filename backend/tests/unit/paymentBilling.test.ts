@@ -585,6 +585,7 @@ export const runPaymentBillingTests = async () => {
     // (3) If card requires 3DS / OTP, leaves subscription untouched and opens 1-time checkout + customerAuthToken,
     //     applying DB upgrade & do_not_bill PATCH sync after payment completes.
     let paddle3dsRequiredMode = false;
+    let paddleLineItemCreditMode = false;
     let paddleUpgradePatchPayloads: any[] = [];
     let paddleFallbackTxnBody: any = null;
     Object.assign(dbSubState, {
@@ -623,6 +624,36 @@ export const runPaymentBillingTests = async () => {
         const method = String(init?.method || 'GET').toUpperCase();
         const body = init?.body ? JSON.parse(String(init.body)) : undefined;
         if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_old/preview') {
+          if (paddleLineItemCreditMode) {
+            return jsonResponse({
+              data: {
+                update_summary: {
+                  credit: { amount: '0', currency_code: 'USD' },
+                  charge: { amount: '19997', currency_code: 'USD' },
+                  result: { action: 'charge', amount: '19997', currency_code: 'USD' },
+                },
+                immediate_transaction: {
+                  currency_code: 'USD',
+                  details: {
+                    line_items: [
+                      { totals: { subtotal: '-19897' } },
+                      { totals: { subtotal: '39894' } },
+                    ],
+                    totals: {
+                      subtotal: '19997',
+                      discount: '0',
+                      tax: '7181',
+                      total: '27178',
+                      credit: '0',
+                      grand_total: '23597',
+                      grand_total_tax: '3600',
+                      currency_code: 'USD',
+                    },
+                  },
+                },
+              },
+            });
+          }
           if (paddle3dsRequiredMode) {
             return jsonResponse({
               data: {
@@ -727,13 +758,18 @@ export const runPaymentBillingTests = async () => {
     assert.equal(upgradeCheckoutRes.sessionId, 'txn_upg_3ds_1');
     assert.equal(upgradeCheckoutRes.customerAuthToken, 'cus_tok_pdl_upg_3ds');
     assert.equal(paddleFallbackTxnBody?.items?.[0]?.price?.unit_price?.amount, '15000');
+    assert.equal(paddleFallbackTxnBody?.items?.[0]?.price?.tax_mode, 'external');
     assert.equal(paddleFallbackTxnBody?.custom_data?.itemKind, 'subscription_upgrade_3ds');
+    assert.equal(upgradeCheckoutRes.rawChargeSubtotalCents, 30000);
+    assert.equal(upgradeCheckoutRes.isUpgradeCreditCheckout, true);
     // Subscription MUST stay safely untouched BEFORE user pays on /checkout!
     assert.equal(paddleUpgradePatchPayloads.length, 0);
     assert.equal(dbSubState.planId, 'plan_starter');
 
     const ctx3ds = await paddleUpgradeSvc.getCheckoutContextForTenant('tenant_pdl_upg', 'txn_upg_3ds_1');
     assert.equal(ctx3ds.planParam, 'upgrade_3ds');
+    assert.equal(ctx3ds.balanceCreditCents, 15000);
+    assert.equal(ctx3ds.rawCents, 30000);
     assert.equal(ctx3ds.customerAuthToken, 'cus_tok_pdl_upg_3ds');
 
     const syncUpgRes = await paddleUpgradeSvc.syncTransactionForTenant('tenant_pdl_upg', 'txn_upg_3ds_1');
@@ -768,6 +804,28 @@ export const runPaymentBillingTests = async () => {
     assert.equal(paddleUpgradePatchPayloads[0]?.on_payment_failure, 'prevent_change');
     assert.equal(dbSubState.planId, 'plan_growth');
     paddle3dsRequiredMode = false;
+
+    // Negative line_items proration + grand_total/grand_total_tax extracts Starter balance credit cleanly
+    Object.assign(dbSubState, {
+      planId: 'plan_starter',
+      plan: DEFAULT_SAAS_PLANS[1],
+      billingSubscriptionId: 'sub_pdl_old',
+    });
+    paddleLineItemCreditMode = true;
+    const lineItemPreview = await paddleUpgradeSvc.previewCheckoutForTenant({
+      tenantId: 'tenant_pdl_upg',
+      input: { planCode: 'growth', billingInterval: 'monthly', extraSeats: 0 },
+    });
+    assert.equal(lineItemPreview.appliedCreditCents, 19897);
+    assert.equal(lineItemPreview.proratedNewPlanChargeCents, 39894);
+    assert.equal(lineItemPreview.estimatedDueTodayCents, 19997);
+    assert.equal(lineItemPreview.immediateTaxCents, 3600);
+    assert.equal(lineItemPreview.immediateTotalCents, 23597);
+    paddleLineItemCreditMode = false;
+    Object.assign(dbSubState, {
+      planId: 'plan_growth',
+      plan: DEFAULT_SAAS_PLANS[2],
+    });
 
     // Stale subscription.canceled webhook from old unregistered subscription MUST NOT downgrade Growth
     const staleOldCancelBody = JSON.stringify({
@@ -1284,7 +1342,11 @@ export const runPaymentBillingTests = async () => {
 
     const recordedPlanPatchPayloads: any[] = [];
     const recordedTransactionPayloads: any[] = [];
-    let mockAddonPreviewMode: 'normal' | 'null_immediate_100pct' | 'unapplied_100pct' = 'normal';
+    let mockAddonPreviewMode:
+      | 'normal'
+      | 'grand_total_credit'
+      | 'null_immediate_100pct'
+      | 'unapplied_100pct' = 'normal';
     let mockSubDiscount: { id: string; status: string } | null = null;
     let addon3dsRequired = false;
     const addOnDowngradeSvc = new PaymentGatewayService({
@@ -1300,6 +1362,27 @@ export const runPaymentBillingTests = async () => {
       fetchImpl: async (url, init) => {
         const method = String(init?.method || 'GET').toUpperCase();
         if (url === 'https://sandbox-api.paddle.com/subscriptions/sub_pdl_addon_1/preview') {
+          if (mockAddonPreviewMode === 'grand_total_credit') {
+            return jsonResponse({
+              data: {
+                immediate_transaction: {
+                  currency_code: 'USD',
+                  details: {
+                    totals: {
+                      subtotal: '40000',
+                      discount: '0',
+                      tax: '7200',
+                      total: '47200',
+                      credit: '5900',
+                      grand_total: '41300',
+                      grand_total_tax: '6300',
+                      currency_code: 'USD',
+                    },
+                  },
+                },
+              },
+            });
+          }
           if (mockAddonPreviewMode === 'null_immediate_100pct') {
             return jsonResponse({
               data: {
@@ -1456,8 +1539,21 @@ export const runPaymentBillingTests = async () => {
     assert.equal(firstSeatRes.requiresCheckout, true);
     assert.equal(firstSeatRes.sessionId, 'txn_addon_seats_1');
     assert.equal(firstSeatRes.customerAuthToken, 'cus_tok_addon_1');
+    assert.equal(recordedTransactionPayloads[0]?.items?.[0]?.price?.tax_mode, 'external');
+    assert.equal(recordedTransactionPayloads[0]?.items?.[0]?.price?.unit_price?.amount, '4200');
     assert.equal(dbSubState.purchasedExtraSeats, 0);
     assert.equal(recordedPlanPatchPayloads.length, 0);
+
+    // grand_total - grand_total_tax keeps immediateSubtotalCents strictly excluding tax even when credit adjusts totals
+    mockAddonPreviewMode = 'grand_total_credit';
+    const grandTotalSeatPreview = await addOnDowngradeSvc.previewExtraSeatAddOnForTenant(
+      'tenant_addon_1',
+      10
+    );
+    assert.equal(grandTotalSeatPreview.immediateSubtotalCents, 35000);
+    assert.equal(grandTotalSeatPreview.immediateTaxCents, 6300);
+    assert.equal(grandTotalSeatPreview.immediateTotalCents, 41300);
+    mockAddonPreviewMode = 'normal';
 
     const syncFirstRes = await addOnDowngradeSvc.syncTransactionForTenant(
       'tenant_addon_1',

@@ -1089,39 +1089,81 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     });
 
     const summary = res?.data?.update_summary;
-    const immediateTotals = res?.data?.immediate_transaction?.details?.totals;
+    const immediateTxn = res?.data?.immediate_transaction;
+    const immediateTotals = immediateTxn?.details?.totals;
     if (!summary && !immediateTotals) return null;
+
+    const lineItems = Array.isArray(immediateTxn?.details?.line_items)
+      ? immediateTxn.details.line_items
+      : [];
+    let positiveLineSubtotalsCents = 0;
+    let negativeLineSubtotalsCents = 0;
+    for (const li of lineItems) {
+      const liSub = Number(li?.totals?.subtotal ?? li?.unit_totals?.subtotal ?? NaN);
+      if (!Number.isFinite(liSub)) continue;
+      if (liSub > 0) positiveLineSubtotalsCents += Math.round(liSub);
+      else if (liSub < 0) negativeLineSubtotalsCents += Math.round(Math.abs(liSub));
+    }
 
     const resultAction = String(summary?.result?.action || '').trim().toLowerCase();
     const resultAmt = Math.max(0, parseOptionalInt(summary?.result?.amount) ?? 0);
     const creditObj = summary?.credit;
-    const unusedCreditCents = Math.max(0, parseOptionalInt(creditObj?.amount) ?? 0);
+    const summaryCreditCents = Math.max(0, parseOptionalInt(creditObj?.amount) ?? 0);
     const chargeAmt = Math.max(0, parseOptionalInt(summary?.charge?.amount) ?? 0);
 
-    const immediateTaxCents = Math.max(0, parseOptionalInt(immediateTotals?.tax) ?? 0);
+    const grandTotalCents = parseOptionalInt(immediateTotals?.grand_total);
+    const grandTotalTaxCents = parseOptionalInt(immediateTotals?.grand_total_tax);
+    const rawTaxCents = Math.max(0, parseOptionalInt(immediateTotals?.tax) ?? 0);
+    const totalsCreditCents = Math.max(0, parseOptionalInt(immediateTotals?.credit) ?? 0);
     const totalsSubtotal = Math.max(
       0,
       (parseOptionalInt(immediateTotals?.subtotal) ?? 0) -
         Math.max(0, parseOptionalInt(immediateTotals?.discount) ?? 0)
     );
+
     const immediateSubtotalCents =
       resultAction === 'credit'
         ? 0
-        : summary?.result
-          ? resultAmt
-          : totalsSubtotal;
+        : grandTotalCents !== null && grandTotalTaxCents !== null
+          ? Math.max(0, grandTotalCents - grandTotalTaxCents)
+          : summary?.result
+            ? resultAmt
+            : totalsSubtotal;
+    const immediateTaxCents =
+      resultAction === 'credit'
+        ? 0
+        : grandTotalTaxCents ?? rawTaxCents;
+    const lineDerivedCreditCents =
+      negativeLineSubtotalsCents > 0
+        ? negativeLineSubtotalsCents
+        : positiveLineSubtotalsCents > immediateSubtotalCents
+          ? positiveLineSubtotalsCents - immediateSubtotalCents
+          : totalsCreditCents > 0 &&
+              grandTotalCents !== null &&
+              grandTotalTaxCents !== null &&
+              totalsSubtotal > immediateSubtotalCents
+            ? totalsSubtotal - immediateSubtotalCents
+            : 0;
+    const unusedCreditCents = Math.max(summaryCreditCents, lineDerivedCreditCents);
     const rawChargeSubtotalCents =
-      chargeAmt > 0
-        ? chargeAmt
-        : resultAction === 'credit'
-          ? 0
-          : immediateSubtotalCents + unusedCreditCents;
+      resultAction === 'credit'
+        ? 0
+        : Math.max(
+            positiveLineSubtotalsCents,
+            chargeAmt,
+            immediateSubtotalCents + unusedCreditCents
+          );
     const immediateTotalCents =
       resultAction === 'credit'
         ? 0
-        : immediateSubtotalCents > 0 || !immediateTotals
-          ? immediateSubtotalCents + immediateTaxCents
-          : Math.max(0, parseOptionalInt(immediateTotals?.total) ?? immediateSubtotalCents + immediateTaxCents);
+        : grandTotalCents !== null
+          ? grandTotalCents
+          : immediateSubtotalCents > 0 || !immediateTotals
+            ? immediateSubtotalCents + immediateTaxCents
+            : Math.max(
+                0,
+                parseOptionalInt(immediateTotals?.total) ?? immediateSubtotalCents + immediateTaxCents
+              );
 
     const currencyCode = String(
       creditObj?.currency_code ||
@@ -1291,14 +1333,31 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
     let currencyCode = 'USD';
 
     if (immediateTotals) {
-      rawSubtotalCents = Math.max(0, parseOptionalInt(immediateTotals.subtotal) ?? 0);
+      const grandTotalCents = parseOptionalInt(immediateTotals.grand_total);
+      const grandTotalTaxCents = parseOptionalInt(immediateTotals.grand_total_tax);
+      const rawTaxCents = Math.max(0, parseOptionalInt(immediateTotals.tax) ?? 0);
+      const totalsCreditCents = Math.max(0, parseOptionalInt(immediateTotals.credit) ?? 0);
+      const totalsSubtotal = Math.max(0, parseOptionalInt(immediateTotals.subtotal) ?? 0);
       discountAmountCents = Math.max(0, parseOptionalInt(immediateTotals.discount) ?? 0);
-      immediateSubtotalCents = Math.max(0, rawSubtotalCents - discountAmountCents);
-      immediateTaxCents = Math.max(0, parseOptionalInt(immediateTotals.tax) ?? 0);
-      immediateTotalCents = Math.max(
-        0,
-        parseOptionalInt(immediateTotals.total) ?? immediateSubtotalCents + immediateTaxCents
-      );
+
+      if (grandTotalCents !== null && grandTotalTaxCents !== null) {
+        immediateTaxCents = grandTotalTaxCents;
+        immediateTotalCents = grandTotalCents;
+        immediateSubtotalCents = Math.max(0, grandTotalCents - grandTotalTaxCents);
+        rawSubtotalCents = Math.max(totalsSubtotal, immediateSubtotalCents + discountAmountCents);
+      } else {
+        rawSubtotalCents = totalsSubtotal;
+        const netBeforeCredit = Math.max(0, rawSubtotalCents - discountAmountCents);
+        immediateTaxCents = rawTaxCents;
+        immediateSubtotalCents =
+          totalsCreditCents > 0 && grandTotalCents !== null
+            ? Math.max(0, grandTotalCents - rawTaxCents)
+            : netBeforeCredit;
+        immediateTotalCents = Math.max(
+          0,
+          parseOptionalInt(immediateTotals.total) ?? immediateSubtotalCents + immediateTaxCents
+        );
+      }
       currencyCode = String(
         immediateTotals.currency_code ||
           previewRes?.data?.immediate_transaction?.currency_code ||
@@ -1409,7 +1468,7 @@ class PaddleBillingAdapter implements PaymentGatewayAdapter {
               name: params.itemName,
               description: params.itemDescription,
               billing_cycle: null,
-              tax_mode: 'account_setting',
+              tax_mode: 'external',
               unit_price: {
                 amount: amountStr,
                 currency_code: params.currencyCode || 'USD',
@@ -4376,10 +4435,12 @@ export class PaymentGatewayService {
     sessionId: string;
     customerAuthToken?: string | null;
     balanceAdjustmentCents?: number;
+    rawChargeSubtotalCents?: number;
     estimatedDueTodayCents?: number;
     immediateTotalCents?: number;
     targetSubtotalCents?: number;
     isPlanSwitch?: boolean;
+    isUpgradeCreditCheckout?: boolean;
     completedDirectly?: boolean;
     isDirectSubscriptionUpdate?: boolean;
   }> {
@@ -4689,12 +4750,14 @@ export class PaymentGatewayService {
         sessionId: fallback.sessionId,
         ...(customerAuthToken ? { customerAuthToken } : {}),
         balanceAdjustmentCents: creditSummary.appliedCreditCents,
+        rawChargeSubtotalCents: rawChargeCents,
         estimatedDueTodayCents: dueTodayCents,
         ...(creditSummary.immediateTotalCents !== undefined
           ? { immediateTotalCents: creditSummary.immediateTotalCents }
           : {}),
         targetSubtotalCents: resolved.targetSubtotalCents,
         isPlanSwitch: true,
+        isUpgradeCreditCheckout: true,
       };
     }
 
