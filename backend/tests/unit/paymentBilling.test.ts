@@ -4219,6 +4219,51 @@ export const runPaymentBillingTests = async () => {
       });
     });
     dbSubState.purchasedExtraSeats = 8;
+
+    // Active-users guard blocks reducing or canceling extra seats when active/invited users exceed remaining capacity
+    Object.assign(dbSubState, {
+      planId: 'plan_growth',
+      plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'growth') || DEFAULT_SAAS_PLANS[2],
+      billingStatus: 'active',
+      billingInterval: 'monthly',
+      purchasedExtraSeats: 8,
+    });
+    (prisma.user as any).count = async () => 20;
+    await assert.rejects(
+      () => seatCarrySvc.updateExtraSeatsForTenant('tenant_sec_1', 0),
+      (err: any) =>
+        err?.statusCode === 400 &&
+        err?.code === 'ACTIVE_USERS_EXCEED_SEAT_LIMIT' &&
+        String(err?.message || '').includes('at least 5')
+    );
+    await assert.rejects(
+      () => seatCarrySvc.updateExtraSeatsForTenant('tenant_sec_1', 3),
+      (err: any) =>
+        err?.statusCode === 400 &&
+        err?.code === 'ACTIVE_USERS_EXCEED_SEAT_LIMIT' &&
+        String(err?.message || '').includes('at least 2')
+    );
+
+    // Reducing to 3 extra seats succeeds once active users fit (15 + 3 >= 17), and scoped cancel('seats') preserves scheduled plan switches
+    (prisma.user as any).count = async () => 17;
+    const seatPartialReduce = await seatCarrySvc.updateExtraSeatsForTenant('tenant_sec_1', 3);
+    assert.equal(seatPartialReduce.scheduled, true);
+    assert.equal(seatPartialReduce.scheduledExtraSeats, 3);
+    dbSubState.scheduledPlanCode = 'starter';
+    dbSubState.scheduledBillingInterval = 'monthly';
+    dbSubState.scheduledExtraSeats = 0;
+    dbSubState.scheduledChangeEffectiveAt = sepFutureEnd;
+    sepRevokedSubUrls.length = 0;
+
+    await seatCarrySvc.cancelScheduledDowngradeForTenant('tenant_sec_1', { scope: 'seats' });
+    assert.ok(sepRevokedSubUrls.includes('https://sandbox-api.paddle.com/subscriptions/sub_sep_seats_2'));
+    assert.equal(dbSubState.scheduledPlanCode, 'starter');
+
+    await seatCarrySvc.cancelScheduledDowngradeForTenant('tenant_sec_1', { scope: 'plan' });
+    assert.equal(dbSubState.scheduledPlanCode, null);
+    assert.equal(dbSubState.scheduledChangeEffectiveAt, null);
+    (prisma.user as any).count = async () => 2;
+
     sepCancelledSubUrls.length = 0;
     await seatCarrySvc.cancelSubscriptionForTenant('tenant_sec_1', { immediately: false });
     assert.ok(sepCancelledSubUrls.includes('https://sandbox-api.paddle.com/subscriptions/sub_growth_only_1/cancel:next_billing_period'));

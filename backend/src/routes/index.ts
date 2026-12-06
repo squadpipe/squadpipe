@@ -2594,11 +2594,21 @@ router.post('/billing/schedule-downgrade', billingRateLimiter, requireBillingMan
 router.post('/billing/cancel-scheduled-downgrade', billingRateLimiter, requireBillingManager, async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
-    const result = await paymentGatewayService.cancelScheduledDowngradeForTenant(tenantId);
+    const rawScope = req.body?.scope;
+    const scope =
+      rawScope === 'plan' || rawScope === 'seats' || rawScope === 'all'
+        ? rawScope
+        : undefined;
+    const result = await paymentGatewayService.cancelScheduledDowngradeForTenant(tenantId, {
+      scope,
+    });
     res.json({
       success: true,
       data: result,
-      message: 'Scheduled downgrade cancelled. Your current plan will renew as normal.',
+      message:
+        result.scope === 'seats'
+          ? 'Scheduled seat reduction cancelled. Your extra seats will renew as normal.'
+          : 'Scheduled downgrade cancelled. Your current plan will renew as normal.',
     });
   } catch (error: any) {
     sendControllerError(res, error, 500, 'Failed to cancel scheduled downgrade');

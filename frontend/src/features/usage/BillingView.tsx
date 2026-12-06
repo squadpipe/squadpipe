@@ -14,14 +14,14 @@ import {
   Loader2,
   Lock,
   MessageSquare,
-  Minus,
-  Plus,
   PlusCircle,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
   Tag,
+  UserMinus,
   Users,
   Wallet,
   X,
@@ -66,6 +66,7 @@ interface BillingViewProps {
   showToast: (title: string, message: string, icon?: string) => void;
   canManageBilling?: boolean;
   onOpenUsage?: () => void;
+  onOpenUsers?: () => void;
   onOpenSupport?: () => void;
   scrollToPlansNonce?: number;
   onConsumedPlansScroll?: () => void;
@@ -129,6 +130,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   showToast,
   canManageBilling: canManageBillingProp = false,
   onOpenUsage,
+  onOpenUsers,
   onOpenSupport,
   scrollToPlansNonce = 0,
   onConsumedPlansScroll,
@@ -144,8 +146,20 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [confirmCustomSwitch, setConfirmCustomSwitch] = useState(false);
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>('monthly');
   const [activeTab, setActiveTab] = useState<'plans' | 'addons' | 'history'>('plans');
-  const [pendingExtraSeats, setPendingExtraSeats] = useState<number>(0);
+  const [seatPanelTab, setSeatPanelTab] = useState<'add' | 'reduce'>('add');
+  const [seatsToAdd, setSeatsToAdd] = useState<number>(1);
+  const [seatsToRemove, setSeatsToRemove] = useState<number>(1);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+
+  // Seat Reduction / Cancellation Confirmation Modal State
+  const [seatReductionModalOpen, setSeatReductionModalOpen] = useState(false);
+  const [seatReductionTarget, setSeatReductionTarget] = useState<{
+    targetExtraSeats: number;
+    removeCount: number;
+    isFullCancel: boolean;
+  } | null>(null);
+  const [seatReductionSubmitting, setSeatReductionSubmitting] = useState(false);
+  const [seatReductionServerError, setSeatReductionServerError] = useState<string | null>(null);
 
   // Upgrade & Balance Adjustment Preview Modal State
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
@@ -172,7 +186,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
     planCode: 'starter' | 'growth' | 'enterprise';
     billingInterval: 'monthly' | 'annual';
     extraSeats: number;
-    isSeatReductionOnly?: boolean;
   } | null>(null);
 
   // In-app Cancel Subscription Modal State
@@ -236,7 +249,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
         if (aiRes.status === 'fulfilled' && aiRes.value.data?.data) {
           const usagePayload = aiRes.value.data.data as AiUsageSummaryResponse;
           setAiUsage(usagePayload);
-          setPendingExtraSeats(usagePayload.limits?.purchasedExtraSeats ?? 0);
+          const fetchedExtra = usagePayload.limits?.purchasedExtraSeats ?? 0;
+          setSeatsToAdd(1);
+          setSeatsToRemove((prev) =>
+            fetchedExtra <= 0 ? 1 : Math.min(Math.max(1, prev), fetchedExtra)
+          );
+          if (fetchedExtra <= 0) {
+            setSeatPanelTab('add');
+          }
           if (
             !intervalInitializedRef.current &&
             (usagePayload.billing?.interval === 'annual' ||
@@ -800,7 +820,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
     planCode: 'starter' | 'growth' | 'enterprise';
     billingInterval: 'monthly' | 'annual';
     extraSeats: number;
-    isSeatReductionOnly?: boolean;
   }) => {
     setDowngradeTarget(target);
     setDowngradeModalOpen(true);
@@ -814,7 +833,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
       const res = await apiClient.post('/billing/schedule-downgrade', {
         planCode: downgradeTarget.planCode,
         billingInterval: downgradeTarget.billingInterval,
-        extraSeats: downgradeTarget.isSeatReductionOnly ? downgradeTarget.extraSeats : 0,
+        extraSeats: 0,
       });
       showToast(
         'Downgrade Scheduled',
@@ -835,21 +854,34 @@ export const BillingView: React.FC<BillingViewProps> = ({
     }
   };
 
-  const handleCancelScheduledDowngrade = async () => {
-    if (!requireBillingPermission('cancel a scheduled plan change')) return;
-    setBusyAction('cancel_scheduled_downgrade');
+  const cancelScheduledChangeByScope = async (scope: 'plan' | 'seats') => {
+    if (
+      !requireBillingPermission(
+        scope === 'seats' ? 'cancel a scheduled seat change' : 'cancel a scheduled plan change'
+      )
+    ) {
+      return;
+    }
+    setBusyAction(scope === 'seats' ? 'cancel_scheduled_seats' : 'cancel_scheduled_downgrade');
     try {
-      const res = await apiClient.post('/billing/cancel-scheduled-downgrade', {});
+      const res = await apiClient.post('/billing/cancel-scheduled-downgrade', { scope });
       showToast(
-        'Scheduled Downgrade Cancelled',
-        res.data?.message || 'Your current plan will renew normally.',
+        scope === 'seats' ? 'Scheduled Seat Change Cancelled' : 'Scheduled Downgrade Cancelled',
+        res.data?.message ||
+          (scope === 'seats'
+            ? 'Your extra team seats will renew normally.'
+            : 'Your current plan will renew normally.'),
         'success'
       );
       await loadBillingData({ syncSubscriptionFirst: false });
     } catch (err: any) {
       showToast(
         'Update Failed',
-        err?.response?.data?.message || err?.message || 'Unable to cancel scheduled downgrade.',
+        err?.response?.data?.message ||
+          err?.message ||
+          (scope === 'seats'
+            ? 'Unable to cancel scheduled seat change.'
+            : 'Unable to cancel scheduled downgrade.'),
         'error'
       );
       await loadBillingData({ syncSubscriptionFirst: false });
@@ -858,32 +890,63 @@ export const BillingView: React.FC<BillingViewProps> = ({
     }
   };
 
-  const handleSeatAdjustmentSubmit = async () => {
-    if (!requireBillingPermission('adjust workspace seats')) return;
-    const planCode = aiUsage?.limits?.planCode;
-    if (planCode !== 'starter' && planCode !== 'growth' && planCode !== 'enterprise') {
-      return;
-    }
+  const handleCancelScheduledDowngrade = async () => {
+    await cancelScheduledChangeByScope('plan');
+  };
 
-    const currentSeats = aiUsage?.limits?.purchasedExtraSeats ?? 0;
-    const currentInterval: 'monthly' | 'annual' =
-      billingInfo?.seatSubscription?.billingInterval ||
-      (aiUsage?.billing?.interval === 'annual' ? 'annual' : billingInterval);
+  const handleCancelScheduledSeatChange = async () => {
+    await cancelScheduledChangeByScope('seats');
+  };
 
-    // Increasing extra seats is a pure add-on on the existing subscription (no base plan checkout / balance adjustment)
-    if (pendingExtraSeats > currentSeats) {
-      await openSeatAddOnModal(pendingExtraSeats);
-      return;
-    }
+  const openSeatReductionModal = (targetExtraSeats: number) => {
+    if (!requireBillingPermission('reduce or cancel extra team seats')) return;
+    const clampedTarget = Math.max(0, Math.min(currentExtraSeats, Math.floor(targetExtraSeats)));
+    if (clampedTarget >= currentExtraSeats) return;
+    const removeCount = currentExtraSeats - clampedTarget;
+    setSeatReductionServerError(null);
+    setSeatReductionTarget({
+      targetExtraSeats: clampedTarget,
+      removeCount,
+      isFullCancel: clampedTarget === 0,
+    });
+    setSeatReductionModalOpen(true);
+  };
 
-    // Reducing extra seats is a downgrade -> schedules cleanly for end of current billing period
-    if (pendingExtraSeats < currentSeats) {
-      openDowngradeModal({
-        planCode,
-        billingInterval: currentInterval,
-        extraSeats: pendingExtraSeats,
-        isSeatReductionOnly: true,
+  const handleConfirmSeatReduction = async () => {
+    if (!requireBillingPermission('reduce or cancel extra team seats')) return;
+    if (!seatReductionTarget) return;
+    setSeatReductionSubmitting(true);
+    setSeatReductionServerError(null);
+    try {
+      const res = await apiClient.post('/billing/extra-seats', {
+        extraSeats: seatReductionTarget.targetExtraSeats,
       });
+      showToast(
+        seatReductionTarget.isFullCancel
+          ? 'Extra Seats Cancellation Scheduled'
+          : 'Seat Reduction Scheduled',
+        res.data?.message ||
+          'Your extra seat change will take effect at the end of the current seat billing cycle.',
+        'info'
+      );
+      setSeatReductionModalOpen(false);
+      setSeatReductionTarget(null);
+      await loadBillingData({ syncSubscriptionFirst: false });
+    } catch (err: any) {
+      const errCode = err?.response?.data?.code;
+      const errMsg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Unable to schedule extra seat reduction.';
+      if (errCode === 'ACTIVE_USERS_EXCEED_SEAT_LIMIT') {
+        setSeatReductionServerError(errMsg);
+        await loadBillingData({ syncSubscriptionFirst: false });
+      } else {
+        showToast('Seat Update Failed', errMsg, 'error');
+        setSeatReductionModalOpen(false);
+      }
+    } finally {
+      setSeatReductionSubmitting(false);
     }
   };
 
@@ -1095,7 +1158,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
       currentPlanCode === 'enterprise');
   const isSubscriptionActive = billingInfo?.status === 'active';
   const isCancelScheduled = Boolean(isSubscriptionActive && billingInfo?.cancelAtPeriodEnd);
-  const scheduledChange = billingInfo?.scheduledChange || null;
+  const activeIntervalValue: 'monthly' | 'annual' =
+    billingInfo?.interval === 'annual' ? 'annual' : 'monthly';
+  const rawScheduledChange = billingInfo?.scheduledChange || null;
+  const scheduledChange =
+    rawScheduledChange &&
+    (rawScheduledChange.planCode !== currentPlanCode ||
+      rawScheduledChange.billingInterval !== activeIntervalValue)
+      ? rawScheduledChange
+      : null;
+  const scheduledSeatChange = billingInfo?.scheduledSeatChange || null;
   const seatSubscription = billingInfo?.seatSubscription || null;
   const isSubscriptionPastDue = billingInfo?.status === 'past_due';
   const isSubscriptionOnHold = billingInfo?.status === 'on_hold';
@@ -1158,10 +1230,39 @@ export const BillingView: React.FC<BillingViewProps> = ({
             : `$${Math.round((currentPlanRow.priceMonthlyCents || 0) / 100).toLocaleString()}/mo`
           : '';
 
-  const seatDelta = pendingExtraSeats - currentExtraSeats;
+  const activeUsersCount = lim?.usage?.users ?? 0;
+  const includedUsersCount = lim?.includedUsers ?? 0;
+  const totalSeatCapacity = includedUsersCount + currentExtraSeats;
+  const openSeatCapacity = Math.max(0, totalSeatCapacity - activeUsersCount);
+  const scheduledSeatTarget =
+    seatSubscription?.scheduledSeats !== null && seatSubscription?.scheduledSeats !== undefined
+      ? seatSubscription.scheduledSeats
+      : scheduledSeatChange?.targetExtraSeats ?? null;
+  const scheduledSeatEffectiveAt =
+    seatSubscription?.scheduledEffectiveAt || scheduledSeatChange?.effectiveAt || null;
+  const isSeatCancelScheduled = Boolean(
+    currentExtraSeats > 0 &&
+      (seatSubscription?.cancelAtPeriodEnd || scheduledSeatTarget === 0)
+  );
+  const hasPendingSeatReduction = Boolean(
+    currentExtraSeats > 0 &&
+      (isSeatCancelScheduled ||
+        (scheduledSeatTarget !== null && scheduledSeatTarget < currentExtraSeats))
+  );
+
+  const cleanSeatsToAdd = Math.max(1, Math.floor(Number.isFinite(seatsToAdd) ? seatsToAdd : 1));
+  const cleanSeatsToRemove =
+    currentExtraSeats > 0
+      ? Math.min(currentExtraSeats, Math.max(1, Math.floor(Number.isFinite(seatsToRemove) ? seatsToRemove : 1)))
+      : 0;
+  const targetPartialExtraSeats = Math.max(0, currentExtraSeats - cleanSeatsToRemove);
+  const partialReductionCapacity = includedUsersCount + targetPartialExtraSeats;
+  const excessUsersForPartial = Math.max(0, activeUsersCount - partialReductionCapacity);
+  const excessUsersForCancelAll = Math.max(0, activeUsersCount - includedUsersCount);
+
   const seatPercent =
     effectiveSeatCap && effectiveSeatCap > 0
-      ? Math.min(100, Math.round(((lim?.usage?.users ?? 0) / effectiveSeatCap) * 100))
+      ? Math.min(100, Math.round((activeUsersCount / effectiveSeatCap) * 100))
       : 0;
 
   const billingTabs: Array<DetailTabItem<'plans' | 'addons' | 'history'>> = [
@@ -1288,8 +1389,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
       title: 'Scheduled End-of-Cycle Plan Change',
       message: `Switching to ${scheduledChange.planName} (${
         scheduledChange.billingInterval === 'annual' ? 'Annual' : 'Monthly'
-      }${
-        scheduledChange.extraSeats > 0 ? ` + ${scheduledChange.extraSeats} seats` : ''
       }) on ${new Date(scheduledChange.effectiveAt).toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
@@ -2338,18 +2437,21 @@ export const BillingView: React.FC<BillingViewProps> = ({
           ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
         {/* Extra Seats Add-On Card */}
-        <div
-          className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 flex flex-col justify-between gap-4"
-        >
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-slate-100 text-slate-700">
+        <div className="bg-white rounded-2xl border border-slate-200/90 card-shadow p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-slate-100 text-slate-700">
                   <Users className="w-4 h-4" />
                 </div>
-                <h3 className="text-sm font-bold text-slate-900">Extra Team Seats</h3>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Extra Team Seats</h3>
+                  <p className="text-[11px] text-slate-500">
+                    Standalone recurring seat add-on · independent from plan switches
+                  </p>
+                </div>
               </div>
-              <span className="text-[11px] font-mono font-semibold text-slate-600">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-mono font-semibold text-slate-700">
                 {seatBillingInterval === 'annual'
                   ? '+$29/mo per seat ($348/yr)'
                   : '+$35/mo per seat'}
@@ -2358,75 +2460,417 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
             {isPaidSelfServePlan && supportsExtraSeats ? (
               <>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Your <strong>{currentPlanName}</strong> plan includes{' '}
-                  <strong>{lim?.includedUsers ?? 0} seats</strong>. Extra team seats run on their own separate recurring add-on subscription, completely independent from plan upgrades and downgrades (canceling your workspace plan cancels extra seats together).
-                </p>
-
-                <div className="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-[11px] text-slate-500">Extra seats on your plan</div>
-                    <div className="text-sm font-bold text-slate-900 mt-0.5">
-                      {pendingExtraSeats} extra seat{pendingExtraSeats === 1 ? '' : 's'}{' '}
-                      <span className="text-xs font-normal text-slate-500">
-                        ({(lim?.includedUsers ?? 0) + pendingExtraSeats} total team seats)
-                      </span>
+                {/* Team Seat Capacity Summary */}
+                <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="bg-white rounded-lg border border-slate-200/70 px-2.5 py-2">
+                      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                        Plan Included
+                      </div>
+                      <div className="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">
+                        {includedUsersCount}
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate">{currentPlanName}</div>
+                    </div>
+                    <div className="bg-white rounded-lg border border-slate-200/70 px-2.5 py-2">
+                      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                        Purchased Extra
+                      </div>
+                      <div className="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">
+                        {currentExtraSeats}
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate">
+                        {currentExtraSeats > 0
+                          ? `${formatUsdFromCents(currentExtraSeats * activeSeatUnitCents)}/mo`
+                          : 'None active'}
+                      </div>
+                    </div>
+                    <div className="bg-white rounded-lg border border-slate-200/70 px-2.5 py-2">
+                      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                        Active Users
+                      </div>
+                      <div className="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">
+                        {activeUsersCount}{' '}
+                        <span className="text-[11px] font-normal text-slate-500">
+                          / {totalSeatCapacity}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate">
+                        {openSeatCapacity} open seat{openSeatCapacity === 1 ? '' : 's'}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="inline-flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPendingExtraSeats((v) => Math.max(0, v - 1))}
-                      disabled={!hasBillingPermission || pendingExtraSeats <= 0 || busyAction === 'extra_seats' || isSubscriptionSuspended}
-                      className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center cursor-pointer"
-                      title={!hasBillingPermission ? 'Super Admin billing permission required' : 'Decrease extra seats'}
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      inputMode="numeric"
-                      aria-label="Extra team seats"
-                      value={pendingExtraSeats}
-                      onChange={(e) => {
-                        const raw = e.target.value.trim();
-                        if (raw === '') {
-                          setPendingExtraSeats(0);
-                          return;
-                        }
-                        const parsed = Number.parseInt(raw, 10);
-                        if (Number.isFinite(parsed)) {
-                          setPendingExtraSeats(Math.max(0, parsed));
-                        }
-                      }}
-                      disabled={!hasBillingPermission || busyAction === 'extra_seats' || isSubscriptionSuspended}
-                      className="w-16 h-8 px-1.5 rounded-lg border border-slate-200 bg-white text-center font-mono font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-400"
+                  <div className="w-full h-1.5 rounded-full bg-slate-200/80 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        seatPercent >= 95 ? 'bg-amber-500' : 'bg-emerald-500'
+                      }`}
+                      style={{ width: `${Math.min(100, Math.max(0, seatPercent))}%` }}
                     />
+                  </div>
+
+                  {currentExtraSeats > 0 && seatSubscription?.currentPeriodEnd && (
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                      <span>
+                        Extra seat subscription ({seatBillingInterval === 'annual' ? 'Annual' : 'Monthly'})
+                      </span>
+                      <span className="font-medium text-slate-700">
+                        {isSeatCancelScheduled ? 'Ends ' : 'Renews '}
+                        {new Date(seatSubscription.currentPeriodEnd).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Scheduled Seat Reduction / Cancellation Banner (Seat-Only — Never touches Plan Card) */}
+                {hasPendingSeatReduction && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2">
+                        <Calendar className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div className="space-y-0.5">
+                          <div className="text-[12px] font-bold text-amber-950">
+                            {isSeatCancelScheduled
+                              ? 'Scheduled: Cancel All Extra Seats'
+                              : `Scheduled: Reduce Extra Seats to ${scheduledSeatTarget ?? 0}`}
+                          </div>
+                          <p className="text-[11px] text-amber-900 leading-relaxed">
+                            Your workspace stays at <strong>{totalSeatCapacity} total seats</strong> through{' '}
+                            <strong>
+                              {scheduledSeatEffectiveAt
+                                ? new Date(scheduledSeatEffectiveAt).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric',
+                                  })
+                                : 'the end of your seat cycle'}
+                            </strong>
+                            , then drops to{' '}
+                            <strong>
+                              {includedUsersCount + (scheduledSeatTarget ?? 0)} total seat
+                              {includedUsersCount + (scheduledSeatTarget ?? 0) === 1 ? '' : 's'}
+                            </strong>
+                            .
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end">
+                      <button
+                        type="button"
+                        disabled={!hasBillingPermission || busyAction === 'cancel_scheduled_seats'}
+                        onClick={() => void handleCancelScheduledSeatChange()}
+                        title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                        className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        {busyAction === 'cancel_scheduled_seats' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        )}
+                        <span>Keep All {currentExtraSeats} Extra Seats</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Segmented Action Switcher: Add vs Reduce/Cancel */}
+                {currentExtraSeats > 0 && (
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
                     <button
                       type="button"
-                      onClick={() => setPendingExtraSeats((v) => v + 1)}
+                      onClick={() => setSeatPanelTab('add')}
+                      className={`py-1.5 px-3 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                        seatPanelTab === 'add'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <PlusCircle className="w-3.5 h-3.5 text-brand-600" />
+                      <span>Add Seats</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSeatPanelTab('reduce')}
+                      className={`py-1.5 px-3 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                        seatPanelTab === 'reduce'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <UserMinus className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Reduce or Cancel Seats</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Panel A: Add Seats */}
+                {(seatPanelTab === 'add' || currentExtraSeats === 0) && (
+                  <div className="rounded-xl border border-slate-200/90 bg-white p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-slate-700">
+                        Seats to add immediately
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {[1, 2, 5, 10].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            disabled={!hasBillingPermission || isSubscriptionSuspended || activeSeatAddOnComingSoon}
+                            onClick={() => setSeatsToAdd(preset)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                              cleanSeatsToAdd === preset
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            +{preset}
+                          </button>
+                        ))}
+                        <input
+                          type="number"
+                          min={1}
+                          step={1}
+                          inputMode="numeric"
+                          aria-label="Number of extra seats to add"
+                          value={seatsToAdd}
+                          onChange={(e) => {
+                            const parsed = Number.parseInt(e.target.value, 10);
+                            setSeatsToAdd(Number.isFinite(parsed) && parsed > 0 ? parsed : 1);
+                          }}
+                          disabled={!hasBillingPermission || isSubscriptionSuspended || activeSeatAddOnComingSoon}
+                          className="w-16 h-7 px-2 rounded-lg border border-slate-200 bg-white text-center font-mono font-bold text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-slate-50 border border-slate-200/70 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="text-slate-600">
+                        New total:{' '}
+                        <strong className="text-slate-900">
+                          {currentExtraSeats + cleanSeatsToAdd} extra
+                        </strong>{' '}
+                        ({totalSeatCapacity + cleanSeatsToAdd} total workspace seats)
+                      </div>
+                      <div className="font-semibold text-brand-700 tabular-nums">
+                        +{formatUsdFromCents(cleanSeatsToAdd * activeSeatUnitCents)}/mo
+                        {seatBillingInterval === 'annual'
+                          ? ` (${formatUsdFromCents(cleanSeatsToAdd * 34800)}/yr)`
+                          : ''}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
                       disabled={
                         !hasBillingPermission ||
                         busyAction === 'extra_seats' ||
                         isSubscriptionSuspended ||
-                        (pendingExtraSeats >= currentExtraSeats && activeSeatAddOnComingSoon)
+                        activeSeatAddOnComingSoon
                       }
-                      className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center cursor-pointer"
+                      onClick={() => void openSeatAddOnModal(currentExtraSeats + cleanSeatsToAdd)}
                       title={
                         !hasBillingPermission
                           ? 'Super Admin billing permission required'
-                          : pendingExtraSeats >= currentExtraSeats && activeSeatAddOnComingSoon
+                          : activeSeatAddOnComingSoon
                             ? 'Additional seats coming soon'
-                            : 'Add extra seat'
+                            : undefined
                       }
+                      className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-xs inline-flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed transition-colors"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      {activeSeatAddOnComingSoon ? (
+                        <Lock className="w-3.5 h-3.5" />
+                      ) : (
+                        <PlusCircle className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {activeSeatAddOnComingSoon
+                          ? 'Extra Seat Add-On Coming Soon'
+                          : `Add +${cleanSeatsToAdd} Extra Seat${cleanSeatsToAdd === 1 ? '' : 's'}`}
+                      </span>
                     </button>
                   </div>
-                </div>
+                )}
+
+                {/* Panel B: Reduce / Cancel Extra Seats with Active Users Guard */}
+                {seatPanelTab === 'reduce' && currentExtraSeats > 0 && (
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[11px] font-semibold text-slate-800">
+                            Reduce purchased extra seats
+                          </div>
+                          <div className="text-[10.5px] text-slate-500">
+                            Takes effect at the end of your current seat billing cycle
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {[1, 2, 5]
+                            .filter((preset) => preset <= currentExtraSeats)
+                            .map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                disabled={!hasBillingPermission || isSubscriptionSuspended}
+                                onClick={() => setSeatsToRemove(preset)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                  cleanSeatsToRemove === preset
+                                    ? 'bg-slate-900 text-white border-slate-900'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                                }`}
+                              >
+                                -{preset}
+                              </button>
+                            ))}
+                          <input
+                            type="number"
+                            min={1}
+                            max={currentExtraSeats}
+                            step={1}
+                            inputMode="numeric"
+                            aria-label="Number of extra seats to remove"
+                            value={cleanSeatsToRemove}
+                            onChange={(e) => {
+                              const parsed = Number.parseInt(e.target.value, 10);
+                              const clamped = Number.isFinite(parsed)
+                                ? Math.min(currentExtraSeats, Math.max(1, parsed))
+                                : 1;
+                              setSeatsToRemove(clamped);
+                            }}
+                            disabled={!hasBillingPermission || isSubscriptionSuspended}
+                            className="w-16 h-7 px-2 rounded-lg border border-slate-200 bg-white text-center font-mono font-bold text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-400"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg bg-slate-50 border border-slate-200/70 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="text-slate-600">
+                          Remaining next cycle:{' '}
+                          <strong className="text-slate-900">
+                            {targetPartialExtraSeats} extra
+                          </strong>{' '}
+                          ({partialReductionCapacity} total seats)
+                        </div>
+                        <div className="font-semibold text-emerald-700 tabular-nums">
+                          Saves {formatUsdFromCents(cleanSeatsToRemove * activeSeatUnitCents)}/mo
+                        </div>
+                      </div>
+
+                      {excessUsersForPartial > 0 ? (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 space-y-2">
+                          <div className="flex items-start gap-2 text-[11px] text-rose-900">
+                            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                            <div className="space-y-0.5 leading-relaxed">
+                              <div className="font-bold">
+                                Active team users block this reduction
+                              </div>
+                              <div>
+                                Your workspace has <strong>{activeUsersCount}</strong> active or invited team{' '}
+                                {activeUsersCount === 1 ? 'user' : 'users'}, exceeding the{' '}
+                                <strong>{partialReductionCapacity} total seats</strong> remaining after this change.
+                                Remove or suspend at least{' '}
+                                <strong>
+                                  {excessUsersForPartial} user{excessUsersForPartial === 1 ? '' : 's'}
+                                </strong>{' '}
+                                in Team Management first.
+                              </div>
+                            </div>
+                          </div>
+                          {onOpenUsers && (
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={onOpenUsers}
+                                className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                <Users className="w-3.5 h-3.5" />
+                                <span>Open Team Management</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={
+                            !hasBillingPermission ||
+                            isSubscriptionSuspended ||
+                            seatReductionSubmitting ||
+                            (hasPendingSeatReduction && scheduledSeatTarget === targetPartialExtraSeats)
+                          }
+                          onClick={() => openSeatReductionModal(targetPartialExtraSeats)}
+                          title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                          className="w-full py-2 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Calendar className="w-3.5 h-3.5 text-slate-600" />
+                          <span>
+                            {hasPendingSeatReduction && scheduledSeatTarget === targetPartialExtraSeats
+                              ? `Already Scheduled (${targetPartialExtraSeats} Extra)`
+                              : targetPartialExtraSeats === 0
+                                ? 'Schedule Cancellation of All Extra Seats'
+                                : `Schedule Reduction (-${cleanSeatsToRemove} Seat${cleanSeatsToRemove === 1 ? '' : 's'})`}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Full Cancellation of Extra Seats Subscription */}
+                    <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-3.5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[11px] font-bold text-slate-900">
+                            Cancel Extra Seats Subscription
+                          </div>
+                          <div className="text-[10.5px] text-slate-600">
+                            Drops all {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} at cycle end; keeps {currentPlanName} ({includedUsersCount} seats) active
+                          </div>
+                        </div>
+                        {!isSeatCancelScheduled && excessUsersForCancelAll === 0 && (
+                          <button
+                            type="button"
+                            disabled={!hasBillingPermission || isSubscriptionSuspended || seatReductionSubmitting}
+                            onClick={() => openSeatReductionModal(0)}
+                            title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
+                            className="px-3 py-1.5 rounded-lg border border-rose-300 bg-white hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <UserMinus className="w-3.5 h-3.5" />
+                            <span>Cancel Extra Seats</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {excessUsersForCancelAll > 0 && (
+                        <div className="rounded-lg border border-rose-200 bg-white/90 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-900">
+                          <span>
+                            Cannot cancel all extra seats: <strong>{activeUsersCount} active/invited users</strong> exceed your{' '}
+                            <strong>{includedUsersCount} included {currentPlanName} seats</strong>. Remove at least{' '}
+                            <strong>
+                              {excessUsersForCancelAll} user{excessUsersForCancelAll === 1 ? '' : 's'}
+                            </strong>{' '}
+                            first.
+                          </span>
+                          {onOpenUsers && (
+                            <button
+                              type="button"
+                              onClick={onOpenUsers}
+                              className="px-2.5 py-1 rounded-md bg-rose-700 hover:bg-rose-800 text-white font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                            >
+                              <span>Manage Team Users</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </>
             ) : (
               <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
@@ -2436,99 +2880,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
               </p>
             )}
           </div>
-
-          {isPaidSelfServePlan && supportsExtraSeats && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-              <div className="text-[11px] text-slate-600">
-                {seatDelta > 0 ? (
-                  <span className="font-semibold text-brand-700">
-                    +{seatDelta} seat{seatDelta === 1 ? '' : 's'} (+
-                    {formatUsdFromCents(seatDelta * activeSeatUnitCents)}/mo
-                    {seatBillingInterval === 'annual'
-                      ? `, billed +${formatUsdFromCents(seatDelta * 34800)}/yr`
-                      : ''}
-                    )
-                  </span>
-                ) : seatDelta < 0 ? (
-                  <span className="font-semibold text-slate-700">
-                    {seatDelta} seat{Math.abs(seatDelta) === 1 ? '' : 's'} (applies after this cycle)
-                  </span>
-                ) : activeSeatAddOnComingSoon ? (
-                  <span>
-                    Currently {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} active · Additional seats coming soon
-                  </span>
-                ) : (
-                  <span>
-                    Currently {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} active
-                    {seatSubscription?.currentPeriodEnd
-                      ? ` · renews ${new Date(seatSubscription.currentPeriodEnd).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
-                      : ''}
-                  </span>
-                )}
-              </div>
-
-              {(seatSubscription &&
-                seatSubscription.scheduledSeats !== null &&
-                seatSubscription.scheduledSeats < currentExtraSeats &&
-                seatDelta === 0) ||
-              (scheduledChange &&
-                scheduledChange.planCode === currentPlanCode &&
-                scheduledChange.extraSeats < currentExtraSeats &&
-                seatDelta === 0) ? (
-                <div className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold">
-                  Scheduled drop to{' '}
-                  {seatSubscription?.scheduledSeats !== null &&
-                  seatSubscription?.scheduledSeats !== undefined
-                    ? seatSubscription.scheduledSeats
-                    : scheduledChange?.extraSeats ?? 0}{' '}
-                  extra seat
-                  {(seatSubscription?.scheduledSeats ?? scheduledChange?.extraSeats ?? 0) === 1
-                    ? ''
-                    : 's'}{' '}
-                  on{' '}
-                  {new Date(
-                    seatSubscription?.scheduledEffectiveAt ||
-                      scheduledChange?.effectiveAt ||
-                      Date.now()
-                  ).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                  })}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  disabled={
-                    !hasBillingPermission ||
-                    seatDelta === 0 ||
-                    busyAction === 'extra_seats' ||
-                    isSubscriptionSuspended ||
-                    (seatDelta > 0 && activeSeatAddOnComingSoon)
-                  }
-                  onClick={() => void handleSeatAdjustmentSubmit()}
-                  title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                  className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-100 disabled:text-slate-400 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                >
-                  {busyAction === 'extra_seats' ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : seatDelta > 0 && activeSeatAddOnComingSoon ? (
-                    <Lock className="w-3.5 h-3.5" />
-                  ) : seatDelta > 0 ? (
-                    <PlusCircle className="w-3.5 h-3.5" />
-                  ) : null}
-                  <span>
-                    {seatDelta > 0 && activeSeatAddOnComingSoon
-                      ? 'Coming Soon'
-                      : seatDelta > 0
-                        ? `Add +${seatDelta} Seat${seatDelta === 1 ? '' : 's'}`
-                        : seatDelta < 0
-                          ? 'Schedule Seat Reduction'
-                          : 'No Seat Change'}
-                  </span>
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Non-Expiring AI Credit Top-Ups Card */}
@@ -3573,12 +3924,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-amber-600" />
                 <h3 className="text-sm font-bold text-slate-900">
-                  {downgradeTarget.isSeatReductionOnly
-                    ? 'Schedule Seat Reduction'
-                    : billingInfo?.interval === 'annual' &&
-                        downgradeTarget.billingInterval === 'monthly'
-                      ? `Switch to ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (Monthly) After Annual Ends`
-                      : `Downgrade to ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}`}
+                  {billingInfo?.interval === 'annual' &&
+                      downgradeTarget.billingInterval === 'monthly'
+                    ? `Switch to ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (Monthly) After Annual Ends`
+                    : `Downgrade to ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}`}
                 </h3>
               </div>
               <button
@@ -3616,8 +3965,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 </p>
               </div>
 
-              {!downgradeTarget.isSeatReductionOnly &&
-                currentExtraSeats > 0 &&
+              {currentExtraSeats > 0 &&
                 supportsExtraSeatsForPlan(downgradeTarget.planCode) && (
                   <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-[11px] text-emerald-900 leading-relaxed">
                     Your <strong>{currentExtraSeats}</strong> separate Extra Team Seat
@@ -3644,11 +3992,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <span className="font-bold text-brand-700">
                     {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (
                     {downgradeTarget.billingInterval === 'annual' ? 'Annual' : 'Monthly'}
-                    {downgradeTarget.isSeatReductionOnly
-                      ? ` · ${(getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0) + downgradeTarget.extraSeats} seats (${getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0} + ${downgradeTarget.extraSeats} extra)`
-                      : currentExtraSeats > 0
-                        ? ` · ${(getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0) + currentExtraSeats} seats (${getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0} + ${currentExtraSeats} separate)`
-                        : ''}
+                    {currentExtraSeats > 0
+                      ? ` · ${(getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0) + currentExtraSeats} seats (${getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0} + ${currentExtraSeats} separate)`
+                      : ''}
                     )
                   </span>
                 </div>
@@ -3675,14 +4021,159 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {schedulingDowngrade && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>
-                  {downgradeTarget.isSeatReductionOnly
-                    ? 'Confirm Scheduled Reduction'
-                    : 'Schedule Downgrade'}
-                </span>
+                <span>Schedule Downgrade</span>
               </button>
             </div>
           </div>
+          </div>
+        </ModalPortal>
+      )}
+
+      {/* MODAL 5: Seat Reduction / Cancellation Confirmation Modal */}
+      {seatReductionModalOpen && seatReductionTarget && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+            onClick={() => !seatReductionSubmitting && setSeatReductionModalOpen(false)}
+          >
+            <div
+              className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden text-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <UserMinus
+                    className={`w-4 h-4 ${
+                      seatReductionTarget.isFullCancel ? 'text-rose-600' : 'text-amber-600'
+                    }`}
+                  />
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {seatReductionTarget.isFullCancel
+                      ? 'Cancel Extra Team Seats'
+                      : `Schedule Seat Reduction (-${seatReductionTarget.removeCount})`}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  disabled={seatReductionSubmitting}
+                  onClick={() => setSeatReductionModalOpen(false)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                {seatReductionServerError ? (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 space-y-2 text-rose-900">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="space-y-1 text-[11px] leading-relaxed">
+                        <div className="font-bold">Active Team Users Must Be Removed First</div>
+                        <p>{seatReductionServerError}</p>
+                      </div>
+                    </div>
+                    {onOpenUsers && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSeatReductionModalOpen(false);
+                            onOpenUsers();
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          <span>Open Team Management</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3.5 space-y-1.5 text-amber-950">
+                    <div className="font-bold">Applies Once Current Seat Cycle Finishes</div>
+                    <p className="text-[11px] leading-relaxed text-amber-900">
+                      All <strong>{totalSeatCapacity} total seats</strong> stay active through{' '}
+                      <strong>
+                        {seatSubscription?.currentPeriodEnd
+                          ? new Date(seatSubscription.currentPeriodEnd).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })
+                          : billingInfo?.currentPeriodEnd
+                            ? new Date(billingInfo.currentPeriodEnd).toLocaleDateString('en-US', {
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                              })
+                            : 'the end of your billing period'}
+                      </strong>
+                      . Your main <strong>{currentPlanName}</strong> workspace plan is unaffected.
+                    </p>
+                  </div>
+                )}
+
+                <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Current Extra Seats:</span>
+                    <span className="font-semibold text-slate-900">
+                      {currentExtraSeats} extra ({totalSeatCapacity} total)
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Active / Invited Users:</span>
+                    <span className="font-semibold text-slate-900">{activeUsersCount} users</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Next Cycle Extra Seats:</span>
+                    <span className="font-bold text-slate-900">
+                      {seatReductionTarget.targetExtraSeats} extra (
+                      {includedUsersCount + seatReductionTarget.targetExtraSeats} total)
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-emerald-700 pt-1 border-t border-slate-200/80 font-semibold">
+                    <span>Recurring Savings:</span>
+                    <span>
+                      -{formatUsdFromCents(seatReductionTarget.removeCount * activeSeatUnitCents)}/mo
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  You can undo this scheduled seat change anytime before renewal inside Extra Team Seats.
+                </p>
+              </div>
+
+              <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={seatReductionSubmitting}
+                  onClick={() => setSeatReductionModalOpen(false)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+                >
+                  Keep All {currentExtraSeats} Extra Seats
+                </button>
+                <button
+                  type="button"
+                  disabled={seatReductionSubmitting || Boolean(seatReductionServerError)}
+                  onClick={() => void handleConfirmSeatReduction()}
+                  className={`px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                    seatReductionTarget.isFullCancel
+                      ? 'bg-rose-600 hover:bg-rose-700'
+                      : 'bg-slate-900 hover:bg-slate-800'
+                  }`}
+                >
+                  {seatReductionSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>
+                    {seatReductionTarget.isFullCancel
+                      ? 'Confirm Cancellation'
+                      : 'Confirm Seat Reduction'}
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
         </ModalPortal>
       )}

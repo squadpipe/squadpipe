@@ -108,6 +108,45 @@ export const runAiUsageTests = async () => {
   assert.equal(customEnt.isCustomPlan, true);
   assert.equal(customEnt.purchasedCreditsBalance, 450);
 
+  // Seat-only schedule on Growth stays isolated to scheduledSeatChange and never sets scheduledChange
+  const seatOnlyScheduleSub: TenantSubscriptionSnapshot = {
+    aiEnabled: true,
+    billingStatus: 'active',
+    billingInterval: 'monthly',
+    purchasedExtraSeats: 10,
+    scheduledPlanCode: 'growth',
+    scheduledBillingInterval: 'monthly',
+    scheduledExtraSeats: 4,
+    scheduledChangeEffectiveAt: new Date('2027-01-06T00:00:00.000Z'),
+    plan: {
+      code: 'growth',
+      name: 'Growth',
+      monthlyAiCredits: 6000,
+      aiEnabled: true,
+      allowByoKey: true,
+      actionCenterAgentEnabled: true,
+      isCustom: false,
+      includedUsers: 15,
+    },
+  };
+  const seatOnlyEnt = resolveTenantPlanEntitlementPure(rawBaseConfig, seatOnlyScheduleSub);
+  assert.equal(seatOnlyEnt.scheduledChange, null);
+  assert.deepEqual(seatOnlyEnt.scheduledSeatChange, {
+    targetExtraSeats: 4,
+    effectiveAt: '2027-01-06T00:00:00.000Z',
+  });
+
+  // Real plan switch sets scheduledChange cleanly and leaves scheduledSeatChange null
+  const planSwitchScheduleSub: TenantSubscriptionSnapshot = {
+    ...seatOnlyScheduleSub,
+    scheduledPlanCode: 'starter',
+    scheduledBillingInterval: 'monthly',
+    scheduledExtraSeats: 0,
+  };
+  const planSwitchEnt = resolveTenantPlanEntitlementPure(rawBaseConfig, planSwitchScheduleSub);
+  assert.equal(planSwitchEnt.scheduledChange?.planCode, 'starter');
+  assert.equal(planSwitchEnt.scheduledSeatChange, null);
+
   // 3. Quota evaluation with plan credits + persistent add-on purchased credits
   const unlimitedQuota = evaluateCreditQuotaPure({
     planCreditsUsed: 5000,

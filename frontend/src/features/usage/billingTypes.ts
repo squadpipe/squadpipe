@@ -130,6 +130,11 @@ export interface ScheduledBillingChange {
   effectiveAt: string;
 }
 
+export interface ScheduledSeatChange {
+  targetExtraSeats: number;
+  effectiveAt: string;
+}
+
 export interface CreditPackOption {
   code: 'credits_1000' | 'credits_5000';
   name: string;
@@ -266,6 +271,7 @@ export interface AiUsageSummaryResponse {
     purchasedExtraSeats: number;
     topUpsEnabled: boolean;
     scheduledChange?: ScheduledBillingChange | null;
+    scheduledSeatChange?: ScheduledSeatChange | null;
     seatSubscription?: {
       active: boolean;
       subscriptionId: string;
