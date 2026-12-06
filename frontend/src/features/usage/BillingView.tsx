@@ -145,7 +145,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>('monthly');
   const [activeTab, setActiveTab] = useState<'plans' | 'addons' | 'history'>('plans');
   const [pendingExtraSeats, setPendingExtraSeats] = useState<number>(0);
-  const [dropCarriedSeatsByTier, setDropCarriedSeatsByTier] = useState<Record<string, boolean>>({});
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   // Upgrade & Balance Adjustment Preview Modal State
@@ -752,9 +751,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
             : 0;
           saveCheckoutContextCache(resData.sessionId, {
             catalog: 'extra_seats',
-            planParam: seatAddOnSummary
-              ? `${seatAddOnSummary.planCode}_${seatAddOnSummary.billingInterval}`
-              : '',
+            planParam: seatAddOnSummary?.isSeparateSubscription
+              ? `separate_${seatAddOnSummary.billingInterval || 'monthly'}`
+              : seatAddOnSummary
+                ? `${seatAddOnSummary.planCode}_${seatAddOnSummary.billingInterval}`
+                : '',
             extraSeats: resData.addedSeats ?? seatAddOnSummary?.addedSeats ?? 1,
             balanceCreditCents: 0,
             rawCents: rawCents > 0 ? rawCents : 0,
@@ -813,7 +814,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
       const res = await apiClient.post('/billing/schedule-downgrade', {
         planCode: downgradeTarget.planCode,
         billingInterval: downgradeTarget.billingInterval,
-        extraSeats: downgradeTarget.extraSeats,
+        extraSeats: downgradeTarget.isSeatReductionOnly ? downgradeTarget.extraSeats : 0,
       });
       showToast(
         'Downgrade Scheduled',
@@ -866,7 +867,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
     const currentSeats = aiUsage?.limits?.purchasedExtraSeats ?? 0;
     const currentInterval: 'monthly' | 'annual' =
-      aiUsage?.billing?.interval === 'annual' ? 'annual' : billingInterval;
+      billingInfo?.seatSubscription?.billingInterval ||
+      (aiUsage?.billing?.interval === 'annual' ? 'annual' : billingInterval);
 
     // Increasing extra seats is a pure add-on on the existing subscription (no base plan checkout / balance adjustment)
     if (pendingExtraSeats > currentSeats) {
@@ -1094,6 +1096,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const isSubscriptionActive = billingInfo?.status === 'active';
   const isCancelScheduled = Boolean(isSubscriptionActive && billingInfo?.cancelAtPeriodEnd);
   const scheduledChange = billingInfo?.scheduledChange || null;
+  const seatSubscription = billingInfo?.seatSubscription || null;
   const isSubscriptionPastDue = billingInfo?.status === 'past_due';
   const isSubscriptionOnHold = billingInfo?.status === 'on_hold';
   const isSubscriptionPaused = billingInfo?.status === 'paused';
@@ -1119,8 +1122,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
         : lim.includedUsers + currentExtraSeats
       : lim?.maxUsers ?? null;
 
-  const activeSeatUnitCents =
-    billingInfo?.interval === 'annual' ? 2900 : 3500;
+  const seatBillingInterval =
+    seatSubscription?.billingInterval ||
+    (billingInfo?.interval === 'annual' ? 'annual' : 'monthly');
+  const activeSeatUnitCents = seatBillingInterval === 'annual' ? 2900 : 3500;
   const isCatalogKeyMissing = (catalogKey: string): boolean =>
     Boolean(
       paymentConfig?.configured &&
@@ -1130,7 +1135,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
         paymentConfig.catalogAvailability[catalogKey] === false
     );
   const activeSeatCatalogKey =
-    billingInfo?.interval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
+    seatBillingInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
   const activeSeatAddOnComingSoon = isCatalogKeyMissing(activeSeatCatalogKey);
   const currentPlanRow = aiUsage?.availablePlans?.find((p) => p.code === currentPlanCode);
   const getIncludedSeatsForPlanCode = (code?: string | null): number | null => {
@@ -1901,38 +1906,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     scheduledChange.billingInterval === billingInterval
                 );
 
-                const activeUsersCount = lim?.usage?.users ?? 0;
                 const tierIncludedSeats =
                   p.includedUsers ??
                   (tierCode === 'starter' ? 5 : tierCode === 'growth' ? 15 : 30);
-                const minNeededExtraSeats = Math.max(0, activeUsersCount - tierIncludedSeats);
-                const hasCarryableExtraSeats =
-                  !isCurrentPlan &&
+                const keepsSeparateExtraSeats =
                   isSubscriptionActive &&
                   currentExtraSeats > 0 &&
                   supportsExtraSeatsForPlan(tierCode);
-                const canOptOutCarriedSeats =
-                  hasCarryableExtraSeats && minNeededExtraSeats < currentExtraSeats;
-                const tierCarryKey = `${tierCode}_${billingInterval}`;
-                const carryExtraSeatsSelected =
-                  hasCarryableExtraSeats &&
-                  (!canOptOutCarriedSeats || !dropCarriedSeatsByTier[tierCarryKey]);
-                const smartExtraSeatsForTier = isCurrentPlan
-                  ? currentExtraSeats
-                  : carryExtraSeatsSelected
-                    ? Math.max(currentExtraSeats, minNeededExtraSeats)
-                    : minNeededExtraSeats;
-                const totalSeatsForTier = tierIncludedSeats + smartExtraSeatsForTier;
-                const seatUnitMonthlyUsd =
-                  billingInterval === 'annual'
-                    ? 29
-                    : Math.round(
-                        (paymentConfig?.extraSeatMonthlyCents ||
-                          p.extraUserMonthlyCents ||
-                          3500) / 100
-                      );
-                const extraSeatAnnualUnitCents =
-                  paymentConfig?.extraSeatAnnualCents || 34800;
+                const totalSeatsWithSeparateExtra =
+                  tierIncludedSeats + (keepsSeparateExtraSeats ? currentExtraSeats : 0);
 
                 const monthlyUsd =
                   billingInterval === 'annual' && p.priceAnnualCents
@@ -1952,21 +1934,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   : 'renewal';
 
                 const catalogKeyForCard = `${tierCode}_${billingInterval}`;
-                const seatCatalogKeyForCard =
-                  billingInterval === 'annual' ? 'extra_seat_annual' : 'extra_seat_monthly';
                 const isPlanComingSoon =
-                  !isExactActiveSelection &&
-                  (isCatalogKeyMissing(catalogKeyForCard) ||
-                    (smartExtraSeatsForTier > 0 && isCatalogKeyMissing(seatCatalogKeyForCard)));
-                const monthlyRecurringWithSeatsUsd =
-                  monthlyUsd + smartExtraSeatsForTier * seatUnitMonthlyUsd;
-                const annualRecurringWithSeatsUsd = p.priceAnnualCents
-                  ? Math.round(
-                      (p.priceAnnualCents +
-                        smartExtraSeatsForTier * extraSeatAnnualUnitCents) /
-                        100
-                    )
-                  : monthlyRecurringWithSeatsUsd * 12;
+                  !isExactActiveSelection && isCatalogKeyMissing(catalogKeyForCard);
 
                 let buttonLabel = isManualOrCustomAgreement
                   ? `Switch to ${p.name}`
@@ -2015,7 +1984,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     : `Starts ${renewalShortDate}`;
                 }
 
-                const checkoutSeatsForCard = smartExtraSeatsForTier;
+                // Extra seats live on a separate subscription — plan switches never bundle or re-bill extra seats
+                const checkoutSeatsForCard = 0;
 
                 return (
                   <div
@@ -2089,31 +2059,24 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <div className="flex items-start gap-2">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>
-                            {isSubscriptionActive &&
-                            !isExactActiveSelection &&
-                            smartExtraSeatsForTier > 0 ? (
+                            {keepsSeparateExtraSeats ? (
                               <>
                                 <strong>
-                                  {tierIncludedSeats} included + {smartExtraSeatsForTier} extra ={' '}
-                                  {totalSeatsForTier} total seats
+                                  {p.includedUsers} seats included + {currentExtraSeats} separate extra ={' '}
+                                  {totalSeatsWithSeparateExtra} total seats
                                 </strong>{' '}
-                                <span className="text-slate-500">
-                                  (+${seatUnitMonthlyUsd}/extra seat)
-                                </span>
-                              </>
-                            ) : hasCarryableExtraSeats && !carryExtraSeatsSelected ? (
-                              <>
-                                <strong>{p.includedUsers} seats included</strong>{' '}
-                                <span className="text-slate-500">
-                                  (0 extra · {currentExtraSeats} old seats dropped)
-                                </span>
+                                {!isExactActiveSelection && (
+                                  <span className="text-slate-500">
+                                    (extra seats billed separately)
+                                  </span>
+                                )}
                               </>
                             ) : (
                               <>
                                 <strong>{p.includedUsers} seats included</strong>
                                 {p.maxUsers && p.maxUsers > (p.includedUsers || 0)
                                   ? ` (up to ${p.maxUsers})`
-                                  : ` (+$${billingInterval === 'annual' ? 29 : Math.round((p.extraUserMonthlyCents || 3500) / 100)}/extra seat)`}
+                                  : ` (+$${billingInterval === 'annual' ? 29 : Math.round((p.extraUserMonthlyCents || 3500) / 100)}/extra seat separately)`}
                               </>
                             )}
                           </span>
@@ -2175,40 +2138,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       </div>
                     ) : (
                       <div className="space-y-2 min-h-[58px] flex flex-col justify-end">
-                        {hasCarryableExtraSeats &&
-                          !isExactActiveSelection &&
+                        {!isExactActiveSelection &&
+                          !isCurrentPlan &&
+                          keepsSeparateExtraSeats &&
                           !isPlanComingSoon &&
                           !isSubscriptionSuspended && (
-                            <label className="rounded-lg border border-brand-200/80 bg-brand-50/50 px-2.5 py-2 flex items-start gap-2 text-[10.5px] text-slate-700 cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={carryExtraSeatsSelected}
-                                disabled={!canOptOutCarriedSeats}
-                                onChange={(e) =>
-                                  setDropCarriedSeatsByTier((prev) => ({
-                                    ...prev,
-                                    [tierCarryKey]: !e.target.checked,
-                                  }))
-                                }
-                                className="mt-0.5 rounded border-brand-300 text-brand-600 focus:ring-brand-500 cursor-pointer disabled:opacity-60"
-                              />
-                              <span className="leading-snug">
-                                <strong className="text-slate-900">
-                                  Keep {currentExtraSeats} existing extra seats
-                                </strong>{' '}
-                                ({currentExtraSeats} + {tierIncludedSeats} ={' '}
-                                <strong>
-                                  {tierIncludedSeats + Math.max(currentExtraSeats, minNeededExtraSeats)} total seats
-                                </strong>
-                                {carryExtraSeatsSelected && smartExtraSeatsForTier > 0
-                                  ? billingInterval === 'annual'
-                                    ? ` · $${annualRecurringWithSeatsUsd.toLocaleString()}/yr`
-                                    : ` · $${monthlyRecurringWithSeatsUsd.toLocaleString()}/mo`
-                                  : ''}
-                                )
-                                {!canOptOutCarriedSeats && ' (needed for team size)'}
-                              </span>
-                            </label>
+                            <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-2.5 py-2 text-[10.5px] text-emerald-900 leading-snug">
+                              Keeps your <strong>{currentExtraSeats} separate extra seats</strong> intact ({tierIncludedSeats} + {currentExtraSeats} ={' '}
+                              <strong>{totalSeatsWithSeparateExtra} seats</strong>) with no extra-seat charge on this checkout.
+                            </div>
                           )}
                         <button
                           type="button"
@@ -2236,7 +2174,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               openDowngradeModal({
                                 planCode: tierCode,
                                 billingInterval,
-                                extraSeats: smartExtraSeatsForTier,
+                                extraSeats: 0,
                               });
                               return;
                             }
@@ -2412,7 +2350,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">Extra Team Seats</h3>
               </div>
               <span className="text-[11px] font-mono font-semibold text-slate-600">
-                {billingInfo?.interval === 'annual'
+                {seatBillingInterval === 'annual'
                   ? '+$29/mo per seat ($348/yr)'
                   : '+$35/mo per seat'}
               </span>
@@ -2422,9 +2360,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <>
                 <p className="text-[11px] text-slate-600 leading-relaxed">
                   Your <strong>{currentPlanName}</strong> plan includes{' '}
-                  <strong>{lim?.includedUsers ?? 0} seats</strong>. Add as many extra seats as your
-                  team needs — adding seats charges only the new add-on seats for the rest of this
-                  cycle; reducing seats applies after the current billing cycle finishes.
+                  <strong>{lim?.includedUsers ?? 0} seats</strong>. Extra team seats run on their own separate recurring add-on subscription, completely independent from plan upgrades and downgrades (canceling your workspace plan cancels extra seats together).
                 </p>
 
                 <div className="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
@@ -2508,7 +2444,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <span className="font-semibold text-brand-700">
                     +{seatDelta} seat{seatDelta === 1 ? '' : 's'} (+
                     {formatUsdFromCents(seatDelta * activeSeatUnitCents)}/mo
-                    {billingInfo?.interval === 'annual'
+                    {seatBillingInterval === 'annual'
                       ? `, billed +${formatUsdFromCents(seatDelta * 34800)}/yr`
                       : ''}
                     )
@@ -2522,18 +2458,39 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     Currently {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} active · Additional seats coming soon
                   </span>
                 ) : (
-                  <span>Currently {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} active</span>
+                  <span>
+                    Currently {currentExtraSeats} extra seat{currentExtraSeats === 1 ? '' : 's'} active
+                    {seatSubscription?.currentPeriodEnd
+                      ? ` · renews ${new Date(seatSubscription.currentPeriodEnd).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+                      : ''}
+                  </span>
                 )}
               </div>
 
-              {scheduledChange &&
-              scheduledChange.planCode === currentPlanCode &&
-              scheduledChange.extraSeats < currentExtraSeats &&
-              seatDelta === 0 ? (
+              {(seatSubscription &&
+                seatSubscription.scheduledSeats !== null &&
+                seatSubscription.scheduledSeats < currentExtraSeats &&
+                seatDelta === 0) ||
+              (scheduledChange &&
+                scheduledChange.planCode === currentPlanCode &&
+                scheduledChange.extraSeats < currentExtraSeats &&
+                seatDelta === 0) ? (
                 <div className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold">
-                  Scheduled drop to {scheduledChange.extraSeats} extra seat
-                  {scheduledChange.extraSeats === 1 ? '' : 's'} on{' '}
-                  {new Date(scheduledChange.effectiveAt).toLocaleDateString('en-US', {
+                  Scheduled drop to{' '}
+                  {seatSubscription?.scheduledSeats !== null &&
+                  seatSubscription?.scheduledSeats !== undefined
+                    ? seatSubscription.scheduledSeats
+                    : scheduledChange?.extraSeats ?? 0}{' '}
+                  extra seat
+                  {(seatSubscription?.scheduledSeats ?? scheduledChange?.extraSeats ?? 0) === 1
+                    ? ''
+                    : 's'}{' '}
+                  on{' '}
+                  {new Date(
+                    seatSubscription?.scheduledEffectiveAt ||
+                      scheduledChange?.effectiveAt ||
+                      Date.now()
+                  ).toLocaleDateString('en-US', {
                     month: 'short',
                     day: 'numeric',
                   })}
@@ -3301,6 +3258,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <p className="text-slate-600 leading-relaxed">
                 Choose how you want to cancel your subscription. Your top-up credit wallet and workspace data will stay preserved.
               </p>
+              {currentExtraSeats > 0 && (
+                <div className="rounded-xl bg-amber-50/80 border border-amber-200/80 px-3 py-2 text-[11px] text-amber-900">
+                  Your <strong>{currentExtraSeats}</strong> separate Extra Team Seat
+                  {currentExtraSeats === 1 ? '' : 's'} subscription will also cancel together with your workspace plan.
+                </div>
+              )}
 
               <label
                 className={`block p-3.5 rounded-xl border cursor-pointer transition-colors ${
@@ -3417,7 +3380,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               {seatAddOnLoading ? (
                 <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-500">
                   <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
-                  <span>Calculating prorated add-on cost for new seats...</span>
+                  <span>Calculating extra team seat pricing...</span>
                 </div>
               ) : seatAddOnError ? (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-rose-800 space-y-1.5">
@@ -3428,7 +3391,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <>
                   <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
                     <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
-                      Add-On Summary ({seatAddOnSummary.planName} Plan)
+                      {seatAddOnSummary.isSeparateSubscription
+                        ? 'Separate Recurring Seat Subscription'
+                        : seatAddOnSummary.seatSubscriptionActive
+                          ? 'Separate Seat Subscription Update'
+                          : `Add-On Summary (${seatAddOnSummary.planName} Plan)`}
                     </div>
                     <div className="flex items-center justify-between text-xs font-bold text-slate-900">
                       <span>
@@ -3484,7 +3451,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       </>
                     )}
                     <div className="flex items-center justify-between text-slate-600">
-                      <span>Prorated for rest of current cycle</span>
+                      <span>
+                        {seatAddOnSummary.isSeparateSubscription
+                          ? 'Full cycle for separate seat subscription'
+                          : 'Prorated for rest of current cycle'}
+                      </span>
                       <span className="font-mono font-semibold text-slate-900">
                         {formatUsdFromCents(
                           seatAddOnSummary.immediateSubtotalCents,
@@ -3504,7 +3475,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       </div>
                     )}
                     <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
-                      <span>Due Today (Add-On Only)</span>
+                      <span>
+                        {seatAddOnSummary.isSeparateSubscription
+                          ? 'Due Today (Separate Seats)'
+                          : 'Due Today (Add-On Only)'}
+                      </span>
                       <span className="font-mono text-base">
                         {formatUsdFromCents(
                           seatAddOnSummary.immediateTotalCents,
@@ -3513,7 +3488,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      Adds +
+                      {seatAddOnSummary.isSeparateSubscription ? 'Recurs at ' : 'Adds +'}
                       {formatUsdFromCents(
                         seatAddOnSummary.discountedAddedRecurringCents ??
                           seatAddOnSummary.addedRecurringCents,
@@ -3528,15 +3503,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             seatAddOnSummary.currencyCode
                           )} before discount)`
                         : ''}{' '}
-                      starting on your next renewal.
+                      on your separate Extra Seats subscription.
                     </div>
                   </div>
 
                   <div className="rounded-xl bg-brand-50/60 border border-brand-200/70 p-3 text-[11px] text-slate-700 leading-relaxed">
-                    {seatAddOnSummary.provider === 'paddle'
-                      ? "You'll complete this add-on cleanly on checkout. Your existing "
-                      : 'Only these new add-on seats are charged using your active payment method. Your existing '}
-                    <strong>{seatAddOnSummary.planName}</strong> subscription stays unchanged.
+                    {seatAddOnSummary.isSeparateSubscription
+                      ? 'Starts a separate recurring Extra Team Seats subscription. Your '
+                      : seatAddOnSummary.provider === 'paddle'
+                        ? "Updates only your separate Extra Team Seats subscription. Your "
+                        : 'Only these new add-on seats are charged using your active payment method. Your '}
+                    <strong>{seatAddOnSummary.planName}</strong> plan subscription stays completely unchanged.
                   </div>
                 </>
               ) : null}
@@ -3640,66 +3617,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
               </div>
 
               {!downgradeTarget.isSeatReductionOnly &&
+                currentExtraSeats > 0 &&
                 supportsExtraSeatsForPlan(downgradeTarget.planCode) && (
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 flex items-center justify-between gap-2">
-                    <div>
-                      <div className="font-semibold text-slate-800">
-                        Extra Seats for {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        Optional extra seats (+
-                        {downgradeTarget.billingInterval === 'annual' ? '$29/mo annual' : '$35/mo'}{' '}
-                        each)
-                      </div>
-                    </div>
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={schedulingDowngrade || downgradeTarget.extraSeats <= 0}
-                        onClick={() =>
-                          setDowngradeTarget((prev) =>
-                            prev ? { ...prev, extraSeats: Math.max(0, prev.extraSeats - 1) } : prev
-                          )
-                        }
-                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <input
-                        type="number"
-                        min={0}
-                        step={1}
-                        inputMode="numeric"
-                        aria-label={`Extra seats for ${PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}`}
-                        disabled={schedulingDowngrade}
-                        value={downgradeTarget.extraSeats}
-                        onChange={(e) => {
-                          const raw = e.target.value.trim();
-                          const nextVal = raw === '' ? 0 : Math.max(0, Number.parseInt(raw, 10) || 0);
-                          setDowngradeTarget((prev) =>
-                            prev ? { ...prev, extraSeats: nextVal } : prev
-                          );
-                        }}
-                        className="w-12 h-7 px-1 rounded-lg border border-slate-200 bg-white text-center font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:bg-slate-100"
-                      />
-                      <button
-                        type="button"
-                        disabled={schedulingDowngrade}
-                        onClick={() =>
-                          setDowngradeTarget((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  extraSeats: prev.extraSeats + 1,
-                                }
-                              : prev
-                          )
-                        }
-                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
-                    </div>
+                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-[11px] text-emerald-900 leading-relaxed">
+                    Your <strong>{currentExtraSeats}</strong> separate Extra Team Seat
+                    {currentExtraSeats === 1 ? '' : 's'} remain active independently (
+                    {(getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0) + currentExtraSeats}{' '}
+                    total seats on {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}). Reduce seats anytime under{' '}
+                    <strong>Add-ons &amp; Top-Ups → Extra Team Seats</strong>.
                   </div>
                 )}
 
@@ -3719,9 +3644,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <span className="font-bold text-brand-700">
                     {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (
                     {downgradeTarget.billingInterval === 'annual' ? 'Annual' : 'Monthly'}
-                    {downgradeTarget.extraSeats > 0
+                    {downgradeTarget.isSeatReductionOnly
                       ? ` · ${(getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0) + downgradeTarget.extraSeats} seats (${getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0} + ${downgradeTarget.extraSeats} extra)`
-                      : ''}
+                      : currentExtraSeats > 0
+                        ? ` · ${(getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0) + currentExtraSeats} seats (${getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0} + ${currentExtraSeats} separate)`
+                        : ''}
                     )
                   </span>
                 </div>

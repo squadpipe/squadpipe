@@ -525,9 +525,13 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     }
 
     if (catalogKey === 'extra_seats') {
-      const [planCode, interval] = (queryParams.planParam || '').split('_');
-      const matchedPlan = config.plans.find((p) => p.code === planCode);
-      const isAnnual = interval === 'annual';
+      const rawParam = queryParams.planParam || '';
+      const isBrandNewSeparateSub = rawParam.startsWith('separate_');
+      const [planCode, intervalPart] = rawParam.split('_');
+      const isAnnual = intervalPart === 'annual';
+      const matchedPlan = isBrandNewSeparateSub
+        ? undefined
+        : config.plans.find((p) => p.code === planCode);
       const seatMonthlyCents = config.payment?.extraSeatMonthlyCents || 3500;
       const seatAnnualCents = config.payment?.extraSeatAnnualCents || 34800;
       const seatUnitCents = isAnnual ? seatAnnualCents : seatMonthlyCents;
@@ -537,21 +541,35 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
       return {
         kind: 'extra_seats' as const,
-        kicker: 'Workspace Team Seat Add-On',
+        kicker: isBrandNewSeparateSub
+          ? 'Separate Extra Team Seats Subscription'
+          : 'Extra Team Seats Subscription Update',
         title: `+${addedSeats} Extra Team Seat${addedSeats === 1 ? '' : 's'}`,
-        tagline: `Prorated add-on to your ${matchedPlan?.name ? `${matchedPlan.name} ` : ''}workspace subscription (${isAnnual ? 'Annual' : 'Monthly'}).`,
-        periodSuffix: 'one-time prorated',
-        intervalLabel: 'Prorated today · Syncs with existing billing cycle',
+        tagline: isBrandNewSeparateSub
+          ? `Dedicated ${isAnnual ? 'Annual' : 'Monthly'} seat subscription — completely independent from plan upgrades.`
+          : `Prorated add-on to your ${matchedPlan?.name ? `${matchedPlan.name} ` : 'Extra Team Seats '}subscription (${isAnnual ? 'Annual' : 'Monthly'}).`,
+        periodSuffix: isBrandNewSeparateSub ? (isAnnual ? '/yr' : '/mo') : 'one-time prorated',
+        intervalLabel: isBrandNewSeparateSub
+          ? isAnnual
+            ? 'Billed annually separately · cancel anytime'
+            : 'Billed monthly separately · cancel anytime'
+          : 'Prorated today · Syncs with existing billing cycle',
         baseAmountUsd: fallbackSubtotalCents / 100,
         extraSeatCount: addedSeats,
         extraSeatSubtotalUsd: fallbackSubtotalCents / 100,
         extraSeatUnitUsd: seatUnitCents / 100,
         totalFallbackUsd: fallbackSubtotalCents / 100,
-        features: [
-          `+${addedSeats} additional team seat${addedSeats === 1 ? '' : 's'} unlocked upon payment confirmation`,
-          `Existing ${matchedPlan?.name || 'workspace'} plan rate, cycle & discounts remain unchanged`,
-          'Prorated through the end of your current billing period',
-        ],
+        features: isBrandNewSeparateSub
+          ? [
+              `+${addedSeats} additional team seat${addedSeats === 1 ? '' : 's'} unlocked upon payment confirmation`,
+              'Billed independently from your Starter, Growth, or Enterprise plan',
+              'Stays active automatically across plan upgrades and downgrades',
+            ]
+          : [
+              `+${addedSeats} additional team seat${addedSeats === 1 ? '' : 's'} unlocked upon payment confirmation`,
+              `Your existing ${matchedPlan?.name || 'workspace'} plan subscription stays completely unchanged`,
+              'Prorated through the end of your current seat billing period',
+            ],
       };
     }
 

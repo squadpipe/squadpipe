@@ -526,6 +526,17 @@ export interface TenantAiUsageSummary {
     purchasedExtraSeats: number;
     topUpsEnabled: boolean;
     scheduledChange?: ResolvedPlanEntitlement['scheduledChange'];
+    seatSubscription?: {
+      active: boolean;
+      subscriptionId: string;
+      seats: number;
+      billingInterval: 'monthly' | 'annual';
+      status: string;
+      currentPeriodEnd: string | null;
+      cancelAtPeriodEnd: boolean;
+      scheduledSeats: number | null;
+      scheduledEffectiveAt: string | null;
+    } | null;
   };
 }
 
@@ -2226,6 +2237,17 @@ export class AiUsageService {
     let creditHistory: AiCreditHistoryEntry[] = [];
     let purchaseHistory: AiCreditPurchaseEntry[] = [];
     let seatPurchaseHistory: SeatPurchaseEntry[] = [];
+    let seatSubscription: {
+      active: boolean;
+      subscriptionId: string;
+      seats: number;
+      billingInterval: 'monthly' | 'annual';
+      status: string;
+      currentPeriodEnd: string | null;
+      cancelAtPeriodEnd: boolean;
+      scheduledSeats: number | null;
+      scheduledEffectiveAt: string | null;
+    } | null = null;
 
     try {
       const canQuerySeatEvents = typeof (prisma as any)?.paymentWebhookEvent?.findMany === 'function';
@@ -2268,6 +2290,7 @@ export class AiUsageService {
                     { eventType: { startsWith: 'extra_seats_addon.applied:' } },
                     { eventType: { startsWith: 'seat_grant.applied:' } },
                     { eventId: { startsWith: 'addon_refunded:' } },
+                    { eventId: `active_seat_sub:${key}` },
                   ],
                 },
                 orderBy: { processedAt: 'desc' },
@@ -2347,6 +2370,42 @@ export class AiUsageService {
           createdAt: p.createdAt.toISOString(),
         };
       });
+
+      const activeSeatSubRow = (Array.isArray(seatEvents) ? seatEvents : []).find(
+        (ev: any) =>
+          ev?.eventId === `active_seat_sub:${key}` &&
+          (!entitlement.billingProvider ||
+            ev?.provider === entitlement.billingProvider) &&
+          typeof ev?.eventType === 'string' &&
+          ev.eventType.startsWith('seat_sub_state:')
+      );
+      if (activeSeatSubRow) {
+        try {
+          const parsed = JSON.parse(
+            String(activeSeatSubRow.eventType).slice('seat_sub_state:'.length)
+          );
+          if (parsed && parsed.subscriptionId && String(parsed.status || '').toLowerCase() !== 'canceled') {
+            seatSubscription = {
+              active: String(parsed.status || 'active').toLowerCase() === 'active',
+              subscriptionId: String(parsed.subscriptionId),
+              seats: Math.max(0, Math.floor(Number(parsed.seats) || 0)),
+              billingInterval: parsed.billingInterval === 'annual' ? 'annual' : 'monthly',
+              status: String(parsed.status || 'active').toLowerCase(),
+              currentPeriodEnd: parsed.currentPeriodEnd ? String(parsed.currentPeriodEnd) : null,
+              cancelAtPeriodEnd: Boolean(parsed.cancelAtPeriodEnd),
+              scheduledSeats:
+                parsed.scheduledSeats !== null && parsed.scheduledSeats !== undefined
+                  ? Math.max(0, Math.floor(Number(parsed.scheduledSeats) || 0))
+                  : null,
+              scheduledEffectiveAt: parsed.scheduledEffectiveAt
+                ? String(parsed.scheduledEffectiveAt)
+                : null,
+            };
+          }
+        } catch {
+          seatSubscription = null;
+        }
+      }
 
       const refundedSeatPaymentIds = new Set<string>();
       for (const ev of Array.isArray(seatEvents) ? seatEvents : []) {
@@ -2492,6 +2551,7 @@ export class AiUsageService {
         purchasedExtraSeats: entitlement.purchasedExtraSeats,
         topUpsEnabled: entitlement.topUpsEnabled,
         scheduledChange: entitlement.scheduledChange,
+        seatSubscription,
       },
     };
   }
