@@ -40,7 +40,7 @@ import { TablePagination } from '../../components/shared/TablePagination';
 import { MaskedValue } from '../../components/shared/MaskedValue';
 import {
   DetailBreadcrumb,
-  DetailExpandableSkillsBar,
+  DetailInlineSkillsRow,
   DetailTabItem,
   DetailUnderlineTabs,
 } from '../../components/shared/DetailPageShell';
@@ -177,7 +177,7 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0f5c56] text-white text-xs font-semibold hover:bg-[#0b4641] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -252,181 +252,179 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
         title={vendor.name}
       />
 
-      {/* Bare Canvas Entity Title & Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
-              {vendor.name}
-            </h1>
-            <StatusBadge
-              label={isMsaExecuted ? 'MSA Executed' : 'Pending Review'}
-              tone={isMsaExecuted ? 'emerald' : 'amber'}
-              size="xs"
-            />
-          </div>
-          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#555958]">
-              <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
-              <span>{vendor.location || 'Sub-Tier Staffing Partner'}</span>
-            </span>
-            {primaryContact?.fullName && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
-                <span>Contact: {primaryContact.fullName}</span>
+      {/* Unified Architectural Header Card (Option 2: 8/4 Split + Attached Tabs) */}
+      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
+        {/* Top Header Row */}
+        <div className="px-6 py-5 border-b border-[#eeede7] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
+                {vendor.name}
+              </h1>
+              <StatusBadge
+                label={isMsaExecuted ? 'MSA Executed' : 'Pending Review'}
+                tone={isMsaExecuted ? 'emerald' : 'amber'}
+                size="xs"
+              />
+            </div>
+            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#555958]">
+                <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
+                <span>{vendor.location || 'Sub-Tier Staffing Partner'}</span>
               </span>
+              {primaryContact?.fullName && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
+                  <span>Contact: {primaryContact.fullName}</span>
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+            {onEditVendor && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigateToEdit('contacts')}
+                  className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5 text-[#555958]" />
+                  <span>Manage Contacts</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateToEdit('profile')}
+                  className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>Edit Vendor</span>
+                </button>
+              </>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-          {onEditVendor && (
-            <>
-              <button
-                type="button"
-                onClick={() => navigateToEdit('contacts')}
-                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Users className="w-3.5 h-3.5 text-[#555958]" />
-                <span>Manage Contacts</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateToEdit('profile')}
-                className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Pencil className="w-3 h-3" />
-                <span>Edit Vendor</span>
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Standalone 4-Column Summary Card + Embedded Specializations */}
-      <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
-          {/* 1. Location & Primary Contact */}
-          <div className="px-6 py-4 space-y-2.5 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Primary contact
-            </div>
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
-                {contactInitials}
-              </div>
-              <div className="min-w-0">
-                <div className="font-semibold text-[#0e100f] leading-snug break-words">
-                  {primaryContactName}
+        {/* 8 / 4 Split Body: Contacts, Compliance & Specializations Left | Warm Alabaster Terms & Bench Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 text-xs">
+          <div className="lg:col-span-8 p-6 flex flex-col justify-between gap-5 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* 1. Primary Contact */}
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
+                  {contactInitials}
                 </div>
-                <div className="text-[11px] text-[#7c817f] leading-snug break-words mt-0.5">
-                  {primaryContact?.email ? (
-                    <a href={`mailto:${primaryContact.email}`} className="hover:text-[#0f5c56] break-all">
-                      {primaryContact.email}
-                    </a>
-                  ) : (
-                    vendor.location || 'Email not listed'
-                  )}
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                    Primary contact
+                  </div>
+                  <div className="font-semibold text-[#0e100f] leading-snug break-words mt-0.5">
+                    {primaryContactName}
+                  </div>
+                  <div className="text-[11px] text-[#7c817f] leading-snug break-words mt-0.5">
+                    {primaryContact?.email ? (
+                      <a href={`mailto:${primaryContact.email}`} className="hover:text-[#0f5c56] break-all">
+                        {primaryContact.email}
+                      </a>
+                    ) : (
+                      vendor.location || 'Email not listed'
+                    )}
+                  </div>
                 </div>
               </div>
+
+              {/* 2. Agreement & Compliance */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                  Compliance &amp; COI
+                </div>
+                <div className="font-semibold text-[#0e100f] flex items-center gap-1.5 leading-snug">
+                  <ShieldCheck
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isMsaExecuted ? 'text-emerald-600' : 'text-amber-600'
+                    }`}
+                  />
+                  <span>{isMsaExecuted ? 'MSA Executed' : 'Pending Review'}</span>
+                </div>
+                <div
+                  className={`text-[11px] leading-snug break-words ${
+                    coiDaysRemaining !== null && coiDaysRemaining < 0
+                      ? 'text-rose-600 font-semibold'
+                      : coiDaysRemaining !== null && coiDaysRemaining <= 30
+                        ? 'text-amber-700 font-semibold'
+                        : 'text-[#7c817f]'
+                  }`}
+                >
+                  {vendor.coiExpiryDate
+                    ? coiDaysRemaining !== null && coiDaysRemaining < 0
+                      ? `COI Expired (${vendor.coiExpiryDate})`
+                      : coiDaysRemaining !== null && coiDaysRemaining <= 30
+                        ? `COI Expires ${vendor.coiExpiryDate} (${coiDaysRemaining}d)`
+                        : `COI Valid through ${vendor.coiExpiryDate}`
+                    : 'COI date not recorded'}
+                </div>
+              </div>
             </div>
+
+            <DetailInlineSkillsRow
+              label="SPECIALIZATIONS"
+              skills={specializations}
+              initialVisibleCount={4}
+              emptyLabel="No specializations added"
+            />
           </div>
 
-          {/* 2. Agreement & Compliance */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Compliance &amp; COI
+          {/* Right 4 Columns: Warm Alabaster Terms & C2C Payout */}
+          <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[#eeede7] bg-[#fafaf8] p-6 flex flex-col justify-between gap-4 min-w-0">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                Bench &amp; active C2C
+              </div>
+              <div className="flex items-baseline gap-1.5 flex-wrap leading-none mt-1">
+                <span className="text-2xl font-bold text-[#0e100f] tabular-nums tracking-[-0.025em]">
+                  {vendorCandidates.length}
+                </span>
+                <span className="text-xs text-[#7c817f] font-medium">
+                  bench &middot;{' '}
+                  <strong className="font-semibold text-[#0f5c56]">
+                    {activeVendorPlacements.length} active
+                  </strong>
+                </span>
+              </div>
+              <div className="text-[11px] text-[#7c817f] mt-1">
+                Est. Payout:{' '}
+                <span className="font-semibold text-[#555958] tabular-nums">
+                  <MaskedValue
+                    value={
+                      monthlyVendorPayout > 0
+                        ? `${currencySymbol}${monthlyVendorPayout.toLocaleString()}/mo`
+                        : '—'
+                    }
+                    isMasked={rateMasked}
+                  />
+                </span>
+              </div>
             </div>
-            <div className="font-semibold text-[#0e100f] flex items-center gap-1.5 leading-snug">
-              <ShieldCheck
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  isMsaExecuted ? 'text-emerald-600' : 'text-amber-600'
-                }`}
-              />
-              <span>{isMsaExecuted ? 'MSA Executed' : 'Pending Review'}</span>
-            </div>
-            <div
-              className={`text-[11px] leading-snug break-words ${
-                coiDaysRemaining !== null && coiDaysRemaining < 0
-                  ? 'text-rose-600 font-semibold'
-                  : coiDaysRemaining !== null && coiDaysRemaining <= 30
-                    ? 'text-amber-700 font-semibold'
-                    : 'text-[#7c817f]'
-              }`}
-            >
-              {vendor.coiExpiryDate
-                ? coiDaysRemaining !== null && coiDaysRemaining < 0
-                  ? `COI Expired (${vendor.coiExpiryDate})`
-                  : coiDaysRemaining !== null && coiDaysRemaining <= 30
-                    ? `COI Expires ${vendor.coiExpiryDate} (${coiDaysRemaining}d)`
-                    : `COI Valid through ${vendor.coiExpiryDate}`
-                : 'COI date not recorded'}
-            </div>
-          </div>
 
-          {/* 3. Payment & Invoicing */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Payment terms
-            </div>
-            <div className="font-semibold text-[#0e100f] leading-snug break-words">
-              {vendor.paymentTerms || 'Not specified'}
-            </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
-              Invoicing:{' '}
-              <strong className="font-medium text-[#555958]">
-                {vendor.invoicingTerms || '—'}
-              </strong>
-            </div>
-          </div>
-
-          {/* 4. Bench & Est. Monthly Payout */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Bench &amp; active C2C
-            </div>
-            <div className="flex items-baseline gap-1.5 flex-wrap leading-none">
-              <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
-                {vendorCandidates.length}
-              </span>
-              <span className="text-xs text-[#7c817f] font-medium">
-                bench &middot;{' '}
-                <strong className="font-semibold text-[#0f5c56]">
-                  {activeVendorPlacements.length} active
-                </strong>
-              </span>
-            </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug">
-              Est. Payout:{' '}
-              <span className="font-semibold text-[#555958] tabular-nums">
-                <MaskedValue
-                  value={
-                    monthlyVendorPayout > 0
-                      ? `${currencySymbol}${monthlyVendorPayout.toLocaleString()}/mo`
-                      : '—'
-                  }
-                  isMasked={rateMasked}
-                />
+            <div className="pt-3 border-t border-[#e8e7e2] flex items-center justify-between gap-2 text-[11px] text-[#7c817f]">
+              <span>Payment terms</span>
+              <span className="font-semibold text-[#0e100f] text-right truncate">
+                {vendor.paymentTerms || 'Not specified'}
+                {vendor.invoicingTerms ? ` · ${vendor.invoicingTerms}` : ''}
               </span>
             </div>
           </div>
         </div>
 
-        <DetailExpandableSkillsBar
-          embedded
-          label="SPECIALIZATIONS"
-          skills={specializations}
-          initialVisibleCount={4}
+        {/* Attached Underline Workspace Tabs */}
+        <DetailUnderlineTabs
+          variant="attached"
+          ariaLabel="Vendor workspace sections"
+          tabs={vendorTabs}
+          activeTab={workspaceTab}
+          onChange={setWorkspaceTab}
         />
       </div>
-
-      {/* Floating Underline Workspace Tabs */}
-      <DetailUnderlineTabs
-        ariaLabel="Vendor workspace sections"
-        tabs={vendorTabs}
-        activeTab={workspaceTab}
-        onChange={setWorkspaceTab}
-      />
 
       {/* TAB 1: Consultants & Specializations */}
       {workspaceTab === 'consultants' && (

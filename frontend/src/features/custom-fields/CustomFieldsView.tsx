@@ -584,7 +584,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                     }
                     setShowAddModal(true);
                   }}
-                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold rounded-full text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-8 px-4 bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold rounded-full text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Custom Field</span>
@@ -977,7 +977,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openAddTaxModal(activeTaxonomy)}
-                    className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer flex-shrink-0 self-start sm:self-auto"
+                    className="h-8 px-4 bg-[#0f5c56] hover:bg-[#0b4641] text-white rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer flex-shrink-0 self-start sm:self-auto"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Option</span>
@@ -1022,7 +1022,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                                   type="button"
                                   onClick={handleSaveEditTaxonomy}
                                   title="Save"
-                                  className="px-3 py-1.5 bg-[#0e100f] hover:bg-[#1c1f1e] text-white rounded-full text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                                  className="px-3 py-1.5 bg-[#0f5c56] hover:bg-[#0b4641] text-white rounded-full text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
                                 >
                                   <Check className="w-3 h-3" />
                                   <span>Save</span>

@@ -564,7 +564,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           </button>
           <button
             onClick={handleSave}
-            className="h-9 px-5 text-xs font-semibold bg-[#0e100f] hover:bg-[#1c1f1e] text-white rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-5 text-xs font-semibold bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>Save Record</span>

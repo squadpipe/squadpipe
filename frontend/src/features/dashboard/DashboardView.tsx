@@ -358,7 +358,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             />
             <button
               onClick={onOpenCreateReq}
-              className="h-8 px-3.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-[11px] font-semibold text-white transition-colors cursor-pointer inline-flex items-center gap-1"
+              className="h-8 px-3.5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-[11px] font-semibold text-white transition-colors cursor-pointer inline-flex items-center gap-1"
             >
               <Plus className="w-3 h-3" strokeWidth={2} /> Add Req
             </button>

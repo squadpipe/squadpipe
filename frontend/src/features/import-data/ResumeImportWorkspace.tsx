@@ -337,7 +337,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
               <label
                 className={`px-4 py-2 rounded-full text-white text-xs font-semibold inline-flex items-center gap-2 transition-all ${isBulkRunning
                   ? 'bg-[#7c817f] cursor-not-allowed'
-                  : 'bg-[#0e100f] hover:bg-[#1c1f1e] cursor-pointer'
+                  : 'bg-[#0f5c56] hover:bg-[#0b4641] cursor-pointer'
                   }`}
               >
                 <Upload className="w-3.5 h-3.5" />
@@ -523,7 +523,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
                     }
                   }}
                   className={`h-8 px-4 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${bulkTotal > 0
-                      ? 'bg-[#0e100f] hover:bg-[#1c1f1e] text-white'
+                      ? 'bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white'
                       : 'bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#f5f4f0]'
                     }`}
                 >
@@ -545,7 +545,7 @@ export const ResumeImportWorkspace: React.FC<ResumeImportWorkspaceProps> = ({
               } rounded-2xl border border-[#e8e7e2] flex flex-col md:flex-row md:items-center justify-between gap-3`}
           >
             <div className="flex items-center gap-3 flex-wrap">
-              <label className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold flex items-center gap-2 cursor-pointer transition-all">
+              <label className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold flex items-center gap-2 cursor-pointer transition-all">
                 {aiCapabilities.enabled ? (
                   <AiIcon className="w-4 h-4 text-[#73d2c3]" />
                 ) : (

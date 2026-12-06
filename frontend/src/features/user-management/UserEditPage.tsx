@@ -147,7 +147,7 @@ export const UserEditPage: React.FC<UserEditPageProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0f5c56] text-white text-xs font-semibold hover:bg-[#0b4641] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>

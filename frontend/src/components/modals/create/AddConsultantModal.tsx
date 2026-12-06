@@ -381,7 +381,7 @@ export const AddConsultantModal: React.FC<AddConsultantModalProps> = ({
             <button
               type="submit"
               disabled={isSaving}
-              className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] active:bg-[#060707] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               {isSaving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

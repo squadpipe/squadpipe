@@ -1089,7 +1089,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                 <button
                   type="button"
                   onClick={() => handleAddBlankCustomField('TEXT')}
-                  className="h-7 px-3.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="h-7 px-3.5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add field</span>
@@ -1224,7 +1224,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                 <button
                   type="button"
                   onClick={() => handleAddBlankCustomField('DROPDOWN')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Custom dropdown</span>

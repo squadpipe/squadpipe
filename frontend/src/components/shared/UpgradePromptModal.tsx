@@ -193,7 +193,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
                   onClose();
                   onGoToBilling();
                 }}
-                className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 px-5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <span>
                   {targetKey === 'custom'

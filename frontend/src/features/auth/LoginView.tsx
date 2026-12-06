@@ -791,7 +791,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
     'w-full h-10 px-3.5 bg-white border rounded-xl text-[#0e100f] placeholder-[#7c817f] text-xs focus:ring-2 focus:outline-none transition-all';
 
   const authPrimaryBtnClass =
-    'w-full h-10 mt-1 px-5 bg-[#0e100f] hover:bg-[#1c1f1e] active:bg-[#060707] disabled:opacity-50 text-white rounded-full font-semibold text-xs tracking-[-0.01em] transition-all flex items-center justify-center gap-2 cursor-pointer';
+    'w-full h-10 mt-1 px-5 bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] disabled:opacity-50 text-white rounded-full font-semibold text-xs tracking-[-0.01em] transition-all flex items-center justify-center gap-2 cursor-pointer';
 
   const authInputClass = (hasError: boolean, extraClass = '') =>
     `${inputBaseClass} ${hasError

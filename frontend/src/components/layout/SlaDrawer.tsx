@@ -329,7 +329,7 @@ export const SlaDrawer: React.FC<SlaDrawerProps> = ({
 
                   <button
                     onClick={() => onTaskAction(item)}
-                    className="h-8 px-3.5 rounded-full text-[11px] font-semibold bg-[#0e100f] hover:bg-[#1c1f1e] text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-8 px-3.5 rounded-full text-[11px] font-semibold bg-[#0f5c56] hover:bg-[#0b4641] text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Zap className="w-3 h-3 text-[#2dd4bf]" />
                     <span>

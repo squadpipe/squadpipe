@@ -69,7 +69,7 @@ import {
 import { useMasterTaxonomies } from '../../components/shared/DynamicCustomFieldsSection';
 import {
   DetailBreadcrumb,
-  DetailExpandableSkillsBar,
+  DetailInlineSkillsRow,
   DetailTabItem,
   DetailUnderlineTabs,
 } from '../../components/shared/DetailPageShell';
@@ -846,7 +846,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold cursor-pointer"
+          className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-xs font-semibold cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -1345,7 +1345,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
             type="button"
             onClick={() => setPitchTargetSub(sub)}
             title="Prepare client pitch email draft"
-            className="h-7 px-3 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="h-7 px-3 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Mail className="w-3 h-3 shrink-0" />
             <span>Prepare pitch</span>
@@ -1475,260 +1475,254 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
         onBack={onBack}
         codePill={reqView.code}
         title={reqView.opportunityTitle}
-        rightSlot={
-          publicFormEnabled && publicShareUrl ? (
-            <button
-              type="button"
-              onClick={handleCopyPublicLink}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f5c56] hover:underline cursor-pointer transition-colors"
-            >
-              {copiedPublicLink ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700">Copied intake link</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5 text-[#0f5c56]" />
-                  <span>Copy intake link</span>
-                </>
-              )}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={isUpdatingPublicForm}
-              onClick={() => updatePublicFormConfig({ enabled: true })}
-              className="text-xs font-semibold text-[#0f5c56] hover:underline cursor-pointer disabled:opacity-50"
-            >
-              {isUpdatingPublicForm ? 'Enabling intake link...' : 'Enable intake link'}
-            </button>
-          )
-        }
       />
 
-      {/* Top Title, Stage Pill & Primary Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
-              {reqView.opportunityTitle}
-            </h1>
-            <StatusBadge
-              stage={reqView.status}
-              dotClass={getStageDotClass(
-                reqView.status,
-                getStageIndex(reqView.status, taxonomies.stages)
-              )}
-              size="xs"
-            />
-          </div>
-
-          <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#555958]">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
-              <span>{reqView.companyName}</span>
-            </span>
-            {locationLabel && (
-              <>
-                <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
-                <span className="inline-flex items-center gap-1 text-[#7c817f]">
-                  <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
-                  <span>{locationLabel}</span>
-                </span>
-              </>
-            )}
-            {workModelLabel &&
-              !locationLabel.toLowerCase().includes(workModelLabel.toLowerCase()) && (
-                <span className="inline-flex items-center gap-1.5 text-[#7c817f]">
-                  <span className="text-[#d5d4ce]" aria-hidden="true">
-                    &middot;
-                  </span>
-                  <span>{workModelLabel}</span>
-                </span>
-              )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-          {(onEditReq || onUpdateReq) && (
-            <button
-              type="button"
-              title="Edit Requirement Details"
-              aria-label="Edit Requirement Details"
-              onClick={() => {
-                if (onEditReq) {
-                  onEditReq(reqView);
-                  return;
-                }
-                setEditForm(reqView);
-                setEditOpenPositions(String(reqView.openPositions || 1));
-                setEditOpenPosError('');
-                setIsEditing(true);
-              }}
-              className="h-9 w-9 rounded-full border border-[#d5d4ce] bg-white text-[#555958] hover:text-[#0e100f] hover:bg-[#fafaf8] inline-flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-          )}
-
-          {renderActivatePlacementButton('header')}
-
-          <button
-            type="button"
-            onClick={() => setShowBenchPicker(true)}
-            className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>
-              {submissions.length > 0 ? 'Attach applicants' : 'Attach bench applicants'}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Standalone 4-Column Summary Card + Embedded Required Skills */}
+      {/* Unified Architectural Header Card (Option 2: 8/4 Split + Attached Tabs) */}
       <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
-          {/* 1. Hiring Lead */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Hiring lead
-            </div>
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
-                {hiringLeadInitials}
-              </div>
-              <div className="min-w-0">
-                <div className="font-semibold text-[#0e100f] leading-snug break-words">
-                  {clientContactLabel}
-                </div>
-                {clientContactTitle && (
-                  <div className="text-[11px] text-[#7c817f] leading-snug break-words mt-0.5">
-                    {clientContactTitle}
-                  </div>
+        {/* Top Header Row: Title, Stage & Actions */}
+        <div className="px-6 py-5 border-b border-[#eeede7] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
+                {reqView.opportunityTitle}
+              </h1>
+              <StatusBadge
+                stage={reqView.status}
+                dotClass={getStageDotClass(
+                  reqView.status,
+                  getStageIndex(reqView.status, taxonomies.stages)
                 )}
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Owner & Funnel */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Owner &amp; funnel
-            </div>
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
-                {ownerInitials}
-              </div>
-              <div className="min-w-0">
-                <div className="font-semibold text-[#0e100f] leading-snug break-words">
-                  {assignedRecruiterLabel}
-                </div>
-                <div className="text-[11px] text-[#7c817f] leading-snug mt-0.5 tabular-nums">
-                  {submissions.length} {submissions.length === 1 ? 'applicant' : 'applicants'} &middot;{' '}
-                  {interviewApplicantsCount} interview
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Commercial Rates */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Commercial rates
-            </div>
-            {rateMasked ? (
-              <>
-                <MaskedValue value="" isMasked={true} className="text-base font-bold block" />
-                <div className="text-[11px] text-[#7c817f]">Rate protected for your role</div>
-              </>
-            ) : reqView.targetBillRate || reqView.maxBillRate || reqView.targetPayRate ? (
-              <>
-                <div className="flex items-baseline gap-1 flex-wrap">
-                  <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em] leading-none">
-                    {reqView.targetBillRate
-                      ? `${currencySymbol}${reqView.targetBillRate}`
-                      : 'TBD'}
-                  </span>
-                  {reqView.targetBillRate ? (
-                    <span className="text-xs text-[#7c817f] font-medium">/hr billed</span>
-                  ) : null}
-                  {reqView.maxBillRate && reqView.maxBillRate !== reqView.targetBillRate ? (
-                    <span className="text-[11px] font-medium text-[#7c817f] ml-1">
-                      (Max {currencySymbol}
-                      {reqView.maxBillRate})
-                    </span>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-2 flex-wrap text-xs">
-                  <span className="text-[#555958] font-medium tabular-nums">
-                    Pay{' '}
-                    {reqView.targetPayRate
-                      ? `${currencySymbol}${reqView.targetPayRate}/hr`
-                      : 'TBD'}
-                  </span>
-                  {commercialSpread !== null && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] text-[11px] font-semibold tabular-nums">
-                      {commercialSpread >= 0 ? '+' : ''}
-                      {currencySymbol}
-                      {commercialSpread} spread
-                      {targetBillNum > 0
-                        ? ` · ${Math.round((commercialSpread / targetBillNum) * 100)}%`
-                        : ''}
-                    </span>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="text-[11px] text-[#7c817f] pt-0.5">Rates not specified</div>
-            )}
-          </div>
-
-          {/* 4. Fulfillment Gauge */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-                Fulfillment
-              </span>
-              <span className="text-xs font-semibold text-[#0f5c56] tabular-nums">
-                {fillPercent}%
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1.5 leading-none">
-              <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
-                {filledPositions}/{openPositions}
-              </span>
-              <span className="text-xs text-[#7c817f] font-medium">filled</span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-[#eeede7] overflow-hidden pt-0">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  isPositionsFull ? 'bg-emerald-600' : 'bg-[#0f5c56]'
-                }`}
-                style={{ width: `${fillPercent}%` }}
+                size="xs"
               />
             </div>
+
+            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#555958]">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
+                <span>{reqView.companyName}</span>
+              </span>
+              {locationLabel && (
+                <>
+                  <span className="text-[#d5d4ce]" aria-hidden="true">&middot;</span>
+                  <span className="inline-flex items-center gap-1 text-[#7c817f]">
+                    <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
+                    <span>{locationLabel}</span>
+                  </span>
+                </>
+              )}
+              {workModelLabel &&
+                !locationLabel.toLowerCase().includes(workModelLabel.toLowerCase()) && (
+                  <span className="inline-flex items-center gap-1.5 text-[#7c817f]">
+                    <span className="text-[#d5d4ce]" aria-hidden="true">
+                      &middot;
+                    </span>
+                    <span>{workModelLabel}</span>
+                  </span>
+                )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+            {(onEditReq || onUpdateReq) && (
+              <button
+                type="button"
+                title="Edit Requirement Details"
+                onClick={() => {
+                  if (onEditReq) {
+                    onEditReq(reqView);
+                    return;
+                  }
+                  setEditForm(reqView);
+                  setEditOpenPositions(String(reqView.openPositions || 1));
+                  setEditOpenPosError('');
+                  setIsEditing(true);
+                }}
+                className="h-9 px-3.5 rounded-full border border-[#d5d4ce] bg-white text-[#0e100f] hover:bg-[#fafaf8] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3 h-3 text-[#555958]" />
+                <span>Edit</span>
+              </button>
+            )}
+
+            {renderActivatePlacementButton('header')}
+
+            <button
+              type="button"
+              onClick={() => setShowBenchPicker(true)}
+              className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>
+                {submissions.length > 0 ? 'Attach applicants' : 'Attach bench applicants'}
+              </span>
+            </button>
           </div>
         </div>
 
-        {skills.length > 0 && (
-          <DetailExpandableSkillsBar
-            embedded
-            label="REQUIRED SKILLS"
-            skills={skills}
-            initialVisibleCount={4}
-          />
-        )}
-      </div>
+        {/* 8 / 4 Split Body: Stakeholders + Skills Left | Warm Alabaster Commercial & Capacity Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 text-xs">
+          <div className="lg:col-span-8 p-6 flex flex-col justify-between gap-5 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Hiring Lead */}
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
+                  {hiringLeadInitials}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                    Hiring lead
+                  </div>
+                  <div className="font-semibold text-[#0e100f] leading-snug break-words mt-0.5">
+                    {clientContactLabel}
+                  </div>
+                  {clientContactTitle && (
+                    <div className="text-[11px] text-[#7c817f] leading-snug break-words mt-0.5">
+                      {clientContactTitle}
+                    </div>
+                  )}
+                </div>
+              </div>
 
-      {/* Floating Underline Workspace Tabs */}
-      <DetailUnderlineTabs
-        ariaLabel="Requisition workspace sections"
-        tabs={reqTabs}
-        activeTab={workspaceTab}
-        onChange={handleWorkspaceTabChange}
-      />
+              {/* Owner & Funnel */}
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-[11px] flex items-center justify-center shrink-0">
+                  {ownerInitials}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                    Owner &amp; funnel
+                  </div>
+                  <div className="font-semibold text-[#0e100f] leading-snug break-words mt-0.5">
+                    {assignedRecruiterLabel}
+                  </div>
+                  <div className="text-[11px] text-[#7c817f] leading-snug mt-0.5 tabular-nums">
+                    {submissions.length} {submissions.length === 1 ? 'applicant' : 'applicants'} &middot;{' '}
+                    {interviewApplicantsCount} interview
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {skills.length > 0 && (
+              <DetailInlineSkillsRow
+                label="REQUIRED SKILLS"
+                skills={skills}
+                initialVisibleCount={4}
+              />
+            )}
+          </div>
+
+          {/* Right 4 Columns: Warm Alabaster Commercial & Capacity Summary */}
+          <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[#eeede7] bg-[#fafaf8] p-6 flex flex-col justify-between gap-4 min-w-0">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                Commercial rates
+              </div>
+              {rateMasked ? (
+                <div className="mt-1.5 space-y-1">
+                  <MaskedValue value="" isMasked={true} className="text-base font-bold block" />
+                  <div className="text-[11px] text-[#7c817f]">Rate protected for your role</div>
+                </div>
+              ) : reqView.targetBillRate || reqView.maxBillRate || reqView.targetPayRate ? (
+                <div className="mt-1 space-y-1">
+                  <div className="flex items-baseline gap-1 flex-wrap">
+                    <span className="text-2xl font-bold text-[#0e100f] tabular-nums tracking-[-0.025em] leading-none">
+                      {reqView.targetBillRate
+                        ? `${currencySymbol}${reqView.targetBillRate}`
+                        : 'TBD'}
+                    </span>
+                    {reqView.targetBillRate ? (
+                      <span className="text-xs text-[#7c817f] font-medium">/hr billed</span>
+                    ) : null}
+                    {reqView.maxBillRate && reqView.maxBillRate !== reqView.targetBillRate ? (
+                      <span className="text-[11px] font-medium text-[#7c817f] ml-1">
+                        (Max {currencySymbol}
+                        {reqView.maxBillRate})
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap text-xs">
+                    <span className="text-[#555958] tabular-nums">
+                      Pay{' '}
+                      {reqView.targetPayRate
+                        ? `${currencySymbol}${reqView.targetPayRate}/hr`
+                        : 'TBD'}
+                    </span>
+                    {commercialSpread !== null && (
+                      <span className="text-[#0f5c56] font-semibold tabular-nums">
+                        &middot; {commercialSpread >= 0 ? '+' : ''}
+                        {currencySymbol}
+                        {commercialSpread} spread
+                        {targetBillNum > 0
+                          ? ` · ${Math.round((commercialSpread / targetBillNum) * 100)}%`
+                          : ''}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="text-[11px] text-[#7c817f] mt-1">Rates not specified</div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-[#e8e7e2] space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-[#555958] font-medium">
+                  Fulfillment:{' '}
+                  <strong className="text-[#0e100f] tabular-nums">
+                    {filledPositions}/{openPositions} filled
+                  </strong>
+                </span>
+                {publicFormEnabled && publicShareUrl ? (
+                  <button
+                    type="button"
+                    onClick={handleCopyPublicLink}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f5c56] hover:underline cursor-pointer transition-colors"
+                  >
+                    {copiedPublicLink ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-600" />
+                        <span className="text-emerald-700">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3 text-[#0f5c56]" />
+                        <span>Copy link</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isUpdatingPublicForm}
+                    onClick={() => updatePublicFormConfig({ enabled: true })}
+                    className="text-xs font-semibold text-[#0f5c56] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {isUpdatingPublicForm ? 'Enabling...' : 'Enable link'}
+                  </button>
+                )}
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-[#e8e7e2] overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    isPositionsFull ? 'bg-emerald-600' : 'bg-[#0f5c56]'
+                  }`}
+                  style={{ width: `${fillPercent}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Attached Underline Tabs */}
+        <DetailUnderlineTabs
+          variant="attached"
+          ariaLabel="Requisition workspace sections"
+          tabs={reqTabs}
+          activeTab={workspaceTab}
+          onChange={handleWorkspaceTabChange}
+        />
+      </div>
 
       {/* TAB 1: Applicants Pipeline (Full Width) */}
       {workspaceTab === 'applicants' && (
@@ -1794,7 +1788,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowBenchPicker(true)}
-                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>Attach Bench Applicants</span>
@@ -1982,7 +1976,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                       onClick={() =>
                         onOpenPlacementWizard(reqView, resolvePlacementCandidateForSubmission(submissions[0]))
                       }
-                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Activate placement</span>
@@ -2398,7 +2392,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                         href={`/apply/${publicFormToken}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs inline-flex items-center gap-1.5 flex-shrink-0 transition-colors"
+                        className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs inline-flex items-center gap-1.5 flex-shrink-0 transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>Open Form</span>
@@ -2434,7 +2428,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                       type="button"
                       disabled={isUpdatingPublicForm}
                       onClick={() => updatePublicFormConfig({ enabled: true })}
-                      className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                      className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs shrink-0 cursor-pointer disabled:opacity-50"
                     >
                       Enable Link Now
                     </button>
@@ -2583,7 +2577,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                           type="button"
                           disabled={isUpdatingPublicForm}
                           onClick={() => updatePublicFormConfig({ publicDescription: draftPublicDesc })}
-                          className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                         >
                           {isUpdatingPublicForm ? 'Saving...' : 'Save Summary'}
                         </button>

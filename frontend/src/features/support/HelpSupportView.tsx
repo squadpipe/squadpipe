@@ -435,7 +435,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
             <button
               type="button"
               onClick={() => setNewTicketDrawerOpen(true)}
-              className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>New Ticket</span>
@@ -593,7 +593,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
               <button
                 type="button"
                 onClick={() => setNewTicketDrawerOpen(true)}
-                className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
                 <span>Create First Ticket</span>
@@ -1036,7 +1036,7 @@ export const HelpSupportView: React.FC<HelpSupportViewProps> = ({
                   <button
                     type="submit"
                     disabled={replyBusy || reopenBusy || replyDraft.trim().length < 2}
-                    className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-50 text-white font-semibold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>

@@ -345,7 +345,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                   type="button"
                   onClick={() => setStep(2)}
                   disabled={parsedRows.length === 0}
-                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] disabled:opacity-50 text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  className="h-8 px-4 bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-50 text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <span>Continue ({parsedRows.length} Rows)</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -563,7 +563,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
+                  className="h-8 px-4 bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
                 >
                   {doneLabel || `Back to ${lockedRequirement.code}`}
                 </button>
@@ -571,7 +571,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('consultants')}
-                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
+                  className="h-8 px-4 bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
                 >
                   Open Consultant Directory
                 </button>
@@ -579,7 +579,7 @@ export const CsvImportWorkspace: React.FC<CsvImportWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="h-8 px-4 bg-[#0e100f] hover:bg-[#1c1f1e] text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
+                  className="h-8 px-4 bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold rounded-full text-[11px] transition-colors cursor-pointer"
                 >
                   {doneLabel || 'Done'}
                 </button>

@@ -107,7 +107,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
                 onClose();
                 onBlockedAction();
               }}
-              className="h-9 px-4 text-xs font-semibold bg-[#0e100f] hover:bg-[#1c1f1e] text-white rounded-full transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              className="h-9 px-4 text-xs font-semibold bg-[#0f5c56] hover:bg-[#0b4641] text-white rounded-full transition-colors cursor-pointer inline-flex items-center gap-1.5"
             >
               <span>{blockedActionLabel}</span>
               <ArrowRight className="w-3.5 h-3.5" />

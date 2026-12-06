@@ -216,7 +216,7 @@ export const UsageView: React.FC<UsageViewProps> = ({ showToast, onOpenBilling }
             <button
               type="button"
               onClick={onOpenBilling}
-              className="px-3.5 py-1.5 rounded-full bg-[#0e100f] text-white font-semibold text-[11px] hover:bg-[#1c1f1e] transition-colors cursor-pointer shrink-0"
+              className="px-3.5 py-1.5 rounded-full bg-[#0f5c56] text-white font-semibold text-[11px] hover:bg-[#0b4641] transition-colors cursor-pointer shrink-0"
             >
               Go to Billing &amp; Plans
             </button>

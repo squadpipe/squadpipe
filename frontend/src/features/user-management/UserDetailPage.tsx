@@ -213,7 +213,7 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="h-9 px-4 rounded-full bg-[#0e100f] text-white text-xs font-semibold hover:bg-[#1c1f1e] inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-4 rounded-full bg-[#0f5c56] text-white text-xs font-semibold hover:bg-[#0b4641] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
@@ -274,251 +274,251 @@ export const UserDetailPage: React.FC<UserDetailPageProps> = ({
         title={user.name}
       />
 
-      {/* Bare Canvas Entity Title & Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0 flex-1">
-          <div className="w-11 h-11 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-sm flex items-center justify-center shrink-0">
-            {initials}
-          </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
-                {user.name}
-              </h1>
-              <StatusBadge label={user.status} tone={getUserStatusTone(user.status)} size="xs" />
-              {user.isSuperAdmin && (
-                <StatusBadge
-                  tone="amber"
-                  size="xs"
-                  title="Protected Workspace Super Admin"
-                  label="Super Admin"
-                />
-              )}
-              {!user.isSuperAdmin && user.role === 'Administrator' && user.canManageBilling && (
-                <StatusBadge
-                  tone="brand"
-                  size="xs"
-                  title="Authorized by Super Admin to manage workspace billing & subscriptions"
-                  label="Billing Access"
-                />
-              )}
-              {user.isCurrentUser && <StatusBadge tone="slate" size="xs" label="You" />}
-            </div>
-            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
-              <a
-                href={`mailto:${user.email}`}
-                className="inline-flex items-center gap-1.5 font-medium text-[#555958] hover:text-[#0f5c56]"
-              >
-                <Mail className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
-                <span>{user.email}</span>
-              </a>
-              <span className="text-[#d5d4ce]" aria-hidden="true">
-                &middot;
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
-                <span>{user.desk || 'Unassigned Desk'}</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-          {user.status === 'Invited' && onResendInvite && (
-            <button
-              type="button"
-              disabled={isResending}
-              onClick={async () => {
-                if (isResending) return;
-                setIsResending(true);
-                try {
-                  await onResendInvite(user);
-                } finally {
-                  setIsResending(false);
-                }
-              }}
-              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-            >
-              {isResending ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
-              ) : (
-                <Send className="w-3.5 h-3.5 text-[#555958]" />
-              )}
-              <span>{isResending ? 'Sending...' : 'Resend Invite'}</span>
-            </button>
-          )}
-          {onToggleUserStatus && canManageProtection && (
-            <button
-              type="button"
-              disabled={isTogglingStatus}
-              onClick={async () => {
-                if (isTogglingStatus) return;
-                setIsTogglingStatus(true);
-                try {
-                  await onToggleUserStatus(user);
-                } finally {
-                  setIsTogglingStatus(false);
-                }
-              }}
-              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-            >
-              {user.status === 'Active' ? (
-                <>
-                  <Pause className="w-3.5 h-3.5 text-[#555958]" />
-                  <span>Suspend</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Activate</span>
-                </>
-              )}
-            </button>
-          )}
-          {onDeleteUser && canManageProtection && (
-            <button
-              type="button"
-              onClick={() => setShowDeleteModal(true)}
-              className="h-9 px-4 rounded-full border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Remove</span>
-            </button>
-          )}
-          {canEdit && onEditUser && (
-            <button
-              type="button"
-              onClick={() => onEditUser(user, 'profile')}
-              className="h-9 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Pencil className="w-3 h-3" />
-              <span>Edit Member</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Standalone 4-Column Summary Card */}
+      {/* Unified Architectural Header Card (Option 2: 8/4 Split + Attached Tabs) */}
       <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eeede7] text-xs">
-          {/* 1. Role & Governance */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Role &amp; governance
+        {/* Top Header Row */}
+        <div className="px-6 py-5 border-b border-[#eeede7] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0 flex-1">
+            <div className="w-11 h-11 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] font-semibold text-sm flex items-center justify-center shrink-0">
+              {initials}
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getUserRoleBadgeClass(
-                  user.role
-                )}`}
-              >
-                {user.role}
-              </span>
-            </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug">
-              {user.isSuperAdmin
-                ? 'Protected founding workspace owner & billing manager'
-                : user.role === 'Administrator'
-                  ? user.canManageBilling
-                    ? 'Full team, workspace & billing management'
-                    : 'Team & settings admin (billing view-only)'
-                  : 'Standard operational desk permissions'}
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-lg sm:text-[20px] font-semibold text-[#0e100f] tracking-[-0.024em] leading-snug">
+                  {user.name}
+                </h1>
+                <StatusBadge label={user.status} tone={getUserStatusTone(user.status)} size="xs" />
+                {user.isSuperAdmin && (
+                  <StatusBadge
+                    tone="amber"
+                    size="xs"
+                    title="Protected Workspace Super Admin"
+                    label="Super Admin"
+                  />
+                )}
+                {!user.isSuperAdmin && user.role === 'Administrator' && user.canManageBilling && (
+                  <StatusBadge
+                    tone="brand"
+                    size="xs"
+                    title="Authorized by Super Admin to manage workspace billing & subscriptions"
+                    label="Billing Access"
+                  />
+                )}
+                {user.isCurrentUser && <StatusBadge tone="slate" size="xs" label="You" />}
+              </div>
+              <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-xs text-[#7c817f]">
+                <a
+                  href={`mailto:${user.email}`}
+                  className="inline-flex items-center gap-1.5 font-medium text-[#555958] hover:text-[#0f5c56]"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
+                  <span>{user.email}</span>
+                </a>
+                <span className="text-[#d5d4ce]" aria-hidden="true">
+                  &middot;
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#7c817f] shrink-0" />
+                  <span>{user.desk || 'Unassigned Desk'}</span>
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* 2. Desk & Workspace */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Assigned desk
-            </div>
-            <div className="font-semibold text-[#0e100f] leading-snug break-words flex items-start gap-1.5">
-              <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0 mt-0.5" />
-              <span>{user.desk || 'Unassigned'}</span>
-            </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug break-words">
-              {workspaceAgencyName}
-            </div>
-          </div>
-
-          {/* 3. Commercial Rate Access */}
-          <div className="px-6 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Rate visibility
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 font-semibold ${
-                  user.rateMasked ? 'text-[#555958]' : 'text-emerald-700'
-                }`}
+          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+            {user.status === 'Invited' && onResendInvite && (
+              <button
+                type="button"
+                disabled={isResending}
+                onClick={async () => {
+                  if (isResending) return;
+                  setIsResending(true);
+                  try {
+                    await onResendInvite(user);
+                  } finally {
+                    setIsResending(false);
+                  }
+                }}
+                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
               >
-                {user.rateMasked ? (
+                {isResending ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
+                ) : (
+                  <Send className="w-3.5 h-3.5 text-[#555958]" />
+                )}
+                <span>{isResending ? 'Sending...' : 'Resend Invite'}</span>
+              </button>
+            )}
+            {onToggleUserStatus && canManageProtection && (
+              <button
+                type="button"
+                disabled={isTogglingStatus}
+                onClick={async () => {
+                  if (isTogglingStatus) return;
+                  setIsTogglingStatus(true);
+                  try {
+                    await onToggleUserStatus(user);
+                  } finally {
+                    setIsTogglingStatus(false);
+                  }
+                }}
+                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {user.status === 'Active' ? (
                   <>
-                    <EyeOff className="w-3.5 h-3.5 text-[#7c817f]" />
-                    <span>Masked (••••)</span>
+                    <Pause className="w-3.5 h-3.5 text-[#555958]" />
+                    <span>Suspend</span>
                   </>
                 ) : (
                   <>
-                    <Eye className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Visible</span>
+                    <Play className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Activate</span>
                   </>
                 )}
-              </span>
-              {onToggleRateMask && (
-                <button
-                  type="button"
-                  disabled={isTogglingMask}
-                  onClick={async () => {
-                    if (isTogglingMask) return;
-                    setIsTogglingMask(true);
-                    try {
-                      await onToggleRateMask(user);
-                    } finally {
-                      setIsTogglingMask(false);
-                    }
-                  }}
-                  className="h-6 px-2.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[11px] font-semibold text-[#0e100f] cursor-pointer disabled:opacity-50"
-                >
-                  {isTogglingMask ? '...' : user.rateMasked ? 'Reveal' : 'Mask'}
-                </button>
-              )}
+              </button>
+            )}
+            {onDeleteUser && canManageProtection && (
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(true)}
+                className="h-9 px-4 rounded-full border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove</span>
+              </button>
+            )}
+            {canEdit && onEditUser && (
+              <button
+                type="button"
+                onClick={() => onEditUser(user, 'profile')}
+                className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit Member</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 8 / 4 Split Body: Role & Desk Left | Warm Alabaster Rate Access & Workload Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 text-xs">
+          <div className="lg:col-span-8 p-6 flex flex-col justify-between gap-4 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* 1. Role & Governance */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                  Role &amp; governance
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getUserRoleBadgeClass(
+                      user.role
+                    )}`}
+                  >
+                    {user.role}
+                  </span>
+                </div>
+                <div className="text-[11px] text-[#7c817f] leading-snug">
+                  {user.isSuperAdmin
+                    ? 'Protected founding workspace owner & billing manager'
+                    : user.role === 'Administrator'
+                      ? user.canManageBilling
+                        ? 'Full team, workspace & billing management'
+                        : 'Team & settings admin (billing view-only)'
+                      : 'Standard operational desk permissions'}
+                </div>
+              </div>
+
+              {/* 2. Desk & Workspace */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                  Assigned desk
+                </div>
+                <div className="font-semibold text-[#0e100f] leading-snug break-words flex items-start gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-[#7c817f] shrink-0 mt-0.5" />
+                  <span>{user.desk || 'Unassigned'}</span>
+                </div>
+                <div className="text-[11px] text-[#7c817f] leading-snug break-words">
+                  {workspaceAgencyName}
+                </div>
+              </div>
             </div>
-            <div className="text-[11px] text-[#7c817f] leading-snug">
-              {user.rateMasked
-                ? 'Bill/pay margins hidden across workspace'
-                : 'Cleared to view client rates & margins'}
+
+            <div className="pt-3 border-t border-[#eeede7] flex items-center justify-between gap-2 flex-wrap text-[11px] text-[#7c817f]">
+              <span>Last active: <strong className="font-semibold text-[#555958]">{user.lastActive || 'Active Now'}</strong></span>
+              <span className="tabular-nums">{submissionsCount} total submissions logged</span>
             </div>
           </div>
 
-          {/* 4. Live Workload */}
-          <div className="px-5 py-4 space-y-2 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
-              Live workload
+          {/* Right 4 Columns: Warm Alabaster Commercial Access & Workload */}
+          <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[#eeede7] bg-[#fafaf8] p-6 flex flex-col justify-between gap-4 min-w-0">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                Rate visibility
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-1.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 font-semibold ${
+                    user.rateMasked ? 'text-[#555958]' : 'text-[#0f5c56]'
+                  }`}
+                >
+                  {user.rateMasked ? (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5 text-[#7c817f]" />
+                      <span>Masked (••••)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3.5 h-3.5 text-[#0f5c56]" />
+                      <span>Visible</span>
+                    </>
+                  )}
+                </span>
+                {onToggleRateMask && (
+                  <button
+                    type="button"
+                    disabled={isTogglingMask}
+                    onClick={async () => {
+                      if (isTogglingMask) return;
+                      setIsTogglingMask(true);
+                      try {
+                        await onToggleRateMask(user);
+                      } finally {
+                        setIsTogglingMask(false);
+                      }
+                    }}
+                    className="h-6 px-2.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[11px] font-semibold text-[#0e100f] cursor-pointer disabled:opacity-50"
+                  >
+                    {isTogglingMask ? '...' : user.rateMasked ? 'Reveal' : 'Mask'}
+                  </button>
+                )}
+              </div>
+              <div className="text-[11px] text-[#7c817f] leading-snug mt-1">
+                {user.rateMasked
+                  ? 'Bill/pay margins hidden across workspace'
+                  : 'Cleared to view client rates & margins'}
+              </div>
             </div>
-            <div className="flex items-baseline gap-2 flex-wrap leading-none">
-              <span className="text-xl font-bold text-[#0e100f] tabular-nums tracking-[-0.02em]">
-                {openReqCount}
+
+            <div className="pt-3 border-t border-[#e8e7e2] flex items-center justify-between gap-2 text-xs">
+              <span className="text-[#555958] font-medium">Live workload</span>
+              <span className="tabular-nums">
+                <strong className="font-bold text-[#0e100f]">{openReqCount} open</strong>{' '}
+                <span className="text-[#0f5c56] font-semibold">&middot; {activePlacementCount} placed</span>
               </span>
-              <span className="text-xs text-[#7c817f] font-medium">
-                open reqs &middot;{' '}
-                <strong className="font-semibold text-[#0f5c56]">
-                  {activePlacementCount} placed
-                </strong>
-              </span>
-            </div>
-            <div className="text-[11px] text-[#7c817f] tabular-nums">
-              {submissionsCount} total submissions &middot; Last active {user.lastActive || 'Active Now'}
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Floating Underline Workspace Tabs */}
-      <DetailUnderlineTabs
-        ariaLabel="Team member sections"
-        tabs={userTabs}
-        activeTab={workspaceTab}
-        onChange={setWorkspaceTab}
-      />
+        {/* Attached Underline Workspace Tabs */}
+        <DetailUnderlineTabs
+          variant="attached"
+          ariaLabel="Team member sections"
+          tabs={userTabs}
+          activeTab={workspaceTab}
+          onChange={setWorkspaceTab}
+        />
+      </div>
 
       {/* TAB 1: Assigned Requisitions */}
       {workspaceTab === 'requisitions' && (

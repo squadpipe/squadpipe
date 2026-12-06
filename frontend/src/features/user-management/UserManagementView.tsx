@@ -287,7 +287,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
           </button>
           <button
             onClick={() => (onOpenInvitePage ? onOpenInvitePage() : setShowInviteModal(true))}
-            className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Invite Members</span>

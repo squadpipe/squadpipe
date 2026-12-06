@@ -122,7 +122,7 @@ export const DeleteRequirementModal: React.FC<DeleteRequirementModalProps> = ({
                   onClose();
                   onViewPlacedConsultants(target);
                 }}
-                className="h-9 px-4 text-xs font-semibold bg-[#0e100f] hover:bg-[#1c1f1e] text-white rounded-full transition-colors cursor-pointer"
+                className="h-9 px-4 text-xs font-semibold bg-[#0f5c56] hover:bg-[#0b4641] text-white rounded-full transition-colors cursor-pointer"
               >
                 View Placed Consultants &rarr;
               </button>

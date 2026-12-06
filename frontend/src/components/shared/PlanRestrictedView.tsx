@@ -169,7 +169,7 @@ export const PlanRestrictedView: React.FC<PlanRestrictedViewProps> = ({
             <button
               type="button"
               onClick={onUpgradePlan}
-              className="h-9 px-5 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <CreditCard className="w-3.5 h-3.5" />
               <span>View Plans &amp; Upgrade</span>
@@ -238,7 +238,7 @@ export const PlanLimitBanner: React.FC<PlanLimitBannerProps> = ({
         <button
           type="button"
           onClick={onUpgradePlan}
-          className="h-8 px-4 rounded-full bg-[#0e100f] hover:bg-[#1c1f1e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+          className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
         >
           <CreditCard className="w-3.5 h-3.5" />
           <span>Upgrade Plan</span>

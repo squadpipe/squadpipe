@@ -914,7 +914,7 @@ export const CapabilityFitModal: React.FC<CapabilityFitModalProps> = ({
               type="button"
               disabled={isEvaluating}
               onClick={onClose}
-              className="h-9 px-5 bg-[#0e100f] hover:bg-[#1c1f1e] rounded-full text-xs font-semibold text-white disabled:opacity-60 cursor-pointer transition-colors"
+              className="h-9 px-5 bg-[#0f5c56] hover:bg-[#0b4641] rounded-full text-xs font-semibold text-white disabled:opacity-60 cursor-pointer transition-colors"
             >
               Close
             </button>
