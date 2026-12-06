@@ -510,6 +510,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
       paymentEnvironment?: 'sandbox' | 'production';
       checkoutUrl?: string | null;
       sessionId?: string | null;
+      customerAuthToken?: string | null;
       balanceAdjustmentCents?: number;
       completedDirectly?: boolean;
     },
@@ -521,8 +522,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
   ) => {
     if (checkoutData?.completedDirectly) {
       setPreviewModalOpen(false);
-      showToast('Plan Updated', 'Your workspace subscription has been upgraded.', 'success');
-      await loadBillingData({ syncSubscriptionFirst: true });
+      showToast(
+        'Plan Upgraded & Paid',
+        'Your existing subscription was updated immediately using your saved payment method.',
+        'success'
+      );
+      await loadBillingData({ syncSubscriptionFirst: false });
       return;
     }
 
@@ -543,6 +548,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
         extraSeats: Math.max(0, options?.extraSeats ?? 0),
         balanceCreditCents: Math.max(0, checkoutData.balanceAdjustmentCents ?? 0),
         prevPlan: options?.prevPlanName || '',
+        ...(checkoutData.customerAuthToken
+          ? { customerAuthToken: checkoutData.customerAuthToken }
+          : {}),
         lockUpgradeCreditDiscount: Boolean(
           checkoutData.balanceAdjustmentCents && checkoutData.balanceAdjustmentCents > 0
         ),
@@ -591,51 +599,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
       );
     } finally {
       setPreviewLoading(false);
-    }
-  };
-
-  const handleDirectPlanCheckout = async (target: {
-    planCode: 'starter' | 'growth' | 'enterprise';
-    billingInterval: 'monthly' | 'annual';
-    extraSeats: number;
-  }) => {
-    if (!requireBillingPermission('change plans or start checkout')) return;
-    if (!paymentConfig?.selfServeEnabled) {
-      openAccountRequestModal(isManualOrCustomAgreement ? 'SWITCH_TO_AUTOMATIC' : 'CUSTOM_QUOTE');
-      showToast(
-        'Self-Serve Billing Not Active',
-        'Self-serve checkout is not enabled on this server yet. Submit your request below and our team will assist.',
-        'info'
-      );
-      return;
-    }
-
-    setBusyAction(`plan_${target.planCode}`);
-    try {
-      const res = await apiClient.post('/billing/checkout', {
-        kind: 'plan',
-        planCode: target.planCode,
-        billingInterval: target.billingInterval,
-        extraSeats: target.extraSeats,
-        returnPath: '/billing',
-      });
-      const data = res.data?.data || {};
-      await launchGatewayCheckout(data, {
-        catalogKey: `${target.planCode}_${target.billingInterval}`,
-        extraSeats: target.extraSeats,
-        prevPlanName: data.isPlanSwitch ? currentPlanName : undefined,
-      });
-    } catch (err: any) {
-      const errCode = err?.response?.data?.code;
-      const errMsg = err?.response?.data?.message || err?.message || 'Unable to launch checkout.';
-      if (errCode === 'ACTIVE_USERS_EXCEED_SEAT_LIMIT') {
-        await loadBillingData({ syncSubscriptionFirst: false });
-        showToast('Active Users Must Be Removed First', errMsg, 'error');
-      } else {
-        showToast('Checkout Error', errMsg, 'error');
-      }
-    } finally {
-      setBusyAction(null);
     }
   };
 
@@ -832,6 +795,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 ? seatAddOnSummary?.discountPercent ?? null
                 : null,
             discountCode: seatAddOnSummary?.discountCode || '',
+            ...(resData.customerAuthToken ? { customerAuthToken: resData.customerAuthToken } : {}),
             lockUpgradeCreditDiscount: false,
           });
           window.location.assign(`/checkout?txn=${encodeURIComponent(resData.sessionId)}`);
@@ -847,7 +811,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
           'success'
         );
         setSeatAddOnModalOpen(false);
-        await loadBillingData({ syncSubscriptionFirst: true });
+        await loadBillingData({ syncSubscriptionFirst: !resData?.completedDirectly });
       }
     } catch (err: any) {
       showToast(
@@ -879,7 +843,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
       const res = await apiClient.post('/billing/schedule-downgrade', {
         planCode: downgradeTarget.planCode,
         billingInterval: downgradeTarget.billingInterval,
-        extraSeats: 0,
+        extraSeats: downgradeTarget.extraSeats,
       });
       showToast(
         'Downgrade Scheduled',
@@ -1308,17 +1272,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const excessUsersForReduction = Math.max(0, activeUsersCount - partialReductionCapacity);
   const excessUsersForPlanCancel = Math.max(0, activeUsersCount - 1);
 
-  const usesSeparateSeatsModel =
-    paymentConfig?.provider === 'paddle' || Boolean(seatSubscription?.active);
+  const usesSeparateSeatsModel = Boolean(seatSubscription?.active);
   const downgradeTargetIncludedSeats = downgradeTarget
     ? getIncludedSeatsForPlanCode(downgradeTarget.planCode) ?? 0
     : 0;
-  const downgradeTargetExtraSeats =
-    downgradeTarget &&
-    usesSeparateSeatsModel &&
-    supportsExtraSeatsForPlan(downgradeTarget.planCode)
-      ? currentExtraSeats
-      : 0;
+  const downgradeTargetExtraSeats = downgradeTarget ? downgradeTarget.extraSeats : 0;
   const downgradeTargetSeatCap = downgradeTargetIncludedSeats + downgradeTargetExtraSeats;
   const excessUsersForDowngrade = downgradeTarget
     ? Math.max(0, activeUsersCount - downgradeTargetSeatCap)
@@ -2182,8 +2140,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     : `Starts ${renewalShortDate}`;
                 }
 
-                // Extra seats live on a separate subscription — plan switches never bundle or re-bill extra seats
-                const checkoutSeatsForCard = 0;
+                // Carry active extra team seats forward cleanly when switching plans or intervals
+                const checkoutSeatsForCard = keepsSeparateExtraSeats ? currentExtraSeats : 0;
 
                 return (
                   <div
@@ -2260,12 +2218,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             {keepsSeparateExtraSeats ? (
                               <>
                                 <strong>
-                                  {p.includedUsers} seats included + {currentExtraSeats} separate extra ={' '}
+                                  {p.includedUsers} seats included + {currentExtraSeats} extra ={' '}
                                   {totalSeatsWithSeparateExtra} total seats
                                 </strong>{' '}
                                 {!isExactActiveSelection && (
                                   <span className="text-slate-500">
-                                    (extra seats billed separately)
+                                    (carried over on upgrade)
                                   </span>
                                 )}
                               </>
@@ -2274,7 +2232,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                 <strong>{p.includedUsers} seats included</strong>
                                 {p.maxUsers && p.maxUsers > (p.includedUsers || 0)
                                   ? ` (up to ${p.maxUsers})`
-                                  : ` (+$${billingInterval === 'annual' ? 29 : Math.round((p.extraUserMonthlyCents || 3500) / 100)}/extra seat separately)`}
+                                  : ` (+$${billingInterval === 'annual' ? 29 : Math.round((p.extraUserMonthlyCents || 3500) / 100)}/extra seat)`}
                               </>
                             )}
                           </span>
@@ -2342,8 +2300,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           !isPlanComingSoon &&
                           !isSubscriptionSuspended && (
                             <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-2.5 py-2 text-[10.5px] text-emerald-900 leading-snug">
-                              Keeps your <strong>{currentExtraSeats} separate extra seats</strong> intact ({tierIncludedSeats} + {currentExtraSeats} ={' '}
-                              <strong>{totalSeatsWithSeparateExtra} seats</strong>) with no extra-seat charge on this checkout.
+                              Carries forward your <strong>{currentExtraSeats} extra team seats</strong> ({tierIncludedSeats} + {currentExtraSeats} ={' '}
+                              <strong>{totalSeatsWithSeparateExtra} seats</strong>) automatically.
                             </div>
                           )}
                         <button
@@ -2372,19 +2330,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                               openDowngradeModal({
                                 planCode: tierCode,
                                 billingInterval,
-                                extraSeats: 0,
-                              });
-                              return;
-                            }
-                            if (isManualOrCustomAgreement) {
-                              void openCheckoutPreviewModal({
-                                planCode: tierCode,
-                                billingInterval,
                                 extraSeats: checkoutSeatsForCard,
                               });
                               return;
                             }
-                            void handleDirectPlanCheckout({
+                            void openCheckoutPreviewModal({
                               planCode: tierCode,
                               billingInterval,
                               extraSeats: checkoutSeatsForCard,
@@ -3326,46 +3276,101 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </div>
 
                   <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span>
-                        New Plan Subtotal (
-                        {previewSummary.targetBillingInterval === 'annual' ? '1 year' : '1 month'})
-                      </span>
-                      <span className="font-mono font-semibold text-slate-900">
-                        {formatUsdFromCents(
-                          previewSummary.targetSubtotalCents,
-                          previewSummary.currencyCode
-                        )}
-                      </span>
-                    </div>
+                    {previewSummary.isDirectSubscriptionUpdate ? (
+                      <>
+                        <div className="flex items-center justify-between text-slate-600">
+                          <span>
+                            Prorated {previewSummary.targetPlanName} Charge (
+                            {previewSummary.targetBillingInterval === 'annual' ? 'Annual' : 'Monthly'})
+                          </span>
+                          <span className="font-mono font-semibold text-slate-900">
+                            {formatUsdFromCents(
+                              previewSummary.proratedNewPlanChargeCents ??
+                                previewSummary.targetSubtotalCents,
+                              previewSummary.currencyCode
+                            )}
+                          </span>
+                        </div>
 
-                    {previewSummary.isUpgradeFromActive && (
-                      <div className="flex items-center justify-between text-emerald-700 font-semibold">
-                        <span>
-                          Unused {previewSummary.currentPlanName} Balance Credit
-                        </span>
-                        <span className="font-mono">
-                          -
-                          {formatUsdFromCents(
-                            previewSummary.appliedCreditCents,
-                            previewSummary.currencyCode
-                          )}
-                        </span>
-                      </div>
+                        <div className="flex items-center justify-between text-emerald-700 font-semibold">
+                          <span>Unused {previewSummary.currentPlanName} Balance Credit</span>
+                          <span className="font-mono">
+                            -
+                            {formatUsdFromCents(
+                              previewSummary.appliedCreditCents,
+                              previewSummary.currencyCode
+                            )}
+                          </span>
+                        </div>
+
+                        {(previewSummary.immediateTaxCents ?? 0) > 0 && (
+                          <div className="flex items-center justify-between text-slate-600">
+                            <span>Estimated Tax / GST</span>
+                            <span className="font-mono text-slate-900">
+                              {formatUsdFromCents(
+                                previewSummary.immediateTaxCents ?? 0,
+                                previewSummary.currencyCode
+                              )}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
+                          <span>Due Today</span>
+                          <span className="font-mono text-base">
+                            {formatUsdFromCents(
+                              previewSummary.immediateTotalCents ??
+                                previewSummary.estimatedDueTodayCents,
+                              previewSummary.currencyCode
+                            )}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          Updates your existing subscription directly using your saved payment method (with 3D Secure verification only if required by your bank).
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between text-slate-600">
+                          <span>
+                            New Plan Subtotal (
+                            {previewSummary.targetBillingInterval === 'annual' ? '1 year' : '1 month'})
+                          </span>
+                          <span className="font-mono font-semibold text-slate-900">
+                            {formatUsdFromCents(
+                              previewSummary.targetSubtotalCents,
+                              previewSummary.currencyCode
+                            )}
+                          </span>
+                        </div>
+
+                        {previewSummary.isUpgradeFromActive && (
+                          <div className="flex items-center justify-between text-emerald-700 font-semibold">
+                            <span>Unused {previewSummary.currentPlanName} Balance Credit</span>
+                            <span className="font-mono">
+                              -
+                              {formatUsdFromCents(
+                                previewSummary.appliedCreditCents,
+                                previewSummary.currencyCode
+                              )}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
+                          <span>Estimated Due at Checkout</span>
+                          <span className="font-mono text-base">
+                            {formatUsdFromCents(
+                              previewSummary.estimatedDueTodayCents,
+                              previewSummary.currencyCode
+                            )}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          Plus applicable tax/GST based on your billing address on the checkout page.
+                        </div>
+                      </>
                     )}
-
-                    <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
-                      <span>Estimated Due at Checkout</span>
-                      <span className="font-mono text-base">
-                        {formatUsdFromCents(
-                          previewSummary.estimatedDueTodayCents,
-                          previewSummary.currencyCode
-                        )}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      Plus applicable tax/GST based on your billing address on the checkout page.
-                    </div>
                   </div>
 
                   {isManualOrCustomAgreement ? (
@@ -3419,11 +3424,23 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   {busyAction === 'confirm_checkout' ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Opening Checkout...</span>
+                      <span>
+                        {previewSummary.isDirectSubscriptionUpdate
+                          ? 'Applying Upgrade...'
+                          : 'Opening Checkout...'}
+                      </span>
                     </>
                   ) : (
                     <>
-                      <span>Continue to Checkout</span>
+                      <span>
+                        {previewSummary.isDirectSubscriptionUpdate
+                          ? `Confirm & Pay ${formatUsdFromCents(
+                              previewSummary.immediateTotalCents ??
+                                previewSummary.estimatedDueTodayCents,
+                              previewSummary.currencyCode
+                            )}`
+                          : 'Continue to Checkout'}
+                      </span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </>
                   )}
@@ -3509,8 +3526,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </p>
                   {currentExtraSeats > 0 && (
                     <div className="rounded-xl bg-amber-50/80 border border-amber-200/80 px-3 py-2 text-[11px] text-amber-900">
-                      Your <strong>{currentExtraSeats}</strong> separate Extra Team Seat
-                      {currentExtraSeats === 1 ? '' : 's'} subscription will also cancel together with your workspace plan.
+                      Your <strong>{currentExtraSeats}</strong> extra team seat
+                      {currentExtraSeats === 1 ? '' : 's'} on this subscription will also cancel together with your workspace plan.
                     </div>
                   )}
 
@@ -3748,11 +3765,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       </>
                     )}
                     <div className="flex items-center justify-between text-slate-600">
-                      <span>
-                        {seatAddOnSummary.isSeparateSubscription
-                          ? 'Full cycle for separate seat subscription'
-                          : 'Prorated for rest of current cycle'}
-                      </span>
+                      <span>Prorated for rest of current cycle</span>
                       <span className="font-mono font-semibold text-slate-900">
                         {formatUsdFromCents(
                           seatAddOnSummary.immediateSubtotalCents,
@@ -3772,11 +3785,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       </div>
                     )}
                     <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm font-bold text-slate-900">
-                      <span>
-                        {seatAddOnSummary.isSeparateSubscription
-                          ? 'Due Today (Separate Seats)'
-                          : 'Due Today (Add-On Only)'}
-                      </span>
+                      <span>Due Today</span>
                       <span className="font-mono text-base">
                         {formatUsdFromCents(
                           seatAddOnSummary.immediateTotalCents,
@@ -3785,7 +3794,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      {seatAddOnSummary.isSeparateSubscription ? 'Recurs at ' : 'Adds +'}
+                      Adds +
                       {formatUsdFromCents(
                         seatAddOnSummary.discountedAddedRecurringCents ??
                           seatAddOnSummary.addedRecurringCents,
@@ -3800,17 +3809,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             seatAddOnSummary.currencyCode
                           )} before discount)`
                         : ''}{' '}
-                      on your separate Extra Seats subscription.
+                      to your {seatAddOnSummary.planName} subscription renewal.
                     </div>
                   </div>
 
                   <div className="rounded-xl bg-brand-50/60 border border-brand-200/70 p-3 text-[11px] text-slate-700 leading-relaxed">
-                    {seatAddOnSummary.isSeparateSubscription
-                      ? 'Starts a separate recurring Extra Team Seats subscription. Your '
-                      : seatAddOnSummary.provider === 'paddle'
-                        ? "Updates only your separate Extra Team Seats subscription. Your "
-                        : 'Only these new add-on seats are charged using your active payment method. Your '}
-                    <strong>{seatAddOnSummary.planName}</strong> plan subscription stays completely unchanged.
+                    Updates your active{' '}
+                    <strong>{seatAddOnSummary.planName}</strong> subscription directly using your saved payment method (with 3D Secure verification only if required by your bank).
                   </div>
                 </>
               ) : null}
@@ -3841,9 +3846,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <>
                       <PlusCircle className="w-3.5 h-3.5" />
                       <span>
-                        {seatAddOnSummary.provider === 'paddle'
-                          ? `Continue to Checkout (+${seatAddOnSummary.addedSeats} Seat${seatAddOnSummary.addedSeats === 1 ? '' : 's'})`
-                          : `Confirm & Add +${seatAddOnSummary.addedSeats} Seat${seatAddOnSummary.addedSeats === 1 ? '' : 's'}`}
+                        {`Confirm & Add +${seatAddOnSummary.addedSeats} Seat${seatAddOnSummary.addedSeats === 1 ? '' : 's'} (${formatUsdFromCents(
+                          seatAddOnSummary.immediateTotalCents,
+                          seatAddOnSummary.currencyCode
+                        )})`}
                       </span>
                     </>
                   )}
@@ -3898,7 +3904,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       exceeding the <strong>{downgradeTargetSeatCap} total seat{downgradeTargetSeatCap === 1 ? '' : 's'}</strong>{' '}
                       supported on <strong>{PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}</strong>
                       {downgradeTargetExtraSeats > 0
-                        ? ` (${downgradeTargetIncludedSeats} included + ${downgradeTargetExtraSeats} separate)`
+                        ? ` (${downgradeTargetIncludedSeats} included + ${downgradeTargetExtraSeats} extra)`
                         : ''}
                       . Remove or suspend at least{' '}
                       <strong>
@@ -3935,16 +3941,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 </div>
               )}
 
-              {currentExtraSeats > 0 &&
-                usesSeparateSeatsModel &&
-                supportsExtraSeatsForPlan(downgradeTarget.planCode) && (
-                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-[11px] text-emerald-900 leading-relaxed">
-                    Your <strong>{currentExtraSeats}</strong> separate Extra Team Seat
-                    {currentExtraSeats === 1 ? '' : 's'} remain active independently (
-                    {downgradeTargetSeatCap} total seats on {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}). Reduce seats anytime under{' '}
-                    <strong>Add-ons &amp; Top-Ups → Extra Team Seats</strong>.
-                  </div>
-                )}
+              {downgradeTargetExtraSeats > 0 && (
+                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-[11px] text-emerald-900 leading-relaxed">
+                  Your <strong>{downgradeTargetExtraSeats}</strong> extra team seat
+                  {downgradeTargetExtraSeats === 1 ? '' : 's'} remain active on your subscription (
+                  {downgradeTargetSeatCap} total seats on {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]}). Reduce seats anytime under{' '}
+                  <strong>Seats &amp; Credits → Reduce or Cancel Seats</strong>.
+                </div>
+              )}
 
               <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between text-slate-600">
@@ -3967,7 +3971,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     {PLAN_DISPLAY_LABELS[downgradeTarget.planCode]} (
                     {downgradeTarget.billingInterval === 'annual' ? 'Annual' : 'Monthly'}
                     {downgradeTargetExtraSeats > 0
-                      ? ` · ${downgradeTargetSeatCap} seats (${downgradeTargetIncludedSeats} + ${downgradeTargetExtraSeats} separate)`
+                      ? ` · ${downgradeTargetSeatCap} seats (${downgradeTargetIncludedSeats} + ${downgradeTargetExtraSeats} extra)`
                       : ` · ${downgradeTargetIncludedSeats} seats`}
                     )
                   </span>

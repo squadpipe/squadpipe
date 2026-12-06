@@ -160,6 +160,10 @@ export interface CheckoutPreviewSummary {
   unusedCreditCents: number;
   appliedCreditCents: number;
   estimatedDueTodayCents: number;
+  proratedNewPlanChargeCents?: number;
+  immediateTaxCents?: number;
+  immediateTotalCents?: number;
+  isDirectSubscriptionUpdate?: boolean;
   currencyCode: string;
   creditSource: 'gateway_preview' | 'period_estimate' | 'none';
   currentPeriodEnd: string | null;
@@ -423,6 +427,7 @@ export interface CheckoutSessionContext {
   discountPercent?: number | null;
   discountCode?: string;
   lockUpgradeCreditDiscount?: boolean;
+  customerAuthToken?: string | null;
   quoteExpired?: boolean;
 }
 
