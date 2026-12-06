@@ -3743,17 +3743,16 @@ export class PaymentGatewayService {
       ? Math.max(0, sub?.purchasedExtraSeats ?? 0)
       : extraSeats;
     const targetSeatCap = seatMeta.included + effectivePostSwitchExtraSeats;
-    if (targetSeatCap < currentSeatCap) {
-      const activeUsersCount = await prisma.user.count({
-        where: { tenantId: params.tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
+    const isCanceledWorkspace =
+      String(sub?.billingStatus || '').trim().toLowerCase() === 'canceled';
+    if (targetSeatCap < currentSeatCap || isCanceledWorkspace) {
+      await this.assertActiveUsersWithinTargetSeats({
+        tenantId: params.tenantId,
+        targetSeatCap,
+        actionLabel: isCanceledWorkspace
+          ? `reactivate on ${SELF_SERVE_PLAN_LABELS[planCode]} (${targetSeatCap} seats)`
+          : `switch to ${SELF_SERVE_PLAN_LABELS[planCode]} (${targetSeatCap} seats)`,
       });
-      if (activeUsersCount > targetSeatCap) {
-        const err: any = new Error(
-          `Cannot switch to ${planCode} (${targetSeatCap} seats) while ${activeUsersCount} users remain active/invited.`
-        );
-        err.statusCode = 400;
-        throw err;
-      }
     }
 
     const targetSubtotalCents = resolveSelfServeRecurringCents({
@@ -3812,6 +3811,32 @@ export class PaymentGatewayService {
         message:
           'Your subscription payment requires attention. Update your payment method under Manage Billing & Invoices before changing plans or seats.',
       });
+    }
+  }
+
+  /**
+   * Stops seat reductions, plan downgrades, or plan cancellations when active/invited team members
+   * still exceed the remaining seat allowance, directing admins to Team Management first.
+   */
+  private async assertActiveUsersWithinTargetSeats(params: {
+    tenantId: string;
+    targetSeatCap: number;
+    actionLabel: string;
+    singleOwnerOnly?: boolean;
+  }): Promise<void> {
+    const activeUsersCount = await prisma.user.count({
+      where: { tenantId: params.tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
+    });
+    if (activeUsersCount > params.targetSeatCap) {
+      const overflowUsers = activeUsersCount - params.targetSeatCap;
+      const err: any = new Error(
+        params.singleOwnerOnly
+          ? `Cannot ${params.actionLabel}: ${activeUsersCount} active/invited users are currently in the workspace (${overflowUsers} team ${overflowUsers === 1 ? 'member' : 'members'} besides the primary admin). Remove or suspend at least ${overflowUsers} user${overflowUsers === 1 ? '' : 's'} from Team Management first.`
+          : `Cannot ${params.actionLabel}: ${activeUsersCount} active/invited users are currently in the system. Remove or suspend at least ${overflowUsers} user${overflowUsers === 1 ? '' : 's'} from Team Management first.`
+      );
+      err.statusCode = 400;
+      err.code = 'ACTIVE_USERS_EXCEED_SEAT_LIMIT';
+      throw err;
     }
   }
 
@@ -4575,24 +4600,15 @@ export class PaymentGatewayService {
     const includedSeats = sub.plan.includedUsers ?? seatMeta.included;
     const currentExtraSeats = Math.max(0, sub.purchasedExtraSeats ?? 0);
     const targetExtraSeats = Math.max(0, Math.floor(Number(targetExtraSeatsInput) || 0));
-
-    const activeUsersCount = await prisma.user.count({
-      where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
-    });
-    if (activeUsersCount > includedSeats + targetExtraSeats) {
-      const overflowUsers = activeUsersCount - (includedSeats + targetExtraSeats);
-      const targetCap = includedSeats + targetExtraSeats;
-      const actionLabel =
+    const targetCap = includedSeats + targetExtraSeats;
+    await this.assertActiveUsersWithinTargetSeats({
+      tenantId,
+      targetSeatCap: targetCap,
+      actionLabel:
         targetExtraSeats === 0
           ? 'cancel extra seats'
-          : `reduce total seats to ${targetCap}`;
-      const err: any = new Error(
-        `Cannot ${actionLabel}: ${activeUsersCount} active/invited users are currently in the system. Remove or suspend at least ${overflowUsers} user${overflowUsers === 1 ? '' : 's'} from Team Management first.`
-      );
-      err.statusCode = 400;
-      err.code = 'ACTIVE_USERS_EXCEED_SEAT_LIMIT';
-      throw err;
-    }
+          : `reduce total seats to ${targetCap}`,
+    });
 
     const usesSeparate = this.usesSeparateSeatSubscriptionModel(config);
     const seatSub =
@@ -5022,19 +5038,14 @@ export class PaymentGatewayService {
       throw err;
     }
 
-    const activeUsersCount = await prisma.user.count({
-      where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } },
-    });
     const preservedSeatsOnPlanDowngrade =
       usesSeparate && isPlanOrIntervalDowngrade ? ctx.currentExtraSeats : targetExtraSeats;
     const targetSeatCap = seatMeta.included + preservedSeatsOnPlanDowngrade;
-    if (activeUsersCount > targetSeatCap) {
-      const err: any = new Error(
-        `Cannot downgrade to ${SELF_SERVE_PLAN_LABELS[targetPlanCode]} (${targetSeatCap} seats) while ${activeUsersCount} users remain active/invited. Suspend extra users first.`
-      );
-      err.statusCode = 400;
-      throw err;
-    }
+    await this.assertActiveUsersWithinTargetSeats({
+      tenantId,
+      targetSeatCap,
+      actionLabel: `downgrade to ${SELF_SERVE_PLAN_LABELS[targetPlanCode]} (${targetSeatCap} seats)`,
+    });
 
     let effectiveAt = sub.billingCurrentPeriodEnd ? new Date(sub.billingCurrentPeriodEnd) : null;
     if (
@@ -7368,6 +7379,13 @@ export class PaymentGatewayService {
       err.statusCode = 501;
       throw err;
     }
+
+    await this.assertActiveUsersWithinTargetSeats({
+      tenantId,
+      targetSeatCap: 1,
+      actionLabel: 'cancel your subscription',
+      singleOwnerOnly: true,
+    });
 
     const immediately = Boolean(params?.immediately);
     const canceledEvent = await adapter.cancelSubscription({
