@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronUp,
   CreditCard,
-  Database,
   Download,
   ExternalLink,
   FileText,
@@ -2048,7 +2047,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+                  <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden divide-y divide-slate-200/80">
                     {[...aiUsage.availablePlans]
                       .filter(
                         (p) =>
@@ -2134,46 +2133,46 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           ? `Switch to ${p.name}`
                           : isSubscriptionCanceled
                             ? `Reactivate ${p.name}`
-                            : `Upgrade to ${p.name}`;
+                            : `Select ${p.name}`;
                         let buttonSubtext: string | null = isManualOrCustomAgreement
-                          ? 'Replaces custom plan after checkout'
+                          ? 'Replaces custom plan'
                           : isCancelScheduled
-                            ? 'Also revokes cancellation'
+                            ? 'Revokes cancellation'
                             : isSubscriptionActive && !isExactActiveSelection
-                              ? 'Applies today · prorated credit'
+                              ? 'Applies today · prorated'
                               : null;
 
                         if (isPlanComingSoon) {
                           buttonLabel = 'Coming Soon';
-                          buttonSubtext = 'Available soon for self-serve';
+                          buttonSubtext = 'Available soon';
                         } else if (isSubscriptionSuspended && !isManualOrCustomAgreement) {
                           buttonLabel = isSubscriptionPaused
-                            ? 'Unpause in Billing Portal'
-                            : 'Update Payment in Portal';
-                          buttonSubtext = 'Resolve via Manage Billing & Invoices';
+                            ? 'Unpause in Portal'
+                            : 'Update Payment';
+                          buttonSubtext = 'Via Billing Portal';
                         } else if (isExactActiveSelection && isCancelScheduled) {
                           buttonLabel = 'Revoke Cancellation';
                           buttonSubtext = `Cancels on ${renewalShortDate}`;
                         } else if (isExactActiveSelection) {
-                          buttonLabel = 'Current Active Plan';
-                          buttonSubtext = `Active · renews ${renewalShortDate}`;
+                          buttonLabel = 'Current Plan';
+                          buttonSubtext = `Renews ${renewalShortDate}`;
                         } else if (isAnnualToMonthlySwitch) {
                           buttonLabel = isCurrentPlan ? 'Switch to Monthly' : `Schedule ${p.name}`;
-                          buttonSubtext = `Starts ${renewalShortDate} (after annual)`;
+                          buttonSubtext = `Starts ${renewalShortDate}`;
                         } else if (isMonthlyToAnnualSwitch && targetRank < currentPlanRank) {
-                          buttonLabel = `Switch to ${p.name} Annual`;
+                          buttonLabel = `Switch to Annual`;
                           buttonSubtext = isCancelScheduled
-                            ? 'Starts today · revokes cancellation'
+                            ? 'Starts today · revokes cancel'
                             : '1-yr cycle · prorated today';
                         } else if (isMonthlyToAnnualSwitch && isCurrentPlan) {
                           buttonLabel = 'Switch to Annual';
                           buttonSubtext = isCancelScheduled
-                            ? 'Save ~17% · revokes cancellation'
-                            : `Save $${annualSavingsUsd.toLocaleString()}/yr · prorated`;
+                            ? 'Save ~17% · revokes cancel'
+                            : `Save $${annualSavingsUsd.toLocaleString()}/yr`;
                         } else if (isDowngradeTier) {
                           buttonLabel = `Schedule ${p.name}`;
                           buttonSubtext = isCancelScheduled
-                            ? `Starts ${renewalShortDate} · revokes cancel`
+                            ? `Starts ${renewalShortDate}`
                             : `Starts ${renewalShortDate}`;
                         }
 
@@ -2184,313 +2183,239 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           Boolean(lim) &&
                           !isManualOrCustomAgreement &&
                           (lim?.usage.users ?? 0) > totalSeatsWithSeparateExtra;
-                        const featureHeading =
+                        const storageLabel =
+                          p.maxStorageMb && p.maxStorageMb >= 1024
+                            ? `${Math.round(p.maxStorageMb / 1024)} GB`
+                            : `${p.maxStorageMb} MB`;
+                        const tierDifferentiator =
                           tierCode === 'starter'
-                            ? 'Core recruiting stack:'
+                            ? `Bulk CV & CSV import · ${p.maxAutomationRules ?? 3} workflow rules · ${p.maxCustomFields ?? 5} fields · ${p.auditLogRetentionDays ?? 30}-day audit log`
                             : tierCode === 'team'
-                              ? 'Everything in Starter, plus:'
+                              ? `Everything in Starter + Custom intake forms · ${p.maxAutomationRules ?? 10} rules · ${p.maxCustomFields ?? 10} fields · ${p.auditLogRetentionDays ?? 60}-day audit`
                               : tierCode === 'growth'
-                                ? 'Everything in Team, plus:'
-                                : 'Everything in Growth, plus:';
-                        const featureBullets: string[] =
-                          tierCode === 'starter'
-                            ? [
-                                'Bulk CV upload & CSV import',
-                                `${p.maxAutomationRules ?? 3} workflow rules · ${p.maxCustomFields ?? 5} custom fields`,
-                                `${p.auditLogRetentionDays ?? 30}-day security audit log`,
-                              ]
-                            : tierCode === 'team'
-                              ? [
-                                  'Custom intake form builder',
-                                  `${p.maxAutomationRules ?? 10} workflow rules · ${p.maxCustomFields ?? 10} custom fields`,
-                                  `${p.auditLogRetentionDays ?? 60}-day security audit log`,
-                                ]
-                              : tierCode === 'growth'
-                                ? [
-                                    'Unlimited workflow rules & fields',
-                                    'Rate clearance & compliance exports',
-                                    'Full security audit history',
-                                  ]
-                                : [
-                                    `${tierIncludedSeats} seats · 2× Growth capacity`,
-                                    `${p.monthlyAiCredits.toLocaleString()} monthly AI credits`,
-                                    'High-volume multi-office ready',
-                                  ];
+                                ? 'Everything in Team + Unlimited rules & fields · Rate clearance & compliance exports · Full audit log'
+                                : `Everything in Growth + ${tierIncludedSeats} seats · 20,000 monthly AI credits · 100k candidates · ${storageLabel} vault`;
 
                         return (
                           <div
                             key={p.code}
-                            className={`relative p-5 rounded-2xl border flex flex-col justify-between gap-4 transition-all ${isExactActiveSelection
-                                ? 'border-brand-600 ring-2 ring-brand-500/15 bg-gradient-to-b from-brand-50/40 via-white to-white shadow-sm'
-                                : isPlanComingSoon
-                                  ? 'border-slate-200/90 bg-slate-50/40'
-                                  : isRecommended
-                                    ? 'border-brand-500/80 ring-1 ring-brand-200 bg-gradient-to-b from-brand-50/35 via-white to-white shadow-md'
-                                    : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-sm'
+                            className={`px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 transition-colors ${isExactActiveSelection
+                                ? 'border-l-4 border-l-brand-600 bg-brand-50/35'
+                                : isRecommended && !isPlanComingSoon
+                                  ? 'border-l-4 border-l-brand-500 bg-brand-50/20'
+                                  : isPlanComingSoon
+                                    ? 'bg-slate-50/60'
+                                    : 'hover:bg-slate-50/60'
                               }`}
                           >
-                            <div className="space-y-4">
-                              {/* Plan Identity & Status */}
-                              <div className="space-y-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-base font-bold text-slate-900 tracking-tight">
-                                    {p.name}
+                            {/* Left: Plan Name, Status & Seat Bucket */}
+                            <div className="lg:w-[230px] shrink-0 space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-sm font-bold text-slate-900">
+                                  {p.name}
+                                </span>
+                                {isExactActiveSelection ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-semibold whitespace-nowrap">
+                                    Current Plan
                                   </span>
-                                  {isExactActiveSelection ? (
-                                    <span className="px-2.5 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-bold shrink-0 whitespace-nowrap">
-                                      Current Plan
-                                    </span>
-                                  ) : isPlanComingSoon ? (
-                                    <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[10px] font-semibold shrink-0 whitespace-nowrap">
-                                      Coming Soon
-                                    </span>
-                                  ) : isCurrentPlan && isSubscriptionActive ? (
-                                    <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-semibold shrink-0 whitespace-nowrap">
-                                      On {currentIntervalValue === 'annual' ? 'Annual' : 'Monthly'}
-                                    </span>
-                                  ) : isRecommended ? (
-                                    <span className="px-2.5 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-bold shrink-0 whitespace-nowrap">
-                                      Most Popular
-                                    </span>
-                                  ) : null}
-                                </div>
-                                <p className="text-[11px] text-slate-500 leading-snug min-h-[16px]">
-                                  {PLAN_AUDIENCE_HINT[tierCode]}
-                                </p>
+                                ) : isPlanComingSoon ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[10px] font-semibold whitespace-nowrap">
+                                    Coming Soon
+                                  </span>
+                                ) : isCurrentPlan && isSubscriptionActive ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-semibold whitespace-nowrap">
+                                    On {currentIntervalValue === 'annual' ? 'Annual' : 'Monthly'}
+                                  </span>
+                                ) : isRecommended ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-semibold whitespace-nowrap">
+                                    Most Popular
+                                  </span>
+                                ) : null}
                               </div>
+                              <div className="text-[11px] text-slate-600">
+                                <strong className="font-semibold text-slate-800">
+                                  {totalSeatsWithSeparateExtra} team {totalSeatsWithSeparateExtra === 1 ? 'user' : 'users'}
+                                </strong>{' '}
+                                <span className="text-slate-400">·</span>{' '}
+                                <span className="text-slate-500">
+                                  {PLAN_AUDIENCE_HINT[tierCode].replace('For ', '')}
+                                </span>
+                              </div>
+                            </div>
 
-                              {/* Pricing & Effective Per-Seat Rate */}
-                              <div className="space-y-1.5">
-                                <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                                  <div className="flex items-baseline gap-1">
-                                    {billingInterval === 'annual' &&
-                                      standardMonthlyUsd > monthlyUsd && (
-                                        <span className="text-xs font-mono font-semibold text-slate-400 line-through tabular-nums">
-                                          ${standardMonthlyUsd.toLocaleString()}
-                                        </span>
-                                      )}
-                                    <span className="text-xl xl:text-2xl font-extrabold font-mono text-slate-900 tabular-nums tracking-tight">
-                                      ${monthlyUsd.toLocaleString()}
+                            {/* Middle: Calm Single-Line Quotas & Progression Highlights */}
+                            <div className="flex-1 min-w-0 space-y-1">
+                              <div className="text-xs font-medium text-slate-800">
+                                {p.monthlyAiCredits.toLocaleString()} AI credits/mo{' '}
+                                <span className="text-slate-300 mx-1">·</span>{' '}
+                                {(p.maxCandidates ?? 0).toLocaleString()} candidates{' '}
+                                <span className="text-slate-300 mx-1">·</span>{' '}
+                                {storageLabel} storage
+                              </div>
+                              <div className="text-[11px] text-slate-500 leading-relaxed">
+                                {tierDifferentiator}
+                              </div>
+                              {(exceedsIncludedSeats ||
+                                (!isExactActiveSelection &&
+                                  !isCurrentPlan &&
+                                  keepsSeparateExtraSeats &&
+                                  !isPlanComingSoon &&
+                                  !isSubscriptionSuspended)) && (
+                                <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[10.5px]">
+                                  {exceedsIncludedSeats && (
+                                    <span className="inline-flex items-center gap-1 text-amber-800 font-medium">
+                                      <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+                                      Your workspace has {lim?.usage.users} active users
                                     </span>
-                                    <span className="text-[11px] font-medium text-slate-500">/mo</span>
-                                  </div>
-                                  <span className="px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200/70 text-[10px] font-semibold text-slate-700 font-mono tabular-nums whitespace-nowrap">
-                                    ~${perUserUsd}/user
+                                  )}
+                                  {!isExactActiveSelection &&
+                                    !isCurrentPlan &&
+                                    keepsSeparateExtraSeats &&
+                                    !isPlanComingSoon &&
+                                    !isSubscriptionSuspended && (
+                                      <span className="text-emerald-700 font-medium">
+                                        Carries forward +{currentExtraSeats} legacy extra seats automatically
+                                      </span>
+                                    )}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Right: Price + Single Action Button */}
+                            <div className="flex items-center justify-between lg:justify-end gap-5 shrink-0 pt-2 border-t border-slate-100 lg:pt-0 lg:border-t-0">
+                              <div className="lg:text-right">
+                                <div className="flex items-baseline lg:justify-end gap-1">
+                                  {billingInterval === 'annual' && standardMonthlyUsd > monthlyUsd && (
+                                    <span className="text-xs font-mono text-slate-400 line-through tabular-nums">
+                                      ${standardMonthlyUsd.toLocaleString()}
+                                    </span>
+                                  )}
+                                  <span className="text-lg font-extrabold font-mono text-slate-900 tabular-nums">
+                                    ${monthlyUsd.toLocaleString()}
+                                  </span>
+                                  <span className="text-[11px] text-slate-500">/mo</span>
+                                  <span className="text-[10.5px] text-slate-400 ml-1 font-mono tabular-nums">
+                                    (~${perUserUsd}/user)
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-500 min-h-[18px]">
+                                <div className="text-[11px] text-slate-500">
                                   {billingInterval === 'annual' && p.priceAnnualCents ? (
                                     <>
-                                      <span>
-                                        Billed ${(p.priceAnnualCents / 100).toLocaleString()}/yr
-                                      </span>
+                                      Billed ${(p.priceAnnualCents / 100).toLocaleString()}/yr
                                       {annualSavingsUsd > 0 && (
-                                        <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10px] font-bold">
-                                          Save ${annualSavingsUsd.toLocaleString()}/yr
+                                        <span className="text-emerald-700 font-semibold">
+                                          {' '}· Save ${annualSavingsUsd.toLocaleString()}
                                         </span>
                                       )}
                                     </>
                                   ) : (
-                                    <span>Billed monthly · cancel anytime</span>
+                                    'Billed monthly'
                                   )}
                                 </div>
                               </div>
 
-                              {/* Aligned 2x2 Core Quota Strip */}
-                              <div className="rounded-xl bg-slate-50/90 border border-slate-200/80 p-2.5 grid grid-cols-2 gap-2">
-                                <div className="bg-white rounded-lg border border-slate-200/60 px-2.5 py-2">
-                                  <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-500">
-                                    <Users className="w-3 h-3 text-brand-600 shrink-0" />
-                                    <span>Team Users</span>
+                              {isScheduledTargetCard && scheduledChange ? (
+                                <div className="lg:w-44 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-center space-y-0.5">
+                                  <div className="text-[11px] font-bold text-amber-900 leading-tight">
+                                    {isIntervalDowngrade ? 'Scheduled Monthly' : `Scheduled: ${p.name}`}
                                   </div>
-                                  <div className="mt-0.5 text-xs font-bold font-mono text-slate-900 tabular-nums">
-                                    {totalSeatsWithSeparateExtra}{' '}
-                                    <span className="font-sans font-medium text-slate-500">
-                                      {totalSeatsWithSeparateExtra === 1 ? 'user' : 'users'}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <div className="bg-white rounded-lg border border-slate-200/60 px-2.5 py-2">
-                                  <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-500">
-                                    <Sparkles className="w-3 h-3 text-brand-600 shrink-0" />
-                                    <span>AI Credits</span>
-                                  </div>
-                                  <div className="mt-0.5 text-xs font-bold font-mono text-slate-900 tabular-nums">
-                                    {p.monthlyAiCredits.toLocaleString()}
-                                    <span className="font-sans font-medium text-slate-500">/mo</span>
+                                  <div className="text-[10px] text-amber-800">
+                                    {new Date(scheduledChange.effectiveAt).toLocaleDateString('en-US', {
+                                      month: 'short',
+                                      day: 'numeric',
+                                    })}{' '}
+                                    ·{' '}
+                                    <button
+                                      type="button"
+                                      disabled={!hasBillingPermission || busyAction === 'cancel_scheduled_downgrade'}
+                                      onClick={() => void handleCancelScheduledDowngrade()}
+                                      className="font-semibold underline hover:text-amber-950 cursor-pointer disabled:opacity-50"
+                                    >
+                                      Cancel
+                                    </button>
                                   </div>
                                 </div>
-
-                                <div className="bg-white rounded-lg border border-slate-200/60 px-2.5 py-2">
-                                  <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-500">
-                                    <Database className="w-3 h-3 text-brand-600 shrink-0" />
-                                    <span>Candidates</span>
-                                  </div>
-                                  <div className="mt-0.5 text-xs font-bold font-mono text-slate-900 tabular-nums">
-                                    {(p.maxCandidates ?? 0).toLocaleString()}
-                                  </div>
-                                </div>
-
-                                <div className="bg-white rounded-lg border border-slate-200/60 px-2.5 py-2">
-                                  <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-500">
-                                    <HardDrive className="w-3 h-3 text-brand-600 shrink-0" />
-                                    <span>CV Storage</span>
-                                  </div>
-                                  <div className="mt-0.5 text-xs font-bold font-mono text-slate-900 tabular-nums">
-                                    {p.maxStorageMb && p.maxStorageMb >= 1024
-                                      ? `${Math.round(p.maxStorageMb / 1024)} GB`
-                                      : `${p.maxStorageMb} MB`}
-                                  </div>
-                                </div>
-                              </div>
-
-                              {exceedsIncludedSeats && (
-                                <div className="rounded-lg bg-amber-50/90 border border-amber-200/80 px-2.5 py-1.5 text-[10.5px] text-amber-900 flex items-center gap-1.5">
-                                  <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
-                                  <span>
-                                    Your workspace has <strong>{lim?.usage.users} active users</strong>
-                                  </span>
-                                </div>
-                              )}
-
-                              {/* Progressive Feature Unlocks */}
-                              <div className="pt-1 space-y-2 text-[11px] text-slate-700">
-                                <div className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
-                                  {featureHeading}
-                                </div>
-                                <div className="space-y-1.5">
-                                  {featureBullets.map((item) => (
-                                    <div key={item} className="flex items-start gap-2">
-                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                                      <span className="leading-snug">{item}</span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-
-                            {isScheduledTargetCard && scheduledChange ? (
-                              <div className="w-full rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2.5 text-center space-y-1 min-h-[58px] flex flex-col justify-center">
-                                <div className="text-[11px] font-bold text-amber-900">
-                                  {isIntervalDowngrade
-                                    ? 'Scheduled: Switch to Monthly'
-                                    : `Scheduled: ${p.name} (${scheduledChange.billingInterval === 'annual' ? 'Annual' : 'Monthly'})`}
-                                </div>
-                                <div className="text-[10px] text-amber-800">
-                                  Starts{' '}
-                                  {new Date(scheduledChange.effectiveAt).toLocaleDateString('en-US', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric',
-                                  })}{' '}
-                                  ·{' '}
+                              ) : (
+                                <div className="lg:w-44 flex flex-col items-stretch">
                                   <button
                                     type="button"
-                                    disabled={!hasBillingPermission || busyAction === 'cancel_scheduled_downgrade'}
-                                    onClick={() => void handleCancelScheduledDowngrade()}
+                                    disabled={
+                                      !hasBillingPermission ||
+                                      isPlanComingSoon ||
+                                      (isExactActiveSelection && !isCancelScheduled) ||
+                                      busyAction === 'revoke_cancel' ||
+                                      busyAction === `plan_${tierCode}` ||
+                                      (isSubscriptionSuspended && !isManualOrCustomAgreement && !canOpenPortal)
+                                    }
                                     title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                                    className="font-semibold underline hover:text-amber-950 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                  >
-                                    Cancel Switch
-                                  </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="space-y-1.5 min-h-[58px] flex flex-col justify-end pt-1">
-                                {!isExactActiveSelection &&
-                                  !isCurrentPlan &&
-                                  keepsSeparateExtraSeats &&
-                                  !isPlanComingSoon &&
-                                  !isSubscriptionSuspended && (
-                                    <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-2.5 py-1.5 text-[10.5px] text-emerald-900 leading-snug">
-                                      Carries forward your <strong>{currentExtraSeats} extra seats</strong> ({tierIncludedSeats} + {currentExtraSeats} ={' '}
-                                      <strong>{totalSeatsWithSeparateExtra} total</strong>) automatically.
-                                    </div>
-                                  )}
-                                <button
-                                  type="button"
-                                  disabled={
-                                    !hasBillingPermission ||
-                                    isPlanComingSoon ||
-                                    (isExactActiveSelection && !isCancelScheduled) ||
-                                    busyAction === 'revoke_cancel' ||
-                                    busyAction === `plan_${tierCode}` ||
-                                    (isSubscriptionSuspended && !isManualOrCustomAgreement && !canOpenPortal)
-                                  }
-                                  title={!hasBillingPermission ? 'Super Admin billing permission required' : undefined}
-                                  onClick={() => {
-                                    if (!requireBillingPermission('change subscription plans')) return;
-                                    if (isPlanComingSoon) return;
-                                    if (isSubscriptionSuspended && !isManualOrCustomAgreement) {
-                                      if (canOpenPortal) void handleOpenBillingPortal();
-                                      return;
-                                    }
-                                    if (isExactActiveSelection && isCancelScheduled) {
-                                      void handleRevokeCancellation();
-                                      return;
-                                    }
-                                    if (isDowngradeSelection) {
-                                      openDowngradeModal({
+                                    onClick={() => {
+                                      if (!requireBillingPermission('change subscription plans')) return;
+                                      if (isPlanComingSoon) return;
+                                      if (isSubscriptionSuspended && !isManualOrCustomAgreement) {
+                                        if (canOpenPortal) void handleOpenBillingPortal();
+                                        return;
+                                      }
+                                      if (isExactActiveSelection && isCancelScheduled) {
+                                        void handleRevokeCancellation();
+                                        return;
+                                      }
+                                      if (isDowngradeSelection) {
+                                        openDowngradeModal({
+                                          planCode: tierCode,
+                                          billingInterval,
+                                          extraSeats: checkoutSeatsForCard,
+                                        });
+                                        return;
+                                      }
+                                      void openCheckoutPreviewModal({
                                         planCode: tierCode,
                                         billingInterval,
                                         extraSeats: checkoutSeatsForCard,
                                       });
-                                      return;
-                                    }
-                                    void openCheckoutPreviewModal({
-                                      planCode: tierCode,
-                                      billingInterval,
-                                      extraSeats: checkoutSeatsForCard,
-                                    });
-                                  }}
-                                  className={`w-full h-10 px-4 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${!hasBillingPermission || isPlanComingSoon
-                                      ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                                      : isExactActiveSelection && isCancelScheduled
-                                        ? 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'
-                                        : isExactActiveSelection
-                                          ? 'bg-brand-50 text-brand-800 border border-brand-200 cursor-default'
-                                          : isSubscriptionSuspended && !isManualOrCustomAgreement
-                                            ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
-                                            : isDowngradeSelection
-                                              ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer'
-                                              : isRecommended
-                                                ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-xs cursor-pointer'
-                                                : 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
-                                    }`}
-                                >
-                                  {(isExactActiveSelection && isCancelScheduled && busyAction === 'revoke_cancel') ||
-                                    busyAction === `plan_${tierCode}` ? (
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  ) : isPlanComingSoon ? (
-                                    <Lock className="w-3.5 h-3.5" />
-                                  ) : isExactActiveSelection && !isCancelScheduled ? (
-                                    <CheckCircle2 className="w-3.5 h-3.5 text-brand-600" />
-                                  ) : (
-                                    !isDowngradeSelection && <CreditCard className="w-3.5 h-3.5" />
-                                  )}
-                                  <span>
-                                    {busyAction === `plan_${tierCode}`
-                                      ? 'Opening Checkout...'
-                                      : isSubscriptionSuspended && !isManualOrCustomAgreement
-                                        ? buttonLabel
+                                    }}
+                                    className={`h-9 px-3.5 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${!hasBillingPermission || isPlanComingSoon
+                                        ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                                         : isExactActiveSelection && isCancelScheduled
-                                          ? 'Revoke Cancellation'
+                                          ? 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'
                                           : isExactActiveSelection
-                                            ? 'Current Plan'
-                                            : buttonLabel}
-                                  </span>
-                                </button>
-                                {(isDowngradeSelection ||
-                                  isPlanComingSoon ||
-                                  isExactActiveSelection ||
-                                  (isSubscriptionActive && !isExactActiveSelection && buttonSubtext)) && (
-                                  <div className="text-[10px] text-center text-slate-500 min-h-[14px]">
-                                    {buttonSubtext || '\u00A0'}
-                                  </div>
-                                )}
-                              </div>
-                            )}
+                                            ? 'bg-brand-50 text-brand-800 border border-brand-200 cursor-default'
+                                            : isSubscriptionSuspended && !isManualOrCustomAgreement
+                                              ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
+                                              : isDowngradeSelection
+                                                ? 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer'
+                                                : isRecommended
+                                                  ? 'bg-brand-600 hover:bg-brand-700 text-white cursor-pointer'
+                                                  : 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
+                                      }`}
+                                  >
+                                    {(isExactActiveSelection && isCancelScheduled && busyAction === 'revoke_cancel') ||
+                                      busyAction === `plan_${tierCode}` ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : isPlanComingSoon ? (
+                                      <Lock className="w-3.5 h-3.5" />
+                                    ) : isExactActiveSelection && !isCancelScheduled ? (
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-brand-600" />
+                                    ) : null}
+                                    <span>
+                                      {busyAction === `plan_${tierCode}`
+                                        ? 'Opening...'
+                                        : isSubscriptionSuspended && !isManualOrCustomAgreement
+                                          ? buttonLabel
+                                          : isExactActiveSelection && isCancelScheduled
+                                            ? 'Revoke Cancel'
+                                            : isExactActiveSelection
+                                              ? 'Current Plan'
+                                              : buttonLabel}
+                                    </span>
+                                  </button>
+                                  {buttonSubtext && (
+                                    <div className="text-[10px] text-center text-slate-500 mt-1">
+                                      {buttonSubtext}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         );
                       })}

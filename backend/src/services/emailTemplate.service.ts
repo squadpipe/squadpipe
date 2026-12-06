@@ -190,7 +190,7 @@ export function renderUpgradeConfirmationEmail(params: {
     subject,
     brandName: params.brandName,
     badgeText: 'Plan Upgraded',
-    footerNote: `Automated billing confirmation from ${senderContext}. Your old plan schedule was closed cleanly to prevent double billing.`,
+    footerNote: `Automated billing confirmation from ${senderContext}.`,
     data: {
       recipientName: params.recipientName || 'Team Admin',
       newPlanLabel: params.newPlanLabel,
@@ -205,11 +205,9 @@ export function renderUpgradeConfirmationEmail(params: {
     '',
     `Your upgrade to ${params.newPlanLabel} (${billingIntervalLabel}) on ${workspaceContext} is now active.`,
     params.previousPlanLabel
-      ? `Previous plan replaced: ${params.previousPlanLabel} (closed automatically so you are never billed twice).`
-      : 'Your previous billing schedule was closed automatically so you are never billed twice.',
+      ? `Previous plan: ${params.previousPlanLabel} (Replaced)`
+      : '',
     params.renewalDateLabel ? `Next renewal: ${params.renewalDateLabel}` : '',
-    '',
-    'If you receive an automated payment-partner email stating your older subscription schedule was canceled, you can safely ignore it — your new plan is active and uninterrupted.',
     '',
     `Manage billing & invoices: ${params.billingUrl}`,
   ]
