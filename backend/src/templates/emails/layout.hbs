@@ -5,21 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{subject}}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#f9fafb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f9fafb;padding:44px 16px;">
+<body style="margin:0;padding:0;background-color:#f5f4f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0d0e0e;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f5f4f0;padding:40px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e5e4de;border-radius:16px;overflow:hidden;">
           <!-- Header -->
           <tr>
-            <td style="padding:28px 36px 20px 36px;border-bottom:1px solid #f3f4f6;">
+            <td style="padding:22px 32px 18px 32px;border-bottom:1px solid #eeede7;background-color:#ffffff;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td style="vertical-align:middle;">
-                    <div style="font-size:17px;font-weight:700;color:#111827;letter-spacing:-0.3px;">{{brandName}}</div>
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td width="24" height="24" valign="top" style="width:24px;height:24px;background-color:#0d0e0e;border-radius:6px;padding:5px 5px 9px 9px;">
+                          <table role="presentation" width="10" height="10" cellspacing="0" cellpadding="0" border="0">
+                            <tr>
+                              <td width="10" height="10" style="width:10px;height:10px;background-color:#ffffff;border-radius:2px;font-size:0;line-height:0;">&nbsp;</td>
+                            </tr>
+                          </table>
+                        </td>
+                        <td style="padding-left:9px;vertical-align:middle;">
+                          <span style="font-size:15px;font-weight:700;color:#0d0e0e;letter-spacing:-0.3px;">{{brandName}}</span>
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                   <td align="right" style="vertical-align:middle;">
-                    <span style="font-size:11px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#6b7280;">{{badgeText}}</span>
+                    <span style="display:inline-block;padding:4px 11px;border-radius:9999px;background-color:#f5f4f0;border:1px solid #e5e4de;font-size:11px;font-weight:600;color:#57534e;letter-spacing:0.2px;">{{badgeText}}</span>
                   </td>
                 </tr>
               </table>
@@ -28,18 +41,18 @@
 
           <!-- Main Content -->
           <tr>
-            <td style="padding:32px 36px;">
+            <td style="padding:32px;background-color:#ffffff;">
               {{{body}}}
             </td>
           </tr>
 
           <!-- Footer -->
           <tr>
-            <td style="padding:20px 36px 26px 36px;border-top:1px solid #f3f4f6;background-color:#ffffff;">
-              <p style="margin:0 0 6px 0;font-size:12px;line-height:1.55;color:#6b7280;">
+            <td style="padding:18px 32px 22px 32px;border-top:1px solid #eeede7;background-color:#fafaf7;">
+              <p style="margin:0 0 6px 0;font-size:12px;line-height:1.55;color:#78716c;">
                 {{footerNote}}
               </p>
-              <p style="margin:0;font-size:11px;color:#9ca3af;">
+              <p style="margin:0;font-size:11px;color:#a8a29e;">
                 &copy; {{year}} {{brandName}}
               </p>
             </td>

@@ -3139,7 +3139,8 @@ export const runPaymentBillingTests = async () => {
     });
     assert.ok(renderedUpgradeMail.subject.includes('Enterprise'));
     assert.ok(renderedUpgradeMail.html.includes('Starter'));
-    assert.ok(renderedUpgradeMail.html.includes('ignore it'));
+    assert.ok(!renderedUpgradeMail.html.includes('About your previous subscription email'));
+    assert.ok(renderedUpgradeMail.html.includes('View Billing'));
 
     // (iv) Failed gateway checkout on a Custom/Manual plan (no billingSubscriptionId) must NEVER cancel it
     Object.assign(dbSubState, {
