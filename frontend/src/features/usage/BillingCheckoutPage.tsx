@@ -75,9 +75,10 @@ interface BillingCheckoutPageProps {
 const FRAME_TARGET_CLASS = 'paddle-inline-checkout-frame';
 
 const PLAN_SUMMARY_TAGLINES: Record<string, string> = {
-  starter: 'For solo & boutique US/UK staffing desks managing end-to-end pipelines.',
-  growth: 'Built for scaling multi-desk recruitment agencies with workflow automation.',
-  enterprise: 'For multi-office & high-volume staffing teams requiring enterprise scale.',
+  starter: 'For solo & boutique staffing desks managing up to 3 recruiters end-to-end.',
+  team: 'For growing 4-6 person staffing desks needing custom intake forms and extra rules.',
+  growth: 'Built for scaling multi-desk recruitment agencies with unlimited workflow automation.',
+  enterprise: 'For high-volume multi-office staffing teams up to 24 seats.',
 };
 
 function formatCurrencyAmount(value: number | undefined | null, currencyCode = 'USD'): string {
@@ -115,10 +116,10 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
     const params = new URLSearchParams(window.location.search);
     const transactionId = String(
       params.get('payment_id') ||
-        params.get('session_id') ||
-        params.get('txn') ||
-        params.get('_ptxn') ||
-        ''
+      params.get('session_id') ||
+      params.get('txn') ||
+      params.get('_ptxn') ||
+      ''
     ).trim();
     const paymentStatus = String(params.get('status') || '').trim().toLowerCase();
     return {
@@ -158,8 +159,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       discountAmountCents: Math.max(0, sessionContext.discountAmountCents || 0),
       discountPercent:
         typeof sessionContext.discountPercent === 'number' &&
-        Number.isFinite(sessionContext.discountPercent) &&
-        sessionContext.discountPercent > 0
+          Number.isFinite(sessionContext.discountPercent) &&
+          sessionContext.discountPercent > 0
           ? sessionContext.discountPercent
           : null,
       discountCode: sessionContext.discountCode || '',
@@ -215,8 +216,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
           apiClient.get('/billing/config'),
           shouldFetchContext
             ? apiClient.get('/billing/checkout-context', {
-                params: { txn: urlParams.transactionId },
-              })
+              params: { txn: urlParams.transactionId },
+            })
             : Promise.resolve(null),
         ]);
         if (!active) return;
@@ -235,8 +236,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
             if (errStatus === 400 || errStatus === 401 || errStatus === 403 || errStatus === 404) {
               setErrorMessage(
                 err?.response?.data?.message ||
-                  err?.message ||
-                  'Unable to load checkout session.'
+                err?.message ||
+                'Unable to load checkout session.'
               );
               return;
             }
@@ -257,8 +258,8 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         if (!active) return;
         setErrorMessage(
           err?.response?.data?.message ||
-            err?.message ||
-            'Unable to load payment configuration.'
+          err?.message ||
+          'Unable to load payment configuration.'
         );
       } finally {
         if (active) setLoadingConfig(false);
@@ -564,15 +565,15 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         totalFallbackUsd: fallbackSubtotalCents / 100,
         features: isBrandNewSeparateSub
           ? [
-              `+${addedSeats} additional team seat${addedSeats === 1 ? '' : 's'} unlocked upon payment confirmation`,
-              'Billed independently from your Starter, Growth, or Enterprise plan',
-              'Stays active automatically across plan upgrades and downgrades',
-            ]
+            `+${addedSeats} additional team seat${addedSeats === 1 ? '' : 's'} unlocked upon payment confirmation`,
+            'Legacy separate seat subscription — manage or reduce anytime from Billing',
+            'Stays active automatically across plan upgrades and downgrades',
+          ]
           : [
-              `+${addedSeats} additional team seat${addedSeats === 1 ? '' : 's'} unlocked upon payment confirmation`,
-              `Your existing ${matchedPlan?.name || 'workspace'} plan subscription stays completely unchanged`,
-              'Prorated through the end of your current seat billing period',
-            ],
+            `+${addedSeats} additional team seat${addedSeats === 1 ? '' : 's'} unlocked upon payment confirmation`,
+            `Your existing ${matchedPlan?.name || 'workspace'} plan subscription stays completely unchanged`,
+            'Prorated through the end of your current seat billing period',
+          ],
       };
     }
 
@@ -599,9 +600,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
         );
       } else {
         features.push(
-          plan.maxUsers && plan.maxUsers > plan.includedUsers
-            ? `${plan.includedUsers} user seats included (expandable up to ${plan.maxUsers})`
-            : `${plan.includedUsers} team member seats included (+$${Math.round(seatUnitCents / (isAnnual ? 1200 : 100))}/extra seat)`
+          `${plan.includedUsers} team member seat${plan.includedUsers === 1 ? '' : 's'} included`
         );
       }
     }
@@ -619,7 +618,15 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       features.push(
         plan.complianceExportsEnabled
           ? 'Custom intake forms, unlimited rules & compliance exports'
-          : 'Custom intake forms & unlimited workflow rules'
+          : `Custom intake forms · ${
+              plan.maxAutomationRules !== null && plan.maxAutomationRules !== undefined
+                ? `${plan.maxAutomationRules} rules`
+                : 'unlimited rules'
+            }${
+              plan.maxCustomFields !== null && plan.maxCustomFields !== undefined
+                ? ` · ${plan.maxCustomFields} custom fields`
+                : ''
+            }`
       );
     } else if (plan.bulkUploadEnabled || plan.actionCenterAgentEnabled) {
       features.push('Bulk CV queue, CSV import & AI Action Center');
@@ -644,7 +651,7 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
       tagline: isUpgrade3dsFallback
         ? 'Review your final total and complete payment to apply your prorated plan upgrade.'
         : PLAN_SUMMARY_TAGLINES[plan.code] ||
-          'Full IT recruitment pipeline, bench rosters & billable placements.',
+        'Full IT recruitment pipeline, bench rosters & billable placements.',
       periodSuffix: isUpgrade3dsFallback ? 'prorated today' : isAnnual ? '/yr' : '/mo',
       intervalLabel: isUpgrade3dsFallback
         ? `Updates your existing subscription · Renews ${isAnnual ? 'annually' : 'monthly'}`
@@ -1014,17 +1021,17 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
                   </div>
                   <div className="text-xs text-slate-500 leading-snug">
                     {!isUpgrade3dsOneTime &&
-                    resolvedProductContext?.kind === 'plan' &&
-                    queryParams.balanceCreditCents > 0 &&
-                    hasLiveTotals &&
-                    !hasLiveDiscount
+                      resolvedProductContext?.kind === 'plan' &&
+                      queryParams.balanceCreditCents > 0 &&
+                      hasLiveTotals &&
+                      !hasLiveDiscount
                       ? `${resolvedProductContext.periodSuffix === '/yr' ? 'Annual' : 'Monthly'} Workspace Plan`
                       : resolvedProductContext?.kicker || 'Workspace Subscription'}
                   </div>
                   <div className="text-xs text-slate-500 leading-snug">
                     {!isUpgrade3dsOneTime &&
-                    checkoutData?.formatted_recurring_totals?.total &&
-                    resolvedProductContext?.periodSuffix
+                      checkoutData?.formatted_recurring_totals?.total &&
+                      resolvedProductContext?.periodSuffix
                       ? `Then ${checkoutData.formatted_recurring_totals.total}${resolvedProductContext.periodSuffix} · Cancel anytime`
                       : resolvedProductContext?.intervalLabel || 'Cancel anytime'}
                   </div>
@@ -1199,27 +1206,26 @@ export const BillingCheckoutPage: React.FC<BillingCheckoutPageProps> = ({
 
                     {hasBalanceAdjustment &&
                       !(isUpgrade3dsOneTime && queryParams.balanceCreditCents > 0) && (
-                      <div className="flex items-center justify-between gap-3 text-brand-700 font-medium">
-                        <span>
-                          {checkoutData?.discount?.code || queryParams.discountCode
-                            ? `Discount (${checkoutData?.discount?.code || queryParams.discountCode})${
-                                queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''
+                        <div className="flex items-center justify-between gap-3 text-brand-700 font-medium">
+                          <span>
+                            {checkoutData?.discount?.code || queryParams.discountCode
+                              ? `Discount (${checkoutData?.discount?.code || queryParams.discountCode})${queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''
                               }`
-                            : queryParams.balanceCreditCents > 0
-                              ? `Balance Credit${queryParams.prevPlan ? ` (${queryParams.prevPlan})` : ''}`
-                              : `Discount${queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''}`}
-                        </span>
-                        <span className="tabular-nums">
-                          -
-                          {hasLiveDiscount
-                            ? formattedTotals?.discount || formatCurrencyAmount(liveTotals?.discount, currencyCode)
-                            : formatCurrencyAmount(
+                              : queryParams.balanceCreditCents > 0
+                                ? `Balance Credit${queryParams.prevPlan ? ` (${queryParams.prevPlan})` : ''}`
+                                : `Discount${queryParams.discountPercent ? ` · ${queryParams.discountPercent}% off` : ''}`}
+                          </span>
+                          <span className="tabular-nums">
+                            -
+                            {hasLiveDiscount
+                              ? formattedTotals?.discount || formatCurrencyAmount(liveTotals?.discount, currencyCode)
+                              : formatCurrencyAmount(
                                 queryParams.balanceCreditCents > 0 ? balanceAdjustmentUsd : addonDiscountUsd,
                                 currencyCode
                               )}
-                        </span>
-                      </div>
-                    )}
+                          </span>
+                        </div>
+                      )}
 
                     <div className="flex items-center justify-between gap-3 text-slate-500">
                       <span className="inline-flex items-center gap-1.5">

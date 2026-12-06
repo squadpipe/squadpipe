@@ -3,7 +3,7 @@ import { prisma } from '../../config/prisma.config';
 import { sanitizeThrownError } from '../../utils/errorSanitizer';
 import { analyticsService } from '../analytics.service';
 
-export type PlanCode = 'free' | 'starter' | 'growth' | 'enterprise' | 'custom' | string;
+export type PlanCode = 'free' | 'starter' | 'team' | 'growth' | 'enterprise' | 'custom' | string;
 
 export type PlanFeatureKey =
   | 'bulkUploadEnabled'
@@ -146,18 +146,20 @@ export function isFreeConsumerEmailDomain(domain?: string | null): boolean {
 
 export function nextUpgradePlanForCode(
   planCode: PlanCode
-): 'starter' | 'growth' | 'enterprise' | 'custom' {
+): 'starter' | 'team' | 'growth' | 'enterprise' | 'custom' {
   const normalized = String(planCode || 'free').trim().toLowerCase();
   if (normalized === 'free') return 'starter';
-  if (normalized === 'starter') return 'growth';
+  if (normalized === 'starter') return 'team';
+  if (normalized === 'team') return 'growth';
   if (normalized === 'growth') return 'enterprise';
   return 'custom';
 }
 
-const PLAN_UPGRADE_LABELS: Record<'starter' | 'growth' | 'enterprise' | 'custom', string> = {
-  starter: 'Starter ($199/mo)',
-  growth: 'Growth ($399/mo)',
-  enterprise: 'Enterprise ($699/mo)',
+const PLAN_UPGRADE_LABELS: Record<'starter' | 'team' | 'growth' | 'enterprise' | 'custom', string> = {
+  starter: 'Starter ($178/mo)',
+  team: 'Team ($288/mo)',
+  growth: 'Growth ($372/mo)',
+  enterprise: 'Enterprise ($582/mo)',
   custom: 'Custom Plan',
 };
 
@@ -341,13 +343,15 @@ export function evaluateSeatQuotaPure(params: {
 
   const nextPlan = nextUpgradePlanForCode(params.planCode);
   const nextPlanName =
-    nextPlan === 'growth'
-      ? 'Growth'
-      : nextPlan === 'enterprise'
-        ? 'Enterprise'
-        : nextPlan === 'starter'
-          ? 'Starter'
-          : 'Custom Plan';
+    nextPlan === 'team'
+      ? 'Team'
+      : nextPlan === 'growth'
+        ? 'Growth'
+        : nextPlan === 'enterprise'
+          ? 'Enterprise'
+          : nextPlan === 'starter'
+            ? 'Starter'
+            : 'Custom Plan';
   const nextPlanLabel = PLAN_UPGRADE_LABELS[nextPlan];
 
   if (canBuyExtraSeat) {
@@ -380,7 +384,7 @@ export function evaluateSeatQuotaPure(params: {
     requiredPlan: nextPlan,
     reason:
       params.planCode === 'free'
-        ? `Your 14-Day Starter Trial is limited to ${effectiveSeatsAllowed} team users. Upgrade to Starter ($199/mo) for 5+ seats.`
+        ? `Your 14-Day Starter Trial is limited to ${effectiveSeatsAllowed} team users. Upgrade to Starter ($178/mo) for 3 seats or Team ($288/mo) for 6 seats.`
         : `You have reached the ${effectiveSeatsAllowed}-user maximum for your current plan. Upgrade to ${nextPlanLabel} to add more users.`,
   };
 }
@@ -470,14 +474,14 @@ export interface WorkspaceUsageCounters {
 
 const FEATURE_META: Record<
   PlanFeatureKey,
-  { limitType: string; label: string; minPlan: 'starter' | 'growth' | 'enterprise' | 'custom' }
+  { limitType: string; label: string; minPlan: 'starter' | 'team' | 'growth' | 'enterprise' | 'custom' }
 > = {
   bulkUploadEnabled: { limitType: 'bulk_upload', label: 'Bulk Resume Upload', minPlan: 'starter' },
   csvImportEnabled: { limitType: 'csv_import', label: 'CSV Candidate Import', minPlan: 'starter' },
   actionCenterAgentEnabled: { limitType: 'action_center_agent', label: 'Action Center AI Agent', minPlan: 'starter' },
   rateMaskingEnabled: { limitType: 'rate_masking', label: 'Rate Masking & C2C Margin Tracking', minPlan: 'starter' },
   topUpsEnabled: { limitType: 'top_ups', label: 'AI Credit Top-Up Packs', minPlan: 'starter' },
-  customFormsEnabled: { limitType: 'custom_forms', label: 'Custom Candidate Intake Form Builder', minPlan: 'growth' },
+  customFormsEnabled: { limitType: 'custom_forms', label: 'Custom Candidate Intake Form Builder', minPlan: 'team' },
   roleBasedRateClearance: { limitType: 'role_rate_clearance', label: 'Role-Based Rate Clearance', minPlan: 'growth' },
   complianceExportsEnabled: { limitType: 'compliance_exports', label: 'Full Audit History & Compliance Exports', minPlan: 'growth' },
 };
@@ -644,7 +648,7 @@ export class PlanEnforcementService {
       aiCreditsOneTime: plan?.aiCreditsOneTime ?? planCode === 'free',
       bulkUploadEnabled: plan?.bulkUploadEnabled ?? planCode !== 'free',
       csvImportEnabled: plan?.csvImportEnabled ?? planCode !== 'free',
-      customFormsEnabled: plan?.customFormsEnabled ?? (planCode === 'growth' || planCode === 'custom' || planCode === 'enterprise'),
+      customFormsEnabled: plan?.customFormsEnabled ?? (planCode === 'team' || planCode === 'growth' || planCode === 'custom' || planCode === 'enterprise'),
       rateMaskingEnabled: plan?.rateMaskingEnabled ?? true,
       roleBasedRateClearance:
         plan?.roleBasedRateClearance ?? (planCode === 'growth' || planCode === 'custom' || planCode === 'enterprise'),
@@ -751,7 +755,7 @@ export class PlanEnforcementService {
         statusCode: 403,
         limitType: 'workspace_read_only',
         requiredPlan: 'starter',
-        message: `Your 14-day Starter Trial has ended.${graceNote} Upgrade to Starter ($199/mo) to continue.`,
+        message: `Your 14-day Starter Trial has ended.${graceNote} Upgrade to Starter ($178/mo) to continue.`,
       });
     }
     return policy;

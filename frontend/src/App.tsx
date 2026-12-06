@@ -4067,7 +4067,7 @@ export const App: React.FC = () => {
                         trialBanner.readOnlyDaysRemaining !== null
                           ? ` (${trialBanner.readOnlyDaysRemaining} day${trialBanner.readOnlyDaysRemaining === 1 ? '' : 's'} left before cleanup)`
                           : ''
-                      }. Upgrade to Starter ($199/mo) to restore full access.`}
+                      }. Upgrade to Starter ($178/mo) to restore full access.`}
                 </div>
                 {isAdmin && (
                   <button
@@ -5354,7 +5354,7 @@ export const App: React.FC = () => {
               ) : (
                 <AccessRestrictedView
                   moduleName="Billing & Plans"
-                  description="Subscription upgrades, extra seat billing, invoices, and add-on AI credit packs are restricted to workspace Administrators."
+                  description="Subscription upgrades, plan capacity, invoices, and add-on AI credit packs are restricted to workspace Administrators."
                   currentRole={normalizedUserRole}
                   requiredRoles={['Administrator']}
                   onBackToDashboard={() => handleNavigateView('dashboard')}

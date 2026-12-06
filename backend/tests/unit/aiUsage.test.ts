@@ -66,22 +66,37 @@ export const runAiUsageTests = async () => {
   assert.equal(strictFreeFromEnv.actionCenterAgentEnabled, false);
   assert.equal(strictFreeFromEnv.allowByoKey, false);
 
-  // Verify Free Trial stays capped at 2 seats while paid plans support unlimited extra seats
+  // Verify Free Trial stays capped at 2 seats and 4 self-serve tiers use fixed team buckets
   assert.equal(DEFAULT_SAAS_PLANS[0].includedUsers, 2);
   assert.equal(DEFAULT_SAAS_PLANS[0].maxUsers, 2);
-  assert.equal(DEFAULT_SAAS_PLANS[1].priceMonthlyCents, 19900);
-  assert.equal(DEFAULT_SAAS_PLANS[1].priceAnnualCents, 198000);
-  assert.equal(DEFAULT_SAAS_PLANS[1].monthlyAiCredits, 2000);
-  assert.equal(DEFAULT_SAAS_PLANS[1].includedUsers, 5);
-  assert.equal(DEFAULT_SAAS_PLANS[1].maxUsers, null);
-  assert.equal(DEFAULT_SAAS_PLANS[2].priceMonthlyCents, 39900);
-  assert.equal(DEFAULT_SAAS_PLANS[2].priceAnnualCents, 396000);
-  assert.equal(DEFAULT_SAAS_PLANS[2].monthlyAiCredits, 6000);
-  assert.equal(DEFAULT_SAAS_PLANS[2].includedUsers, 15);
-  assert.equal(DEFAULT_SAAS_PLANS[2].maxUsers, null);
-  assert.equal(DEFAULT_SAAS_PLANS[3].priceMonthlyCents, 69900);
-  assert.equal(DEFAULT_SAAS_PLANS[3].includedUsers, 30);
-  assert.equal(DEFAULT_SAAS_PLANS[3].maxUsers, null);
+  assert.equal(DEFAULT_SAAS_PLANS[1].code, 'starter');
+  assert.equal(DEFAULT_SAAS_PLANS[1].priceMonthlyCents, 17800);
+  assert.equal(DEFAULT_SAAS_PLANS[1].priceAnnualCents, 177600);
+  assert.equal(DEFAULT_SAAS_PLANS[1].monthlyAiCredits, 1500);
+  assert.equal(DEFAULT_SAAS_PLANS[1].includedUsers, 3);
+  assert.equal(DEFAULT_SAAS_PLANS[1].maxUsers, 3);
+  assert.equal(DEFAULT_SAAS_PLANS[1].extraUserMonthlyCents, 0);
+  assert.equal(DEFAULT_SAAS_PLANS[2].code, 'team');
+  assert.equal(DEFAULT_SAAS_PLANS[2].priceMonthlyCents, 28800);
+  assert.equal(DEFAULT_SAAS_PLANS[2].priceAnnualCents, 285600);
+  assert.equal(DEFAULT_SAAS_PLANS[2].monthlyAiCredits, 4000);
+  assert.equal(DEFAULT_SAAS_PLANS[2].includedUsers, 6);
+  assert.equal(DEFAULT_SAAS_PLANS[2].maxUsers, 6);
+  assert.equal(DEFAULT_SAAS_PLANS[2].extraUserMonthlyCents, 0);
+  assert.equal(DEFAULT_SAAS_PLANS[3].code, 'growth');
+  assert.equal(DEFAULT_SAAS_PLANS[3].priceMonthlyCents, 37200);
+  assert.equal(DEFAULT_SAAS_PLANS[3].priceAnnualCents, 374400);
+  assert.equal(DEFAULT_SAAS_PLANS[3].monthlyAiCredits, 8000);
+  assert.equal(DEFAULT_SAAS_PLANS[3].includedUsers, 12);
+  assert.equal(DEFAULT_SAAS_PLANS[3].maxUsers, 12);
+  assert.equal(DEFAULT_SAAS_PLANS[3].extraUserMonthlyCents, 0);
+  assert.equal(DEFAULT_SAAS_PLANS[4].code, 'enterprise');
+  assert.equal(DEFAULT_SAAS_PLANS[4].priceMonthlyCents, 58200);
+  assert.equal(DEFAULT_SAAS_PLANS[4].priceAnnualCents, 580800);
+  assert.equal(DEFAULT_SAAS_PLANS[4].monthlyAiCredits, 20000);
+  assert.equal(DEFAULT_SAAS_PLANS[4].includedUsers, 24);
+  assert.equal(DEFAULT_SAAS_PLANS[4].maxUsers, 24);
+  assert.equal(DEFAULT_SAAS_PLANS[4].extraUserMonthlyCents, 0);
 
   const customSub: TenantSubscriptionSnapshot = {
     aiEnabled: true,
@@ -225,7 +240,7 @@ export const runAiUsageTests = async () => {
     aiEnabled: true,
     purchasedCreditsBalance: 0,
     purchasedCreditsTotal: 0,
-    plan: DEFAULT_SAAS_PLANS[3],
+    plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'enterprise')!,
   });
   assert.equal(enterpriseEnt.allowByoKey, false);
 
@@ -233,7 +248,7 @@ export const runAiUsageTests = async () => {
     aiEnabled: true,
     purchasedCreditsBalance: 0,
     purchasedCreditsTotal: 0,
-    plan: DEFAULT_SAAS_PLANS[4],
+    plan: DEFAULT_SAAS_PLANS.find((p) => p.code === 'custom')!,
   });
   const activeByo = applyTenantEntitlementAndByoPure(disallowedBase, customByoEnt, storedByo);
   assert.equal(activeByo.usingByoKey, true);
@@ -501,10 +516,10 @@ export const runAiUsageTests = async () => {
     assert.equal(summary.plan.code, 'free');
     assert.equal(summary.plan.name, '14-Day Starter Trial');
     assert.equal(summary.plan.aiCreditsOneTime, true);
-    assert.equal(summary.availablePlans.length, 4); // Free, Starter, Growth, Enterprise (Custom is sales-activated only)
+    assert.equal(summary.availablePlans.length, 5); // Free, Starter, Team, Growth, Enterprise (Custom is sales-activated only)
     assert.deepEqual(
       summary.availablePlans.map((p) => p.code),
-      ['free', 'starter', 'growth', 'enterprise']
+      ['free', 'starter', 'team', 'growth', 'enterprise']
     );
     assert.equal(summary.creditsUsed, 102);
     assert.equal(summary.planCreditsUsed, 100);

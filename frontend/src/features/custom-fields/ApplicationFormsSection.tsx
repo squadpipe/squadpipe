@@ -211,8 +211,8 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
     onRequestUpgrade?.({
       code: 'PLAN_FEATURE_LOCKED',
       limitType: 'custom_forms',
-      requiredPlan: 'growth',
-      message: `Custom Candidate Intake Form Builder is not available on ${planName}. Upgrade to Growth ($399/mo) to create and customize application forms.`,
+      requiredPlan: 'team',
+      message: `Custom Candidate Intake Form Builder is not available on ${planName}. Upgrade to Team ($288/mo) or Growth ($372/mo) to create and customize application forms.`,
     });
   };
 
@@ -240,9 +240,9 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
 
       {customFormsLocked && (
         <PlanLimitBanner
-          title="Custom Intake Form Builder Requires Growth Plan"
-          description={`Your ${planName} plan includes the 3 standard built-in application templates shown below. Upgrade to Growth ($399/mo) to create, customize, or set custom default forms.`}
-          requiredPlan="growth"
+          title="Custom Intake Form Builder Requires Team Plan"
+          description={`Your ${planName} plan includes the 3 standard built-in application templates shown below. Upgrade to Team ($288/mo) or higher to create, customize, or set custom default forms.`}
+          requiredPlan="team"
           isAdmin={isAdmin}
           onUpgradePlan={onUpgradePlan}
         />
@@ -455,7 +455,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                             }
                             title={
                               customFormsLocked
-                                ? 'Editing forms requires Growth ($399/mo)'
+                                ? 'Editing forms requires Team ($288/mo)+'
                                 : 'Edit application form'
                             }
                             className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
@@ -473,7 +473,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                             }
                             title={
                               customFormsLocked
-                                ? 'Duplicating forms requires Growth ($399/mo)'
+                                ? 'Duplicating forms requires Team ($288/mo)+'
                                 : 'Duplicate application form'
                             }
                             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
@@ -490,7 +490,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                               }
                               title={
                                 customFormsLocked
-                                  ? 'Deleting forms requires Growth ($399/mo)'
+                                  ? 'Deleting forms requires Team ($288/mo)+'
                                   : 'Delete application form'
                               }
                               className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"

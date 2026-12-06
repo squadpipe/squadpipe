@@ -479,7 +479,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
       {activeSection === 'fields' && planPolicy?.maxCustomFields === 0 ? (
         <PlanRestrictedView
           moduleName="Custom Form Fields"
-          description="Adding custom fields to Consultant, Requirement, Client, Vendor, or Placement records unlocks on the Starter Plan ($199/mo for up to 5 fields) and Growth Plan ($399/mo for unlimited fields)."
+          description="Adding custom fields to Consultant, Requirement, Client, Vendor, or Placement records unlocks on Starter ($178/mo for up to 5 fields), Team ($288/mo for up to 10 fields), and Growth ($372/mo for unlimited fields)."
           currentPlanName={planPolicy.planName}
           requiredPlan="starter"
           isAdmin={isAdmin}
@@ -514,8 +514,11 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                         limitType: 'custom_fields',
                         current: fieldsList.length,
                         limit: planPolicy.maxCustomFields,
-                        requiredPlan: 'growth',
-                        message: `${planPolicy.planName} includes up to ${planPolicy.maxCustomFields} custom fields. Upgrade to Growth ($399/mo) for unlimited custom fields.`,
+                        requiredPlan: planPolicy.planCode === 'starter' ? 'team' : 'growth',
+                        message:
+                          planPolicy.planCode === 'starter'
+                            ? `Starter includes up to ${planPolicy.maxCustomFields} custom fields. Upgrade to Team ($288/mo for 10 fields) or Growth ($372/mo for unlimited).`
+                            : `${planPolicy.planName} includes up to ${planPolicy.maxCustomFields} custom fields. Upgrade to Growth ($372/mo) for unlimited custom fields.`,
                       });
                       return;
                     }
@@ -576,9 +579,9 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
             (planPolicy && !planPolicy.customFormsEnabled ? (
               <PlanRestrictedView
                 moduleName="Custom Application Form Builder"
-                description="Creating and customizing branded job intake forms unlocks on the Growth Plan ($399/mo). You can still preview and use the 3 built-in standard form templates."
+                description="Creating and customizing branded job intake forms unlocks on the Team Plan ($288/mo) and higher. You can still preview and use the 3 built-in standard form templates."
                 currentPlanName={planPolicy.planName}
-                requiredPlan="growth"
+                requiredPlan="team"
                 isAdmin={isAdmin}
                 onUpgradePlan={onUpgradePlan}
                 onBackToDashboard={

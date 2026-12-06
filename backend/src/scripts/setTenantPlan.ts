@@ -53,7 +53,7 @@ Options:
   --max-users <n>            Custom user cap (for custom plans; 0 = unlimited)
   --max-candidates <n>       Custom candidate cap (for custom plans; 0 = unlimited)
   --max-storage-mb <n>       Custom CV storage cap in MB (for custom plans; 0 = unlimited)
-  --extra-seats <n>          Set purchased add-on seats count (Starter/Growth)
+  --extra-seats <n>          Set legacy purchased add-on seats count (grandfathered only)
   --extend-trial-days <n>    Extend/reset trial window by N days from now (1-90)
   --name <label>             Display name for custom plan
   --byo <true|false>         Override Bring-Your-Own-Key permission

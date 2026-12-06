@@ -162,7 +162,7 @@ export interface RoleCapability {
 }
 
 /**
- * Returns true when the user can manage workspace billing (upgrades, extra seats, credit packs, cancellations).
+ * Returns true when the user can manage workspace billing (upgrades, plan capacity, credit packs, cancellations).
  * Only the workspace Super Admin or an Administrator explicitly granted `canManageBilling` has billing access.
  */
 export function canUserManageWorkspaceBilling(
@@ -205,7 +205,7 @@ export function getUserRoleCapabilities(
     },
     {
       label: 'Billing & Subscription Management',
-      description: 'Upgrade plans, purchase extra seats or AI credit packs, and manage invoices.',
+      description: 'Upgrade plans, buy AI credit packs, and manage billing & invoices.',
       allowed: isAdmin && hasBillingPermission,
     },
   ];

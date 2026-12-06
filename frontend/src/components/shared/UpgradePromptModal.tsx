@@ -16,39 +16,49 @@ const PLAN_SUMMARY_META: Record<
 > = {
   starter: {
     name: 'Starter Plan',
-    price: '$199 / month (or $165/mo billed annually)',
+    price: '$178 / month (or $148/mo billed annually)',
     bullets: [
-      '5 team users included (unlimited extra seats at $35/mo each)',
-      '5,000 candidate profiles & 10 GB resume storage',
-      '2,000 monthly SquadAI credits + Action Center AI Agent',
+      '3 team users included',
+      '4,000 candidate profiles & 10 GB resume storage',
+      '1,500 monthly SquadAI credits + Action Center AI Agent',
       'Bulk resume upload, CSV import & unlimited open jobs',
+    ],
+  },
+  team: {
+    name: 'Team Plan',
+    price: '$288 / month (or $238/mo billed annually)',
+    bullets: [
+      '6 team users included',
+      '12,000 candidate profiles & 25 GB resume storage',
+      '4,000 monthly SquadAI credits + custom intake forms',
+      '10 automation rules, 10 custom fields & 60-day audit history',
     ],
   },
   growth: {
     name: 'Growth Plan (Recommended)',
-    price: '$399 / month (or $330/mo billed annually)',
+    price: '$372 / month (or $312/mo billed annually)',
     bullets: [
-      '15 team users included (unlimited extra seats at $35/mo each)',
-      '25,000 candidate profiles & 50 GB resume storage',
-      '6,000 monthly SquadAI credits + custom intake forms',
+      '12 team users included',
+      '30,000 candidate profiles & 60 GB resume storage',
+      '8,000 monthly SquadAI credits + role-based rate clearance',
       'Unlimited automations, custom fields & compliance exports',
     ],
   },
   enterprise: {
     name: 'Enterprise Plan',
-    price: '$699 / month (or $580/mo billed annually)',
+    price: '$582 / month (or $484/mo billed annually)',
     bullets: [
-      '30 team users included (unlimited extra seats at $35/mo each)',
+      '24 team users included',
       '100,000 candidate profiles & 200 GB resume storage',
-      '15,000 monthly SquadAI credits + priority support',
+      '20,000 monthly SquadAI credits + priority support',
       'Unlimited automations, custom fields & full compliance exports',
     ],
   },
   custom: {
-    name: 'Custom Plan (Manual Activation)',
+    name: 'Custom Plan (Sales-Activated)',
     price: 'Tailored Quote',
     bullets: [
-      'Custom user, candidate & storage quotas',
+      '25+ team users with custom user, candidate & storage quotas',
       'Custom or unlimited SquadAI credits & enterprise terms',
       'Custom retention policies, dedicated SLA & onboarding',
     ],
@@ -67,6 +77,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
   const isSuspended = detail.code === 'SUBSCRIPTION_SUSPENDED';
   const isLocked = detail.code === 'PLAN_FEATURE_LOCKED';
   const targetKey =
+    detail.requiredPlan === 'team' ||
     detail.requiredPlan === 'growth' ||
     detail.requiredPlan === 'enterprise' ||
     detail.requiredPlan === 'custom'
@@ -149,16 +160,6 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
                 </div>
               )}
 
-            {detail.canAddExtraSeat && (
-              <div className="px-3.5 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-900 font-medium">
-                Need just one or two more seats? You can add extra seats on your current plan for{' '}
-                <span className="font-bold">
-                  ${Math.round((detail.extraSeatMonthlyCents || 3500) / 100)}/mo each
-                </span>{' '}
-                in Billing &amp; Plans.
-              </div>
-            )}
-
             <div className="rounded-xl border border-brand-200/90 bg-slate-50/50 p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="font-bold text-slate-900 text-xs">
@@ -203,7 +204,9 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
                             ? 'Enterprise'
                             : targetKey === 'growth'
                               ? 'Growth'
-                              : 'Starter'
+                              : targetKey === 'team'
+                                ? 'Team'
+                                : 'Starter'
                         }`}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />

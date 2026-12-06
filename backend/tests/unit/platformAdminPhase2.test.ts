@@ -30,7 +30,7 @@ export const runPlatformAdminPhase2Tests = async () => {
       aiEnabled: true,
       purchasedCreditsBalance: 1000,
       purchasedCreditsTotal: 1000,
-      purchasedExtraSeats: 1,
+      purchasedExtraSeats: 0,
       billingProvider: 'dodopayments',
       billingEnvironment: 'production',
       billingCustomerId: 'cus_dodo_1',
@@ -38,7 +38,7 @@ export const runPlatformAdminPhase2Tests = async () => {
       billingStatus: 'active',
       billingInterval: 'monthly',
       billingCurrentPeriodEnd: twentyDaysFromNow,
-      plan: DEFAULT_SAAS_PLANS[1],
+      plan: DEFAULT_SAAS_PLANS[2],
     },
     userAgg: {
       tenantId: 't_dodo_1',
@@ -54,7 +54,7 @@ export const runPlatformAdminPhase2Tests = async () => {
   });
   assert.equal(dodoRow.modeCategory, 'gateway_active');
   assert.equal(dodoRow.billingOwnership.mode, 'gateway_managed');
-  assert.equal(dodoRow.effectiveSeatsAllowed, 6); // 5 included + 1 extra seat
+  assert.equal(dodoRow.effectiveSeatsAllowed, 6); // Team bucket = 6 seats
 
   const customRow = buildPlatformTenantDirectoryRowPure({
     tenantId: 't_custom_1',
@@ -70,7 +70,7 @@ export const runPlatformAdminPhase2Tests = async () => {
       billingStatus: 'active',
       billingInterval: 'annual',
       billingCurrentPeriodEnd: twoDaysFromNow,
-      plan: DEFAULT_SAAS_PLANS[4],
+      plan: DEFAULT_SAAS_PLANS[5],
     },
     userAgg: {
       tenantId: 't_custom_1',
@@ -123,7 +123,7 @@ export const runPlatformAdminPhase2Tests = async () => {
       purchasedCreditsTotal: 0,
       billingProvider: 'manual',
       billingStatus: 'paused',
-      plan: DEFAULT_SAAS_PLANS[4],
+      plan: DEFAULT_SAAS_PLANS[5],
     },
     userAgg: null,
     settingsAgencyName: 'Paused Agency',
@@ -272,7 +272,7 @@ export const runPlatformAdminPhase2Tests = async () => {
       id: 'sub_row_custom',
       tenantId: 't_custom_1',
       planId: 'plan_custom',
-      plan: DEFAULT_SAAS_PLANS[4],
+      plan: DEFAULT_SAAS_PLANS[5],
       customPlanName: 'India Custom',
       billingProvider: 'manual',
       billingStatus: 'active',

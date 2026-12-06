@@ -58,7 +58,7 @@ export const ImportDataView: React.FC<ImportDataViewProps> = ({
               <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
               <span>Import from Spreadsheet</span>
             </h3>
-            {csvLocked && <StatusBadge label="Starter ($199/mo)+" tone="amber" size="xs" />}
+            {csvLocked && <StatusBadge label="Starter ($178/mo)+" tone="amber" size="xs" />}
           </div>
           <p className="text-xs text-slate-500 leading-relaxed">
             Upload a CSV or Excel spreadsheet to add multiple candidates at once and match your columns.{' '}
@@ -77,7 +77,7 @@ export const ImportDataView: React.FC<ImportDataViewProps> = ({
                   code: 'PLAN_FEATURE_LOCKED',
                   limitType: 'csv_import',
                   requiredPlan: 'starter',
-                  message: `CSV Candidate Import is not available on ${planPolicy?.planName || '14-Day Starter Trial'}. Upgrade to Starter ($199/mo) to import candidate spreadsheets.`,
+                  message: `CSV Candidate Import is not available on ${planPolicy?.planName || '14-Day Starter Trial'}. Upgrade to Starter ($178/mo) to import candidate spreadsheets.`,
                 });
                 return;
               }
@@ -99,7 +99,7 @@ export const ImportDataView: React.FC<ImportDataViewProps> = ({
             </div>
             <div className="text-[11px] text-slate-400 mt-1">
               {csvLocked
-                ? 'Requires Starter ($199/mo) or higher'
+                ? 'Requires Starter ($178/mo) or higher'
                 : 'Preview rows, match columns & import candidates'}
             </div>
           </div>

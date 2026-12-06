@@ -70,7 +70,7 @@ export const ResumeImportPage: React.FC<ResumeImportPageProps> = ({
         code: 'PLAN_FEATURE_LOCKED',
         limitType: 'bulk_upload',
         requiredPlan: 'starter',
-        message: `Bulk Resume Upload is not available on ${planPolicy?.planName || '14-Day Starter Trial'}. Upgrade to Starter ($199/mo) to upload multiple resumes at once.`,
+        message: `Bulk Resume Upload is not available on ${planPolicy?.planName || '14-Day Starter Trial'}. Upgrade to Starter ($178/mo) to upload multiple resumes at once.`,
       });
       return;
     }
@@ -146,7 +146,7 @@ export const ResumeImportPage: React.FC<ResumeImportPageProps> = ({
       {bulkLocked && (
         <PlanLimitBanner
           title="Single Resume Mode on Free Trial"
-          description="You can parse and upload single PDF or Word resumes one at a time. Upgrade to Starter ($199/mo) to unlock bulk batch resume uploads and CSV import."
+          description="You can parse and upload single PDF or Word resumes one at a time. Upgrade to Starter ($178/mo) to unlock bulk batch resume uploads and CSV import."
           requiredPlan="starter"
           isAdmin={isAdmin}
           onUpgradePlan={onUpgradePlan}

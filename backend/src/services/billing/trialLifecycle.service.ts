@@ -174,7 +174,7 @@ export class TrialLifecycleService {
               to: adminUser.email,
               recipientName: adminUser.fullName,
               title: `Your SquadPipe trial ends in ${lifecycle.daysRemaining} day(s)`,
-              body: 'Your 14-Day Starter Trial is ending soon. Upgrade to Starter ($199/mo) or Growth ($399/mo) to keep editing candidates, posting jobs, and running SquadAI.',
+              body: 'Your 14-Day Starter Trial is ending soon. Upgrade to Starter ($178/mo) or Team ($288/mo) to keep editing candidates, posting jobs, and running SquadAI.',
               ctaLabel: 'Upgrade Workspace',
               ctaUrl: upgradeUrl,
             })
@@ -197,7 +197,7 @@ export class TrialLifecycleService {
               to: adminUser.email,
               recipientName: adminUser.fullName,
               title: 'Your SquadPipe trial ended — workspace is now read-only for 15 days',
-              body: 'Your 14-day Starter Trial has expired. Your existing records remain viewable for 15 days in read-only mode before scheduled deletion. Upgrade to Starter ($199/mo) anytime to restore full access.',
+              body: 'Your 14-day Starter Trial has expired. Your existing records remain viewable for 15 days in read-only mode before scheduled deletion. Upgrade to Starter ($178/mo) anytime to restore full access.',
               ctaLabel: 'Restore Full Access',
               ctaUrl: upgradeUrl,
             })
@@ -226,7 +226,7 @@ export class TrialLifecycleService {
               to: adminUser.email,
               recipientName: adminUser.fullName,
               title: `Final notice: ${lifecycle.readOnlyDaysRemaining} day(s) before trial data cleanup`,
-              body: 'Your workspace grace period ends soon. Unsubscribed trial workspaces and uploaded resumes will be permanently removed after notice. Subscribe to Starter ($199/mo) now to retain all data.',
+              body: 'Your workspace grace period ends soon. Unsubscribed trial workspaces and uploaded resumes will be permanently removed after notice. Subscribe to Starter ($178/mo) now to retain all data.',
               ctaLabel: 'Subscribe to Keep Data',
               ctaUrl: upgradeUrl,
             })
