@@ -498,7 +498,30 @@ export class ComplianceService {
         });
       }
 
-      // 4. Delete candidate record (cascades CandidateChunk & Submission)
+      // 4. Revoke any shared CV short-links and delete candidate record (cascades CandidateChunk & Submission)
+      if (
+        typeof tx.submission?.findMany === 'function' &&
+        typeof tx.$queryRawUnsafe === 'function' &&
+        typeof tx.$executeRawUnsafe === 'function'
+      ) {
+        const candidateSubs = await tx.submission.findMany({
+          where: { tenantId: existing.tenantId, candidateId: existing.id },
+          select: { id: true },
+        });
+        const subIds = candidateSubs.map((s) => s.id);
+        if (subIds.length > 0) {
+          const regRows = await tx.$queryRawUnsafe<Array<{ reg: string | null }>>(
+            `SELECT to_regclass('public.cv_share_links')::text AS reg`
+          );
+          if (regRows?.[0]?.reg) {
+            await tx.$executeRawUnsafe(
+              `DELETE FROM cv_share_links WHERE tenant_id = $1 AND submission_id = ANY($2::text[])`,
+              existing.tenantId,
+              subIds
+            );
+          }
+        }
+      }
       await tx.candidate.delete({ where: { id: existing.id } });
 
       // 5. Enqueue ErasureOutbox for verified storage + vector cleanup

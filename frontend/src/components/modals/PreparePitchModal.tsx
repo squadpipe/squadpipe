@@ -6,7 +6,6 @@ import {
   ChevronDown,
   Copy,
   Download,
-  ExternalLink,
   FileText,
   Link2,
   Loader2,
@@ -575,10 +574,6 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
       void handleAttachOrCopyCvLink(checked ? 'masked_profile' : 'profile', 'attach');
     }
   };
-
-  const mailtoHref = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(
-    subject
-  )}&body=${encodeURIComponent(bodyText)}`;
 
   const previewSubject =
     purpose === 'interview_followup'
@@ -1212,44 +1207,24 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
         </button>
 
         {hasActiveDraft ? (
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              disabled={controlsDisabled || !bodyText.trim()}
-              onClick={() => void handleCopy('body')}
-              className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-[#0e100f] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-50"
-            >
-              {copiedTarget === 'body' ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-[#0f5c56]" />
-                  <span className="text-[#0f5c56]">Copied Text</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copy Text</span>
-                </>
-              )}
-            </button>
-
-            <a
-              href={mailtoHref}
-              onClick={(e) => {
-                if (controlsDisabled || !subject.trim()) {
-                  e.preventDefault();
-                  return;
-                }
-                void persistEditsIfDirty();
-              }}
-              className={`h-9 px-5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-                controlsDisabled ? 'opacity-60 pointer-events-none' : ''
-              }`}
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Open in Email</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
-          </div>
+          <button
+            type="button"
+            disabled={controlsDisabled || !bodyText.trim()}
+            onClick={() => void handleCopy('body')}
+            className="h-9 px-5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {copiedTarget === 'body' ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                <span>Copied Text</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy Text</span>
+              </>
+            )}
+          </button>
         ) : (
           <button
             type="button"

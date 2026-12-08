@@ -449,6 +449,7 @@ class CvShareLinkService {
           select: {
             id: true,
             fullName: true,
+            consentStatus: true,
             resumeFileUrl: true,
             resumeFileName: true,
           },
@@ -458,6 +459,12 @@ class CvShareLinkService {
 
     if (!submission || !submission.candidate) {
       throw createHttpError('Submission not found for workspace', 404);
+    }
+    if (submission.candidate.consentStatus === 'WITHDRAWN') {
+      throw createHttpError(
+        'Cannot create a share link because this consultant withdrew data processing consent.',
+        403
+      );
     }
 
     const hasOriginalCv = Boolean(submission.candidate.resumeFileUrl);
@@ -521,6 +528,9 @@ class CvShareLinkService {
     ]);
 
     if (!submission || !submission.candidate || !submission.requirement) {
+      throw createHttpError('This candidate profile link is no longer available.', 404);
+    }
+    if (submission.candidate.consentStatus === 'WITHDRAWN') {
       throw createHttpError('This candidate profile link is no longer available.', 404);
     }
 
@@ -598,6 +608,7 @@ class CvShareLinkService {
         candidate: {
           select: {
             fullName: true,
+            consentStatus: true,
             resumeFileUrl: true,
             resumeFileName: true,
           },
@@ -605,7 +616,11 @@ class CvShareLinkService {
       },
     });
 
-    if (!submission || !submission.candidate?.resumeFileUrl) {
+    if (
+      !submission ||
+      !submission.candidate?.resumeFileUrl ||
+      submission.candidate.consentStatus === 'WITHDRAWN'
+    ) {
       throw createHttpError('No original resume file is available for this link.', 404);
     }
 
