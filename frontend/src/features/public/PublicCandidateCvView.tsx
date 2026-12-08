@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Download, FileText, Loader2, ShieldCheck } from 'lucide-react';
+import { Download, FileText, Loader2, RotateCcw, ShieldCheck, ZoomIn, ZoomOut } from 'lucide-react';
 import { apiClient } from '../../config/api.config';
 import { Candidate } from '../../types';
 import { extractCurrencySymbol, formatRateDisplay } from '../../utils/currency';
-import { getInitials } from '../../utils/entityMappers';
 import { preparePdfLogo } from '../../utils/logoProcessor';
 import { generateCandidateResumePdf } from '../../utils/pdfGenerator';
 import { WorkspaceBrand } from '../../utils/workspaceBrand';
+import {
+  PDF_VIEWER_DEFAULT_ZOOM,
+  PDF_VIEWER_MAX_ZOOM,
+  PDF_VIEWER_MIN_ZOOM,
+  PDF_VIEWER_ZOOM_STEP,
+  SimplePdfViewer,
+} from './SimplePdfViewer';
 
 export type SharedCvDocType = 'profile' | 'masked_profile' | 'original';
 
@@ -49,6 +55,8 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [pdfFileName, setPdfFileName] = useState<string>('Candidate_Profile.pdf');
   const [originalPreviewUnavailable, setOriginalPreviewUnavailable] = useState(false);
+  const [zoom, setZoom] = useState<number>(PDF_VIEWER_DEFAULT_ZOOM);
+  const [numPages, setNumPages] = useState<number>(0);
 
   useEffect(() => {
     let active = true;
@@ -59,6 +67,8 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
       setErrorMessage('');
       setPdfPreviewUrl(null);
       setOriginalPreviewUnavailable(false);
+      setZoom(PDF_VIEWER_DEFAULT_ZOOM);
+      setNumPages(0);
       try {
         const res = await apiClient.get(`/public/cv/${encodeURIComponent(token)}`);
         const payload = res.data?.data as PublicSharedCvData | undefined;
@@ -218,44 +228,90 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
         ? `Actual Resume (${data.candidate.resumeFormat || 'File'})`
         : 'Profile PDF';
 
+  const hasInlinePdfViewer = Boolean(
+    pdfPreviewUrl && (data.docType !== 'original' || isOriginalPdf)
+  );
+
   return (
     <div className="min-h-screen bg-[#f5f4f0] text-[#0e100f] flex flex-col">
-      {/* Warm Stone Agency Branded Top Header */}
-      <header className="bg-white border-b border-[#e8e7e2] sticky top-0 z-20">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            {data.brand.organizationLogo ? (
-              <div className="w-10 h-10 rounded-xl border border-[#e8e7e2] bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                <img
-                  src={data.brand.organizationLogo}
-                  alt={data.brand.agencyName}
-                  className="w-full h-full object-contain"
-                />
-              </div>
-            ) : (
-              <div className="w-10 h-10 rounded-xl bg-[#0e100f] text-white font-semibold text-xs flex items-center justify-center shrink-0">
-                {getInitials(data.brand.agencyName || 'SquadPipe Staffing', 'SP')}
+      {/* Compact Sticky Document Header */}
+      <header className="bg-white/95 backdrop-blur border-b border-[#e8e7e2] sticky top-0 z-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[15px] font-bold tracking-[-0.015em] text-[#0e100f] truncate">
+                {data.candidate.fullName}
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#eef7f5] text-[#0f5c56] border border-[#cde6df]">
+                {data.masked && <ShieldCheck className="w-3 h-3" />}
+                <span>{docBadgeLabel}</span>
+              </span>
+              {hasInlinePdfViewer && numPages > 0 && (
+                <span className="hidden sm:inline text-[11px] font-medium text-[#7c817f] tabular-nums">
+                  &middot; {numPages} {numPages === 1 ? 'page' : 'pages'}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-[#555958] truncate mt-0.5">
+              {data.candidate.currentTitle} &middot; Shared by {data.brand.agencyName}
+              {data.requirementTitle ? ` for ${data.requirementTitle}` : ''}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {hasInlinePdfViewer && (
+              <div className="inline-flex items-center gap-0.5 h-9 px-1.5 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[11px] text-[#0e100f]">
+                <button
+                  type="button"
+                  disabled={zoom <= PDF_VIEWER_MIN_ZOOM}
+                  onClick={() =>
+                    setZoom((z) =>
+                      Math.max(
+                        PDF_VIEWER_MIN_ZOOM,
+                        Number((z - PDF_VIEWER_ZOOM_STEP).toFixed(2))
+                      )
+                    )
+                  }
+                  title="Zoom out"
+                  aria-label="Zoom out"
+                  className="w-7 h-7 rounded-full hover:bg-white text-[#555958] hover:text-[#0e100f] flex items-center justify-center cursor-pointer disabled:opacity-35 transition-colors"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <span className="min-w-[42px] text-center font-semibold tabular-nums select-none">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  disabled={zoom >= PDF_VIEWER_MAX_ZOOM}
+                  onClick={() =>
+                    setZoom((z) =>
+                      Math.min(
+                        PDF_VIEWER_MAX_ZOOM,
+                        Number((z + PDF_VIEWER_ZOOM_STEP).toFixed(2))
+                      )
+                    )
+                  }
+                  title="Zoom in"
+                  aria-label="Zoom in"
+                  className="w-7 h-7 rounded-full hover:bg-white text-[#555958] hover:text-[#0e100f] flex items-center justify-center cursor-pointer disabled:opacity-35 transition-colors"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+                {zoom !== PDF_VIEWER_DEFAULT_ZOOM && (
+                  <button
+                    type="button"
+                    onClick={() => setZoom(PDF_VIEWER_DEFAULT_ZOOM)}
+                    title="Reset zoom (70%)"
+                    aria-label="Reset zoom"
+                    className="w-7 h-7 rounded-full hover:bg-white text-[#555958] hover:text-[#0f5c56] flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                  </button>
+                )}
               </div>
             )}
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-[#0e100f] truncate">
-                  {data.candidate.fullName}
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#eef7f5] text-[#0f5c56] border border-[#cde6df]">
-                  {data.masked && <ShieldCheck className="w-3 h-3" />}
-                  <span>{docBadgeLabel}</span>
-                </span>
-              </div>
-              <p className="text-[11px] text-[#555958] truncate mt-0.5">
-                {data.candidate.currentTitle} &middot; Shared by {data.brand.agencyName}
-                {data.requirementTitle ? ` for ${data.requirementTitle}` : ''}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
             {data.docType === 'original' ? (
               pdfPreviewUrl ? (
                 <button
@@ -291,14 +347,15 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
         </div>
       </header>
 
-      {/* Main Preview Container */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col">
+      {/* Clean Paper Stage */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10 flex flex-col">
         {data.docType === 'original' ? (
           isOriginalPdf && pdfPreviewUrl ? (
-            <iframe
-              src={pdfPreviewUrl}
+            <SimplePdfViewer
+              pdfUrl={pdfPreviewUrl}
               title={`${data.candidate.fullName} Resume`}
-              className="w-full flex-1 min-h-[78vh] rounded-2xl border border-[#e8e7e2] bg-white card-shadow"
+              zoom={zoom}
+              onNumPagesChange={setNumPages}
             />
           ) : (
             <div className="flex-1 flex items-center justify-center">
@@ -328,12 +385,19 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
             </div>
           )
         ) : pdfPreviewUrl ? (
-          <iframe
-            src={pdfPreviewUrl}
+          <SimplePdfViewer
+            pdfUrl={pdfPreviewUrl}
             title={`${data.candidate.fullName} Profile PDF`}
-            className="w-full flex-1 min-h-[78vh] rounded-2xl border border-[#e8e7e2] bg-white card-shadow"
+            zoom={zoom}
+            onNumPagesChange={setNumPages}
           />
         ) : null}
+
+        {hasInlinePdfViewer && (
+          <p className="mt-5 text-center text-[11px] text-[#7c817f] truncate">
+            {pdfFileName} &middot; Shared via {data.brand.agencyName}
+          </p>
+        )}
       </main>
     </div>
   );
