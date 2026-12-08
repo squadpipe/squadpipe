@@ -48,6 +48,7 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
   const [errorMessage, setErrorMessage] = useState('');
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [pdfFileName, setPdfFileName] = useState<string>('Candidate_Profile.pdf');
+  const [originalPreviewUnavailable, setOriginalPreviewUnavailable] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +57,8 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
     const loadSharedCv = async () => {
       setLoading(true);
       setErrorMessage('');
+      setPdfPreviewUrl(null);
+      setOriginalPreviewUnavailable(false);
       try {
         const res = await apiClient.get(`/public/cv/${encodeURIComponent(token)}`);
         const payload = res.data?.data as PublicSharedCvData | undefined;
@@ -103,8 +106,37 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
             setPdfFileName(`${safeName}${payload.masked ? '_Masked_Profile' : '_Profile_Brief'}.pdf`);
           }
         } else {
+          const resolvedName = payload.candidate.resumeName || 'Candidate_Resume.pdf';
           if (active) {
-            setPdfFileName(payload.candidate.resumeName || 'Candidate_Resume.pdf');
+            setPdfFileName(resolvedName);
+          }
+
+          const isPdfOriginal =
+            String(payload.candidate.resumeFormat || '').toUpperCase() === 'PDF' ||
+            /\.pdf$/i.test(resolvedName);
+
+          if (isPdfOriginal) {
+            try {
+              const fileRes = await apiClient.get(
+                `/public/cv/${encodeURIComponent(token)}/file`,
+                { responseType: 'blob' }
+              );
+              if (!active) return;
+              const responseContentType = String(
+                fileRes.headers?.['content-type'] || fileRes.data?.type || ''
+              ).toLowerCase();
+              if (!responseContentType || responseContentType.includes('pdf')) {
+                const pdfBlob = new Blob([fileRes.data], { type: 'application/pdf' });
+                generatedBlobUrl = URL.createObjectURL(pdfBlob);
+                setPdfPreviewUrl(generatedBlobUrl);
+              } else {
+                setOriginalPreviewUnavailable(true);
+              }
+            } catch {
+              if (active) {
+                setOriginalPreviewUnavailable(true);
+              }
+            }
           }
         }
 
@@ -225,14 +257,25 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
 
           <div className="flex items-center gap-2 shrink-0">
             {data.docType === 'original' ? (
-              <a
-                href={originalDownloadUrl}
-                download={pdfFileName}
-                className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download Resume</span>
-              </a>
+              pdfPreviewUrl ? (
+                <button
+                  type="button"
+                  onClick={handleDownloadGeneratedPdf}
+                  className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Resume</span>
+                </button>
+              ) : (
+                <a
+                  href={originalDownloadUrl}
+                  download={pdfFileName}
+                  className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] active:bg-[#083834] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Resume</span>
+                </a>
+              )
             ) : (
               <button
                 type="button"
@@ -251,9 +294,9 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
       {/* Main Preview Container */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col">
         {data.docType === 'original' ? (
-          isOriginalPdf ? (
+          isOriginalPdf && pdfPreviewUrl ? (
             <iframe
-              src={originalInlineUrl}
+              src={pdfPreviewUrl}
               title={`${data.candidate.fullName} Resume`}
               className="w-full flex-1 min-h-[78vh] rounded-2xl border border-[#e8e7e2] bg-white card-shadow"
             />
@@ -268,7 +311,9 @@ export const PublicCandidateCvView: React.FC<PublicCandidateCvViewProps> = ({ to
                     {data.candidate.resumeName || 'Candidate Resume'}
                   </h2>
                   <p className="text-xs text-[#555958]">
-                    Original {data.candidate.resumeFormat || 'document'} file is ready to download.
+                    {originalPreviewUnavailable
+                      ? 'Inline preview could not be loaded. Download the original file directly below.'
+                      : `Original ${data.candidate.resumeFormat || 'document'} file is ready to download.`}
                   </p>
                 </div>
                 <a

@@ -237,6 +237,9 @@ router.get('/public/cv/:token/file', authRateLimiter, async (req: Request, res: 
       `${forceAttachment ? 'attachment' : 'inline'}; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`
     );
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (!forceAttachment) {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
     res.setHeader('Cache-Control', 'private, no-store');
     res.send(downloaded.buffer);
   } catch (error: any) {
