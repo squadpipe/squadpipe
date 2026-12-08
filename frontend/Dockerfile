@@ -41,6 +41,23 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    location ~ ^/api/v1/public/cv/[^/]+/file$ {
+        resolver 127.0.0.11 valid=5s ipv6=off;
+        set $backend_upstream http://backend:5000;
+        proxy_pass $backend_upstream;
+        proxy_http_version 1.1;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_hide_header X-Frame-Options;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    }
+
     location /api/ {
         # Re-resolve Docker service DNS dynamically so restarting backend never causes 502s
         resolver 127.0.0.11 valid=5s ipv6=off;

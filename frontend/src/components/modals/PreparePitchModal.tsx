@@ -227,9 +227,11 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
         }
         const loadedSubject = String(data.subject || '');
         const loadedBody = String(data.bodyText || '');
+        const detectedLink = detectAttachedCvLinkFromBody(loadedBody);
         setSubject(loadedSubject);
         setBodyText(loadedBody);
-        setAttachedCvLink(detectAttachedCvLinkFromBody(loadedBody));
+        setAttachedCvLink(detectedLink);
+        setIsMaskedPdf(detectedLink?.docType === 'masked_profile');
         setRecipientEmail(String(data.recipientEmail || ''));
         setAiUsed(Boolean(data.aiUsed));
         setIsCached(Boolean(data.cached));
@@ -393,6 +395,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
       setSubject('');
       setBodyText('');
       setAttachedCvLink(null);
+      setIsMaskedPdf(false);
       setShowAttachLinkMenu(false);
       setAiUsed(false);
       setIsCached(false);
@@ -409,6 +412,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
         setSubject('');
         setBodyText('');
         setAttachedCvLink(null);
+        setIsMaskedPdf(false);
       }
     } finally {
       setIsLoadingSaved(false);
@@ -498,6 +502,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
         const nextBody = upsertCvLinkInBody(bodyText, label, shareUrl);
         setBodyText(nextBody);
         setAttachedCvLink({ docType, label, url: shareUrl });
+        setIsMaskedPdf(docType === 'masked_profile');
         setIsDirty(true);
         setShowAttachLinkMenu(false);
 
@@ -539,6 +544,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
     const nextBody = stripCvLinkFromBody(bodyText);
     setBodyText(nextBody);
     setAttachedCvLink(null);
+    setIsMaskedPdf(false);
     setIsDirty(true);
     if (submissionId && (subject.trim() || nextBody.trim())) {
       setIsSaving(true);
@@ -557,6 +563,16 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
       } finally {
         setIsSaving(false);
       }
+    }
+  };
+
+  const isProfileLinkSelected =
+    attachedCvLink?.docType === 'profile' || attachedCvLink?.docType === 'masked_profile';
+
+  const handleToggleMaskedProfilePdf = (checked: boolean) => {
+    setIsMaskedPdf(checked);
+    if (isProfileLinkSelected) {
+      void handleAttachOrCopyCvLink(checked ? 'masked_profile' : 'profile', 'attach');
     }
   };
 
@@ -934,8 +950,10 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                     value={bodyText}
                     onChange={(e) => {
                       const next = e.target.value;
+                      const nextAttached = detectAttachedCvLinkFromBody(next);
                       setBodyText(next);
-                      setAttachedCvLink(detectAttachedCvLinkFromBody(next));
+                      setAttachedCvLink(nextAttached);
+                      setIsMaskedPdf(nextAttached?.docType === 'masked_profile');
                       setIsDirty(true);
                       setSaveStatusText('');
                     }}
@@ -959,8 +977,8 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
               {/* Attachment Strip: Shareable CV Link Picker + Direct Downloads (Step 2 Only) */}
               {candidate && (
                 <div className="space-y-2">
-                  <div className="bg-white rounded-xl border border-[#e8e7e2] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2 flex-wrap">
+                  <div className="bg-white rounded-xl border border-[#e8e7e2] px-4 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
+                    <div className="flex items-center gap-2.5 flex-wrap">
                       {/* Attach CV Link Selector (Masked PDF | Profile PDF | Actual Resume) */}
                       <div className="relative">
                         <button
@@ -1087,22 +1105,29 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                         </AnimatePresence>
                       </div>
 
-                      <MaskedPdfToggle
-                        checked={isMaskedPdf}
-                        onChange={setIsMaskedPdf}
-                        popoverPlacement="top"
-                        popoverAlign="left"
-                      />
+                      {isProfileLinkSelected && (
+                        <MaskedPdfToggle
+                          checked={attachedCvLink?.docType === 'masked_profile'}
+                          onChange={handleToggleMaskedProfilePdf}
+                          popoverPlacement="top"
+                          popoverAlign="left"
+                        />
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-3 ml-auto shrink-0">
                       <button
                         type="button"
                         onClick={handleDownloadProfilePdf}
-                        className="h-8 px-3 rounded-full border border-[#e8e7e2] bg-white hover:bg-[#fafaf8] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        title={
+                          isMaskedPdf
+                            ? 'Download Masked Profile PDF'
+                            : 'Download Profile PDF'
+                        }
+                        className="text-[11px] font-medium text-[#555958] hover:text-[#0f5c56] underline underline-offset-2 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
                       >
-                        <FileText className="w-3.5 h-3.5 text-[#0e100f]" />
-                        <span>{isMaskedPdf ? 'Masked PDF' : 'Profile PDF'}</span>
+                        <FileText className="w-3 h-3 shrink-0" />
+                        <span>Profile PDF</span>
                       </button>
 
                       {hasStoredOriginalCv && (
@@ -1110,12 +1135,13 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                           type="button"
                           disabled={isDownloadingCv}
                           onClick={handleDownloadOriginalCv}
-                          className="h-8 px-3 rounded-full border border-[#e8e7e2] bg-white hover:bg-[#eef7f5] text-[#0f5c56] text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-60"
+                          title="Download Original CV"
+                          className="text-[11px] font-medium text-[#0f5c56] hover:text-[#0b4641] underline underline-offset-2 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60"
                         >
                           {isDownloadingCv ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
+                            <Loader2 className="w-3 h-3 animate-spin shrink-0" />
                           ) : (
-                            <Download className="w-3.5 h-3.5 text-[#0f5c56]" />
+                            <Download className="w-3 h-3 shrink-0" />
                           )}
                           <span>Original CV</span>
                         </button>
@@ -1165,7 +1191,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                     </div>
                   ) : (
                     <p className="text-[11px] text-[#7c817f] px-1">
-                      Use <strong className="font-semibold text-[#555958]">Attach CV Link</strong> to insert a shareable Masked PDF, Profile PDF, or Actual Resume link into your email — or download files to attach manually.
+                      Use <strong className="font-semibold text-[#555958]">Attach CV Link</strong> to insert a shareable link into your email — or download Profile PDF / Original CV on the right.
                     </p>
                   )}
                 </div>
