@@ -925,6 +925,43 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     `${requirement?.id || ''}|placed|${placedSort.sort.sortBy || ''}|${placedSort.sort.sortDir}`
   );
 
+  const directForms = useMemo(
+    () => applicationForms.filter((f) => !f.isVendorForm),
+    [applicationForms]
+  );
+  const vendorForms = useMemo(
+    () => applicationForms.filter((f) => Boolean(f.isVendorForm)),
+    [applicationForms]
+  );
+  const sortedVendors = useMemo(
+    () => [...availableVendors].sort((a, b) => a.name.localeCompare(b.name)),
+    [availableVendors]
+  );
+  const onlineSubmissions = useMemo(
+    () => submissions.filter((s) => s.intakeSource === 'PUBLIC_FORM'),
+    [submissions]
+  );
+  const onlineDirectSubmissions = useMemo(
+    () => onlineSubmissions.filter((s) => !s.submittedVendorName),
+    [onlineSubmissions]
+  );
+  const onlineVendorSubmissions = useMemo(
+    () => onlineSubmissions.filter((s) => Boolean(s.submittedVendorName)),
+    [onlineSubmissions]
+  );
+  const vendorSubmissionCounts = useMemo(() => {
+    const counts = new Map<string, { name: string; count: number }>();
+    for (const sub of onlineVendorSubmissions) {
+      const rawName = String(sub.submittedVendorName || '').trim();
+      if (!rawName) continue;
+      const key = rawName.toLowerCase();
+      const prev = counts.get(key);
+      if (prev) prev.count += 1;
+      else counts.set(key, { name: rawName, count: 1 });
+    }
+    return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [onlineVendorSubmissions]);
+
   if (!requirement) {
     return (
       <section className="max-w-7xl mx-auto py-16 text-center space-y-3">
@@ -1022,14 +1059,6 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     ([k, v]) => !k.startsWith('_') && v !== null && v !== undefined && String(v).trim() !== ''
   );
 
-  const directForms = useMemo(
-    () => applicationForms.filter((f) => !f.isVendorForm),
-    [applicationForms]
-  );
-  const vendorForms = useMemo(
-    () => applicationForms.filter((f) => Boolean(f.isVendorForm)),
-    [applicationForms]
-  );
   const defaultDirectForm = resolveCategoryDefaultForm(applicationForms, false);
   const defaultVendorForm = resolveCategoryDefaultForm(applicationForms, true);
 
@@ -1071,10 +1100,6 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     (reqView.customFields && typeof reqView.customFields === 'object'
       ? reqView.customFields._publicFormVendorId || ''
       : '');
-  const sortedVendors = useMemo(
-    () => [...availableVendors].sort((a, b) => a.name.localeCompare(b.name)),
-    [availableVendors]
-  );
   const selectedFormVendor = explicitVendorId
     ? availableVendors.find((v) => v.id === explicitVendorId) || null
     : null;
@@ -1112,21 +1137,6 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     : resolvedVendorLinks;
   const directFormFieldChips = summarizeFormTemplateFields(activeDirectForm);
   const vendorFormFieldChips = summarizeFormTemplateFields(activeVendorForm);
-  const onlineSubmissions = submissions.filter((s) => s.intakeSource === 'PUBLIC_FORM');
-  const onlineDirectSubmissions = onlineSubmissions.filter((s) => !s.submittedVendorName);
-  const onlineVendorSubmissions = onlineSubmissions.filter((s) => Boolean(s.submittedVendorName));
-  const vendorSubmissionCounts = useMemo(() => {
-    const counts = new Map<string, { name: string; count: number }>();
-    for (const sub of onlineVendorSubmissions) {
-      const rawName = String(sub.submittedVendorName || '').trim();
-      if (!rawName) continue;
-      const key = rawName.toLowerCase();
-      const prev = counts.get(key);
-      if (prev) prev.count += 1;
-      else counts.set(key, { name: rawName, count: 1 });
-    }
-    return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [onlineVendorSubmissions]);
 
   const generateDefaultPublicSummary = () =>
     buildClientSafeSummaryHtml({
@@ -3516,6 +3526,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
         fallbackCandidateName={pitchTargetSub?.fullName}
         rateMasked={rateMasked}
         initialStage={pitchTargetSub?.stage}
+        showToast={showToast}
       />
 
       {onDetachSubmission && (
