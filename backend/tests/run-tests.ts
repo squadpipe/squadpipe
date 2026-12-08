@@ -24,6 +24,7 @@ import { runPlatformAdminPhase2Tests } from './unit/platformAdminPhase2.test';
 import { runPlatformAdminAccountRequestTests } from './unit/platformAdminAccountRequests.test';
 import { runPlatformAdminArchiveAndEmailTests } from './unit/platformAdminArchiveAndEmail.test';
 import { runOrganizationLogoTests } from './unit/organizationLogo.test';
+import { runCvShareLinkTests } from './unit/cvShareLink.test';
 
 async function runAllBackendTests() {
   console.log('========================================================');
@@ -57,6 +58,7 @@ async function runAllBackendTests() {
     await runPlatformAdminAccountRequestTests();
     await runPlatformAdminArchiveAndEmailTests();
     await runOrganizationLogoTests();
+    await runCvShareLinkTests();
 
     console.log('\n========================================================');
     console.log('🎉 ALL BACKEND TESTS PASSED (100% Success)');

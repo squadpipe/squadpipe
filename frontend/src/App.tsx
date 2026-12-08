@@ -207,6 +207,11 @@ const PublicRequirementApplyView = React.lazy(() =>
     default: m.PublicRequirementApplyView,
   }))
 );
+const PublicCandidateCvView = React.lazy(() =>
+  import('./features/public/PublicCandidateCvView').then((m) => ({
+    default: m.PublicCandidateCvView,
+  }))
+);
 const TenantOnboardingPage = React.lazy(() =>
   import('./features/onboarding/TenantOnboardingPage').then((m) => ({
     default: m.TenantOnboardingPage,
@@ -413,13 +418,18 @@ export const App: React.FC = () => {
     const match = window.location.pathname.match(/^\/apply\/([a-zA-Z0-9_-]+)/);
     return match ? match[1] : null;
   }, []);
+  const publicCvToken = React.useMemo(() => {
+    const match = window.location.pathname.match(/^\/cv\/([a-zA-Z0-9_.-]+)/);
+    return match ? match[1] : null;
+  }, []);
+  const isPublicStandaloneRoute = Boolean(publicApplyToken || publicCvToken);
 
   const initialRoute = React.useMemo(
     () =>
-      publicApplyToken
+      isPublicStandaloneRoute
         ? { view: 'dashboard' }
         : parseAppRoute(window.location.pathname, window.location.search),
-    [publicApplyToken]
+    [isPublicStandaloneRoute]
   );
 
   const [currentView, setCurrentView] = useState<string>(() => initialRoute.view);
@@ -555,7 +565,7 @@ export const App: React.FC = () => {
       replace?: boolean;
     }
   ) => {
-    if (publicApplyToken || (!authToken && !currentUserRef.current)) return;
+    if (isPublicStandaloneRoute || (!authToken && !currentUserRef.current)) return;
     const nextPath = buildAppPath(nextView, options?.entityId, options?.query);
     const cleanedQuery = options?.query
       ? (Object.fromEntries(
@@ -1929,7 +1939,7 @@ export const App: React.FC = () => {
 
   // Global Cmd+K / Ctrl+K (Search) and Cmd+\ / Ctrl+\ (Sidebar toggle) shortcuts
   useEffect(() => {
-    if (publicApplyToken || (!authToken && !currentUser)) return;
+    if (isPublicStandaloneRoute || (!authToken && !currentUser)) return;
     const handleGlobalShortcuts = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -1941,19 +1951,19 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', handleGlobalShortcuts);
     return () => window.removeEventListener('keydown', handleGlobalShortcuts);
-  }, [publicApplyToken, authToken, currentUser]);
+  }, [isPublicStandaloneRoute, authToken, currentUser]);
 
   // Sync `/` -> `/dashboard` once authenticated (preserving query tokens like ?inviteToken=)
   useEffect(() => {
-    if (publicApplyToken || (!authToken && !currentUser)) return;
+    if (isPublicStandaloneRoute || (!authToken && !currentUser)) return;
     if (window.location.pathname === '/' && !window.location.search) {
       pushRouteUrl('dashboard', { replace: true });
     }
-  }, [publicApplyToken, authToken, currentUser]);
+  }, [isPublicStandaloneRoute, authToken, currentUser]);
 
   // Keep browser document title aligned with active view or detail record
   useEffect(() => {
-    if (publicApplyToken || (!authToken && !currentUser)) {
+    if (isPublicStandaloneRoute || (!authToken && !currentUser)) {
       document.title = 'SquadPipe — Staffing Workflow Platform';
       return;
     }
@@ -2012,6 +2022,8 @@ export const App: React.FC = () => {
     document.title = buildDocumentTitle(currentView, recordLabel);
   }, [
     publicApplyToken,
+    publicCvToken,
+    isPublicStandaloneRoute,
     authToken,
     currentUser,
     currentView,
@@ -2025,7 +2037,7 @@ export const App: React.FC = () => {
 
   // Support browser Back / Forward navigation via popstate
   useEffect(() => {
-    if (publicApplyToken) return;
+    if (isPublicStandaloneRoute) return;
     const handlePopState = () => {
       if (!currentUserRef.current && !authToken) return;
       const parsed = parseAppRoute(window.location.pathname, window.location.search);
@@ -2208,11 +2220,11 @@ export const App: React.FC = () => {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [publicApplyToken, authToken]);
+  }, [isPublicStandaloneRoute, authToken]);
 
   // Hydrate detail record on direct URL load, Cmd+R refresh, or uncached Back/Forward navigation
   useEffect(() => {
-    if (publicApplyToken || (!authToken && !currentUser)) return;
+    if (isPublicStandaloneRoute || (!authToken && !currentUser)) return;
     const targetId = routeTarget.entityId;
     if (!targetId || routeTarget.view === 'application_form_edit' || routeTarget.view === 'support_detail') {
       setResolvingRouteId(null);
@@ -2507,7 +2519,7 @@ export const App: React.FC = () => {
 
   // Hydrate target requirement/candidate on direct URL load or refresh of /placements/new
   useEffect(() => {
-    if (publicApplyToken || (!authToken && !currentUser)) return;
+    if (isPublicStandaloneRoute || (!authToken && !currentUser)) return;
     if (currentView !== 'placement_new') return;
 
     const targetReqId = routeTarget.query?.requirementId || workflowReturnReqId || undefined;
@@ -2592,6 +2604,8 @@ export const App: React.FC = () => {
     authToken,
     currentUser,
     publicApplyToken,
+    publicCvToken,
+    isPublicStandaloneRoute,
   ]);
 
   // Financial KPI calculations
@@ -3638,6 +3652,21 @@ export const App: React.FC = () => {
       throw e;
     }
   };
+
+  // Public Shared Candidate CV / Profile PDF Route (no authentication required)
+  if (publicCvToken) {
+    return (
+      <React.Suspense
+        fallback={
+          <div className="min-h-screen bg-[#f5f4f0] flex items-center justify-center text-xs text-[#555958]">
+            Loading candidate document...
+          </div>
+        }
+      >
+        <PublicCandidateCvView token={publicCvToken} />
+      </React.Suspense>
+    );
+  }
 
   // Public Requirement CV Intake Route (no authentication required)
   if (publicApplyToken) {

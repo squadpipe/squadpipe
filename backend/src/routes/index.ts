@@ -65,6 +65,7 @@ import {
   extractRequestNetworkMeta,
 } from '../services/compliance.service';
 import { pitchDraftService } from '../services/pitchDraft.service';
+import { cvShareLinkService } from '../services/cvShareLink.service';
 import { publicIntakeService } from '../services/publicIntake.service';
 import { searchService } from '../services/search.service';
 import { slaEngineService } from '../services/slaEngine.service';
@@ -203,6 +204,47 @@ router.post(
     }
   }
 );
+
+// Shared Candidate Profile / Original Resume public link routes (unauthenticated, HMAC token-gated)
+router.get('/public/cv/:token', authRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const payload = await cvShareLinkService.getPublicSharedCvPayload(req.params.token);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ success: true, data: payload });
+  } catch (error: any) {
+    const status = error?.statusCode || 404;
+    res.status(status).json({
+      success: false,
+      message: error?.message || 'This candidate document link is invalid or expired.',
+    });
+  }
+});
+
+router.get('/public/cv/:token/file', authRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const downloaded = await cvShareLinkService.downloadPublicSharedOriginalCv(req.params.token);
+    const fallbackName = downloaded.fileName.replace(/["\\\r\n]/g, '_');
+    const encodedName = encodeURIComponent(downloaded.fileName);
+    const forceAttachment =
+      String(req.query.download || '') === '1' ||
+      String(req.query.download || '').toLowerCase() === 'true';
+
+    res.setHeader('Content-Type', downloaded.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `${forceAttachment ? 'attachment' : 'inline'}; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(downloaded.buffer);
+  } catch (error: any) {
+    const status = error?.statusCode || 404;
+    res.status(status).json({
+      success: false,
+      message: error?.message || 'This resume file link is invalid or expired.',
+    });
+  }
+});
 
 // Protected routes (JWT authentication, Rate Masking & Read-Only Trial Guard)
 router.use(authenticateJwt);
@@ -1052,6 +1094,25 @@ router.put('/submissions/:id/pitch-draft', async (req: Request, res: Response) =
     res.status(status).json({
       success: false,
       message: error?.message || 'Failed to save client pitch draft',
+    });
+  }
+});
+
+router.post('/submissions/:id/cv-share-link', async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId || 'squadpipe-agency';
+    const result = await cvShareLinkService.createShareLinkForSubmission({
+      submissionId: req.params.id,
+      tenantId,
+      docType: req.body?.docType,
+      rateMasked: Boolean(req.user?.rateMasked),
+    });
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    const status = error?.statusCode || 500;
+    res.status(status).json({
+      success: false,
+      message: error?.message || 'Failed to generate candidate document share link',
     });
   }
 });
