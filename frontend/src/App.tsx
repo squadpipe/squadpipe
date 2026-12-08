@@ -441,6 +441,7 @@ export const App: React.FC = () => {
   const [resolvingRouteId, setResolvingRouteId] = useState<string | null>(
     () => initialRoute.entityId || null
   );
+  const [formsNavNonce, setFormsNavNonce] = useState(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('squadpipe_sidebar_collapsed') === 'true';
@@ -505,10 +506,10 @@ export const App: React.FC = () => {
   const [selectedReqForDetail, setSelectedReqForDetail] = useState<Requirement | null>(null);
   const [reqDetailReturnView, setReqDetailReturnView] = useState<string>('pipeline');
   const [reqDetailInitialTab, setReqDetailInitialTab] = useState<
-    'applicants' | 'placed' | 'details'
+    'applicants' | 'placed' | 'details' | 'vendors'
   >(() => {
     const t = initialRoute.view === 'requirement_detail' ? initialRoute.query?.tab : undefined;
-    return t === 'placed' || t === 'details' ? t : 'applicants';
+    return t === 'placed' || t === 'details' || t === 'vendors' ? t : 'applicants';
   });
   const [billableStatusFilter, setBillableStatusFilter] = useState<BillableStatusFilter>(() => {
     const raw =
@@ -598,9 +599,11 @@ export const App: React.FC = () => {
 
   const parseRequirementTab = (
     raw?: string | null
-  ): 'applicants' | 'placed' | 'details' => {
+  ): 'applicants' | 'placed' | 'details' | 'vendors' => {
     const normalized = String(raw || '').trim().toLowerCase();
-    if (normalized === 'placed' || normalized === 'details') return normalized;
+    if (normalized === 'placed' || normalized === 'details' || normalized === 'vendors') {
+      return normalized;
+    }
     return 'applicants';
   };
 
@@ -609,7 +612,7 @@ export const App: React.FC = () => {
     fromView?: string,
     options?: {
       skipHistory?: boolean;
-      initialTab?: 'applicants' | 'placed' | 'details';
+      initialTab?: 'applicants' | 'placed' | 'details' | 'vendors';
     }
   ) => {
     const returnView =
@@ -980,6 +983,9 @@ export const App: React.FC = () => {
       }
     }
     setResolvingRouteId(null);
+    if (nextView === 'application_forms' && !nextQuery?.tab) {
+      setFormsNavNonce((prev) => prev + 1);
+    }
     setRouteTarget({ view: nextView, query: nextQuery });
     setCurrentView(nextView);
     if (nextView === 'billing' && options?.scrollToPlans) {
@@ -993,7 +999,10 @@ export const App: React.FC = () => {
   };
 
   const handleOpenApplicationFormPage = (
-    target: { mode: 'list' } | { mode: 'new' } | { mode: 'edit'; formId: string },
+    target:
+      | { mode: 'list'; tab?: 'all' | 'direct' | 'vendor' }
+      | { mode: 'new'; formType?: 'direct' | 'vendor' }
+      | { mode: 'edit'; formId: string },
     options?: { skipHistory?: boolean }
   ) => {
     setResolvingRouteId(null);
@@ -1008,10 +1017,17 @@ export const App: React.FC = () => {
       }
       return;
     }
-    handleNavigateView(
-      target.mode === 'new' ? 'application_form_new' : 'application_forms',
-      options
-    );
+    if (target.mode === 'new') {
+      handleNavigateView('application_form_new', {
+        ...options,
+        query: target.formType ? { type: target.formType } : undefined,
+      });
+      return;
+    }
+    handleNavigateView('application_forms', {
+      ...options,
+      query: target.tab && target.tab !== 'all' ? { tab: target.tab } : undefined,
+    });
   };
 
   const handleOpenWorkflowPage = (
@@ -1296,24 +1312,7 @@ export const App: React.FC = () => {
     try {
       const res = await apiClient.get('/candidates', { params: { page: 1, limit: 50 } });
       if (res.data?.data) {
-        const raw = res.data.data;
-        const mapped = raw.map((c: any) => ({
-          id: c.id,
-          fullName: c.fullName || '',
-          phone: c.phone || '',
-          email: c.email || '',
-          workAuth: c.workAuth || '',
-          education: c.education || '',
-          currentTitle: c.currentTitle || '',
-          skillset: c.skillset || '',
-          hourlyRate: formatRateDisplay(c.hourlyRateDisplay || (c.hourlyRateW2 ? `${getCurrencySymbol()}${c.hourlyRateW2}/hr (W2)` : '')),
-          relocation: c.relocation || 'Yes',
-          resumeName: c.resumeFileName || '',
-          resumeFormat: c.resumeFormat || 'PDF',
-          assignedRecruiter: c.assignedRecruiter?.fullName || c.assignedRecruiter || '',
-          pipelineStage: formatCandidateStage(c.pipelineStage),
-          rawSnippet: c.rawSnippet || '',
-        }));
+        const mapped = res.data.data.map(mapCandidateFromApi);
         const totalConsultants = res.data.pagination?.total ?? mapped.length;
         setCandidates(mapped);
         setSidebarCounts((prev) => ({ ...prev, consultants: totalConsultants }));
@@ -1621,10 +1620,15 @@ export const App: React.FC = () => {
         break;
 
       case 'pipeline':
+        if (!loadedEntities.current.has('requirements')) fetchRequirements();
+        if (!loadedEntities.current.has('candidates')) fetchCandidates();
+        break;
+
       case 'requirement_detail':
       case 'requirement_form_preview':
         if (!loadedEntities.current.has('requirements')) fetchRequirements();
         if (!loadedEntities.current.has('candidates')) fetchCandidates();
+        if (!loadedEntities.current.has('vendors')) fetchVendors();
         break;
 
       case 'requirement_from_email':
@@ -1657,8 +1661,9 @@ export const App: React.FC = () => {
 
       case 'vendors':
       case 'vendor_detail':
+      case 'vendor_edit':
         if (!loadedEntities.current.has('vendors')) fetchVendors();
-        if (view === 'vendor_detail') {
+        if (view === 'vendor_detail' || view === 'vendor_edit') {
           if (!loadedEntities.current.has('candidates')) fetchCandidates();
           if (!loadedEntities.current.has('placements')) fetchPlacements();
         }
@@ -2506,12 +2511,21 @@ export const App: React.FC = () => {
     if (
       currentView === 'requirement_new' ||
       currentView === 'requirement_edit' ||
+      currentView === 'requirement_detail' ||
+      currentView === 'requirement_form_preview' ||
       currentView === 'consultant_new' ||
       currentView === 'consultant_edit'
     ) {
-      if (!loadedEntities.current.has('clients')) fetchClients();
-      if (!loadedEntities.current.has('users')) fetchUsers();
-      if (currentView === 'consultant_new' || currentView === 'consultant_edit') {
+      if (currentView !== 'requirement_detail' && currentView !== 'requirement_form_preview') {
+        if (!loadedEntities.current.has('clients')) fetchClients();
+        if (!loadedEntities.current.has('users')) fetchUsers();
+      }
+      if (
+        currentView === 'consultant_new' ||
+        currentView === 'consultant_edit' ||
+        currentView === 'requirement_detail' ||
+        currentView === 'requirement_form_preview'
+      ) {
         if (!loadedEntities.current.has('vendors')) fetchVendors();
       }
     }
@@ -4334,6 +4348,7 @@ export const App: React.FC = () => {
                 }
                 onBack={() => handleNavigateView(reqDetailReturnView)}
                 candidates={candidates}
+                vendors={vendors}
                 placements={placements}
                 rateMasked={rateMasked}
                 onAssignCandidate={handleAssignCandidate}
@@ -4388,6 +4403,7 @@ export const App: React.FC = () => {
                   requirements.find((r) => r.id === (selectedReqForDetail?.id || routeTarget.entityId)) ||
                   selectedReqForDetail
                 }
+                vendors={vendors}
                 initialTemplateId={routeTarget.query?.templateId}
                 isLoading={isResolvingCurrentDetail}
                 isAdmin={isAdmin}
@@ -5123,6 +5139,25 @@ export const App: React.FC = () => {
                   editingFormId={
                     currentView === 'application_form_edit' ? routeTarget.entityId : null
                   }
+                  initialFormType={
+                    currentView === 'application_form_new'
+                      ? routeTarget.query?.type === 'vendor'
+                        ? 'vendor'
+                        : routeTarget.query?.type === 'direct'
+                          ? 'direct'
+                          : null
+                      : null
+                  }
+                  initialFormsTab={
+                    currentView === 'application_forms'
+                      ? routeTarget.query?.tab === 'vendor'
+                        ? 'vendor'
+                        : routeTarget.query?.tab === 'direct'
+                          ? 'direct'
+                          : 'all'
+                      : undefined
+                  }
+                  formsNavNonce={formsNavNonce}
                   onNavigateForms={(target) => handleOpenApplicationFormPage(target)}
                   customFields={customFields}
                   onAddCustomField={(f) => setCustomFields((prev) => [...prev, f])}

@@ -20,6 +20,7 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   ArrowDown,
   ArrowUp,
+  Building2,
   ChevronDown,
   Eye,
   GripVertical,
@@ -27,6 +28,7 @@ import {
   Plus,
   RotateCcw,
   Trash2,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { apiClient } from '../../config/api.config';
@@ -41,6 +43,7 @@ import {
   CUSTOM_QUESTION_TYPE_OPTIONS,
   DEFAULT_APPLICATION_FORMS,
   formatQuestionTypeLabel,
+  isStandardFieldIncluded,
   OrderedFormFieldItem,
   resolveOrderedFormEntries,
   STANDARD_OPTIONAL_FORM_FIELDS,
@@ -61,36 +64,55 @@ import { ApplicationFormPreview } from './ApplicationFormPreview';
 
 interface ApplicationFormBuilderPageProps {
   formId?: string | null;
+  initialFormType?: 'direct' | 'vendor' | null;
   initialForms?: ApplicationFormTemplate[] | null;
   customFields?: Array<{ id?: string; key?: string; name: string; entity?: string; required?: boolean }>;
-  onSaved: (forms: ApplicationFormTemplate[]) => void;
+  onSaved: (forms: ApplicationFormTemplate[], savedForm?: { isVendorForm: boolean }) => void;
   onBack: () => void;
   showToast: (title: string, message: string, icon?: string) => void;
 }
 
-const EMPTY_FORM_DRAFT: Omit<ApplicationFormTemplate, 'id'> = {
-  name: '',
-  description: '',
-  heading: '',
-  subheading: '',
-  isDefault: false,
-  includeCurrentTitle: true,
-  requireCurrentTitle: false,
-  includeExpectedRate: true,
-  requireExpectedRate: false,
-  includeVendorName: true,
-  requireVendorName: false,
-  includeNoticePeriod: true,
-  requireNoticePeriod: false,
-  includeLinkedinUrl: false,
-  requireLinkedinUrl: false,
-  fieldWidths: {
-    vendorName: 'full',
-  },
-  fieldOrder: ['currentTitle', 'expectedRate', 'noticePeriod', 'vendorName'],
-  customFieldKeys: [],
-  customFields: [],
-};
+function buildEmptyDraftForType(isVendorForm: boolean): Omit<ApplicationFormTemplate, 'id'> {
+  return {
+    name: '',
+    description: '',
+    heading: '',
+    subheading: '',
+    isDefault: false,
+    isVendorForm,
+    includeResume: true,
+    requireResume: true,
+    includeFullName: true,
+    requireFullName: true,
+    includeEmail: true,
+    requireEmail: true,
+    includePhone: true,
+    requirePhone: true,
+    includeWorkAuth: true,
+    requireWorkAuth: true,
+    includeCurrentTitle: true,
+    requireCurrentTitle: false,
+    includeExpectedRate: true,
+    requireExpectedRate: isVendorForm,
+    includeVendorName: isVendorForm,
+    requireVendorName: isVendorForm,
+    includeNoticePeriod: true,
+    requireNoticePeriod: isVendorForm,
+    includeLinkedinUrl: false,
+    requireLinkedinUrl: false,
+    fieldWidths: {
+      resume: 'full',
+      ...(isVendorForm ? { vendorName: 'full' } : {}),
+    },
+    fieldOrder: isVendorForm
+      ? ['vendorName', 'resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod']
+      : ['resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod'],
+    customFieldKeys: [],
+    customFields: [],
+  };
+}
+
+const EMPTY_FORM_DRAFT: Omit<ApplicationFormTemplate, 'id'> = buildEmptyDraftForType(false);
 
 const QUICK_QUESTION_PRESETS: Array<{
   label: string;
@@ -147,6 +169,17 @@ function buildDraftFromForm(form: ApplicationFormTemplate): Omit<ApplicationForm
     heading: form.heading ?? '',
     subheading: form.subheading ?? '',
     isDefault: form.isDefault,
+    isVendorForm: Boolean(form.isVendorForm),
+    includeResume: form.includeResume !== false,
+    requireResume: form.includeResume !== false && form.requireResume !== false,
+    includeFullName: form.includeFullName !== false,
+    requireFullName: form.includeFullName !== false && form.requireFullName !== false,
+    includeEmail: form.includeEmail !== false,
+    requireEmail: form.includeEmail !== false && form.requireEmail !== false,
+    includePhone: form.includePhone !== false,
+    requirePhone: form.includePhone !== false && form.requirePhone !== false,
+    includeWorkAuth: form.includeWorkAuth !== false,
+    requireWorkAuth: form.includeWorkAuth !== false && form.requireWorkAuth !== false,
     includeCurrentTitle: form.includeCurrentTitle,
     requireCurrentTitle: form.requireCurrentTitle,
     includeExpectedRate: form.includeExpectedRate,
@@ -158,6 +191,7 @@ function buildDraftFromForm(form: ApplicationFormTemplate): Omit<ApplicationForm
     includeLinkedinUrl: form.includeLinkedinUrl,
     requireLinkedinUrl: form.requireLinkedinUrl,
     fieldWidths: {
+      resume: 'full',
       vendorName: 'full',
       ...(form.fieldWidths || {}),
     },
@@ -492,6 +526,7 @@ const SortableFieldRow: React.FC<SortableFieldRowProps> = ({
  */
 export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProps> = ({
   formId,
+  initialFormType,
   initialForms,
   customFields,
   onSaved,
@@ -502,6 +537,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
   const initialMatched = formId
     ? initialForms?.find((f) => f.id === formId) || null
     : null;
+  const fallbackNewDraft = buildEmptyDraftForType(initialFormType === 'vendor');
 
   const [isLoadingForm, setIsLoadingForm] = useState<boolean>(
     Boolean(isEditMode && !initialMatched)
@@ -511,7 +547,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
     Boolean(initialMatched?.isDefault)
   );
   const [draft, setDraft] = useState<Omit<ApplicationFormTemplate, 'id'>>(() =>
-    initialMatched ? buildDraftFromForm(initialMatched) : EMPTY_FORM_DRAFT
+    initialMatched ? buildDraftFromForm(initialMatched) : fallbackNewDraft
   );
   const [expandedCustomKey, setExpandedCustomKey] = useState<string | null>(
     () => initialMatched?.customFields?.[0]?.key || null
@@ -521,12 +557,13 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<'editor' | 'preview'>('editor');
   const [baselineSnapshot, setBaselineSnapshot] = useState(() =>
-    JSON.stringify(initialMatched ? buildDraftFromForm(initialMatched) : EMPTY_FORM_DRAFT)
+    JSON.stringify(initialMatched ? buildDraftFromForm(initialMatched) : fallbackNewDraft)
   );
 
   const formNameInputRef = useRef<HTMLInputElement>(null);
   const fieldsListRef = useRef<HTMLDivElement>(null);
-  const agencyName = getWorkspaceBrand().agencyName || 'SquadPipe Staffing';
+  const workspaceBrand = getWorkspaceBrand();
+  const agencyName = workspaceBrand.agencyName || 'SquadPipe Staffing';
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -552,11 +589,12 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
 
   useEffect(() => {
     if (!formId) {
+      const nextNewDraft = buildEmptyDraftForType(initialFormType === 'vendor');
       setIsLoadingForm(false);
       setNotFound(false);
       setEditingOriginalIsDefault(false);
-      setDraft(EMPTY_FORM_DRAFT);
-      setBaselineSnapshot(JSON.stringify(EMPTY_FORM_DRAFT));
+      setDraft(nextNewDraft);
+      setBaselineSnapshot(JSON.stringify(nextNewDraft));
       setExpandedCustomKey(null);
       setAutoFocusCustomKey(null);
       setActiveTab('editor');
@@ -620,7 +658,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
     return () => {
       cancelled = true;
     };
-  }, [formId]);
+  }, [formId, initialFormType]);
 
   const orderedEntries = resolveOrderedFormEntries(draft);
 
@@ -674,7 +712,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
       return {
         ...prev,
         [meta.includeKey]: enabled,
-        ...(enabled ? {} : { [meta.requireKey]: false }),
+        ...(enabled ? { [meta.requireKey]: prev[meta.requireKey] ?? meta.defaultRequired } : { [meta.requireKey]: false }),
         fieldOrder: nextOrder,
       };
     });
@@ -821,7 +859,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
         'success'
       );
       setBaselineSnapshot(JSON.stringify(draft));
-      onSaved(savedList);
+      onSaved(savedList, { isVendorForm: Boolean(draft.isVendorForm) });
     } catch (err: any) {
       showToast(
         'Save Failed',
@@ -845,8 +883,38 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
       )
   );
   const hiddenStandardFields = STANDARD_OPTIONAL_FORM_FIELDS.filter(
-    (field) => !draft[field.includeKey]
+    (field) =>
+      !isStandardFieldIncluded(draft, field) &&
+      (draft.isVendorForm || field.key !== 'vendorName')
   );
+
+  const handleSelectFormType = (nextIsVendor: boolean) => {
+    setDraft((prev) => {
+      if (Boolean(prev.isVendorForm) === nextIsVendor) return prev;
+      const baseOrder = (prev.fieldOrder || []).filter((k) =>
+        nextIsVendor ? true : k !== 'vendorName'
+      );
+      const nextOrder =
+        nextIsVendor && !baseOrder.includes('vendorName')
+          ? ['vendorName', ...baseOrder]
+          : baseOrder;
+      return {
+        ...prev,
+        isVendorForm: nextIsVendor,
+        includeVendorName: nextIsVendor,
+        requireVendorName: nextIsVendor,
+        ...(nextIsVendor && !isEditMode
+          ? {
+              includeExpectedRate: true,
+              requireExpectedRate: true,
+              includeNoticePeriod: true,
+              requireNoticePeriod: true,
+            }
+          : {}),
+        fieldOrder: nextOrder,
+      };
+    });
+  };
 
   const isDirty = JSON.stringify(draft) !== baselineSnapshot;
   const { showLeaveModal, guardNavigation, confirmLeave, cancelLeave } = useFormShortcuts({
@@ -922,6 +990,9 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
               size="xs"
               label={`${totalDraftFieldCount} active fields`}
             />
+            {draft.isVendorForm && (
+              <StatusBadge tone="amber" size="xs" label="Vendor Form" />
+            )}
             {editingOriginalIsDefault && (
               <StatusBadge tone="slate" size="xs" label="Workspace default" />
             )}
@@ -993,7 +1064,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
               <div>
                 <h2 className="text-sm font-semibold text-[#0e100f]">1. Form details</h2>
                 <p className="text-xs text-[#555958] mt-0.5">
-                  Internal name and what applicants see at the top.
+                  Choose whether this form is for Direct Apply or Partner Vendors, then set the title and instructions.
                 </p>
               </div>
               {!editingOriginalIsDefault && (
@@ -1005,10 +1076,73 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                     className="w-3.5 h-3.5 rounded accent-[#0f5c56] cursor-pointer"
                   />
                   <span className="font-medium text-[#0e100f] text-[11px]">
-                    Set as default
+                    {draft.isVendorForm ? 'Default vendor form' : 'Default direct form'}
                   </span>
                 </label>
               )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#555958]">
+                Form channel *
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleSelectFormType(false)}
+                  className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                    !draft.isVendorForm
+                      ? 'border-[#0f5c56] bg-[#eef7f5]/50 ring-1 ring-[#0f5c56]/25'
+                      : 'border-[#e8e7e2] bg-[#fafaf8] hover:border-[#b8b7af]'
+                  }`}
+                >
+                  <span
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border ${
+                      !draft.isVendorForm
+                        ? 'bg-[#0f5c56] border-[#0f5c56] text-white'
+                        : 'bg-white border-[#e8e7e2] text-[#555958]'
+                    }`}
+                  >
+                    <UserCheck className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#0e100f] text-xs">
+                      Direct Apply Form
+                    </div>
+                    <p className="text-[11px] text-[#555958] mt-0.5 leading-snug">
+                      Used on the requirement Direct Apply tab for individual candidate submissions.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectFormType(true)}
+                  className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                    draft.isVendorForm
+                      ? 'border-[#0f5c56] bg-[#eef7f5]/50 ring-1 ring-[#0f5c56]/25'
+                      : 'border-[#e8e7e2] bg-[#fafaf8] hover:border-[#b8b7af]'
+                  }`}
+                >
+                  <span
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border ${
+                      draft.isVendorForm
+                        ? 'bg-[#0f5c56] border-[#0f5c56] text-white'
+                        : 'bg-white border-[#e8e7e2] text-[#555958]'
+                    }`}
+                  >
+                    <Building2 className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#0e100f] text-xs">
+                      Vendor Form
+                    </div>
+                    <p className="text-[11px] text-[#555958] mt-0.5 leading-snug">
+                      Used on the requirement Vendor Links tab with multi-CV upload and locked vendor tracking.
+                    </p>
+                  </div>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1024,7 +1158,11 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                   type="text"
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                  placeholder="e.g. Direct Candidate Quick Apply"
+                  placeholder={
+                    draft.isVendorForm
+                      ? 'e.g. Partner / C2C Vendor Submittal'
+                      : 'e.g. Direct Candidate Quick Apply'
+                  }
                   className={`w-full px-3 py-2 rounded-xl border focus:outline-none ${isNameInvalid ? INVALID_FIELD_CLASSES : 'border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56]'
                     }`}
                 />
@@ -1038,7 +1176,11 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
                   type="text"
                   value={draft.heading}
                   onChange={(e) => setDraft({ ...draft, heading: e.target.value })}
-                  placeholder="Apply for this job"
+                  placeholder={
+                    draft.isVendorForm
+                      ? 'Partner Vendor Consultant Submittal'
+                      : 'Apply for this job'
+                  }
                   className="w-full px-3 py-2 rounded-xl border border-[#d5d4ce] bg-white text-[#0e100f] focus:border-[#0f5c56] focus:outline-none"
                 />
               </div>
@@ -1065,7 +1207,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
               <div>
                 <h2 className="text-sm font-semibold text-[#0e100f]">2. Form fields</h2>
                 <p className="text-xs text-[#555958] mt-0.5">
-                  Always shown at the top: Resume, Full name, Email, Phone, Work authorization.
+                  All fields are configurable — drag to reorder, adjust width, toggle required or optional, or remove any field.
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1187,7 +1329,7 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
               </div>
             ) : (
               <div className="px-4 py-6 rounded-2xl bg-[#fafaf8] border border-dashed border-[#d5d4ce] text-center text-xs text-[#555958]">
-                No optional fields or custom questions active yet. Use quick add below to add fields.
+                No fields added to this form yet. Use Quick Add or Add field below to add fields.
               </div>
             )}
 
@@ -1247,9 +1389,18 @@ export const ApplicationFormBuilderPage: React.FC<ApplicationFormBuilderPageProp
         <div className="bg-[#fafaf8] rounded-2xl border border-[#e8e7e2] overflow-hidden card-shadow">
           {/* Top Warm Stone Navbar */}
           <div className="border-b border-[#e8e7e2] px-6 sm:px-8 h-14 flex items-center justify-between gap-4 bg-[#f5f4f0]">
-            <span className="text-[15px] font-bold tracking-tight text-[#0e100f] truncate">
-              {agencyName}
-            </span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              {workspaceBrand.organizationLogo && (
+                <img
+                  src={workspaceBrand.organizationLogo}
+                  alt={agencyName}
+                  className="w-8 h-8 rounded-lg object-contain shrink-0"
+                />
+              )}
+              <span className="text-[15px] font-bold tracking-tight text-[#0e100f] truncate">
+                {agencyName}
+              </span>
+            </div>
             <div className="flex items-center gap-3 shrink-0">
               <span className="hidden sm:inline text-xs text-[#555958]">
                 Form preview &middot; Submissions aren&rsquo;t saved

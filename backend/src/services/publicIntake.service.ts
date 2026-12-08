@@ -14,6 +14,7 @@ import {
   DEFAULT_APPLICATION_FORMS,
   getApplicationForms,
   getTenantSettings,
+  resolveCategoryDefaultFormTemplate,
   resolveDeploymentDataRegion,
   resolveEnvCandidateRetentionDays,
   resolveEnvGrievanceEmail,
@@ -54,6 +55,13 @@ import {
   sanitizePublicSummaryHtml,
 } from '../utils/publicSummary';
 
+export interface RequirementVendorPublicLink {
+  vendorId: string;
+  vendorName?: string;
+  token: string;
+  createdAt: string;
+}
+
 export interface PublicFormCustomFieldView {
   key: string;
   name: string;
@@ -68,6 +76,18 @@ export interface PublicFormTemplateView {
   name: string;
   heading: string;
   subheading: string;
+  isVendorForm?: boolean;
+  selectedVendorName?: string | null;
+  includeResume: boolean;
+  requireResume: boolean;
+  includeFullName: boolean;
+  requireFullName: boolean;
+  includeEmail: boolean;
+  requireEmail: boolean;
+  includePhone: boolean;
+  requirePhone: boolean;
+  includeWorkAuth: boolean;
+  requireWorkAuth: boolean;
   includeCurrentTitle: boolean;
   requireCurrentTitle: boolean;
   includeExpectedRate: boolean;
@@ -85,6 +105,7 @@ export interface PublicFormTemplateView {
 
 export interface PublicRequirementView {
   agencyName: string;
+  organizationLogo?: string;
   opportunityTitle: string;
   location: string;
   workModel: 'Remote' | 'Hybrid' | 'Onsite';
@@ -114,10 +135,10 @@ export interface PublicBasicResumeParseResult {
 }
 
 export interface ValidatedPublicApplication {
-  fullName: string;
-  email: string;
-  phone: string;
-  workAuth: string;
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+  workAuth: string | null;
   submittedRate: string | null;
   submittedVendorName: string | null;
   currentTitleInput: string | null;
@@ -156,6 +177,130 @@ function createHttpError(message: string, statusCode: number): Error & { statusC
  */
 export function generatePublicFormToken(): string {
   return crypto.randomBytes(18).toString('base64url');
+}
+
+export function reconcileRequirementVendorLinks(params: {
+  existingLinks?: RequirementVendorPublicLink[] | null;
+  desiredVendorIds?: string[];
+  vendorNameById: Map<string, string>;
+  regenerateVendorId?: string;
+  removeVendorId?: string;
+  tokenFactory?: () => string;
+  nowIso?: string;
+}): RequirementVendorPublicLink[] {
+  const existing = Array.isArray(params.existingLinks) ? params.existingLinks : [];
+  const existingByVendor = new Map<string, RequirementVendorPublicLink>();
+  const nextToken = params.tokenFactory || generatePublicFormToken;
+  const nowIso = params.nowIso || new Date().toISOString();
+
+  for (const item of existing) {
+    const vid = String(item?.vendorId || '').trim();
+    const tok = String(item?.token || '').trim();
+    if (!vid || !tok) continue;
+    existingByVendor.set(vid, {
+      vendorId: vid,
+      vendorName: params.vendorNameById.get(vid) || item.vendorName || undefined,
+      token: tok,
+      createdAt: item.createdAt || nowIso,
+    });
+  }
+
+  if (params.desiredVendorIds !== undefined) {
+    const uniqueIds: string[] = [];
+    const seen = new Set<string>();
+    for (const rawId of params.desiredVendorIds) {
+      const vid = String(rawId || '').trim();
+      if (!vid || seen.has(vid)) continue;
+      seen.add(vid);
+      uniqueIds.push(vid);
+    }
+    return uniqueIds.map((vid) => {
+      const prev = existingByVendor.get(vid);
+      if (prev && params.regenerateVendorId !== vid) {
+        return {
+          ...prev,
+          ...(params.vendorNameById.get(vid) ? { vendorName: params.vendorNameById.get(vid) } : {}),
+        };
+      }
+      return {
+        vendorId: vid,
+        ...(params.vendorNameById.get(vid) ? { vendorName: params.vendorNameById.get(vid) } : {}),
+        token: nextToken(),
+        createdAt: nowIso,
+      };
+    });
+  }
+
+  const nextLinks: RequirementVendorPublicLink[] = [];
+  for (const [vid, prev] of existingByVendor.entries()) {
+    if (params.removeVendorId && vid === params.removeVendorId) continue;
+    if (params.regenerateVendorId && vid === params.regenerateVendorId) {
+      nextLinks.push({
+        vendorId: vid,
+        ...(params.vendorNameById.get(vid) || prev.vendorName
+          ? { vendorName: params.vendorNameById.get(vid) || prev.vendorName }
+          : {}),
+        token: nextToken(),
+        createdAt: nowIso,
+      });
+    } else {
+      nextLinks.push(prev);
+    }
+  }
+  return nextLinks;
+}
+
+let vendorLinksInitPromise: Promise<void> | null = null;
+
+async function ensureRequirementVendorLinksTable(): Promise<void> {
+  if (!vendorLinksInitPromise) {
+    vendorLinksInitPromise = (async () => {
+      await prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS requirement_vendor_links (
+          token VARCHAR(64) PRIMARY KEY,
+          requirement_id TEXT NOT NULL,
+          tenant_id TEXT NOT NULL,
+          vendor_id TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          UNIQUE (requirement_id, vendor_id)
+        )
+      `);
+      await prisma.$executeRawUnsafe(`
+        CREATE INDEX IF NOT EXISTS idx_req_vendor_links_req
+        ON requirement_vendor_links (requirement_id, tenant_id)
+      `);
+    })().catch((err) => {
+      vendorLinksInitPromise = null;
+      throw err;
+    });
+  }
+  await vendorLinksInitPromise;
+}
+
+async function syncRequirementVendorLinksTable(
+  requirementId: string,
+  tenantId: string,
+  links: RequirementVendorPublicLink[]
+): Promise<void> {
+  await ensureRequirementVendorLinksTable();
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(
+      `DELETE FROM requirement_vendor_links WHERE requirement_id = $1 AND tenant_id = $2`,
+      requirementId,
+      tenantId
+    );
+    for (const link of links) {
+      await tx.$executeRawUnsafe(
+        `INSERT INTO requirement_vendor_links (token, requirement_id, tenant_id, vendor_id, created_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+        link.token,
+        requirementId,
+        tenantId,
+        link.vendorId,
+        new Date(link.createdAt || Date.now())
+      );
+    }
+  });
 }
 
 const PREVIEW_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
@@ -311,25 +456,61 @@ export function validatePublicApplicationInput(
     throw createHttpError('Unable to process application.', 400);
   }
 
-  const fullName = String(input.fullName || '').trim();
-  if (fullName.length < 2 || fullName.length > 120) {
+  const rawFullName = String(input.fullName || '').trim();
+  const includeFullName = formTemplate ? formTemplate.includeFullName !== false : true;
+  const requireFullName = formTemplate
+    ? includeFullName && formTemplate.requireFullName !== false
+    : true;
+  if (rawFullName) {
+    if ((requireFullName && rawFullName.length < 2) || rawFullName.length > 120) {
+      throw createHttpError('Full Name is required (2–120 characters).', 400);
+    }
+  } else if (requireFullName) {
     throw createHttpError('Full Name is required (2–120 characters).', 400);
   }
+  const fullName = rawFullName ? rawFullName.slice(0, 120) : null;
 
-  const email = String(input.email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 180) {
+  const rawEmail = String(input.email || '').trim().toLowerCase();
+  const includeEmail = formTemplate ? formTemplate.includeEmail !== false : true;
+  const requireEmail = formTemplate
+    ? includeEmail && formTemplate.requireEmail !== false
+    : true;
+  if (rawEmail) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawEmail) || rawEmail.length > 180) {
+      throw createHttpError('A valid Email Address is required.', 400);
+    }
+  } else if (requireEmail) {
     throw createHttpError('A valid Email Address is required.', 400);
   }
+  const email = rawEmail || null;
 
-  const phone = String(input.phone || '').trim();
-  if (phone.length < 6 || phone.length > 40) {
+  const rawPhone = String(input.phone || '').trim();
+  const includePhone = formTemplate ? formTemplate.includePhone !== false : true;
+  const requirePhone = formTemplate
+    ? includePhone && formTemplate.requirePhone !== false
+    : true;
+  if (rawPhone) {
+    if ((requirePhone && rawPhone.length < 6) || rawPhone.length > 40) {
+      throw createHttpError('A valid Phone Number is required.', 400);
+    }
+  } else if (requirePhone) {
     throw createHttpError('A valid Phone Number is required.', 400);
   }
+  const phone = rawPhone ? rawPhone.slice(0, 40) : null;
 
-  const workAuth = String(input.workAuth || '').trim();
-  if (workAuth.length < 2 || workAuth.length > 60) {
+  const rawWorkAuth = String(input.workAuth || '').trim();
+  const includeWorkAuth = formTemplate ? formTemplate.includeWorkAuth !== false : true;
+  const requireWorkAuth = formTemplate
+    ? includeWorkAuth && formTemplate.requireWorkAuth !== false
+    : true;
+  if (rawWorkAuth) {
+    if ((requireWorkAuth && rawWorkAuth.length < 2) || rawWorkAuth.length > 60) {
+      throw createHttpError('Work Authorization is required.', 400);
+    }
+  } else if (requireWorkAuth) {
     throw createHttpError('Work Authorization is required.', 400);
   }
+  const workAuth = rawWorkAuth ? rawWorkAuth.slice(0, 60) : null;
 
   const privacyConsent = resolveConsentConfirmation(
     input.privacyConsent ?? input.consentAccepted ?? input.acceptedPrivacyNotice
@@ -343,14 +524,23 @@ export function validatePublicApplicationInput(
   const privacyNoticeVersion =
     String(input.privacyNoticeVersion || '').trim().slice(0, 40) || CURRENT_PRIVACY_NOTICE_VERSION;
 
-  if (!file || !file.buffer || file.buffer.length === 0) {
+  const includeResume = formTemplate ? formTemplate.includeResume !== false : true;
+  const requireResume = formTemplate
+    ? includeResume && formTemplate.requireResume !== false
+    : true;
+  const hasFile = Boolean(file && file.buffer && file.buffer.length > 0);
+  if (requireResume && !hasFile) {
     throw createHttpError('Please attach your resume (.pdf, .doc, .docx, .txt, or .rtf).', 400);
   }
 
   const rawRate = String(input.submittedRate || '').trim();
   const submittedRate = rawRate ? rawRate.slice(0, 60) : null;
 
-  const rawVendor = String(input.submittedVendorName || '').trim();
+  const lockedVendorName =
+    formTemplate?.isVendorForm && formTemplate.selectedVendorName
+      ? String(formTemplate.selectedVendorName).trim()
+      : '';
+  const rawVendor = lockedVendorName || String(input.submittedVendorName || '').trim();
   const submittedVendorName = rawVendor ? rawVendor.slice(0, 120) : null;
 
   const rawTitle = String(input.currentTitle || '').trim();
@@ -512,23 +702,71 @@ async function parseSubmittedCvSafely(file: UploadedCvFile, tenantId: string) {
   }
 }
 
+export function isRequirementVendorLinksEnabled(reqRecord: {
+  publicFormEnabled?: boolean | null;
+  customFields?: unknown;
+}): boolean {
+  const cf =
+    reqRecord.customFields &&
+    typeof reqRecord.customFields === 'object' &&
+    !Array.isArray(reqRecord.customFields)
+      ? (reqRecord.customFields as Record<string, any>)
+      : {};
+  if (typeof cf._publicVendorLinksEnabled === 'boolean') {
+    return cf._publicVendorLinksEnabled;
+  }
+  return Boolean(reqRecord.publicFormEnabled);
+}
+
+export function shouldAutoEvaluatePublicSubmission(params: {
+  isVendorForm?: boolean;
+  skillset?: string | null;
+  rawSnippet?: string | null;
+}): boolean {
+  if (params.isVendorForm) {
+    return false;
+  }
+  return Boolean(params.skillset?.trim() || params.rawSnippet?.trim());
+}
+
 export class PublicIntakeService {
   private async resolveRequirementFormTemplateView(
     tenantId: string,
     reqCustomFields?: unknown,
-    overrideTemplateId?: string
+    overrideTemplateId?: string,
+    overrideVendorId?: string | null
   ): Promise<PublicFormTemplateView> {
     const forms = await getApplicationForms(tenantId);
     const cfObj =
       reqCustomFields && typeof reqCustomFields === 'object' && !Array.isArray(reqCustomFields)
         ? (reqCustomFields as Record<string, any>)
         : {};
-    const requestedTemplateId = String(overrideTemplateId || cfObj._publicFormTemplateId || '').trim();
-    const matchedTemplate: ApplicationFormTemplate =
-      (requestedTemplateId ? forms.find((f) => f.id === requestedTemplateId) : undefined) ||
-      forms.find((f) => f.isDefault) ||
-      forms[0] ||
-      DEFAULT_APPLICATION_FORMS[0];
+    const isVendorContext = Boolean(overrideVendorId);
+    const explicitOverrideId = String(overrideTemplateId || '').trim();
+    const explicitDirectId = String(cfObj._publicFormTemplateId || '').trim();
+    const explicitVendorId = String(cfObj._publicVendorFormTemplateId || '').trim();
+
+    let matchedTemplate: ApplicationFormTemplate | undefined = explicitOverrideId
+      ? forms.find((f) => f.id === explicitOverrideId)
+      : undefined;
+    if (!matchedTemplate) {
+      if (isVendorContext) {
+        matchedTemplate =
+          (explicitVendorId
+            ? forms.find((f) => f.id === explicitVendorId && Boolean(f.isVendorForm))
+            : undefined) ||
+          (explicitDirectId
+            ? forms.find((f) => f.id === explicitDirectId && Boolean(f.isVendorForm))
+            : undefined) ||
+          resolveCategoryDefaultFormTemplate(forms, true);
+      } else {
+        matchedTemplate =
+          (explicitDirectId
+            ? forms.find((f) => f.id === explicitDirectId && !f.isVendorForm)
+            : undefined) ||
+          resolveCategoryDefaultFormTemplate(forms, false);
+      }
+    }
 
     const customFields: PublicFormCustomFieldView[] = Array.isArray(matchedTemplate.customFields)
       ? matchedTemplate.customFields.map((cf) => ({
@@ -578,11 +816,48 @@ export class PublicIntakeService {
       }
     }
 
+    const isVendorForm = Boolean(matchedTemplate.isVendorForm);
+    let selectedVendorName: string | null = null;
+    const requestedVendorId =
+      overrideVendorId !== undefined
+        ? String(overrideVendorId || '').trim()
+        : String(cfObj._publicFormVendorId || '').trim();
+    if (isVendorForm && requestedVendorId) {
+      try {
+        const vendor = await prisma.vendor.findFirst({
+          where: { id: requestedVendorId, tenantId },
+          select: { name: true },
+        });
+        if (vendor?.name) {
+          selectedVendorName = vendor.name;
+        }
+      } catch {
+        // Keep selectedVendorName unset if DB lookup is unavailable
+      }
+    }
+
     return {
       id: matchedTemplate.id,
       name: matchedTemplate.name,
       heading: matchedTemplate.heading,
       subheading: matchedTemplate.subheading,
+      isVendorForm,
+      ...(selectedVendorName ? { selectedVendorName } : {}),
+      includeResume: matchedTemplate.includeResume !== false,
+      requireResume:
+        matchedTemplate.includeResume !== false && matchedTemplate.requireResume !== false,
+      includeFullName: matchedTemplate.includeFullName !== false,
+      requireFullName:
+        matchedTemplate.includeFullName !== false && matchedTemplate.requireFullName !== false,
+      includeEmail: matchedTemplate.includeEmail !== false,
+      requireEmail:
+        matchedTemplate.includeEmail !== false && matchedTemplate.requireEmail !== false,
+      includePhone: matchedTemplate.includePhone !== false,
+      requirePhone:
+        matchedTemplate.includePhone !== false && matchedTemplate.requirePhone !== false,
+      includeWorkAuth: matchedTemplate.includeWorkAuth !== false,
+      requireWorkAuth:
+        matchedTemplate.includeWorkAuth !== false && matchedTemplate.requireWorkAuth !== false,
       includeCurrentTitle: matchedTemplate.includeCurrentTitle,
       requireCurrentTitle: matchedTemplate.requireCurrentTitle,
       includeExpectedRate: matchedTemplate.includeExpectedRate,
@@ -593,7 +868,7 @@ export class PublicIntakeService {
       requireNoticePeriod: matchedTemplate.requireNoticePeriod,
       includeLinkedinUrl: matchedTemplate.includeLinkedinUrl,
       requireLinkedinUrl: matchedTemplate.requireLinkedinUrl,
-      fieldWidths: matchedTemplate.fieldWidths || { vendorName: 'full' },
+      fieldWidths: matchedTemplate.fieldWidths || { resume: 'full', vendorName: 'full' },
       ...(Array.isArray(matchedTemplate.fieldOrder)
         ? { fieldOrder: matchedTemplate.fieldOrder }
         : {}),
@@ -608,6 +883,12 @@ export class PublicIntakeService {
     regenerateToken?: boolean;
     publicDescription?: string | null;
     publicFormTemplateId?: string | null;
+    publicVendorFormTemplateId?: string | null;
+    publicFormVendorId?: string | null;
+    publicVendorIds?: string[];
+    vendorLinksEnabled?: boolean;
+    regenerateVendorId?: string;
+    removeVendorId?: string;
   }) {
     const {
       requirementId,
@@ -616,6 +897,12 @@ export class PublicIntakeService {
       regenerateToken,
       publicDescription,
       publicFormTemplateId,
+      publicVendorFormTemplateId,
+      publicFormVendorId,
+      publicVendorIds,
+      vendorLinksEnabled,
+      regenerateVendorId,
+      removeVendorId,
     } = params;
 
     const existing = await prisma.requirement.findFirst({
@@ -625,8 +912,31 @@ export class PublicIntakeService {
       throw createHttpError('Requirement not found', 404);
     }
 
+    const currentCf =
+      existing.customFields &&
+        typeof existing.customFields === 'object' &&
+        !Array.isArray(existing.customFields)
+        ? { ...(existing.customFields as Record<string, any>) }
+        : {};
+    const existingVendorLinks: RequirementVendorPublicLink[] = Array.isArray(
+      currentCf._publicVendorLinks
+    )
+      ? currentCf._publicVendorLinks
+      : [];
+
+    const wasAnyLinkLive =
+      Boolean(existing.publicFormEnabled) || isRequirementVendorLinksEnabled(existing);
     const nextEnabled = enabled !== undefined ? Boolean(enabled) : existing.publicFormEnabled;
-    if (nextEnabled && !existing.publicFormEnabled) {
+    const nextVendorLinksEnabled =
+      vendorLinksEnabled !== undefined
+        ? Boolean(vendorLinksEnabled)
+        : typeof currentCf._publicVendorLinksEnabled === 'boolean'
+          ? currentCf._publicVendorLinksEnabled
+          : existingVendorLinks.length > 0
+            ? Boolean(existing.publicFormEnabled)
+            : false;
+
+    if ((nextEnabled || nextVendorLinksEnabled) && !wasAnyLinkLive) {
       await planEnforcementService.assertQuotaLimit(tenantId, 'publicIntakeLinks', 1);
     }
     let nextToken = existing.publicFormToken;
@@ -639,13 +949,6 @@ export class PublicIntakeService {
         ? sanitizePublicSummaryHtml(String(publicDescription || '')) || null
         : existing.publicDescription;
 
-    const currentCf =
-      existing.customFields &&
-        typeof existing.customFields === 'object' &&
-        !Array.isArray(existing.customFields)
-        ? { ...(existing.customFields as Record<string, any>) }
-        : {};
-
     if (publicFormTemplateId !== undefined) {
       const cleanTemplateId = String(publicFormTemplateId || '').trim();
       if (cleanTemplateId) {
@@ -655,16 +958,178 @@ export class PublicIntakeService {
       }
     }
 
+    if (publicVendorFormTemplateId !== undefined) {
+      const cleanVendorTemplateId = String(publicVendorFormTemplateId || '').trim();
+      if (cleanVendorTemplateId) {
+        currentCf._publicVendorFormTemplateId = cleanVendorTemplateId;
+      } else {
+        delete currentCf._publicVendorFormTemplateId;
+      }
+    }
+
+    if (
+      vendorLinksEnabled !== undefined ||
+      (enabled !== undefined &&
+        currentCf._publicVendorLinksEnabled === undefined &&
+        existingVendorLinks.length > 0)
+    ) {
+      currentCf._publicVendorLinksEnabled = nextVendorLinksEnabled;
+    }
+
+    let nextVendorLinks: RequirementVendorPublicLink[] | null = null;
+    const hasVendorMutation =
+      publicVendorIds !== undefined ||
+      regenerateVendorId !== undefined ||
+      removeVendorId !== undefined ||
+      publicFormVendorId !== undefined;
+
+    if (hasVendorMutation) {
+      const cleanSingleVendorId =
+        publicFormVendorId !== undefined ? String(publicFormVendorId || '').trim() : undefined;
+      const desiredIds =
+        publicVendorIds !== undefined
+          ? publicVendorIds.map((id) => String(id || '').trim()).filter(Boolean)
+          : cleanSingleVendorId !== undefined
+            ? cleanSingleVendorId
+              ? [cleanSingleVendorId]
+              : []
+            : undefined;
+      const cleanRegenVendorId = regenerateVendorId ? String(regenerateVendorId).trim() : undefined;
+      const cleanRemoveVendorId = removeVendorId ? String(removeVendorId).trim() : undefined;
+
+      const idsToVerify = new Set<string>([
+        ...(desiredIds || []),
+        ...existingVendorLinks.map((l) => String(l?.vendorId || '').trim()).filter(Boolean),
+        ...(cleanRegenVendorId ? [cleanRegenVendorId] : []),
+      ]);
+      const matchedVendors =
+        idsToVerify.size > 0
+          ? await prisma.vendor.findMany({
+              where: { id: { in: Array.from(idsToVerify) }, tenantId },
+              select: { id: true, name: true },
+            })
+          : [];
+      const vendorNameById = new Map(matchedVendors.map((v) => [v.id, v.name]));
+
+      if (desiredIds) {
+        for (const vid of desiredIds) {
+          if (!vendorNameById.has(vid)) {
+            throw createHttpError('Selected partner vendor not found.', 404);
+          }
+        }
+      }
+      if (cleanRegenVendorId && !vendorNameById.has(cleanRegenVendorId)) {
+        throw createHttpError('Selected partner vendor not found.', 404);
+      }
+
+      nextVendorLinks = reconcileRequirementVendorLinks({
+        existingLinks: existingVendorLinks,
+        desiredVendorIds: desiredIds,
+        vendorNameById,
+        regenerateVendorId: cleanRegenVendorId,
+        removeVendorId: cleanRemoveVendorId,
+      });
+
+      currentCf._publicVendorLinks = nextVendorLinks;
+      if (nextVendorLinks.length === 1) {
+        currentCf._publicFormVendorId = nextVendorLinks[0].vendorId;
+      } else {
+        delete currentCf._publicFormVendorId;
+      }
+
+      await syncRequirementVendorLinksTable(existing.id, tenantId, nextVendorLinks);
+    }
+
     return prisma.requirement.update({
       where: { id: existing.id },
       data: {
         publicFormEnabled: nextEnabled,
         publicFormToken: nextToken,
         publicDescription: nextDescription,
-        ...(publicFormTemplateId !== undefined ? { customFields: currentCf } : {}),
+        ...(publicFormTemplateId !== undefined ||
+        publicVendorFormTemplateId !== undefined ||
+        vendorLinksEnabled !== undefined ||
+        enabled !== undefined ||
+        hasVendorMutation
+          ? { customFields: currentCf }
+          : {}),
       },
       include: REQUIREMENT_INCLUDE,
     });
+  }
+
+  private async findRequirementByIntakeToken(cleanToken: string) {
+    const publicReqSelect = {
+      id: true,
+      tenantId: true,
+      publicFormEnabled: true,
+      publicFormToken: true,
+      code: true,
+      companyName: true,
+      clientContact: { select: { fullName: true } },
+      opportunityTitle: true,
+      location: true,
+      workModel: true,
+      skillsRequired: true,
+      openPositions: true,
+      publicDescription: true,
+      rawEmailText: true,
+      customFields: true,
+      assignedRecruiterId: true,
+      status: true,
+    } as const;
+
+    const directMatch = await prisma.requirement.findFirst({
+      where: {
+        publicFormToken: cleanToken,
+        status: { not: RequirementStatus.CLOSED },
+      },
+      select: publicReqSelect,
+    });
+    if (directMatch) {
+      return { reqRecord: directMatch, matchedVendorId: null as string | null };
+    }
+
+    try {
+      await ensureRequirementVendorLinksTable();
+      const rows = await prisma.$queryRawUnsafe<
+        Array<{ requirement_id: string; tenant_id: string; vendor_id: string }>
+      >(
+        `SELECT requirement_id, tenant_id, vendor_id
+         FROM requirement_vendor_links
+         WHERE token = $1
+         LIMIT 1`,
+        cleanToken
+      );
+      const row = rows[0];
+      if (!row) return null;
+
+      const vendorReq = await prisma.requirement.findFirst({
+        where: {
+          id: row.requirement_id,
+          tenantId: row.tenant_id,
+          status: { not: RequirementStatus.CLOSED },
+        },
+        select: publicReqSelect,
+      });
+      if (!vendorReq) return null;
+
+      const cfObj =
+        vendorReq.customFields &&
+        typeof vendorReq.customFields === 'object' &&
+        !Array.isArray(vendorReq.customFields)
+          ? (vendorReq.customFields as Record<string, any>)
+          : {};
+      const vendorLinks = Array.isArray(cfObj._publicVendorLinks) ? cfObj._publicVendorLinks : [];
+      const isLinked = vendorLinks.some(
+        (item: any) => item?.token === cleanToken && item?.vendorId === row.vendor_id
+      );
+      if (!isLinked) return null;
+
+      return { reqRecord: vendorReq, matchedVendorId: row.vendor_id };
+    } catch {
+      return null;
+    }
   }
 
   private async resolvePublicTokenRequirement(params: {
@@ -677,33 +1142,11 @@ export class PublicIntakeService {
       throw createHttpError('This position is no longer accepting applications.', 404);
     }
 
-    const reqRecord = await prisma.requirement.findFirst({
-      where: {
-        publicFormToken: cleanToken,
-        status: { not: RequirementStatus.CLOSED },
-      },
-      select: {
-        id: true,
-        tenantId: true,
-        publicFormEnabled: true,
-        publicFormToken: true,
-        code: true,
-        companyName: true,
-        clientContact: { select: { fullName: true } },
-        opportunityTitle: true,
-        location: true,
-        workModel: true,
-        skillsRequired: true,
-        openPositions: true,
-        publicDescription: true,
-        rawEmailText: true,
-        customFields: true,
-      },
-    });
-
-    if (!reqRecord) {
+    const found = await this.findRequirementByIntakeToken(cleanToken);
+    if (!found) {
       throw createHttpError('This position is no longer accepting applications.', 404);
     }
+    const { reqRecord, matchedVendorId } = found;
 
     const previewParam = String(params.preview || '').trim();
     const requestedTemplateId = String(params.templateId || '').trim();
@@ -714,16 +1157,20 @@ export class PublicIntakeService {
           templateId: requestedTemplateId,
         })
       : false;
+    const linkIsLive = matchedVendorId
+      ? isRequirementVendorLinksEnabled(reqRecord)
+      : Boolean(reqRecord.publicFormEnabled);
     const isPublicPreviewFlag =
-      Boolean(reqRecord.publicFormEnabled) &&
+      linkIsLive &&
       (previewParam === '1' || previewParam.toLowerCase() === 'true');
 
-    if (!reqRecord.publicFormEnabled && !hasSignedPreview) {
+    if (!linkIsLive && !hasSignedPreview) {
       throw createHttpError('This position is no longer accepting applications.', 404);
     }
 
     return {
       reqRecord,
+      matchedVendorId,
       isPreview: hasSignedPreview || isPublicPreviewFlag,
       overrideTemplateId:
         hasSignedPreview && requestedTemplateId ? requestedTemplateId : undefined,
@@ -734,6 +1181,7 @@ export class PublicIntakeService {
     requirementId: string;
     tenantId: string;
     templateId?: string | null;
+    vendorToken?: string | null;
   }) {
     const existing = await prisma.requirement.findFirst({
       where: { id: params.requirementId, tenantId: params.tenantId },
@@ -765,13 +1213,26 @@ export class PublicIntakeService {
       !Array.isArray(existing.customFields)
         ? (existing.customFields as Record<string, any>)
         : {};
+    const requestedVendorToken = String(params.vendorToken || '').trim();
+    const vendorLinks = Array.isArray(currentCf._publicVendorLinks)
+      ? currentCf._publicVendorLinks
+      : [];
+    const verifiedVendorToken =
+      requestedVendorToken &&
+      vendorLinks.some((item: any) => item?.token === requestedVendorToken)
+        ? requestedVendorToken
+        : '';
+    const previewTargetToken = verifiedVendorToken || publicFormToken;
+    const defaultTemplateForTarget = verifiedVendorToken
+      ? currentCf._publicVendorFormTemplateId || currentCf._publicFormTemplateId
+      : currentCf._publicFormTemplateId;
     const effectiveTemplateId = String(
-      params.templateId || currentCf._publicFormTemplateId || ''
+      params.templateId || defaultTemplateForTarget || ''
     ).trim();
 
     const previewToken = createPublicFormPreviewToken({
       requirementId: existing.id,
-      publicFormToken,
+      publicFormToken: previewTargetToken,
       templateId: effectiveTemplateId,
     });
 
@@ -782,10 +1243,12 @@ export class PublicIntakeService {
     }
 
     return {
-      publicFormToken,
-      publicFormEnabled: Boolean(existing.publicFormEnabled),
+      publicFormToken: previewTargetToken,
+      publicFormEnabled: verifiedVendorToken
+        ? isRequirementVendorLinksEnabled(existing)
+        : Boolean(existing.publicFormEnabled),
       previewToken,
-      previewPath: `/apply/${publicFormToken}?${queryParams.toString()}`,
+      previewPath: `/apply/${previewTargetToken}?${queryParams.toString()}`,
       ...(updatedRequirement ? { requirement: updatedRequirement } : {}),
     };
   }
@@ -794,7 +1257,7 @@ export class PublicIntakeService {
     token: string,
     options?: { preview?: string; templateId?: string }
   ): Promise<PublicRequirementView> {
-    const { reqRecord, isPreview, overrideTemplateId } =
+    const { reqRecord, isPreview, overrideTemplateId, matchedVendorId } =
       await this.resolvePublicTokenRequirement({
         token,
         preview: options?.preview,
@@ -806,19 +1269,31 @@ export class PublicIntakeService {
       this.resolveRequirementFormTemplateView(
         reqRecord.tenantId,
         (reqRecord as any).customFields,
-        overrideTemplateId
+        overrideTemplateId,
+        matchedVendorId
       ),
     ]);
+    if (matchedVendorId && (!formTemplate.isVendorForm || !formTemplate.selectedVendorName)) {
+      throw createHttpError('This position is no longer accepting applications.', 404);
+    }
     const basePayload = serializePublicRequirementPayload(
       reqRecord,
       tenantSettings.general.agencyName,
       formTemplate,
       isPreview
-        ? { isPreview: true, publicLinkEnabled: Boolean(reqRecord.publicFormEnabled) }
+        ? {
+            isPreview: true,
+            publicLinkEnabled: matchedVendorId
+              ? isRequirementVendorLinksEnabled(reqRecord)
+              : Boolean(reqRecord.publicFormEnabled),
+          }
         : undefined
     );
     return {
       ...basePayload,
+      ...(tenantSettings.general.organizationLogo
+        ? { organizationLogo: tenantSettings.general.organizationLogo }
+        : {}),
       privacyNotice: {
         version: CURRENT_PRIVACY_NOTICE_VERSION,
         retentionDays: resolveEnvCandidateRetentionDays(),
@@ -914,33 +1389,71 @@ export class PublicIntakeService {
       throw createHttpError('This position is no longer accepting applications.', 404);
     }
 
-    const requirement = await prisma.requirement.findFirst({
-      where: {
-        publicFormToken: cleanToken,
-        publicFormEnabled: true,
-        status: { not: RequirementStatus.CLOSED },
-      },
-    });
-    if (!requirement) {
+    const found = await this.findRequirementByIntakeToken(cleanToken);
+    const linkIsLive = found
+      ? found.matchedVendorId
+        ? isRequirementVendorLinksEnabled(found.reqRecord)
+        : Boolean(found.reqRecord.publicFormEnabled)
+      : false;
+    if (!found || !linkIsLive) {
       throw createHttpError('This position is no longer accepting applications.', 404);
     }
+    const { reqRecord: requirement, matchedVendorId } = found;
 
     const formTemplate = await this.resolveRequirementFormTemplateView(
       requirement.tenantId,
-      (requirement as any).customFields
+      (requirement as any).customFields,
+      undefined,
+      matchedVendorId
     );
+    if (matchedVendorId && !formTemplate.isVendorForm) {
+      throw createHttpError('This vendor application link is no longer active.', 404);
+    }
     const valid = validatePublicApplicationInput(params.body, params.file, formTemplate);
 
-    // Pre-check duplicate application on this requirement before writing CV bytes to disk/bucket.
-    const preMatchedCand = await prisma.candidate.findUnique({
-      where: {
-        tenantId_email: {
+    const reqCustomFields =
+      (requirement as any).customFields &&
+      typeof (requirement as any).customFields === 'object' &&
+      !Array.isArray((requirement as any).customFields)
+        ? ((requirement as any).customFields as Record<string, any>)
+        : {};
+    let resolvedVendor: { id: string; name: string } | null = null;
+    const configuredVendorId =
+      matchedVendorId ||
+      (formTemplate.isVendorForm ? String(reqCustomFields._publicFormVendorId || '').trim() : '');
+    if (configuredVendorId) {
+      resolvedVendor = await prisma.vendor.findFirst({
+        where: { id: configuredVendorId, tenantId: requirement.tenantId },
+        select: { id: true, name: true },
+      });
+      if (matchedVendorId && !resolvedVendor) {
+        throw createHttpError('This position is no longer accepting applications.', 404);
+      }
+    }
+    const vendorNameForLookup = resolvedVendor?.name || valid.submittedVendorName;
+    if (!resolvedVendor && vendorNameForLookup) {
+      resolvedVendor = await prisma.vendor.findFirst({
+        where: {
           tenantId: requirement.tenantId,
-          email: valid.email,
+          name: { equals: vendorNameForLookup, mode: 'insensitive' },
         },
-      },
-      select: { id: true, resumeFileUrl: true },
-    });
+        select: { id: true, name: true },
+      });
+    }
+    const effectiveVendorName = resolvedVendor?.name || valid.submittedVendorName || null;
+
+    // Pre-check duplicate application on this requirement before writing CV bytes to disk/bucket.
+    const preMatchedCand = valid.email
+      ? await prisma.candidate.findUnique({
+          where: {
+            tenantId_email: {
+              tenantId: requirement.tenantId,
+              email: valid.email,
+            },
+          },
+          select: { id: true, resumeFileUrl: true },
+        })
+      : null;
 
     if (preMatchedCand) {
       const existingSub = await prisma.submission.findUnique({
@@ -960,20 +1473,25 @@ export class PublicIntakeService {
       }
     }
 
-    const cvFile = params.file!;
+    const cvFile =
+      params.file && params.file.buffer && params.file.buffer.length > 0 && formTemplate.includeResume
+        ? params.file
+        : undefined;
     try {
       if (!preMatchedCand) {
         await planEnforcementService.assertQuotaLimit(requirement.tenantId, 'candidates', 1);
       }
-      if (!preMatchedCand?.resumeFileUrl) {
+      if (cvFile && !preMatchedCand?.resumeFileUrl) {
         await planEnforcementService.assertQuotaLimit(requirement.tenantId, 'cvFiles', 1);
       }
-      const cvBytes = typeof cvFile.size === 'number' ? cvFile.size : cvFile.buffer.length;
-      await planEnforcementService.assertQuotaLimit(
-        requirement.tenantId,
-        'storageMb',
-        Math.max(0.01, cvBytes / (1024 * 1024))
-      );
+      if (cvFile) {
+        const cvBytes = typeof cvFile.size === 'number' ? cvFile.size : cvFile.buffer.length;
+        await planEnforcementService.assertQuotaLimit(
+          requirement.tenantId,
+          'storageMb',
+          Math.max(0.01, cvBytes / (1024 * 1024))
+        );
+      }
     } catch (err: any) {
       if (err instanceof PlanUpgradeError || err?.name === 'PlanUpgradeError') {
         throw createHttpError(
@@ -984,12 +1502,29 @@ export class PublicIntakeService {
       throw err;
     }
 
-    const storedCv = await cvStorageService.uploadCv(cvFile, requirement.tenantId);
+    const storedCv = cvFile ? await cvStorageService.uploadCv(cvFile, requirement.tenantId) : null;
 
-    const parsedCv = await parseSubmittedCvSafely(cvFile, requirement.tenantId);
+    const parsedCv = cvFile
+      ? await parseSubmittedCvSafely(cvFile, requirement.tenantId)
+      : {
+          currentTitle: 'Consultant',
+          education: null,
+          skillset: 'General',
+          hourlyRate: null,
+          relocation: 'Yes',
+          rawSnippet: null,
+        };
     const rateSource = valid.submittedRate || parsedCv.hourlyRate || '';
     const rateDigits = rateSource ? parseRateNumber(rateSource, 0) : 0;
     const isC2C = /c2c/i.test(rateSource);
+    const resolvedFullName =
+      valid.fullName ||
+      (valid.email ? valid.email.split('@')[0] : '') ||
+      (cvFile?.originalname ? cvFile.originalname.replace(/\.[^.]+$/, '') : '') ||
+      'Applicant';
+    const resolvedCandEmail =
+      valid.email || `applicant.${crypto.randomUUID()}@intake.local`;
+    const resolvedWorkAuth = valid.workAuth || 'Not Specified';
 
     const tenantSettings = await getTenantSettings(requirement.tenantId);
     const now = new Date();
@@ -1007,14 +1542,16 @@ export class PublicIntakeService {
 
     try {
       createdResult = await prisma.$transaction(async (tx) => {
-        const existingCandidate = await tx.candidate.findUnique({
-          where: {
-            tenantId_email: {
-              tenantId: requirement.tenantId,
-              email: valid.email,
-            },
-          },
-        });
+        const existingCandidate = valid.email
+          ? await tx.candidate.findUnique({
+              where: {
+                tenantId_email: {
+                  tenantId: requirement.tenantId,
+                  email: valid.email,
+                },
+              },
+            })
+          : null;
 
         let candidateId: string;
         let candidateName: string;
@@ -1053,6 +1590,7 @@ export class PublicIntakeService {
           const nextSkillset =
             parsedCv.skillset &&
             parsedCv.skillset !== 'Software Engineering' &&
+            parsedCv.skillset !== 'General' &&
             parsedCv.skillset.length > existingCandidate.skillset.length
               ? parsedCv.skillset
               : existingCandidate.skillset;
@@ -1061,11 +1599,16 @@ export class PublicIntakeService {
           const updatedCand = await tx.candidate.update({
             where: { id: existingCandidate.id },
             data: {
+              ...(valid.fullName ? { fullName: valid.fullName } : {}),
               phone: valid.phone || existingCandidate.phone,
               workAuth: valid.workAuth || existingCandidate.workAuth,
-              resumeFileName: storedCv.originalFileName,
-              resumeFormat: storedCv.resumeFormat,
-              resumeFileUrl: storedCv.storageUri,
+              ...(storedCv
+                ? {
+                    resumeFileName: storedCv.originalFileName,
+                    resumeFormat: storedCv.resumeFormat,
+                    resumeFileUrl: storedCv.storageUri,
+                  }
+                : {}),
               lawfulBasis: CandidateLawfulBasis.CONSENT,
               consentStatus: ConsentStatus.GRANTED,
               consentCapturedAt: now,
@@ -1074,12 +1617,14 @@ export class PublicIntakeService {
               intakeSource: 'PUBLIC_FORM',
               retentionExpiresAt,
               erasureNoticeSentAt: null,
+              ...(resolvedVendor?.id ? { vendorId: resolvedVendor.id } : {}),
               ...(Object.keys(extraCandidateAttributes).length > 0
                 ? { customFields: { ...existingCf, ...extraCandidateAttributes } }
                 : {}),
               ...(parsedCv.rawSnippet ? { rawSnippet: parsedCv.rawSnippet } : {}),
               ...(parsedCv.skillset &&
                 parsedCv.skillset !== 'Software Engineering' &&
+                parsedCv.skillset !== 'General' &&
                 parsedCv.skillset.length > existingCandidate.skillset.length
                 ? { skillset: parsedCv.skillset }
                 : {}),
@@ -1101,11 +1646,11 @@ export class PublicIntakeService {
           const newCand = await tx.candidate.create({
             data: {
               tenantId: requirement.tenantId,
-              fullName: valid.fullName,
-              email: valid.email,
+              fullName: resolvedFullName,
+              email: resolvedCandEmail,
               phone: valid.phone,
               currentTitle: newCandTitle,
-              workAuth: valid.workAuth,
+              workAuth: resolvedWorkAuth,
               education: parsedCv.education,
               skillset: parsedCv.skillset,
               normalizedSkills: extractNormalizedSkills({
@@ -1117,9 +1662,9 @@ export class PublicIntakeService {
               hourlyRateW2: rateDigits > 0 && !isC2C ? rateDigits : null,
               hourlyRateC2c: rateDigits > 0 && isC2C ? rateDigits : null,
               relocation: parsedCv.relocation,
-              resumeFileName: storedCv.originalFileName,
-              resumeFormat: storedCv.resumeFormat,
-              resumeFileUrl: storedCv.storageUri,
+              resumeFileName: storedCv?.originalFileName || null,
+              resumeFormat: storedCv?.resumeFormat || null,
+              resumeFileUrl: storedCv?.storageUri || null,
               rawSnippet: parsedCv.rawSnippet,
               pipelineStage: CandidatePipelineStage.SUBMITTED,
               lawfulBasis: CandidateLawfulBasis.CONSENT,
@@ -1129,6 +1674,7 @@ export class PublicIntakeService {
               intakeSource: 'PUBLIC_FORM',
               retentionExpiresAt,
               assignedRecruiterId: requirement.assignedRecruiterId || null,
+              ...(resolvedVendor?.id ? { vendorId: resolvedVendor.id } : {}),
               ...(Object.keys(extraCandidateAttributes).length > 0
                 ? { customFields: extraCandidateAttributes }
                 : {}),
@@ -1148,7 +1694,7 @@ export class PublicIntakeService {
             stage: RequirementStatus.SUBMITTED,
             intakeSource: 'PUBLIC_FORM',
             submittedRate: valid.submittedRate,
-            submittedVendorName: valid.submittedVendorName,
+            submittedVendorName: effectiveVendorName,
           },
           select: { id: true, createdAt: true },
         });
@@ -1168,7 +1714,9 @@ export class PublicIntakeService {
         };
       });
     } catch (err) {
-      await cvStorageService.deleteCv(storedCv.storageUri).catch(() => { });
+      if (storedCv) {
+        await cvStorageService.deleteCv(storedCv.storageUri).catch(() => { });
+      }
       throw err;
     }
 
@@ -1193,8 +1741,8 @@ export class PublicIntakeService {
         preferredCategories: [AutomationCategory.FEEDBACK, AutomationCategory.STALE_REQ],
         ruleName: 'Online Job Application',
         target: `${createdResult.candidateName} -> ${requirement.code} (${requirement.opportunityTitle})`,
-        conditionsMet: valid.submittedVendorName
-          ? `Applied via shareable form by vendor "${valid.submittedVendorName}"`
+        conditionsMet: effectiveVendorName
+          ? `Applied via shareable form by vendor "${effectiveVendorName}"`
           : 'Applied directly through the public application link',
         actionDispatched: 'Saved CV, linked applicant to requirement & notified recruiter',
       });
@@ -1206,8 +1754,14 @@ export class PublicIntakeService {
     // Index uploaded candidate chunks + embeddings asynchronously for hybrid pgvector search
     candidateIndexingService.scheduleCandidateSync(createdResult.candidateId, requirement.tenantId);
 
-    // Automatically evaluate submitted resume capability when readable resume text or skills exist.
-    if (parsedCv.skillset?.trim() || parsedCv.rawSnippet?.trim()) {
+    // Automatically evaluate submitted resume capability on non-vendor forms; bypass on vendor form submissions.
+    if (
+      shouldAutoEvaluatePublicSubmission({
+        isVendorForm: formTemplate.isVendorForm,
+        skillset: parsedCv.skillset,
+        rawSnippet: parsedCv.rawSnippet,
+      })
+    ) {
       try {
         await capabilityService.evaluateSubmission(createdResult.submissionId, requirement.tenantId, {
           rateMasked: true,

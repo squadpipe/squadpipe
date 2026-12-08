@@ -49,6 +49,17 @@ export interface ApplicationFormTemplate {
   heading: string;
   subheading: string;
   isDefault: boolean;
+  isVendorForm?: boolean;
+  includeResume?: boolean;
+  requireResume?: boolean;
+  includeFullName?: boolean;
+  requireFullName?: boolean;
+  includeEmail?: boolean;
+  requireEmail?: boolean;
+  includePhone?: boolean;
+  requirePhone?: boolean;
+  includeWorkAuth?: boolean;
+  requireWorkAuth?: boolean;
   includeCurrentTitle: boolean;
   requireCurrentTitle: boolean;
   includeExpectedRate: boolean;
@@ -66,36 +77,125 @@ export interface ApplicationFormTemplate {
   updatedAt: string;
 }
 
+const STANDARD_FORM_FLAG_SPECS = [
+  { includeKey: 'includeResume', requireKey: 'requireResume', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includeFullName', requireKey: 'requireFullName', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includeEmail', requireKey: 'requireEmail', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includePhone', requireKey: 'requirePhone', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includeWorkAuth', requireKey: 'requireWorkAuth', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includeCurrentTitle', requireKey: 'requireCurrentTitle', defaultInclude: true, defaultRequire: false },
+  { includeKey: 'includeExpectedRate', requireKey: 'requireExpectedRate', defaultInclude: true, defaultRequire: false },
+  { includeKey: 'includeVendorName', requireKey: 'requireVendorName', defaultInclude: false, defaultRequire: false },
+  { includeKey: 'includeNoticePeriod', requireKey: 'requireNoticePeriod', defaultInclude: false, defaultRequire: false },
+  { includeKey: 'includeLinkedinUrl', requireKey: 'requireLinkedinUrl', defaultInclude: false, defaultRequire: false },
+] as const;
+
+export function resolveStandardFormFlags(
+  source: Record<string, any> = {},
+  fallback?: Partial<ApplicationFormTemplate>
+) {
+  const out: Record<string, boolean> = {};
+  for (const spec of STANDARD_FORM_FLAG_SPECS) {
+    const rawInclude = source[spec.includeKey];
+    const fallbackInclude = fallback?.[spec.includeKey];
+    const includeVal =
+      rawInclude !== undefined
+        ? Boolean(rawInclude)
+        : fallbackInclude !== undefined
+          ? Boolean(fallbackInclude)
+          : spec.defaultInclude;
+
+    const rawRequire = source[spec.requireKey];
+    const fallbackRequire = fallback?.[spec.requireKey];
+    const requireVal =
+      rawRequire !== undefined
+        ? Boolean(rawRequire)
+        : fallbackRequire !== undefined
+          ? Boolean(fallbackRequire)
+          : spec.defaultRequire;
+
+    out[spec.includeKey] = includeVal;
+    out[spec.requireKey] = Boolean(includeVal && requireVal);
+  }
+  return out as Pick<
+    ApplicationFormTemplate,
+    | 'includeResume'
+    | 'requireResume'
+    | 'includeFullName'
+    | 'requireFullName'
+    | 'includeEmail'
+    | 'requireEmail'
+    | 'includePhone'
+    | 'requirePhone'
+    | 'includeWorkAuth'
+    | 'requireWorkAuth'
+    | 'includeCurrentTitle'
+    | 'requireCurrentTitle'
+    | 'includeExpectedRate'
+    | 'requireExpectedRate'
+    | 'includeVendorName'
+    | 'requireVendorName'
+    | 'includeNoticePeriod'
+    | 'requireNoticePeriod'
+    | 'includeLinkedinUrl'
+    | 'requireLinkedinUrl'
+  >;
+}
+
 export const DEFAULT_APPLICATION_FORMS: ApplicationFormTemplate[] = [
   {
     id: 'form-standard-default',
-    name: 'Standard Candidate & Partner Form',
-    description: 'Balanced application form for both direct candidates and partner staffing vendors.',
-    heading: 'Submit Candidate Profile & Resume',
+    name: 'Direct Candidate Standard Form',
+    description: 'Default intake form for direct candidates with role title, expected rate, and availability.',
+    heading: 'Apply for This Position',
     subheading:
-      'Candidates applying directly or partner agencies submitting consultants can attach a resume below.',
+      'Upload your resume and share your contact information, work authorization, and availability.',
     isDefault: true,
+    isVendorForm: false,
+    includeResume: true,
+    requireResume: true,
+    includeFullName: true,
+    requireFullName: true,
+    includeEmail: true,
+    requireEmail: true,
+    includePhone: true,
+    requirePhone: true,
+    includeWorkAuth: true,
+    requireWorkAuth: true,
     includeCurrentTitle: true,
     requireCurrentTitle: false,
     includeExpectedRate: true,
     requireExpectedRate: false,
-    includeVendorName: true,
+    includeVendorName: false,
     requireVendorName: false,
     includeNoticePeriod: true,
     requireNoticePeriod: false,
     includeLinkedinUrl: false,
     requireLinkedinUrl: false,
+    fieldWidths: { resume: 'full' },
+    fieldOrder: ['resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod'],
     customFieldKeys: [],
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
   {
     id: 'form-direct-candidate',
     name: 'Direct Candidate Quick Apply',
-    description: 'Streamlined candidate-only form (hides vendor agency & C2C fields).',
+    description: 'Streamlined candidate-only form with required title, availability, and optional LinkedIn URL.',
     heading: 'Apply Directly for This Position',
     subheading:
       'Upload your resume and share your contact information, work authorization, and availability.',
     isDefault: false,
+    isVendorForm: false,
+    includeResume: true,
+    requireResume: true,
+    includeFullName: true,
+    requireFullName: true,
+    includeEmail: true,
+    requireEmail: true,
+    includePhone: true,
+    requirePhone: true,
+    includeWorkAuth: true,
+    requireWorkAuth: true,
     includeCurrentTitle: true,
     requireCurrentTitle: true,
     includeExpectedRate: true,
@@ -106,17 +206,30 @@ export const DEFAULT_APPLICATION_FORMS: ApplicationFormTemplate[] = [
     requireNoticePeriod: true,
     includeLinkedinUrl: true,
     requireLinkedinUrl: false,
+    fieldWidths: { resume: 'full' },
+    fieldOrder: ['resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod', 'linkedinUrl'],
     customFieldKeys: [],
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
   {
     id: 'form-c2c-partner',
     name: 'Partner / C2C Vendor Submittal',
-    description: 'Dedicated submittal form for partner agencies with required vendor & rate fields.',
+    description: 'Default submittal form for partner agencies with C2C hourly rate, availability, and multi-CV intake.',
     heading: 'Partner Vendor Consultant Submittal',
     subheading:
-      'Submit your bench consultant with C2C hourly rate, work authorization, availability, and resume.',
-    isDefault: false,
+      'Submit your bench consultant(s) with C2C hourly rate, work authorization, availability, and resumes.',
+    isDefault: true,
+    isVendorForm: true,
+    includeResume: true,
+    requireResume: true,
+    includeFullName: true,
+    requireFullName: true,
+    includeEmail: true,
+    requireEmail: true,
+    includePhone: true,
+    requirePhone: true,
+    includeWorkAuth: true,
+    requireWorkAuth: true,
     includeCurrentTitle: true,
     requireCurrentTitle: true,
     includeExpectedRate: true,
@@ -127,6 +240,42 @@ export const DEFAULT_APPLICATION_FORMS: ApplicationFormTemplate[] = [
     requireNoticePeriod: true,
     includeLinkedinUrl: false,
     requireLinkedinUrl: false,
+    fieldWidths: { resume: 'full', vendorName: 'full' },
+    fieldOrder: ['vendorName', 'resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod'],
+    customFieldKeys: [],
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'form-vendor-quick',
+    name: 'Partner Vendor Quick Drop',
+    description: 'Fast partner agency intake form requiring only core consultant details and CVs.',
+    heading: 'Quick Vendor Consultant Submittal',
+    subheading:
+      'Attach one or more consultant resumes to submit them directly under your partner vendor account.',
+    isDefault: false,
+    isVendorForm: true,
+    includeResume: true,
+    requireResume: true,
+    includeFullName: true,
+    requireFullName: true,
+    includeEmail: true,
+    requireEmail: true,
+    includePhone: true,
+    requirePhone: true,
+    includeWorkAuth: true,
+    requireWorkAuth: true,
+    includeCurrentTitle: true,
+    requireCurrentTitle: false,
+    includeExpectedRate: true,
+    requireExpectedRate: false,
+    includeVendorName: true,
+    requireVendorName: true,
+    includeNoticePeriod: true,
+    requireNoticePeriod: false,
+    includeLinkedinUrl: false,
+    requireLinkedinUrl: false,
+    fieldWidths: { resume: 'full', vendorName: 'full' },
+    fieldOrder: ['vendorName', 'resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod'],
     customFieldKeys: [],
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
@@ -589,16 +738,8 @@ export function normalizeApplicationForms(
       typeof item.subheading === 'string' ? item.subheading : ''
     ),
     isDefault: Boolean(item.isDefault),
-    includeCurrentTitle: item.includeCurrentTitle !== false,
-    requireCurrentTitle: Boolean(item.includeCurrentTitle !== false && item.requireCurrentTitle),
-    includeExpectedRate: item.includeExpectedRate !== false,
-    requireExpectedRate: Boolean(item.includeExpectedRate !== false && item.requireExpectedRate),
-    includeVendorName: Boolean(item.includeVendorName),
-    requireVendorName: Boolean(item.includeVendorName && item.requireVendorName),
-    includeNoticePeriod: Boolean(item.includeNoticePeriod),
-    requireNoticePeriod: Boolean(item.includeNoticePeriod && item.requireNoticePeriod),
-    includeLinkedinUrl: Boolean(item.includeLinkedinUrl),
-    requireLinkedinUrl: Boolean(item.includeLinkedinUrl && item.requireLinkedinUrl),
+    isVendorForm: Boolean(item.isVendorForm),
+    ...resolveStandardFormFlags(item),
     fieldWidths: (() => {
       const widths: Record<string, FormFieldWidth> = {};
       if (item.fieldWidths && typeof item.fieldWidths === 'object') {
@@ -608,6 +749,7 @@ export function normalizeApplicationForms(
           widths[cleanKey] = String(v).toLowerCase() === 'full' ? 'full' : 'half';
         }
       }
+      if (!widths.resume) widths.resume = 'full';
       if (!widths.vendorName) widths.vendorName = 'full';
       return widths;
     })(),
@@ -665,12 +807,32 @@ export function normalizeApplicationForms(
     updatedAt: item.updatedAt || new Date().toISOString(),
   }));
 
-  const defaultIndex = normalized.findIndex((f) => f.isDefault);
-  const chosenDefaultIdx = defaultIndex >= 0 ? defaultIndex : 0;
+  const firstDirectIdx = normalized.findIndex((f) => !f.isVendorForm);
+  const directDefaultIdx = normalized.findIndex((f) => !f.isVendorForm && f.isDefault);
+  const chosenDirectDefaultIdx = directDefaultIdx >= 0 ? directDefaultIdx : firstDirectIdx;
+
+  const firstVendorIdx = normalized.findIndex((f) => Boolean(f.isVendorForm));
+  const vendorDefaultIdx = normalized.findIndex((f) => Boolean(f.isVendorForm) && f.isDefault);
+  const chosenVendorDefaultIdx = vendorDefaultIdx >= 0 ? vendorDefaultIdx : firstVendorIdx;
+
   return normalized.map((f, idx) => ({
     ...f,
-    isDefault: idx === chosenDefaultIdx,
+    isDefault: f.isVendorForm ? idx === chosenVendorDefaultIdx : idx === chosenDirectDefaultIdx,
   }));
+}
+
+export function resolveCategoryDefaultFormTemplate(
+  forms: ApplicationFormTemplate[],
+  isVendorForm: boolean
+): ApplicationFormTemplate {
+  const inCategory = forms.filter((f) => Boolean(f.isVendorForm) === isVendorForm);
+  if (inCategory.length > 0) {
+    return inCategory.find((f) => f.isDefault) || inCategory[0];
+  }
+  const fallbackCategory = DEFAULT_APPLICATION_FORMS.filter(
+    (f) => Boolean(f.isVendorForm) === isVendorForm
+  );
+  return fallbackCategory.find((f) => f.isDefault) || fallbackCategory[0] || DEFAULT_APPLICATION_FORMS[0];
 }
 
 export async function getApplicationForms(

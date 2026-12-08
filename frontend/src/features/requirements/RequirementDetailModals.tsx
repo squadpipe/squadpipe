@@ -1,9 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Building2,
+  Check,
   CheckCircle2,
   Loader2,
   Pencil,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -13,6 +16,7 @@ import {
   Requirement,
   RequirementSubmission,
   SubmissionNote,
+  Vendor,
 } from '../../types';
 import {
   buildRequirementStageOptions,
@@ -921,6 +925,306 @@ export const CapabilityFitModal: React.FC<CapabilityFitModalProps> = ({
           </div>
         </>
       )}
+    </AnimatedModal>
+  );
+};
+
+interface SelectPartnerVendorsModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  formName: string;
+  vendors: Vendor[];
+  isLoadingVendors?: boolean;
+  selectedVendorIds: string[];
+  existingLinkVendorIds: string[];
+  isSaving: boolean;
+  onSave: (nextVendorIds: string[]) => Promise<void> | void;
+}
+
+/**
+ * Multi-select popup letting recruiters attach as many partner vendors as needed
+ * so every vendor receives its own unique application link.
+ */
+export const SelectPartnerVendorsModal: React.FC<SelectPartnerVendorsModalProps> = ({
+  isOpen,
+  onClose,
+  formName,
+  vendors,
+  isLoadingVendors = false,
+  selectedVendorIds,
+  existingLinkVendorIds,
+  isSaving,
+  onSave,
+}) => {
+  const [search, setSearch] = useState('');
+  const [draftIds, setDraftIds] = useState<string[]>(selectedVendorIds);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSearch('');
+      setDraftIds(selectedVendorIds);
+    }
+  }, [isOpen, selectedVendorIds]);
+
+  const existingSet = useMemo(() => new Set(existingLinkVendorIds), [existingLinkVendorIds]);
+  const draftSet = useMemo(() => new Set(draftIds), [draftIds]);
+
+  const sortedVendors = useMemo(
+    () => [...vendors].sort((a, b) => a.name.localeCompare(b.name)),
+    [vendors]
+  );
+
+  const filteredVendors = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return sortedVendors;
+    return sortedVendors.filter((v) => {
+      const contactStr = (v.contacts || [])
+        .map((c) => `${c.fullName} ${c.email}`)
+        .join(' ');
+      return (
+        v.name.toLowerCase().includes(q) ||
+        String(v.location || '').toLowerCase().includes(q) ||
+        String(v.contactName || '').toLowerCase().includes(q) ||
+        String(v.email || '').toLowerCase().includes(q) ||
+        String(v.skillSpecialization || '').toLowerCase().includes(q) ||
+        contactStr.toLowerCase().includes(q)
+      );
+    });
+  }, [sortedVendors, search]);
+
+  const filteredSelectedCount = filteredVendors.filter((v) => draftSet.has(v.id)).length;
+  const allFilteredSelected =
+    filteredVendors.length > 0 && filteredSelectedCount === filteredVendors.length;
+
+  const toggleVendor = (vendorId: string) => {
+    setDraftIds((prev) =>
+      prev.includes(vendorId) ? prev.filter((id) => id !== vendorId) : [...prev, vendorId]
+    );
+  };
+
+  const handleToggleAllFiltered = () => {
+    const filteredIds = filteredVendors.map((v) => v.id);
+    if (allFilteredSelected) {
+      const removeSet = new Set(filteredIds);
+      setDraftIds((prev) => prev.filter((id) => !removeSet.has(id)));
+    } else {
+      setDraftIds((prev) => {
+        const next = new Set(prev);
+        filteredIds.forEach((id) => next.add(id));
+        return Array.from(next);
+      });
+    }
+  };
+
+  const addedCount = draftIds.filter((id) => !existingSet.has(id)).length;
+  const removedCount = existingLinkVendorIds.filter((id) => !draftSet.has(id)).length;
+
+  return (
+    <AnimatedModal
+      isOpen={isOpen}
+      onBackdropClick={() => {
+        if (!isSaving) onClose();
+      }}
+      panelClassName="bg-white rounded-2xl popover-shadow max-w-2xl w-full border border-[#e8e7e2] overflow-hidden flex flex-col max-h-[86vh]"
+    >
+      <ModalHeader
+        icon={<Building2 className="w-4 h-4 text-[#0f5c56]" />}
+        title="Select Partner Vendors"
+        subtitle={`Choose one or more vendors for "${formName}". Each vendor gets a unique link.`}
+        onClose={() => {
+          if (!isSaving) onClose();
+        }}
+        closeDisabled={isSaving}
+      />
+
+      <div className="px-6 py-3 bg-[#fafaf8] border-b border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search vendors by company, city, contact, or specialty..."
+            className="w-full h-9 pl-8 pr-8 rounded-xl border border-[#d5d4ce] bg-white text-xs text-[#0e100f] placeholder:text-[#7c817f] focus:border-[#0f5c56] focus:outline-none transition-colors"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear vendor search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {filteredVendors.length > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleAllFiltered}
+              className="h-8 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold cursor-pointer transition-colors"
+            >
+              {allFilteredSelected
+                ? 'Deselect All'
+                : `Select All (${filteredVendors.length})`}
+            </button>
+          )}
+          <StatusBadge
+            tone={draftIds.length > 0 ? 'emerald' : 'slate'}
+            shape="pill"
+            size="xs"
+            label={`${draftIds.length} selected`}
+          />
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-2 bg-white">
+        {isLoadingVendors && sortedVendors.length === 0 ? (
+          <div className="py-12 text-center space-y-2.5">
+            <Loader2 className="w-6 h-6 text-[#0f5c56] animate-spin mx-auto" />
+            <p className="text-xs font-medium text-[#555958]">Loading partner vendors...</p>
+          </div>
+        ) : sortedVendors.length === 0 ? (
+          <div className="py-10 text-center space-y-2">
+            <div className="w-10 h-10 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] flex items-center justify-center mx-auto text-[#7c817f]">
+              <Building2 className="w-4 h-4" />
+            </div>
+            <p className="text-xs font-semibold text-[#0e100f]">No Partner Vendors Found</p>
+            <p className="text-[11px] text-[#7c817f] max-w-sm mx-auto">
+              Add partner staffing vendors under the Vendors section first, then return here to generate unique vendor links.
+            </p>
+          </div>
+        ) : filteredVendors.length === 0 ? (
+          <div className="py-10 text-center space-y-2">
+            <p className="text-xs text-[#555958]">
+              No vendors match &ldquo;{search.trim()}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-xs font-semibold text-[#0e100f] cursor-pointer"
+            >
+              Clear Search
+            </button>
+          </div>
+        ) : (
+          filteredVendors.map((vendor) => {
+            const checked = draftSet.has(vendor.id);
+            const hasExisting = existingSet.has(vendor.id);
+            const initials = vendor.name
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((p) => p[0])
+              .join('')
+              .toUpperCase() || 'V';
+            const primaryContact =
+              vendor.contacts?.find((c) => c.isPrimary) || vendor.contacts?.[0];
+            const metaLine = [
+              vendor.location,
+              primaryContact?.fullName || vendor.contactName,
+              primaryContact?.email || vendor.email,
+              vendor.skillSpecialization,
+            ]
+              .filter(Boolean)
+              .join(' · ');
+
+            return (
+              <button
+                key={vendor.id}
+                type="button"
+                onClick={() => toggleVendor(vendor.id)}
+                className={`w-full text-left px-3.5 py-3 rounded-xl border flex items-center gap-3 transition-colors cursor-pointer ${
+                  checked
+                    ? 'border-[#0f5c56] bg-[#eef7f5]/55'
+                    : 'border-[#e8e7e2] bg-white hover:border-[#d5d4ce] hover:bg-[#fafaf8]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 transition-colors ${
+                    checked
+                      ? 'bg-[#0f5c56] border-[#0f5c56] text-white'
+                      : 'bg-white border-[#c8c7c0]'
+                  }`}
+                >
+                  {checked && <Check className="w-3 h-3 stroke-[2.5]" />}
+                </span>
+
+                <span className="w-8 h-8 rounded-full bg-[#f5f4f0] border border-[#e8e7e2] text-[#0e100f] text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {initials}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-semibold text-[#0e100f] truncate">
+                      {vendor.name}
+                    </span>
+                    {hasExisting && checked && (
+                      <StatusBadge tone="emerald" size="xs" label="Link Ready" />
+                    )}
+                    {!hasExisting && checked && (
+                      <StatusBadge tone="brand" size="xs" label="New Unique Link" />
+                    )}
+                    {(vendor.msa === 'Yes' || vendor.msa === 'Active') && (
+                      <StatusBadge tone="slate" size="xs" label="MSA" />
+                    )}
+                  </div>
+                  {metaLine && (
+                    <div className="text-[11px] text-[#7c817f] truncate mt-0.5">
+                      {metaLine}
+                    </div>
+                  )}
+                </div>
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      <div className="px-6 py-3.5 bg-[#f5f4f0] border-t border-[#e8e7e2] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+        <div className="text-[11px] text-[#555958]">
+          {draftIds.length === 0 ? (
+            'Select one or more partner vendors to generate unique submittal links.'
+          ) : (
+            <span>
+              <strong className="text-[#0e100f]">{draftIds.length}</strong>{' '}
+              {draftIds.length === 1 ? 'vendor' : 'vendors'} selected
+              {addedCount > 0 ? ` · +${addedCount} new link${addedCount === 1 ? '' : 's'}` : ''}
+              {removedCount > 0
+                ? ` · ${removedCount} removed link${removedCount === 1 ? '' : 's'} deactivated`
+                : existingSet.size > 0 && addedCount === 0
+                  ? ' · Existing links stay active'
+                  : ''}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 justify-end shrink-0">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={onClose}
+            className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#fafaf8] text-xs font-semibold text-[#0e100f] cursor-pointer disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <ActionButton
+            type="button"
+            disabled={isSaving || (sortedVendors.length === 0 && draftIds.length === 0)}
+            loading={isSaving}
+            loadingText="Updating Links..."
+            onClick={() => onSave(draftIds)}
+            className="h-9 px-5 text-xs cursor-pointer"
+          >
+            {draftIds.length === 0
+              ? 'Save Selection'
+              : `Apply (${draftIds.length} Unique ${draftIds.length === 1 ? 'Link' : 'Links'})`}
+          </ActionButton>
+        </div>
+      </div>
     </AnimatedModal>
   );
 };

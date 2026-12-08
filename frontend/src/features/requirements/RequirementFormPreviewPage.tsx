@@ -8,7 +8,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { apiClient } from '../../config/api.config';
-import { ApplicationFormTemplate, Requirement } from '../../types';
+import { ApplicationFormTemplate, Requirement, Vendor } from '../../types';
 import {
   DEFAULT_APPLICATION_FORMS,
   summarizeFormTemplateFields,
@@ -20,6 +20,7 @@ import { ApplicationFormPreview } from '../custom-fields/ApplicationFormPreview'
 
 interface RequirementFormPreviewPageProps {
   requirement: Requirement | null;
+  vendors?: Vendor[];
   initialTemplateId?: string | null;
   isLoading?: boolean;
   isAdmin?: boolean;
@@ -35,6 +36,7 @@ interface RequirementFormPreviewPageProps {
  */
 export const RequirementFormPreviewPage: React.FC<RequirementFormPreviewPageProps> = ({
   requirement,
+  vendors = [],
   initialTemplateId,
   isLoading = false,
   isAdmin = false,
@@ -76,17 +78,36 @@ export const RequirementFormPreviewPage: React.FC<RequirementFormPreviewPageProp
     }
   }, [initialTemplateId, requirement?.id, requirement?.publicFormTemplateId, requirement?.customFields]);
 
-  const defaultForm = forms.find((f) => f.isDefault) || forms[0] || DEFAULT_APPLICATION_FORMS[0];
+  const defaultDirectForm =
+    forms.find((f) => !f.isVendorForm && f.isDefault) ||
+    forms.find((f) => !f.isVendorForm) ||
+    forms[0] ||
+    DEFAULT_APPLICATION_FORMS[0];
   const activeTemplate =
-    (selectedFormId ? forms.find((f) => f.id === selectedFormId) : undefined) || defaultForm;
+    (selectedFormId ? forms.find((f) => f.id === selectedFormId) : undefined) || defaultDirectForm;
   const fieldChips = summarizeFormTemplateFields(activeTemplate);
   const requiredCount = fieldChips.filter((c) => c.required).length;
 
-  const attachedReqFormId =
-    requirement?.publicFormTemplateId || requirement?.customFields?._publicFormTemplateId || '';
+  const attachedReqFormId = activeTemplate.isVendorForm
+    ? requirement?.publicVendorFormTemplateId ||
+      requirement?.customFields?._publicVendorFormTemplateId ||
+      requirement?.publicFormTemplateId ||
+      ''
+    : requirement?.publicFormTemplateId || requirement?.customFields?._publicFormTemplateId || '';
+  const attachedVendorId =
+    requirement?.publicFormVendorId ||
+    requirement?.customFields?._publicFormVendorId ||
+    requirement?.publicVendorLinks?.[0]?.vendorId ||
+    '';
+  const selectedVendorName =
+    activeTemplate.isVendorForm && attachedVendorId
+      ? vendors.find((v) => v.id === attachedVendorId)?.name ||
+        requirement?.publicVendorLinks?.[0]?.vendorName ||
+        null
+      : null;
   const isAttachedToReq =
     Boolean(requirement) &&
-    ((!attachedReqFormId && activeTemplate.id === defaultForm.id) ||
+    ((!attachedReqFormId && activeTemplate.isDefault) ||
       attachedReqFormId === activeTemplate.id);
 
   const publicUrl =
@@ -215,7 +236,14 @@ export const RequirementFormPreviewPage: React.FC<RequirementFormPreviewPageProp
 
       {/* Centered Live Applicant Form Preview */}
       <div className="max-w-3xl mx-auto pb-8">
-        <ApplicationFormPreview template={activeTemplate} agencyName={agencyName} />
+        <ApplicationFormPreview
+          template={
+            selectedVendorName
+              ? { ...activeTemplate, selectedVendorName }
+              : activeTemplate
+          }
+          agencyName={agencyName}
+        />
       </div>
     </section>
   );

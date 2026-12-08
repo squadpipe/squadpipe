@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
 import { maskFinancialRecord } from '../../src/middlewares/rateMask.middleware';
-import { normalizeApplicationForms } from '../../src/config/smtp.config';
+import {
+  DEFAULT_APPLICATION_FORMS,
+  normalizeApplicationForms,
+  resolveCategoryDefaultFormTemplate,
+} from '../../src/config/smtp.config';
 import {
   createPublicFormPreviewToken,
   formatWorkModelLabel,
   generatePublicFormToken,
+  isRequirementVendorLinksEnabled,
+  reconcileRequirementVendorLinks,
   serializePublicRequirementPayload,
+  shouldAutoEvaluatePublicSubmission,
   validatePublicApplicationInput,
   verifyPublicFormPreviewToken,
 } from '../../src/services/publicIntake.service';
@@ -449,6 +456,241 @@ export const runPublicIntakeTests = () => {
   ]);
   assert.equal(emptyCopyForm.heading, '');
   assert.equal(emptyCopyForm.subheading, '');
+
+  // 11. Vendor form flag defaults in seed data, non-destructive normalization, and locked vendor name
+  const seedPartnerForm = DEFAULT_APPLICATION_FORMS.find((f) => f.id === 'form-c2c-partner');
+  const seedDirectForm = DEFAULT_APPLICATION_FORMS.find((f) => f.id === 'form-direct-candidate');
+  assert.equal(seedPartnerForm?.isVendorForm, true);
+  assert.equal(seedDirectForm?.isVendorForm, false);
+
+  const [legacyWithoutFlag] = normalizeApplicationForms([
+    {
+      ...normalizedForms[0],
+      id: 'form-legacy-custom',
+      isVendorForm: undefined,
+    },
+  ]);
+  assert.equal(legacyWithoutFlag.isVendorForm, false);
+
+  const [customVendorEnabled] = normalizeApplicationForms([
+    {
+      ...normalizedForms[0],
+      id: 'form-custom-vendor',
+      isVendorForm: true,
+    },
+  ]);
+  assert.equal(customVendorEnabled.isVendorForm, true);
+
+  const vendorLockedApp = validatePublicApplicationInput(
+    {
+      fullName: 'Priya Nair',
+      email: 'priya@vendorcandidate.io',
+      phone: '+1 555 888 7777',
+      workAuth: 'H-1B',
+      currentTitle: 'Senior Data Engineer',
+      submittedRate: '$95/hr C2C',
+      noticePeriod: 'Immediate',
+      submittedVendorName: 'Attempted Override Vendor',
+      privacyConsent: 'true',
+    },
+    dummyCv,
+    {
+      ...(seedPartnerForm as any),
+      customFields: [],
+      isVendorForm: true,
+      selectedVendorName: 'Apex Tech Staffing',
+    }
+  );
+  assert.equal(vendorLockedApp.submittedVendorName, 'Apex Tech Staffing');
+
+  const vendorAutoFillApp = validatePublicApplicationInput(
+    {
+      fullName: 'Priya Nair',
+      email: 'priya2@vendorcandidate.io',
+      phone: '+1 555 888 7777',
+      workAuth: 'H-1B',
+      privacyConsent: 'true',
+    },
+    dummyCv,
+    {
+      ...(customVendorEnabled as any),
+      includeVendorName: false,
+      requireVendorName: false,
+      customFields: [],
+      isVendorForm: true,
+      selectedVendorName: 'Apex Tech Staffing',
+    }
+  );
+  assert.equal(vendorAutoFillApp.submittedVendorName, 'Apex Tech Staffing');
+
+  // 12. Multi-vendor unique link reconciliation preserves existing links, rotates individually, and removes cleanly
+  let seq = 0;
+  const testTokenFactory = () => `vend_tok_${++seq}_abcdefgh`;
+  const vendorMap = new Map<string, string>([
+    ['v1', 'Wipro IT solution'],
+    ['v2', 'Apex Tech Staffing'],
+    ['v3', 'CloudScale Partners'],
+  ]);
+
+  const initialVendorLinks = reconcileRequirementVendorLinks({
+    existingLinks: [],
+    desiredVendorIds: ['v1', 'v2', 'v1'], // duplicates deduplicated
+    vendorNameById: vendorMap,
+    tokenFactory: testTokenFactory,
+    nowIso: '2026-12-08T10:00:00.000Z',
+  });
+  assert.equal(initialVendorLinks.length, 2);
+  assert.equal(initialVendorLinks[0].vendorId, 'v1');
+  assert.equal(initialVendorLinks[0].vendorName, 'Wipro IT solution');
+  assert.equal(initialVendorLinks[1].vendorId, 'v2');
+  assert.notEqual(initialVendorLinks[0].token, initialVendorLinks[1].token);
+
+  // Adding v3 preserves existing tokens for v1 & v2
+  const expandedVendorLinks = reconcileRequirementVendorLinks({
+    existingLinks: initialVendorLinks,
+    desiredVendorIds: ['v1', 'v2', 'v3'],
+    vendorNameById: vendorMap,
+    tokenFactory: testTokenFactory,
+    nowIso: '2026-12-08T10:05:00.000Z',
+  });
+  assert.equal(expandedVendorLinks.length, 3);
+  assert.equal(expandedVendorLinks[0].token, initialVendorLinks[0].token);
+  assert.equal(expandedVendorLinks[1].token, initialVendorLinks[1].token);
+  assert.equal(expandedVendorLinks[2].vendorId, 'v3');
+  assert.notEqual(expandedVendorLinks[2].token, initialVendorLinks[0].token);
+  assert.notEqual(expandedVendorLinks[2].token, initialVendorLinks[1].token);
+
+  // Regenerating v2 rotates ONLY v2's token
+  const rotatedVendorLinks = reconcileRequirementVendorLinks({
+    existingLinks: expandedVendorLinks,
+    vendorNameById: vendorMap,
+    regenerateVendorId: 'v2',
+    tokenFactory: testTokenFactory,
+  });
+  assert.equal(rotatedVendorLinks.length, 3);
+  assert.equal(rotatedVendorLinks[0].token, expandedVendorLinks[0].token);
+  assert.notEqual(rotatedVendorLinks[1].token, expandedVendorLinks[1].token);
+  assert.equal(rotatedVendorLinks[2].token, expandedVendorLinks[2].token);
+
+  // Removing v2 drops only v2
+  const prunedVendorLinks = reconcileRequirementVendorLinks({
+    existingLinks: rotatedVendorLinks,
+    vendorNameById: vendorMap,
+    removeVendorId: 'v2',
+    tokenFactory: testTokenFactory,
+  });
+  assert.equal(prunedVendorLinks.length, 2);
+  assert.deepEqual(
+    prunedVendorLinks.map((l) => l.vendorId),
+    ['v1', 'v3']
+  );
+
+  // 13. Auto-capability score check is bypassed on vendor form submissions cleanly
+  assert.equal(
+    shouldAutoEvaluatePublicSubmission({
+      isVendorForm: true,
+      skillset: 'AWS, Kubernetes',
+      rawSnippet: 'Senior Cloud Engineer with 10 years experience',
+    }),
+    false
+  );
+  assert.equal(
+    shouldAutoEvaluatePublicSubmission({
+      isVendorForm: false,
+      skillset: 'AWS, Kubernetes',
+      rawSnippet: '',
+    }),
+    true
+  );
+  assert.equal(
+    shouldAutoEvaluatePublicSubmission({
+      isVendorForm: false,
+      skillset: '   ',
+      rawSnippet: '',
+    }),
+    false
+  );
+
+  // 14. Seed defaults separate Direct Apply vs Vendor Forms with independent per-category defaults & enablement
+  const normalizedSeeds = normalizeApplicationForms(DEFAULT_APPLICATION_FORMS);
+  const directSeeds = normalizedSeeds.filter((f) => !f.isVendorForm);
+  const vendorSeeds = normalizedSeeds.filter((f) => Boolean(f.isVendorForm));
+  assert.equal(directSeeds.length, 2);
+  assert.equal(vendorSeeds.length, 2);
+  assert.equal(directSeeds.filter((f) => f.isDefault).length, 1);
+  assert.equal(vendorSeeds.filter((f) => f.isDefault).length, 1);
+  assert.equal(directSeeds.every((f) => !f.includeVendorName), true);
+  assert.equal(vendorSeeds.every((f) => f.includeVendorName), true);
+  assert.equal(resolveCategoryDefaultFormTemplate(normalizedSeeds, false).id, 'form-standard-default');
+  assert.equal(resolveCategoryDefaultFormTemplate(normalizedSeeds, true).id, 'form-c2c-partner');
+
+  assert.equal(
+    isRequirementVendorLinksEnabled({ publicFormEnabled: true, customFields: { _publicVendorLinksEnabled: false } }),
+    false
+  );
+  assert.equal(
+    isRequirementVendorLinksEnabled({ publicFormEnabled: false, customFields: { _publicVendorLinksEnabled: true } }),
+    true
+  );
+  assert.equal(
+    isRequirementVendorLinksEnabled({ publicFormEnabled: true, customFields: {} }),
+    true
+  );
+
+  // 15. Unlocked standard fields support optional/excluded resume, fullName, email, phone, and workAuth
+  const [unlockedFormNormalized] = normalizeApplicationForms([
+    {
+      ...normalizedForms[0],
+      id: 'form-all-unlocked',
+      includeResume: false,
+      requireResume: false,
+      includeFullName: true,
+      requireFullName: false,
+      includeEmail: true,
+      requireEmail: false,
+      includePhone: false,
+      requirePhone: false,
+      includeWorkAuth: false,
+      requireWorkAuth: false,
+    },
+  ]);
+  assert.equal(unlockedFormNormalized.includeResume, false);
+  assert.equal(unlockedFormNormalized.requireResume, false);
+  assert.equal(unlockedFormNormalized.includeFullName, true);
+  assert.equal(unlockedFormNormalized.requireFullName, false);
+  assert.equal(unlockedFormNormalized.includePhone, false);
+  assert.equal(unlockedFormNormalized.includeWorkAuth, false);
+
+  const unlockedSubmission = validatePublicApplicationInput(
+    {
+      privacyConsent: true,
+    },
+    null,
+    {
+      ...(unlockedFormNormalized as any),
+      customFields: [],
+    }
+  );
+  assert.equal(unlockedSubmission.fullName, null);
+  assert.equal(unlockedSubmission.email, null);
+  assert.equal(unlockedSubmission.phone, null);
+  assert.equal(unlockedSubmission.workAuth, null);
+
+  assert.throws(
+    () =>
+      validatePublicApplicationInput(
+        {
+          email: 'bad-email-format',
+          privacyConsent: true,
+        },
+        null,
+        {
+          ...(unlockedFormNormalized as any),
+          customFields: [],
+        }
+      ),
+    (err: any) => err.statusCode === 400
+  );
 
   console.log('✅ Public Requirement CV Intake Form Tests: PASSED');
 };

@@ -182,6 +182,13 @@ export const uploadRateLimiter = createRateLimiter({
   message: 'Too many file uploads/parses in a short period. Please wait a moment.',
 });
 
+export const publicParseRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.PUBLIC_PARSE_RATE_LIMIT_MAX || 120),
+  keyPrefix: 'public-parse',
+  message: 'Too many resume parse requests from this IP. Please wait a moment and try again.',
+});
+
 export const publicUploadRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: Number(process.env.PUBLIC_UPLOAD_RATE_LIMIT_MAX || 60),

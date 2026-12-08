@@ -21,6 +21,7 @@ import {
 import { getDaysRemaining } from '../billable/placementUtils';
 import { UnsavedChangesModal, useFormShortcuts } from '../../hooks/useFormShortcuts';
 import { INVALID_FIELD_CLASSES } from '../../utils/formValidation';
+import { apiClient } from '../../config/api.config';
 
 interface VendorEditPageProps {
   vendor: Vendor | null;
@@ -115,8 +116,31 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [contactErrors, setContactErrors] = useState<ContactValidationErrors>({});
+  const [remoteVendorCandidatesTotal, setRemoteVendorCandidatesTotal] = useState<number | null>(null);
   const contactsSectionRef = useRef<HTMLDivElement | null>(null);
   const complianceSectionRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!vendor?.id) {
+      setRemoteVendorCandidatesTotal(null);
+      return;
+    }
+    let active = true;
+    setRemoteVendorCandidatesTotal(null);
+    apiClient
+      .get('/candidates', { params: { vendorId: vendor.id, page: 1, limit: 1 } })
+      .then((res) => {
+        if (!active) return;
+        const total = res.data?.pagination?.total;
+        if (typeof total === 'number' && Number.isFinite(total)) {
+          setRemoteVendorCandidatesTotal(total);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [vendor?.id]);
 
   useEffect(() => {
     if (!vendor) return;
@@ -186,17 +210,18 @@ export const VendorEditPage: React.FC<VendorEditPageProps> = ({
   );
   const isDirty = Boolean(vendor && form) && currentSnapshot !== baselineSnapshot;
 
-  const vendorCandidatesCount = useMemo(
-    () =>
-      vendor
-        ? candidates.filter(
-            (c) =>
-              (c.vendorId && c.vendorId === vendor.id) ||
-              (c.vendorName && c.vendorName.trim().toLowerCase() === vendor.name.trim().toLowerCase())
-          ).length
-        : 0,
-    [candidates, vendor]
-  );
+  const vendorCandidatesCount = useMemo(() => {
+    const localCount = vendor
+      ? candidates.filter(
+          (c) =>
+            (c.vendorId && c.vendorId === vendor.id) ||
+            (c.vendorName && c.vendorName.trim().toLowerCase() === vendor.name.trim().toLowerCase())
+        ).length
+      : 0;
+    return remoteVendorCandidatesTotal !== null
+      ? Math.max(localCount, remoteVendorCandidatesTotal)
+      : localCount;
+  }, [candidates, vendor, remoteVendorCandidatesTotal]);
 
   const activeVendorPlacementsCount = useMemo(
     () =>

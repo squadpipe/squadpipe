@@ -54,8 +54,14 @@ import type { PlanUpgradePromptDetail } from '../../config/api.config';
 interface CustomFieldsViewProps {
   pageMode?: 'forms' | 'form_create' | 'form_edit' | 'fields' | 'dropdowns';
   editingFormId?: string | null;
+  initialFormType?: 'direct' | 'vendor' | null;
+  initialFormsTab?: 'all' | 'direct' | 'vendor';
+  formsNavNonce?: number;
   onNavigateForms?: (
-    target: { mode: 'list' | 'new' } | { mode: 'edit'; formId: string }
+    target:
+      | { mode: 'list'; tab?: 'all' | 'direct' | 'vendor' }
+      | { mode: 'new'; formType?: 'direct' | 'vendor' }
+      | { mode: 'edit'; formId: string }
   ) => void;
   customFields?: CustomField[];
   onAddCustomField?: (field: CustomField) => void;
@@ -116,6 +122,9 @@ const TAXONOMY_META: Array<{
 export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
   pageMode = 'fields',
   editingFormId,
+  initialFormType = null,
+  initialFormsTab,
+  formsNavNonce = 0,
   onNavigateForms,
   customFields: propCustomFields,
   onAddCustomField,
@@ -131,11 +140,23 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
     'forms' | 'form_create' | 'form_edit' | 'fields' | 'dropdowns'
   >(pageMode);
   const [localEditFormId, setLocalEditFormId] = useState<string | null>(editingFormId ?? null);
+  const [localCreateFormType, setLocalCreateFormType] = useState<'direct' | 'vendor' | null>(
+    initialFormType ?? null
+  );
+  const [localFormsTab, setLocalFormsTab] = useState<'all' | 'direct' | 'vendor'>(
+    initialFormsTab ?? 'all'
+  );
   const [cachedAppForms, setCachedAppForms] = useState<ApplicationFormTemplate[] | null>(null);
 
   useEffect(() => {
     setActiveSection(pageMode);
   }, [pageMode]);
+
+  useEffect(() => {
+    if (initialFormsTab) {
+      setLocalFormsTab(initialFormsTab);
+    }
+  }, [initialFormsTab, formsNavNonce]);
 
   useEffect(() => {
     if (editingFormId !== undefined) {
@@ -610,15 +631,18 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
             <ApplicationFormsSection
               customFields={fieldsList}
               initialForms={cachedAppForms}
+              initialTab={localFormsTab}
+              onTabChange={setLocalFormsTab}
               onFormsChanged={setCachedAppForms}
               customFormsLocked={Boolean(planPolicy && !planPolicy.customFormsEnabled)}
               planName={planPolicy?.planName}
               isAdmin={isAdmin}
               onUpgradePlan={onUpgradePlan}
               onRequestUpgrade={onRequestUpgrade}
-              onCreateForm={() => {
+              onCreateForm={(formType) => {
+                setLocalCreateFormType(formType);
                 if (onNavigateForms) {
-                  onNavigateForms({ mode: 'new' });
+                  onNavigateForms({ mode: 'new', formType });
                 } else {
                   setActiveSection('form_create');
                 }
@@ -639,7 +663,7 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
             (planPolicy && !planPolicy.customFormsEnabled ? (
               <PlanRestrictedView
                 moduleName="Custom Application Form Builder"
-                description="Creating and customizing branded job intake forms unlocks on the Team Plan ($288/mo) and higher. You can still preview and use the 3 built-in standard form templates."
+                description="Creating and customizing branded job intake forms unlocks on the Team Plan ($288/mo) and higher. You can still preview and use the built-in direct and vendor form templates."
                 currentPlanName={planPolicy.planName}
                 requiredPlan="team"
                 isAdmin={isAdmin}
@@ -647,14 +671,14 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
                 onBackToDashboard={
                   onBackToDashboard ||
                   (() => {
-                    if (onNavigateForms) onNavigateForms({ mode: 'list' });
+                    if (onNavigateForms) onNavigateForms({ mode: 'list', tab: localFormsTab });
                     else setActiveSection('forms');
                   })
                 }
                 secondaryAction={{
                   label: 'View Built-In Templates',
                   onClick: () => {
-                    if (onNavigateForms) onNavigateForms({ mode: 'list' });
+                    if (onNavigateForms) onNavigateForms({ mode: 'list', tab: localFormsTab });
                     else setActiveSection('forms');
                   },
                 }}
@@ -662,19 +686,31 @@ export const CustomFieldsView: React.FC<CustomFieldsViewProps> = ({
             ) : (
               <ApplicationFormBuilderPage
                 formId={activeSection === 'form_edit' ? editingFormId ?? localEditFormId : null}
+                initialFormType={
+                  activeSection === 'form_create'
+                    ? initialFormType ?? localCreateFormType
+                    : null
+                }
                 initialForms={cachedAppForms}
                 customFields={fieldsList}
-                onSaved={(nextForms) => {
+                onSaved={(nextForms, savedMeta) => {
+                  const nextTab =
+                    localFormsTab === 'all'
+                      ? 'all'
+                      : savedMeta?.isVendorForm
+                        ? 'vendor'
+                        : 'direct';
+                  setLocalFormsTab(nextTab);
                   if (nextForms.length > 0) setCachedAppForms(nextForms);
                   if (onNavigateForms) {
-                    onNavigateForms({ mode: 'list' });
+                    onNavigateForms({ mode: 'list', tab: nextTab });
                   } else {
                     setActiveSection('forms');
                   }
                 }}
                 onBack={() => {
                   if (onNavigateForms) {
-                    onNavigateForms({ mode: 'list' });
+                    onNavigateForms({ mode: 'list', tab: localFormsTab });
                   } else {
                     setActiveSection('forms');
                   }

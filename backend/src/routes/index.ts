@@ -24,6 +24,7 @@ import {
   ApplicationFormTemplate,
   getApplicationForms,
   getTenantSettings,
+  resolveStandardFormFlags,
   saveApplicationForms,
   saveGeneralSettings,
 } from '../config/smtp.config';
@@ -51,6 +52,7 @@ import {
   authRateLimiter,
   billingRateLimiter,
   emailRateLimiter,
+  publicParseRateLimiter,
   publicUploadRateLimiter,
   refreshRateLimiter,
   sensitiveAuthRateLimiter,
@@ -158,7 +160,7 @@ router.get('/public/apply/:token', authRateLimiter, async (req: Request, res: Re
 
 router.post(
   '/public/apply/:token/parse-cv',
-  publicUploadRateLimiter,
+  publicParseRateLimiter,
   optionalSingleCvUpload,
   async (req: Request, res: Response) => {
     try {
@@ -840,7 +842,18 @@ router.patch('/requirements/:id/stage', requirementController.updateRequirementS
 router.post('/requirements/:id/public-form', async (req: Request, res: Response) => {
   try {
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
-    const { enabled, regenerateToken, publicDescription, publicFormTemplateId } = req.body || {};
+    const {
+      enabled,
+      regenerateToken,
+      publicDescription,
+      publicFormTemplateId,
+      publicVendorFormTemplateId,
+      publicFormVendorId,
+      publicVendorIds,
+      vendorLinksEnabled,
+      regenerateVendorId,
+      removeVendorId,
+    } = req.body || {};
     const updated = await publicIntakeService.toggleRequirementPublicForm({
       requirementId: req.params.id,
       tenantId,
@@ -848,6 +861,14 @@ router.post('/requirements/:id/public-form', async (req: Request, res: Response)
       ...(regenerateToken !== undefined ? { regenerateToken: Boolean(regenerateToken) } : {}),
       ...(publicDescription !== undefined ? { publicDescription } : {}),
       ...(publicFormTemplateId !== undefined ? { publicFormTemplateId } : {}),
+      ...(publicVendorFormTemplateId !== undefined ? { publicVendorFormTemplateId } : {}),
+      ...(publicFormVendorId !== undefined ? { publicFormVendorId } : {}),
+      ...(Array.isArray(publicVendorIds)
+        ? { publicVendorIds: publicVendorIds.map((v: any) => String(v || '').trim()).filter(Boolean) }
+        : {}),
+      ...(vendorLinksEnabled !== undefined ? { vendorLinksEnabled: Boolean(vendorLinksEnabled) } : {}),
+      ...(regenerateVendorId !== undefined ? { regenerateVendorId } : {}),
+      ...(removeVendorId !== undefined ? { removeVendorId } : {}),
     });
     res.json({ success: true, data: updated });
   } catch (error: any) {
@@ -859,10 +880,13 @@ router.post('/requirements/:id/public-form-preview', async (req: Request, res: R
     const tenantId = req.user?.tenantId || 'squadpipe-agency';
     const templateId =
       typeof req.body?.templateId === 'string' ? req.body.templateId.trim() : undefined;
+    const vendorToken =
+      typeof req.body?.vendorToken === 'string' ? req.body.vendorToken.trim() : undefined;
     const result = await publicIntakeService.issueRequirementPublicFormPreview({
       requirementId: req.params.id,
       tenantId,
       templateId,
+      vendorToken,
     });
     res.json({ success: true, data: result });
   } catch (error: any) {
@@ -1590,16 +1614,8 @@ router.post(
         heading: String(body.heading || '').trim(),
         subheading: sanitizePublicSummaryHtml(String(body.subheading || '')),
         isDefault: makeDefault,
-        includeCurrentTitle: body.includeCurrentTitle !== false,
-        requireCurrentTitle: Boolean(body.includeCurrentTitle !== false && body.requireCurrentTitle),
-        includeExpectedRate: body.includeExpectedRate !== false,
-        requireExpectedRate: Boolean(body.includeExpectedRate !== false && body.requireExpectedRate),
-        includeVendorName: Boolean(body.includeVendorName),
-        requireVendorName: Boolean(body.includeVendorName && body.requireVendorName),
-        includeNoticePeriod: Boolean(body.includeNoticePeriod),
-        requireNoticePeriod: Boolean(body.includeNoticePeriod && body.requireNoticePeriod),
-        includeLinkedinUrl: Boolean(body.includeLinkedinUrl),
-        requireLinkedinUrl: Boolean(body.includeLinkedinUrl && body.requireLinkedinUrl),
+        isVendorForm: Boolean(body.isVendorForm),
+        ...resolveStandardFormFlags(body),
         fieldWidths:
           body.fieldWidths && typeof body.fieldWidths === 'object' ? body.fieldWidths : undefined,
         fieldOrder: Array.isArray(body.fieldOrder) ? body.fieldOrder : undefined,
@@ -1610,7 +1626,14 @@ router.post(
         updatedAt: new Date().toISOString(),
       };
       const nextList = makeDefault
-        ? [...existing.map((f) => ({ ...f, isDefault: false })), created]
+        ? [
+            ...existing.map((f) =>
+              Boolean(f.isVendorForm) === Boolean(created.isVendorForm)
+                ? { ...f, isDefault: false }
+                : f
+            ),
+            created,
+          ]
         : [...existing, created];
       const saved = await saveApplicationForms(tenantId, nextList);
       res.status(201).json({ success: true, data: saved });
@@ -1639,26 +1662,6 @@ router.put(
         return res.status(400).json({ success: false, message: 'Form name is required.' });
       }
       const makeDefault = body.isDefault !== undefined ? Boolean(body.isDefault) : current.isDefault;
-      const includeCurrentTitle =
-        body.includeCurrentTitle !== undefined
-          ? Boolean(body.includeCurrentTitle)
-          : current.includeCurrentTitle;
-      const includeExpectedRate =
-        body.includeExpectedRate !== undefined
-          ? Boolean(body.includeExpectedRate)
-          : current.includeExpectedRate;
-      const includeVendorName =
-        body.includeVendorName !== undefined
-          ? Boolean(body.includeVendorName)
-          : current.includeVendorName;
-      const includeNoticePeriod =
-        body.includeNoticePeriod !== undefined
-          ? Boolean(body.includeNoticePeriod)
-          : current.includeNoticePeriod;
-      const includeLinkedinUrl =
-        body.includeLinkedinUrl !== undefined
-          ? Boolean(body.includeLinkedinUrl)
-          : current.includeLinkedinUrl;
 
       const updatedItem: ApplicationFormTemplate = {
         ...current,
@@ -1674,41 +1677,11 @@ router.put(
             ? sanitizePublicSummaryHtml(String(body.subheading || ''))
             : current.subheading,
         isDefault: makeDefault,
-        includeCurrentTitle,
-        requireCurrentTitle: Boolean(
-          includeCurrentTitle &&
-          (body.requireCurrentTitle !== undefined
-            ? body.requireCurrentTitle
-            : current.requireCurrentTitle)
-        ),
-        includeExpectedRate,
-        requireExpectedRate: Boolean(
-          includeExpectedRate &&
-          (body.requireExpectedRate !== undefined
-            ? body.requireExpectedRate
-            : current.requireExpectedRate)
-        ),
-        includeVendorName,
-        requireVendorName: Boolean(
-          includeVendorName &&
-          (body.requireVendorName !== undefined
-            ? body.requireVendorName
-            : current.requireVendorName)
-        ),
-        includeNoticePeriod,
-        requireNoticePeriod: Boolean(
-          includeNoticePeriod &&
-          (body.requireNoticePeriod !== undefined
-            ? body.requireNoticePeriod
-            : current.requireNoticePeriod)
-        ),
-        includeLinkedinUrl,
-        requireLinkedinUrl: Boolean(
-          includeLinkedinUrl &&
-          (body.requireLinkedinUrl !== undefined
-            ? body.requireLinkedinUrl
-            : current.requireLinkedinUrl)
-        ),
+        isVendorForm:
+          body.isVendorForm !== undefined
+            ? Boolean(body.isVendorForm)
+            : Boolean(current.isVendorForm),
+        ...resolveStandardFormFlags(body, current),
         fieldWidths:
           body.fieldWidths && typeof body.fieldWidths === 'object'
             ? body.fieldWidths
@@ -1725,7 +1698,9 @@ router.put(
 
       const nextList = existing.map((f, idx) => {
         if (idx === targetIdx) return updatedItem;
-        return makeDefault ? { ...f, isDefault: false } : f;
+        return makeDefault && Boolean(f.isVendorForm) === Boolean(updatedItem.isVendorForm)
+          ? { ...f, isDefault: false }
+          : f;
       });
       const saved = await saveApplicationForms(tenantId, nextList);
       res.json({ success: true, data: saved });
@@ -1743,14 +1718,21 @@ router.patch(
       const tenantId = req.user?.tenantId || 'squadpipe-agency';
       await planEnforcementService.assertFeatureEnabled(tenantId, 'customFormsEnabled');
       const existing = await getApplicationForms(tenantId);
-      if (!existing.some((f) => f.id === req.params.id)) {
+      const target = existing.find((f) => f.id === req.params.id);
+      if (!target) {
         return res.status(404).json({ success: false, message: 'Application form not found.' });
       }
-      const nextList = existing.map((f) => ({
-        ...f,
-        isDefault: f.id === req.params.id,
-        ...(f.id === req.params.id ? { updatedAt: new Date().toISOString() } : {}),
-      }));
+      const targetIsVendor = Boolean(target.isVendorForm);
+      const nextList = existing.map((f) => {
+        if (Boolean(f.isVendorForm) !== targetIsVendor) {
+          return f;
+        }
+        return {
+          ...f,
+          isDefault: f.id === req.params.id,
+          ...(f.id === req.params.id ? { updatedAt: new Date().toISOString() } : {}),
+        };
+      });
       const saved = await saveApplicationForms(tenantId, nextList);
       res.json({ success: true, data: saved });
     } catch (error: any) {

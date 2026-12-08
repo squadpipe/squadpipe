@@ -203,6 +203,17 @@ export interface ApplicationFormTemplate {
   heading: string;
   subheading: string;
   isDefault: boolean;
+  isVendorForm?: boolean;
+  includeResume?: boolean;
+  requireResume?: boolean;
+  includeFullName?: boolean;
+  requireFullName?: boolean;
+  includeEmail?: boolean;
+  requireEmail?: boolean;
+  includePhone?: boolean;
+  requirePhone?: boolean;
+  includeWorkAuth?: boolean;
+  requireWorkAuth?: boolean;
   includeCurrentTitle: boolean;
   requireCurrentTitle: boolean;
   includeExpectedRate: boolean;
@@ -218,6 +229,13 @@ export interface ApplicationFormTemplate {
   customFieldKeys: string[];
   customFields?: ApplicationFormCustomField[];
   updatedAt?: string;
+}
+
+export interface RequirementVendorPublicLink {
+  vendorId: string;
+  vendorName?: string;
+  token: string;
+  createdAt?: string;
 }
 
 export interface Requirement {
@@ -251,6 +269,10 @@ export interface Requirement {
   publicDescription?: string | null;
   rawEmailText?: string | null;
   publicFormTemplateId?: string | null;
+  publicVendorFormTemplateId?: string | null;
+  publicFormVendorId?: string | null;
+  publicVendorLinksEnabled?: boolean;
+  publicVendorLinks?: RequirementVendorPublicLink[];
   customFields?: Record<string, any>;
   createdAt?: string;
   updatedAt?: string;

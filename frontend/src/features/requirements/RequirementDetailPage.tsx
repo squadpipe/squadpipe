@@ -24,6 +24,7 @@ import {
   MapPin,
   MessageSquare,
   Pencil,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -32,6 +33,7 @@ import {
   User,
   UserPlus,
   UsersRound,
+  X,
 } from 'lucide-react';
 import { AiIcon } from '../../components/shared/AiBrand';
 import { apiClient, emitAppToast } from '../../config/api.config';
@@ -42,9 +44,12 @@ import {
   Candidate,
   RequirementSubmission,
   SubmissionNote,
+  Vendor,
 } from '../../types';
 import {
+  buildFormTemplateSelectConfig,
   DEFAULT_APPLICATION_FORMS,
+  resolveCategoryDefaultForm,
   summarizeFormTemplateFields,
 } from '../../utils/applicationForms';
 import { useCurrency } from '../../utils/currency';
@@ -60,6 +65,7 @@ import {
   getInitials,
   mapRequirementFromApi,
   mapSubmissionFromApi,
+  mapVendorFromApi,
 } from '../../utils/entityMappers';
 import {
   buildApplicantStageOptions,
@@ -101,6 +107,7 @@ import {
   CapabilityFitModal,
   EditRequirementModal,
   RequirementNotesModal,
+  SelectPartnerVendorsModal,
   getCapabilityBadgeStyle,
   hasEvaluatedFitScore,
 } from './RequirementDetailModals';
@@ -110,6 +117,7 @@ interface RequirementDetailPageProps {
   backLabel?: string;
   onBack: () => void;
   candidates: Candidate[];
+  vendors?: Vendor[];
   placements?: BillablePlacement[];
   rateMasked?: boolean;
   onAssignCandidate: (req: Requirement, candidate: Candidate) => void;
@@ -153,7 +161,7 @@ interface RequirementDetailPageProps {
 }
 
 type ApplicantFilterTab = 'All' | 'Active' | 'Interview' | 'Selected' | 'Placed' | 'Closed';
-type WorkspaceTab = 'applicants' | 'placed' | 'details';
+type WorkspaceTab = 'applicants' | 'placed' | 'details' | 'vendors';
 
 function isEndedPlacementStatus(status?: string | null): boolean {
   const lower = String(status || '').trim().toLowerCase();
@@ -250,6 +258,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
   backLabel = 'Back to Pipeline',
   onBack,
   candidates,
+  vendors = [],
   placements = [],
   rateMasked = false,
   onAssignCandidate,
@@ -328,10 +337,16 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
   const [isEditingPublicDesc, setIsEditingPublicDesc] = useState(false);
   const [draftPublicDesc, setDraftPublicDesc] = useState('');
   const [copiedPublicLink, setCopiedPublicLink] = useState(false);
+  const [copiedVendorId, setCopiedVendorId] = useState<string | null>(null);
+  const [copiedAllVendorLinks, setCopiedAllVendorLinks] = useState(false);
+  const [showVendorPickerModal, setShowVendorPickerModal] = useState(false);
+  const [vendorLinkSearch, setVendorLinkSearch] = useState('');
   const [publicFormError, setPublicFormError] = useState('');
   const [isOpeningPreview, setIsOpeningPreview] = useState(false);
   const [applicationForms, setApplicationForms] =
     useState<ApplicationFormTemplate[]>(DEFAULT_APPLICATION_FORMS);
+  const [fallbackVendors, setFallbackVendors] = useState<Vendor[]>([]);
+  const [isLoadingVendors, setIsLoadingVendors] = useState(false);
   const knownCandidatesRef = useRef<Map<string, Candidate>>(new Map());
   const notesTextareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -366,6 +381,10 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     setIsEditingPublicDesc(false);
     setDraftPublicDesc(requirement?.publicDescription || '');
     setCopiedPublicLink(false);
+    setCopiedVendorId(null);
+    setCopiedAllVendorLinks(false);
+    setShowVendorPickerModal(false);
+    setVendorLinkSearch('');
     setPublicFormError('');
   }, [requirement?.id]);
 
@@ -443,13 +462,47 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     };
   }, [workspaceTab]);
 
+  useEffect(() => {
+    if (vendors.length > 0) return;
+    if (workspaceTab !== 'details' && !showVendorPickerModal) return;
+
+    let active = true;
+    setIsLoadingVendors(true);
+    apiClient
+      .get('/vendors')
+      .then((res) => {
+        if (!active) return;
+        if (Array.isArray(res.data?.data)) {
+          setFallbackVendors(res.data.data.map(mapVendorFromApi));
+        }
+      })
+      .catch(() => {
+        // Keep empty list if request fails
+      })
+      .finally(() => {
+        if (active) setIsLoadingVendors(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [vendors.length, workspaceTab, showVendorPickerModal]);
+
+  const availableVendors = vendors.length > 0 ? vendors : fallbackVendors;
+
   const updatePublicFormConfig = async (payload: {
     enabled?: boolean;
     regenerateToken?: boolean;
     publicDescription?: string | null;
     publicFormTemplateId?: string | null;
-  }) => {
-    if (!effectiveRequirement || isUpdatingPublicForm) return;
+    publicVendorFormTemplateId?: string | null;
+    publicFormVendorId?: string | null;
+    publicVendorIds?: string[];
+    vendorLinksEnabled?: boolean;
+    regenerateVendorId?: string;
+    removeVendorId?: string;
+  }): Promise<boolean> => {
+    if (!effectiveRequirement || isUpdatingPublicForm) return false;
     setIsUpdatingPublicForm(true);
     setPublicFormError('');
     try {
@@ -465,22 +518,36 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
         if (payload.publicDescription !== undefined) {
           setIsEditingPublicDesc(false);
         }
+        return true;
       }
+      return false;
     } catch (err: any) {
       setPublicFormError(
         err?.response?.data?.message || err?.message || 'Failed to update public form settings.'
       );
+      return false;
     } finally {
       setIsUpdatingPublicForm(false);
     }
   };
 
   const publicFormEnabled = Boolean(effectiveRequirement?.publicFormEnabled);
+  const publicVendorLinksEnabled =
+    typeof effectiveRequirement?.publicVendorLinksEnabled === 'boolean'
+      ? effectiveRequirement.publicVendorLinksEnabled
+      : Boolean(
+          effectiveRequirement?.publicFormEnabled &&
+            Array.isArray(effectiveRequirement?.publicVendorLinks) &&
+            effectiveRequirement.publicVendorLinks.length > 0
+        );
   const publicFormToken = effectiveRequirement?.publicFormToken || '';
   const publicShareUrl =
     publicFormToken && typeof window !== 'undefined'
       ? `${window.location.origin}/apply/${publicFormToken}`
       : '';
+
+  const buildApplyUrl = (tok: string) =>
+    tok && typeof window !== 'undefined' ? `${window.location.origin}/apply/${tok}` : '';
 
   const handleCopyPublicLink = async () => {
     if (!publicShareUrl) return;
@@ -493,7 +560,23 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     }
   };
 
-  const handleOpenPublicFormPreview = async () => {
+  const handleCopyVendorLink = async (vendorId: string, url: string) => {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedVendorId(vendorId);
+      setTimeout(() => {
+        setCopiedVendorId((prev) => (prev === vendorId ? null : prev));
+      }, 2000);
+    } catch {
+      setPublicFormError('Could not copy vendor link automatically.');
+    }
+  };
+
+  const handleOpenPublicFormPreview = async (options?: {
+    templateId?: string;
+    vendorToken?: string;
+  }) => {
     if (!effectiveRequirement || isOpeningPreview) return;
     setIsOpeningPreview(true);
     setPublicFormError('');
@@ -508,7 +591,10 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     try {
       const res = await apiClient.post(
         `/requirements/${effectiveRequirement.id}/public-form-preview`,
-        { templateId: activeApplicationForm.id }
+        {
+          templateId: options?.templateId || activeDirectForm.id,
+          ...(options?.vendorToken ? { vendorToken: options.vendorToken } : {}),
+        }
       );
       const data = res.data?.data;
       if (data?.requirement) {
@@ -936,21 +1022,111 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     ([k, v]) => !k.startsWith('_') && v !== null && v !== undefined && String(v).trim() !== ''
   );
 
-  const defaultApplicationForm =
-    applicationForms.find((f) => f.isDefault) || applicationForms[0] || DEFAULT_APPLICATION_FORMS[0];
-  const explicitFormId =
+  const directForms = useMemo(
+    () => applicationForms.filter((f) => !f.isVendorForm),
+    [applicationForms]
+  );
+  const vendorForms = useMemo(
+    () => applicationForms.filter((f) => Boolean(f.isVendorForm)),
+    [applicationForms]
+  );
+  const defaultDirectForm = resolveCategoryDefaultForm(applicationForms, false);
+  const defaultVendorForm = resolveCategoryDefaultForm(applicationForms, true);
+
+  const rawDirectFormId =
     reqView.publicFormTemplateId ||
     (reqView.customFields && typeof reqView.customFields === 'object'
       ? reqView.customFields._publicFormTemplateId || ''
       : '');
-  const activeApplicationForm =
-    (explicitFormId ? applicationForms.find((f) => f.id === explicitFormId) : undefined) ||
-    defaultApplicationForm;
-  const activeFormFieldChips = summarizeFormTemplateFields(activeApplicationForm);
+  const matchedDirectForm = rawDirectFormId
+    ? directForms.find((f) => f.id === rawDirectFormId)
+    : undefined;
+  const directFormSelect = buildFormTemplateSelectConfig(
+    directForms,
+    defaultDirectForm,
+    matchedDirectForm?.id
+  );
+  const activeDirectForm = matchedDirectForm || defaultDirectForm;
+
+  const rawVendorFormId =
+    reqView.publicVendorFormTemplateId ||
+    (reqView.customFields && typeof reqView.customFields === 'object'
+      ? reqView.customFields._publicVendorFormTemplateId || ''
+      : '') ||
+    (rawDirectFormId && vendorForms.some((f) => f.id === rawDirectFormId)
+      ? rawDirectFormId
+      : '');
+  const matchedVendorForm = rawVendorFormId
+    ? vendorForms.find((f) => f.id === rawVendorFormId)
+    : undefined;
+  const vendorFormSelect = buildFormTemplateSelectConfig(
+    vendorForms,
+    defaultVendorForm,
+    matchedVendorForm?.id
+  );
+  const activeVendorForm = matchedVendorForm || defaultVendorForm;
+
+  const explicitVendorId =
+    reqView.publicFormVendorId ||
+    (reqView.customFields && typeof reqView.customFields === 'object'
+      ? reqView.customFields._publicFormVendorId || ''
+      : '');
+  const sortedVendors = useMemo(
+    () => [...availableVendors].sort((a, b) => a.name.localeCompare(b.name)),
+    [availableVendors]
+  );
+  const selectedFormVendor = explicitVendorId
+    ? availableVendors.find((v) => v.id === explicitVendorId) || null
+    : null;
+  const rawVendorLinks = Array.isArray(reqView.publicVendorLinks)
+    ? reqView.publicVendorLinks
+    : reqView.customFields &&
+        typeof reqView.customFields === 'object' &&
+        Array.isArray(reqView.customFields._publicVendorLinks)
+      ? reqView.customFields._publicVendorLinks
+      : [];
+  const resolvedVendorLinks = rawVendorLinks
+    .filter((item: any) => item && item.vendorId && item.token)
+    .map((item: any) => {
+      const matched = availableVendors.find((v) => v.id === item.vendorId);
+      return {
+        vendorId: String(item.vendorId),
+        vendorName: matched?.name || String(item.vendorName || 'Partner Vendor'),
+        location: matched?.location || '',
+        token: String(item.token),
+      };
+    });
+  const existingLinkVendorIds = resolvedVendorLinks.map((l) => l.vendorId);
+  const modalInitialVendorIds =
+    existingLinkVendorIds.length > 0
+      ? existingLinkVendorIds
+      : explicitVendorId
+        ? [explicitVendorId]
+        : [];
+  const filteredVendorLinks = vendorLinkSearch.trim()
+    ? resolvedVendorLinks.filter((l) =>
+        `${l.vendorName} ${l.location}`
+          .toLowerCase()
+          .includes(vendorLinkSearch.trim().toLowerCase())
+      )
+    : resolvedVendorLinks;
+  const directFormFieldChips = summarizeFormTemplateFields(activeDirectForm);
+  const vendorFormFieldChips = summarizeFormTemplateFields(activeVendorForm);
   const onlineSubmissions = submissions.filter((s) => s.intakeSource === 'PUBLIC_FORM');
-  const onlineActiveCount = onlineSubmissions.filter(
-    (s) => s.stage.trim().toLowerCase() !== 'closed'
-  ).length;
+  const onlineDirectSubmissions = onlineSubmissions.filter((s) => !s.submittedVendorName);
+  const onlineVendorSubmissions = onlineSubmissions.filter((s) => Boolean(s.submittedVendorName));
+  const vendorSubmissionCounts = useMemo(() => {
+    const counts = new Map<string, { name: string; count: number }>();
+    for (const sub of onlineVendorSubmissions) {
+      const rawName = String(sub.submittedVendorName || '').trim();
+      if (!rawName) continue;
+      const key = rawName.toLowerCase();
+      const prev = counts.get(key);
+      if (prev) prev.count += 1;
+      else counts.set(key, { name: rawName, count: 1 });
+    }
+    return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [onlineVendorSubmissions]);
 
   const generateDefaultPublicSummary = () =>
     buildClientSafeSummaryHtml({
@@ -1446,7 +1622,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     );
   };
 
-  const reqTabs: Array<DetailTabItem<'applicants' | 'placed' | 'details'>> = [
+  const reqTabs: Array<DetailTabItem<WorkspaceTab>> = [
     {
       id: 'applicants',
       label: 'Applicants pipeline',
@@ -1461,10 +1637,23 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
     },
     {
       id: 'details',
-      label: 'Job scope & apply link',
+      label: 'Direct apply & scope',
       icon: Globe,
       badge: publicFormEnabled ? 'Live' : undefined,
       badgeTone: publicFormEnabled ? 'emerald' : undefined,
+    },
+    {
+      id: 'vendors',
+      label: 'Vendor links',
+      icon: Building2,
+      badge:
+        publicVendorLinksEnabled && resolvedVendorLinks.length > 0
+          ? `${resolvedVendorLinks.length} Live`
+          : resolvedVendorLinks.length > 0
+            ? resolvedVendorLinks.length
+            : undefined,
+      badgeTone:
+        publicVendorLinksEnabled && resolvedVendorLinks.length > 0 ? 'emerald' : 'neutral',
     },
   ];
 
@@ -1795,11 +1984,19 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setWorkspaceTab('details')}
+                      onClick={() => handleWorkspaceTabChange('details')}
                       className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <Link2 className="w-3.5 h-3.5" />
-                      <span>Configure Public Form</span>
+                      <span>Configure Direct Apply</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleWorkspaceTabChange('vendors')}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>Configure Vendor Links</span>
                     </button>
                   </div>
                 </div>
@@ -2315,189 +2512,16 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
         </div>
       )}
 
-      {/* TAB 3: Job Scope & Apply Link */}
-      {workspaceTab === 'details' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 space-y-5">
-            {/* Card 1: Public Job Application Link & Attached Form Template */}
-            <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
-              <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-3">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <Link2 className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="font-bold text-[#0e100f] text-sm">
-                        Public Job Application Link
-                      </h2>
-                      <StatusBadge
-                        label={publicFormEnabled ? 'Live & Accepting CVs' : 'Link Disabled'}
-                        tone={publicFormEnabled ? 'emerald' : 'slate'}
-                        size="xs"
-                      />
-                    </div>
-                    <p className="text-[11px] text-[#7c817f] mt-0.5">
-                      Share a client-safe application link for candidates or partner vendors to submit resumes directly into {reqView.code}.
-                    </p>
-                  </div>
-                </div>
+      {/* TAB 3 & 4 Shared Helpers + Separated Direct Apply & Vendor Links Workspaces */}
+      {(workspaceTab === 'details' || workspaceTab === 'vendors') &&
+        (() => {
+          const isVendorTab = workspaceTab === 'vendors';
+          const scopedSubs = isVendorTab ? onlineVendorSubmissions : onlineDirectSubmissions;
+          const scopedActiveCount = scopedSubs.filter(
+            (s) => s.stage.trim().toLowerCase() !== 'closed'
+          ).length;
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={publicFormEnabled}
-                  aria-label="Toggle public CV form"
-                  disabled={isUpdatingPublicForm}
-                  onClick={() => updatePublicFormConfig({ enabled: !publicFormEnabled })}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${publicFormEnabled ? 'bg-emerald-600' : 'bg-[#d5d4ce]'
-                    }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${publicFormEnabled ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                  />
-                </button>
-              </div>
-
-              <div className="p-5 space-y-4">
-                {publicFormEnabled && publicShareUrl ? (
-                  <div className="space-y-2.5">
-                    <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                      <input
-                        type="text"
-                        readOnly
-                        value={publicShareUrl}
-                        aria-label="Shareable public application link"
-                        onClick={(e) => (e.target as HTMLInputElement).select()}
-                        className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-[#d5d4ce] bg-[#fafaf8] text-xs text-[#0e100f] font-mono focus:outline-none focus:border-[#0f5c56]"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCopyPublicLink}
-                        title="Copy Form Link"
-                        className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0 transition-colors"
-                      >
-                        {copiedPublicLink ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            <span className="text-emerald-700">Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copy Link</span>
-                          </>
-                        )}
-                      </button>
-                      <a
-                        href={`/apply/${publicFormToken}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs inline-flex items-center gap-1.5 flex-shrink-0 transition-colors"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Open Form</span>
-                      </a>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="inline-flex items-center gap-1.5 text-[#7c817f]">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>Client company name, contact emails, and internal rates are never exposed.</span>
-                      </span>
-                      <button
-                        type="button"
-                        disabled={isUpdatingPublicForm}
-                        onClick={() =>
-                          updatePublicFormConfig({ enabled: true, regenerateToken: true })
-                        }
-                        className="inline-flex items-center gap-1 text-[#7c817f] hover:text-[#0e100f] font-semibold cursor-pointer disabled:opacity-50 shrink-0"
-                      >
-                        <RefreshCw
-                          className={`w-3 h-3 ${isUpdatingPublicForm ? 'animate-spin' : ''}`}
-                        />
-                        <span>Regenerate Link</span>
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-3.5 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-[#555958] leading-relaxed">
-                      Turn on the link above to create a shareable application page for candidates and partner vendors.
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isUpdatingPublicForm}
-                      onClick={() => updatePublicFormConfig({ enabled: true })}
-                      className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs shrink-0 cursor-pointer disabled:opacity-50"
-                    >
-                      Enable Link Now
-                    </button>
-                  </div>
-                )}
-
-                {/* Attached Application Form Template Selector (Compact Single Row) */}
-                <div className="pt-3.5 border-t border-[#eeede7] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-[#0e100f]">Attached Application Form</span>
-                      <StatusBadge
-                        tone={explicitFormId ? 'brand' : 'emerald'}
-                        shape="rounded"
-                        size="xs"
-                        label={explicitFormId ? 'Custom Template' : 'Default Form'}
-                      />
-                    </div>
-                    <p className="text-[11px] text-[#7c817f] mt-0.5">
-                      {activeApplicationForm.name} &middot; {activeFormFieldChips.length} fields ({activeFormFieldChips.filter((c) => c.required).length} required)
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
-                    <div className="flex-1 sm:min-w-[20rem] lg:w-[22rem]">
-                      <CustomSelect
-                        value={explicitFormId || ''}
-                        onChange={(val) =>
-                          updatePublicFormConfig({ publicFormTemplateId: val || null })
-                        }
-                        ariaLabel="Select attached application form template"
-                        size="sm"
-                        minMenuWidth={340}
-                        options={[
-                          {
-                            value: '',
-                            label: `Default: ${defaultApplicationForm.name}`,
-                          },
-                          ...applicationForms.map((f) => ({
-                            value: f.id,
-                            label: `${f.name}${f.isDefault ? ' (Default)' : ''}`,
-                          })),
-                        ]}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isOpeningPreview}
-                      onClick={() => void handleOpenPublicFormPreview()}
-                      title="Open live application form preview in a new tab"
-                      className="h-9 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#eef7f5] hover:border-[#0f5c56]/40 text-[#0e100f] hover:text-[#0f5c56] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-60"
-                    >
-                      {isOpeningPreview ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Eye className="w-3.5 h-3.5" />
-                      )}
-                      <span>{isOpeningPreview ? 'Opening...' : 'Preview'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {publicFormError && (
-                  <div className="text-xs text-rose-600 font-medium">{publicFormError}</div>
-                )}
-              </div>
-            </div>
-
-            {/* Card 2: Role Scope & Public Summary (Clean Requirement Summary, No Redundant Header Box) */}
+          const roleScopeCard = (
             <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
               <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2.5">
@@ -2505,7 +2529,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                   <div>
                     <h3 className="font-bold text-[#0e100f]">Role Scope &amp; Public Summary</h3>
                     <p className="text-[11px] text-[#7c817f]">
-                      Client-safe requirement summary shown on the left side of the public application page.
+                      Client-safe requirement summary shown on both direct apply and partner vendor application pages.
                     </p>
                   </div>
                 </div>
@@ -2552,7 +2576,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                       maxHeight={360}
                       disabled={isUpdatingPublicForm}
                       ariaLabel="Role Scope & Public Summary Editor"
-                      placeholder="Brief client-safe role scope shown on the public application page (never includes internal rates or client contact details)..."
+                      placeholder="Brief client-safe role scope shown on public application pages (never includes internal rates or client contact details)..."
                     />
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <button
@@ -2591,33 +2615,37 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                 )}
               </div>
             </div>
-          </div>
+          );
 
-          <aside className="lg:col-span-4 space-y-4">
+          const submissionsSidebarCard = (
             <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
               <div className="px-5 py-3.5 border-b border-[#eeede7] bg-white flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  {isVendorTab ? (
+                    <Building2 className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  ) : (
+                    <Globe className="w-3.5 h-3.5 text-[#0f5c56]" />
+                  )}
                   <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
-                    Submitted Applications
+                    {isVendorTab ? 'Vendor Submissions' : 'Direct Applications'}
                   </h3>
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold font-mono bg-[#f5f4f0] text-[#0e100f] border border-[#e8e7e2]">
-                  {publicIntakeCount} Total &middot; {onlineActiveCount} Active
+                  {scopedSubs.length} Total &middot; {scopedActiveCount} Active
                 </span>
               </div>
 
               <div className="p-4 space-y-3.5">
-                {onlineSubmissions.length > 0 ? (
+                {scopedSubs.length > 0 ? (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
                       <span>Latest 5 Submissions</span>
                       <span>
-                        {Math.min(5, onlineSubmissions.length)} of {onlineSubmissions.length}
+                        {Math.min(5, scopedSubs.length)} of {scopedSubs.length}
                       </span>
                     </div>
                     <div className="divide-y divide-[#eeede7] rounded-xl border border-[#eeede7] overflow-hidden">
-                      {onlineSubmissions.slice(0, 5).map((sub) => {
+                      {scopedSubs.slice(0, 5).map((sub) => {
                         const matchedCand = resolveCandidateForSubmission(sub);
                         return (
                           <div
@@ -2626,7 +2654,7 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                               if (matchedCand) {
                                 onOpenResumePreview(matchedCand);
                               } else {
-                                setWorkspaceTab('applicants');
+                                handleWorkspaceTabChange('applicants');
                               }
                             }}
                             className="px-3 py-2.5 bg-white hover:bg-[#fafaf8] flex items-center justify-between gap-2 cursor-pointer transition-colors"
@@ -2659,71 +2687,695 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
                   </div>
                 ) : (
                   <div className="py-4 px-3 rounded-xl bg-[#fafaf8] border border-dashed border-[#d5d4ce] text-center text-[11px] text-[#7c817f] leading-relaxed">
-                    No public link applications yet. Resumes submitted through the public link will appear here (latest 5 shown).
+                    {isVendorTab
+                      ? 'No partner vendor applications yet. CVs submitted through unique vendor links appear here.'
+                      : 'No direct apply submissions yet. Resumes submitted through the direct apply link appear here.'}
                   </div>
                 )}
 
                 <button
                   type="button"
-                  onClick={() => setWorkspaceTab('applicants')}
+                  onClick={() => handleWorkspaceTabChange('applicants')}
                   className="w-full h-9 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs cursor-pointer transition-colors"
                 >
                   View All in Applicants Pipeline &rarr;
                 </button>
               </div>
             </div>
+          );
 
-            {customFieldEntries.length > 0 && (
-              <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3 text-xs">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
-                  Custom Attributes
-                </h3>
-                <dl className="space-y-2.5">
-                  {customFieldEntries.map(([k, v]) => {
-                    const strVal = String(v);
-                    if (isHtmlContent(strVal)) {
-                      return (
-                        <div key={k} className="space-y-1">
-                          <dt className="text-[#7c817f] font-medium capitalize">
-                            {k.replace(/_/g, ' ')}
-                          </dt>
-                          <dd>
-                            <RichTextDisplay
-                              content={strVal}
-                              className="text-xs text-[#555958] bg-[#fafaf8] border border-[#eeede7] rounded-xl p-2.5"
+          return (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-8 space-y-5">
+                {!isVendorTab ? (
+                  /* Direct Candidate Application Link Card */
+                  <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+                    <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <Link2 className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h2 className="font-bold text-[#0e100f] text-sm">
+                              Direct Candidate Apply Link
+                            </h2>
+                            <StatusBadge
+                              label={publicFormEnabled ? 'Live & Accepting CVs' : 'Link Disabled'}
+                              tone={publicFormEnabled ? 'emerald' : 'slate'}
+                              size="xs"
                             />
-                          </dd>
+                          </div>
+                          <p className="text-[11px] text-[#7c817f] mt-0.5">
+                            Share this client-safe link for direct candidates applying to {reqView.code}. Partner vendor links live in the separate Vendor Links tab.
+                          </p>
                         </div>
-                      );
-                    }
-                    return (
-                      <div key={k} className="flex items-start justify-between gap-2">
-                        <dt className="text-[#7c817f] font-medium capitalize shrink-0">
-                          {k.replace(/_/g, ' ')}
-                        </dt>
-                        <dd className="text-[#0e100f] font-medium text-right min-w-0 [overflow-wrap:anywhere]">
-                          {/^https?:\/\/\S+$/i.test(strVal.trim()) ? (
-                            <a
-                              href={strVal.trim()}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[#0f5c56] hover:underline"
-                            >
-                              {strVal.trim()}
-                            </a>
-                          ) : (
-                            strVal
-                          )}
-                        </dd>
                       </div>
-                    );
-                  })}
-                </dl>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={publicFormEnabled}
+                        aria-label="Toggle direct apply link"
+                        disabled={isUpdatingPublicForm}
+                        onClick={() => updatePublicFormConfig({ enabled: !publicFormEnabled })}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
+                          publicFormEnabled ? 'bg-emerald-600' : 'bg-[#d5d4ce]'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                            publicFormEnabled ? 'translate-x-6' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    <div className="p-5 space-y-4">
+                      {/* Direct Apply Form Template Selector */}
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-[#0e100f]">Direct Apply Form</span>
+                            <StatusBadge
+                              tone={directFormSelect.isCustomOverride ? 'brand' : 'emerald'}
+                              shape="rounded"
+                              size="xs"
+                              label={
+                                directFormSelect.isCustomOverride
+                                  ? 'Custom Template'
+                                  : 'Default Direct Form'
+                              }
+                            />
+                          </div>
+                          <p className="text-[11px] text-[#7c817f] mt-0.5">
+                            {activeDirectForm.name} &middot; {directFormFieldChips.length} fields ({directFormFieldChips.filter((c) => c.required).length} required)
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                          <div className="flex-1 sm:min-w-[20rem] lg:w-[22rem]">
+                            <CustomSelect
+                              value={directFormSelect.selectedValue}
+                              onChange={(val) => {
+                                void updatePublicFormConfig({
+                                  publicFormTemplateId: val || null,
+                                });
+                              }}
+                              ariaLabel="Select direct apply form template"
+                              size="sm"
+                              minMenuWidth={340}
+                              options={directFormSelect.options}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isOpeningPreview}
+                            onClick={() =>
+                              void handleOpenPublicFormPreview({
+                                templateId: activeDirectForm.id,
+                              })
+                            }
+                            title="Open live direct apply form preview in a new tab"
+                            className="h-9 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#eef7f5] hover:border-[#0f5c56]/40 text-[#0e100f] hover:text-[#0f5c56] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                          >
+                            {isOpeningPreview ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Eye className="w-3.5 h-3.5" />
+                            )}
+                            <span>{isOpeningPreview ? 'Opening...' : 'Preview'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="pt-4 border-t border-[#eeede7]">
+                        {publicFormEnabled && publicShareUrl ? (
+                          <div className="space-y-2.5">
+                            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                              <input
+                                type="text"
+                                readOnly
+                                value={publicShareUrl}
+                                aria-label="Shareable direct application link"
+                                onClick={(e) => (e.target as HTMLInputElement).select()}
+                                className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-[#d5d4ce] bg-[#fafaf8] text-xs text-[#0e100f] font-mono focus:outline-none focus:border-[#0f5c56]"
+                              />
+                              <button
+                                type="button"
+                                onClick={handleCopyPublicLink}
+                                title="Copy Direct Link"
+                                className="h-9 px-4 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0 transition-colors"
+                              >
+                                {copiedPublicLink ? (
+                                  <>
+                                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                    <span className="text-emerald-700">Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3.5 h-3.5" />
+                                    <span>Copy Link</span>
+                                  </>
+                                )}
+                              </button>
+                              <a
+                                href={`/apply/${publicFormToken}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="h-9 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs inline-flex items-center gap-1.5 flex-shrink-0 transition-colors"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>Open Form</span>
+                              </a>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="inline-flex items-center gap-1.5 text-[#7c817f]">
+                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                <span>
+                                  Client company name, contact emails, and internal rates are never exposed.
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isUpdatingPublicForm}
+                                onClick={() =>
+                                  updatePublicFormConfig({ enabled: true, regenerateToken: true })
+                                }
+                                className="inline-flex items-center gap-1 text-[#7c817f] hover:text-[#0e100f] font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                              >
+                                <RefreshCw
+                                  className={`w-3 h-3 ${isUpdatingPublicForm ? 'animate-spin' : ''}`}
+                                />
+                                <span>Regenerate Link</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-3.5 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="text-[#555958] leading-relaxed">
+                              Turn on the link above to create a shareable application page for direct candidates.
+                            </div>
+                            <button
+                              type="button"
+                              disabled={isUpdatingPublicForm}
+                              onClick={() => updatePublicFormConfig({ enabled: true })}
+                              className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                            >
+                              Enable Link Now
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {publicFormError && (
+                        <div className="text-xs text-rose-600 font-medium">{publicFormError}</div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  /* Partner Vendor Links Card */
+                  <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow overflow-hidden text-xs">
+                    <div className="px-6 py-4 border-b border-[#eeede7] bg-white flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <Building2 className="w-4 h-4 text-[#0f5c56] shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h2 className="font-bold text-[#0e100f] text-sm">
+                              Partner Vendor Submittal Links
+                            </h2>
+                            <StatusBadge
+                              label={
+                                publicVendorLinksEnabled
+                                  ? 'Live & Accepting Vendor CVs'
+                                  : 'Vendor Links Disabled'
+                              }
+                              tone={publicVendorLinksEnabled ? 'emerald' : 'slate'}
+                              size="xs"
+                            />
+                          </div>
+                          <p className="text-[11px] text-[#7c817f] mt-0.5">
+                            Pick partner staffing vendors and attach a Vendor Form. Each vendor receives a dedicated multi-CV upload link locked to their agency.
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={publicVendorLinksEnabled}
+                        aria-label="Toggle partner vendor links"
+                        disabled={isUpdatingPublicForm}
+                        onClick={() =>
+                          updatePublicFormConfig({ vendorLinksEnabled: !publicVendorLinksEnabled })
+                        }
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
+                          publicVendorLinksEnabled ? 'bg-emerald-600' : 'bg-[#d5d4ce]'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                            publicVendorLinksEnabled ? 'translate-x-6' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    <div className="p-5 space-y-4">
+                      {/* Step 1: Attached Vendor Form Selector */}
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-[#0e100f]">Vendor Submittal Form</span>
+                            <StatusBadge
+                              tone={vendorFormSelect.isCustomOverride ? 'brand' : 'amber'}
+                              shape="rounded"
+                              size="xs"
+                              label={
+                                vendorFormSelect.isCustomOverride
+                                  ? 'Custom Vendor Form'
+                                  : 'Default Vendor Form'
+                              }
+                            />
+                          </div>
+                          <p className="text-[11px] text-[#7c817f] mt-0.5">
+                            {activeVendorForm.name} &middot; {vendorFormFieldChips.length} fields ({vendorFormFieldChips.filter((c) => c.required).length} required)
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                          <div className="flex-1 sm:min-w-[20rem] lg:w-[22rem]">
+                            <CustomSelect
+                              value={vendorFormSelect.selectedValue}
+                              onChange={(val) => {
+                                void updatePublicFormConfig({
+                                  publicVendorFormTemplateId: val || null,
+                                });
+                              }}
+                              ariaLabel="Select vendor submittal form template"
+                              size="sm"
+                              minMenuWidth={340}
+                              options={vendorFormSelect.options}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isOpeningPreview}
+                            onClick={() =>
+                              void handleOpenPublicFormPreview({
+                                templateId: activeVendorForm.id,
+                                vendorToken: resolvedVendorLinks[0]?.token,
+                              })
+                            }
+                            title="Open live vendor form preview in a new tab"
+                            className="h-9 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#eef7f5] hover:border-[#0f5c56]/40 text-[#0e100f] hover:text-[#0f5c56] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                          >
+                            {isOpeningPreview ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Eye className="w-3.5 h-3.5" />
+                            )}
+                            <span>{isOpeningPreview ? 'Opening...' : 'Preview'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Step 2: Multi-Vendor Unique Links Manager */}
+                      <div className="pt-4 border-t border-[#eeede7] space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Link2 className="w-3.5 h-3.5 text-[#0f5c56] shrink-0" />
+                              <span className="font-bold text-[#0e100f]">
+                                Partner Vendor Unique Links
+                              </span>
+                              <StatusBadge
+                                tone={resolvedVendorLinks.length > 0 ? 'emerald' : 'amber'}
+                                shape="rounded"
+                                size="xs"
+                                label={
+                                  resolvedVendorLinks.length > 0
+                                    ? `${resolvedVendorLinks.length} Unique ${resolvedVendorLinks.length === 1 ? 'Link' : 'Links'}`
+                                    : 'Select Vendors'
+                                }
+                              />
+                            </div>
+                            <p className="text-[11px] text-[#7c817f] mt-0.5">
+                              Select as many vendors as you want — each vendor gets a unique multi-CV link that automatically attaches uploaded consultants to them.
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {publicVendorLinksEnabled && resolvedVendorLinks.length >= 2 && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const formatted = resolvedVendorLinks
+                                    .map((l) => `${l.vendorName}: ${buildApplyUrl(l.token)}`)
+                                    .join('\n');
+                                  try {
+                                    await navigator.clipboard.writeText(formatted);
+                                    setCopiedAllVendorLinks(true);
+                                    setTimeout(() => setCopiedAllVendorLinks(false), 2000);
+                                  } catch {
+                                    setPublicFormError('Could not copy all vendor links automatically.');
+                                  }
+                                }}
+                                className="h-8 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                {copiedAllVendorLinks ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-emerald-600" />
+                                    <span className="text-emerald-700">Copied All</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    <span>Copy All</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isUpdatingPublicForm}
+                              onClick={() => setShowVendorPickerModal(true)}
+                              className="h-8 px-3.5 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>
+                                {resolvedVendorLinks.length > 0
+                                  ? `Select / Manage Vendors (${resolvedVendorLinks.length})`
+                                  : 'Select Vendors'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {resolvedVendorLinks.length === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowVendorPickerModal(true)}
+                            className="w-full text-left p-4 rounded-xl border border-dashed border-[#d5d4ce] hover:border-[#0f5c56] bg-[#fafaf8] hover:bg-[#eef7f5]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors cursor-pointer group"
+                          >
+                            <div className="space-y-0.5">
+                              <div className="font-semibold text-[#0e100f] group-hover:text-[#0f5c56] transition-colors">
+                                {selectedFormVendor
+                                  ? `${selectedFormVendor.name} was previously attached — generate unique vendor links`
+                                  : 'No partner vendors selected yet'}
+                              </div>
+                              <p className="text-[11px] text-[#7c817f]">
+                                {sortedVendors.length === 0
+                                  ? 'Add partner vendors under Vendors first, then select them here.'
+                                  : 'Click to open the vendor selector popup and pick one or more vendors.'}
+                              </p>
+                            </div>
+                            <span className="h-8 px-3.5 rounded-full border border-[#d5d4ce] group-hover:border-[#0f5c56] bg-white text-[#0e100f] group-hover:text-[#0f5c56] font-semibold text-[11px] inline-flex items-center gap-1.5 shrink-0 transition-colors">
+                              <Building2 className="w-3.5 h-3.5" />
+                              <span>Choose Vendors</span>
+                            </span>
+                          </button>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {resolvedVendorLinks.length >= 4 && (
+                              <div className="relative">
+                                <Search className="w-3.5 h-3.5 text-[#7c817f] absolute left-3 top-1/2 -translate-y-1/2" />
+                                <input
+                                  type="text"
+                                  value={vendorLinkSearch}
+                                  onChange={(e) => setVendorLinkSearch(e.target.value)}
+                                  placeholder={`Filter ${resolvedVendorLinks.length} selected vendors...`}
+                                  className="w-full h-8 pl-8 pr-8 rounded-xl border border-[#d5d4ce] bg-[#fafaf8] focus:bg-white text-xs text-[#0e100f] placeholder:text-[#7c817f] focus:border-[#0f5c56] focus:outline-none transition-colors"
+                                />
+                                {vendorLinkSearch && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setVendorLinkSearch('')}
+                                    aria-label="Clear vendor links filter"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7c817f] hover:text-[#0e100f] cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="rounded-xl border border-[#e8e7e2] bg-white overflow-hidden">
+                              <div className="max-h-[320px] overflow-y-auto divide-y divide-[#eeede7]">
+                                {filteredVendorLinks.length === 0 ? (
+                                  <div className="py-6 text-center text-[11px] text-[#7c817f]">
+                                    No selected vendors match &ldquo;{vendorLinkSearch.trim()}&rdquo;.
+                                  </div>
+                                ) : (
+                                  filteredVendorLinks.map((vLink) => {
+                                    const vendorUrl = buildApplyUrl(vLink.token);
+                                    const initials =
+                                      vLink.vendorName
+                                        .split(/\s+/)
+                                        .filter(Boolean)
+                                        .slice(0, 2)
+                                        .map((p) => p[0])
+                                        .join('')
+                                        .toUpperCase() || 'V';
+                                    const isCopied = copiedVendorId === vLink.vendorId;
+
+                                    return (
+                                      <div
+                                        key={vLink.vendorId}
+                                        className="px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 hover:bg-[#fafaf8] transition-colors"
+                                      >
+                                        <div className="min-w-0 flex items-center gap-2.5 lg:w-[32%] shrink-0">
+                                          <span className="w-7 h-7 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] text-[10px] font-bold flex items-center justify-center shrink-0">
+                                            {initials}
+                                          </span>
+                                          <div className="min-w-0">
+                                            <div className="font-semibold text-[#0e100f] text-xs truncate">
+                                              {vLink.vendorName}
+                                            </div>
+                                            {vLink.location && (
+                                              <div className="text-[11px] text-[#7c817f] truncate">
+                                                {vLink.location}
+                                              </div>
+                                            )}
+                                          </div>
+                                        </div>
+
+                                        <div className="flex-1 min-w-0">
+                                          {publicVendorLinksEnabled ? (
+                                            <input
+                                              type="text"
+                                              readOnly
+                                              value={vendorUrl}
+                                              aria-label={`Unique application link for ${vLink.vendorName}`}
+                                              onClick={(e) => (e.target as HTMLInputElement).select()}
+                                              className="w-full h-8 px-2.5 rounded-lg border border-[#e8e7e2] bg-[#fafaf8] text-[11px] font-mono text-[#0e100f] focus:outline-none focus:border-[#0f5c56]"
+                                            />
+                                          ) : (
+                                            <div className="h-8 px-2.5 rounded-lg border border-[#eeede7] bg-[#fafaf8] flex items-center text-[11px] text-[#7c817f]">
+                                              Turn on Vendor Links above to activate this URL
+                                            </div>
+                                          )}
+                                        </div>
+
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          {publicVendorLinksEnabled ? (
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  void handleCopyVendorLink(vLink.vendorId, vendorUrl)
+                                                }
+                                                className="h-8 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                              >
+                                                {isCopied ? (
+                                                  <>
+                                                    <Check className="w-3 h-3 text-emerald-600" />
+                                                    <span className="text-emerald-700">Copied</span>
+                                                  </>
+                                                ) : (
+                                                  <>
+                                                    <Copy className="w-3 h-3" />
+                                                    <span>Copy</span>
+                                                  </>
+                                                )}
+                                              </button>
+                                              <a
+                                                href={`/apply/${vLink.token}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                title={`Open form for ${vLink.vendorName}`}
+                                                className="h-8 px-3 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-[11px] inline-flex items-center gap-1 transition-colors"
+                                              >
+                                                <ExternalLink className="w-3 h-3" />
+                                                <span>Open</span>
+                                              </a>
+                                            </>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              disabled={isOpeningPreview}
+                                              onClick={() =>
+                                                void handleOpenPublicFormPreview({
+                                                  templateId: activeVendorForm.id,
+                                                  vendorToken: vLink.token,
+                                                })
+                                              }
+                                              className="h-8 px-3 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#eef7f5] text-[#0e100f] hover:text-[#0f5c56] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                                            >
+                                              <Eye className="w-3 h-3" />
+                                              <span>Preview</span>
+                                            </button>
+                                          )}
+
+                                          <button
+                                            type="button"
+                                            disabled={isUpdatingPublicForm}
+                                            onClick={() =>
+                                              void updatePublicFormConfig({
+                                                regenerateVendorId: vLink.vendorId,
+                                              })
+                                            }
+                                            title={`Regenerate unique link for ${vLink.vendorName}`}
+                                            className="h-8 w-8 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#555958] hover:text-[#0e100f] inline-flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
+                                          >
+                                            <RefreshCw className="w-3 h-3" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={isUpdatingPublicForm}
+                                            onClick={() =>
+                                              void updatePublicFormConfig({
+                                                removeVendorId: vLink.vendorId,
+                                              })
+                                            }
+                                            title={`Remove ${vLink.vendorName} from this requirement`}
+                                            className="h-8 w-8 rounded-full border border-[#d5d4ce] bg-white hover:bg-rose-50 hover:border-rose-200 text-[#7c817f] hover:text-rose-600 inline-flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
+                                          >
+                                            <X className="w-3.5 h-3.5" />
+                                          </button>
+                                        </div>
+                                      </div>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            </div>
+
+                            {publicVendorLinksEnabled ? (
+                              <div className="flex items-center gap-1.5 text-[11px] text-[#7c817f]">
+                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                <span>
+                                  Every unique link locks submissions to that vendor. Client name, contacts, and internal rates are never exposed.
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="p-3 rounded-xl bg-[#fafaf8] border border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <span className="text-[11px] text-[#555958]">
+                                  Turn on the switch above to activate all {resolvedVendorLinks.length} vendor links for live CV intake.
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={isUpdatingPublicForm}
+                                  onClick={() =>
+                                    void updatePublicFormConfig({ vendorLinksEnabled: true })
+                                  }
+                                  className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white font-semibold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                                >
+                                  Enable Vendor Links Now
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {publicFormError && (
+                        <div className="text-xs text-rose-600 font-medium">{publicFormError}</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {roleScopeCard}
               </div>
-            )}
-          </aside>
-        </div>
-      )}
+
+              <aside className="lg:col-span-4 space-y-4">
+                {submissionsSidebarCard}
+
+                {isVendorTab && vendorSubmissionCounts.length > 0 && (
+                  <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3 text-xs">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
+                      Submittals by Vendor
+                    </h3>
+                    <div className="space-y-2">
+                      {vendorSubmissionCounts.map((entry) => (
+                        <div
+                          key={entry.name}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="font-medium text-[#0e100f] truncate">
+                            {entry.name}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[#0f5c56] font-semibold font-mono text-[11px] shrink-0">
+                            {entry.count}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {!isVendorTab && customFieldEntries.length > 0 && (
+                  <div className="bg-white rounded-2xl border border-[#e8e7e2] card-shadow p-5 space-y-3 text-xs">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#7c817f]">
+                      Custom Attributes
+                    </h3>
+                    <dl className="space-y-2.5">
+                      {customFieldEntries.map(([k, v]) => {
+                        const strVal = String(v);
+                        if (isHtmlContent(strVal)) {
+                          return (
+                            <div key={k} className="space-y-1">
+                              <dt className="text-[#7c817f] font-medium capitalize">
+                                {k.replace(/_/g, ' ')}
+                              </dt>
+                              <dd>
+                                <RichTextDisplay
+                                  content={strVal}
+                                  className="text-xs text-[#555958] bg-[#fafaf8] border border-[#eeede7] rounded-xl p-2.5"
+                                />
+                              </dd>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div key={k} className="flex items-start justify-between gap-2">
+                            <dt className="text-[#7c817f] font-medium capitalize shrink-0">
+                              {k.replace(/_/g, ' ')}
+                            </dt>
+                            <dd className="text-[#0e100f] font-medium text-right min-w-0 [overflow-wrap:anywhere]">
+                              {/^https?:\/\/\S+$/i.test(strVal.trim()) ? (
+                                <a
+                                  href={strVal.trim()}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#0f5c56] hover:underline"
+                                >
+                                  {strVal.trim()}
+                                </a>
+                              ) : (
+                                strVal
+                              )}
+                            </dd>
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  </div>
+                )}
+              </aside>
+            </div>
+          );
+        })()}
 
       {/* Shared Ranked Bench Candidate Picker Drawer */}
       <AttachBenchDrawer
@@ -2832,6 +3484,25 @@ export const RequirementDetailPage: React.FC<RequirementDetailPageProps> = ({
           }
         }}
         onClose={() => setIsEditing(false)}
+      />
+
+      <SelectPartnerVendorsModal
+        isOpen={showVendorPickerModal}
+        onClose={() => setShowVendorPickerModal(false)}
+        formName={activeVendorForm.name}
+        vendors={availableVendors}
+        isLoadingVendors={isLoadingVendors && availableVendors.length === 0}
+        selectedVendorIds={modalInitialVendorIds}
+        existingLinkVendorIds={existingLinkVendorIds}
+        isSaving={isUpdatingPublicForm}
+        onSave={async (nextVendorIds) => {
+          const ok = await updatePublicFormConfig({
+            publicVendorIds: nextVendorIds,
+          });
+          if (ok) {
+            setShowVendorPickerModal(false);
+          }
+        }}
       />
 
       <PreparePitchModal

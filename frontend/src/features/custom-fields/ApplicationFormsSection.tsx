@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Building2,
   Copy,
   Eye,
   FileText,
+  Layers,
   ListChecks,
   Pencil,
   Plus,
@@ -10,6 +12,7 @@ import {
   SlidersHorizontal,
   Star,
   Trash2,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { apiClient } from '../../config/api.config';
@@ -35,17 +38,51 @@ import {
   STAFFING_GRID_TH_CLASS,
 } from '../../components/shared/StaffingGrid';
 import { StatusBadge } from '../../components/shared/StatusBadge';
+import { DetailTabItem, DetailUnderlineTabs } from '../../components/shared/DetailPageShell';
 import { TablePagination } from '../../components/shared/TablePagination';
 import { PageHeader } from '../../components/shared/PageHeader';
 import { PlanLimitBanner } from '../../components/shared/PlanRestrictedView';
 import type { PlanUpgradePromptDetail } from '../../config/api.config';
 import { ApplicationFormPreview } from './ApplicationFormPreview';
 
+export type ApplicationFormsCategoryTab = 'all' | 'direct' | 'vendor';
+
+const CATEGORY_TAB_META: Record<
+  ApplicationFormsCategoryTab,
+  {
+    singular: string;
+    plural: string;
+    searchPlaceholder: string;
+    emptyLabel: string;
+  }
+> = {
+  all: {
+    singular: 'Application Form',
+    plural: 'Application Forms',
+    searchPlaceholder: 'Search all forms or fields...',
+    emptyLabel: 'application',
+  },
+  direct: {
+    singular: 'Direct Apply Form',
+    plural: 'Direct Apply Forms',
+    searchPlaceholder: 'Search direct apply forms...',
+    emptyLabel: 'direct apply',
+  },
+  vendor: {
+    singular: 'Vendor Form',
+    plural: 'Vendor Forms',
+    searchPlaceholder: 'Search vendor forms or fields...',
+    emptyLabel: 'vendor submittal',
+  },
+};
+
 interface ApplicationFormsSectionProps {
   customFields?: Array<{ id?: string; key?: string; name: string; entity?: string; required?: boolean }>;
   initialForms?: ApplicationFormTemplate[] | null;
+  initialTab?: ApplicationFormsCategoryTab;
+  onTabChange?: (tab: ApplicationFormsCategoryTab) => void;
   onFormsChanged?: (forms: ApplicationFormTemplate[]) => void;
-  onCreateForm: () => void;
+  onCreateForm: (formType: 'direct' | 'vendor') => void;
   onEditForm: (form: ApplicationFormTemplate) => void;
   customFormsLocked?: boolean;
   planName?: string;
@@ -58,6 +95,8 @@ interface ApplicationFormsSectionProps {
 export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = ({
   customFields,
   initialForms,
+  initialTab = 'all',
+  onTabChange,
   onFormsChanged,
   onCreateForm,
   onEditForm,
@@ -71,6 +110,8 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
   const [forms, setForms] = useState<ApplicationFormTemplate[]>(
     initialForms && initialForms.length > 0 ? initialForms : DEFAULT_APPLICATION_FORMS
   );
+  const [activeCategoryTab, setActiveCategoryTab] =
+    useState<ApplicationFormsCategoryTab>(initialTab);
   const [isLoading, setIsLoading] = useState(false);
 
   // List view filter, sort & pagination state
@@ -81,11 +122,16 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
   const tableSort = useTableSort<'name' | 'fieldsCount' | 'isDefault'>();
   const [expandedRowIds, setExpandedRowIds] = useState<Record<string, boolean>>({});
 
-  // Row quick actions & preview modal state
+  // Row quick actions, type chooser & preview modal state
+  const [showCreateTypeModal, setShowCreateTypeModal] = useState(false);
   const [previewForm, setPreviewForm] = useState<ApplicationFormTemplate | null>(null);
   const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [formToDelete, setFormToDelete] = useState<ApplicationFormTemplate | null>(null);
+
+  useEffect(() => {
+    setActiveCategoryTab(initialTab);
+  }, [initialTab]);
 
   const syncForms = (next: ApplicationFormTemplate[]) => {
     setForms(next);
@@ -122,11 +168,25 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, tableSort.sort.sortBy, tableSort.sort.sortDir]);
+  }, [debouncedSearch, tableSort.sort.sortBy, tableSort.sort.sortDir, activeCategoryTab]);
+
+  const directForms = useMemo(
+    () => forms.filter((form) => !form.isVendorForm),
+    [forms]
+  );
+  const vendorForms = useMemo(
+    () => forms.filter((form) => Boolean(form.isVendorForm)),
+    [forms]
+  );
+  const categoryForms = useMemo(() => {
+    if (activeCategoryTab === 'direct') return directForms;
+    if (activeCategoryTab === 'vendor') return vendorForms;
+    return forms;
+  }, [activeCategoryTab, directForms, vendorForms, forms]);
 
   const processedForms = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
-    const filtered = forms.filter((form) => {
+    const filtered = categoryForms.filter((form) => {
       if (!q) return true;
       const chipNames = summarizeFormTemplateFields(form, customFields)
         .map((c) => c.label.toLowerCase())
@@ -143,7 +203,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
       fieldsCount: (f) => summarizeFormTemplateFields(f, customFields).length,
       isDefault: (f) => Boolean(f.isDefault),
     });
-  }, [forms, customFields, debouncedSearch, tableSort.sort]);
+  }, [categoryForms, customFields, debouncedSearch, tableSort.sort]);
 
   const totalForms = processedForms.length;
   const totalPages = Math.max(1, Math.ceil(totalForms / Math.max(1, limit)));
@@ -161,11 +221,18 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
       if (res.data?.success && Array.isArray(res.data.data)) {
         syncForms(res.data.data);
       } else {
-        syncForms(forms.map((f) => ({ ...f, isDefault: f.id === form.id })));
+        const targetIsVendor = Boolean(form.isVendorForm);
+        syncForms(
+          forms.map((f) =>
+            Boolean(f.isVendorForm) === targetIsVendor
+              ? { ...f, isDefault: f.id === form.id }
+              : f
+          )
+        );
       }
       showToast(
-        'Default Form Updated',
-        `"${form.name}" is now the default application form.`,
+        form.isVendorForm ? 'Default Vendor Form Updated' : 'Default Direct Form Updated',
+        `"${form.name}" is now the default ${form.isVendorForm ? 'vendor' : 'direct apply'} form.`,
         'star'
       );
     } catch (err: any) {
@@ -216,20 +283,62 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
     });
   };
 
+  const handleCategoryTabChange = (tab: ApplicationFormsCategoryTab) => {
+    setActiveCategoryTab(tab);
+    onTabChange?.(tab);
+  };
+
+  const handleCreateFromEmptyState = () => {
+    if (customFormsLocked) {
+      triggerCustomFormsUpgrade();
+      return;
+    }
+    if (activeCategoryTab === 'all') {
+      setShowCreateTypeModal(true);
+    } else {
+      onCreateForm(activeCategoryTab);
+    }
+  };
+
+  const activeTabMeta = CATEGORY_TAB_META[activeCategoryTab];
+
+  const formCategoryTabs: Array<DetailTabItem<ApplicationFormsCategoryTab>> = [
+    {
+      id: 'all',
+      label: 'All Forms',
+      icon: Layers,
+      badge: forms.length,
+    },
+    {
+      id: 'direct',
+      label: 'Direct Apply Forms',
+      icon: UserCheck,
+      badge: directForms.length,
+    },
+    {
+      id: 'vendor',
+      label: 'Vendor Forms',
+      icon: Building2,
+      badge: vendorForms.length,
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Application Forms"
-        subtitle="Create application forms for your job links, add custom questions directly on any form, and set one as your default."
+        subtitle="Manage Direct Apply forms and Partner Vendor submittal forms separately, add custom questions, and set defaults per channel."
         badges={
           <span className="text-xs font-medium text-[#555958] tabular-nums">
-            {forms.length} {forms.length === 1 ? 'form' : 'forms'}
+            {forms.length} total &middot; {directForms.length} direct &middot; {vendorForms.length} vendor
           </span>
         }
         actions={
           <button
             type="button"
-            onClick={() => (customFormsLocked ? triggerCustomFormsUpgrade() : onCreateForm())}
+            onClick={() =>
+              customFormsLocked ? triggerCustomFormsUpgrade() : setShowCreateTypeModal(true)
+            }
             className="h-8 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -241,18 +350,28 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
       {customFormsLocked && (
         <PlanLimitBanner
           title="Custom Intake Form Builder Requires Team Plan"
-          description={`Your ${planName} plan includes the 3 standard built-in application templates shown below. Upgrade to Team ($288/mo) or higher to create, customize, or set custom default forms.`}
+          description={`Your ${planName} plan includes the standard built-in direct and vendor application templates shown below. Upgrade to Team ($288/mo) or higher to create, customize, or set custom default forms.`}
           requiredPlan="team"
           isAdmin={isAdmin}
           onUpgradePlan={onUpgradePlan}
         />
       )}
 
-      {/* List View with Search, Sort & Pagination */}
+      {/* Channel Tabs + Table Card */}
       <div className={STAFFING_GRID_FRAME_CLASS}>
+        <div className="bg-white border-b border-[#e8e7e2]">
+          <DetailUnderlineTabs
+            variant="attached"
+            ariaLabel="Application form channel categories"
+            tabs={formCategoryTabs}
+            activeTab={activeCategoryTab}
+            onChange={handleCategoryTabChange}
+          />
+        </div>
+
         <div className="px-5 py-3.5 border-b border-[#eeede7] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f5f4f0]">
           <span className="font-semibold text-xs text-[#0e100f] tabular-nums">
-            {totalForms} {totalForms === 1 ? 'Form Template' : 'Form Templates'}
+            {totalForms} {totalForms === 1 ? activeTabMeta.singular : activeTabMeta.plural}
           </span>
 
           <div className="relative w-full sm:w-64">
@@ -261,7 +380,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search forms or fields..."
+              placeholder={activeTabMeta.searchPlaceholder}
               className="w-full h-8 pl-8 pr-3 border border-[#d5d4ce] rounded-xl text-xs bg-white text-[#0e100f] focus:border-[#0f5c56] focus:outline-none transition-colors"
             />
           </div>
@@ -322,10 +441,10 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                       </>
                     ) : (
                       <>
-                        No application forms created yet. Click{' '}
+                        No {activeTabMeta.emptyLabel} forms created yet. Click{' '}
                         <button
                           type="button"
-                          onClick={onCreateForm}
+                          onClick={handleCreateFromEmptyState}
                           className="font-semibold text-[#0f5c56] hover:underline cursor-pointer"
                         >
                           New Application Form
@@ -344,6 +463,9 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                     ? fieldChips
                     : fieldChips.slice(0, maxVisible);
                   const hiddenCount = Math.max(0, fieldChips.length - maxVisible);
+                  const sameCategoryCount = form.isVendorForm
+                    ? vendorForms.length
+                    : directForms.length;
 
                   return (
                     <tr
@@ -354,8 +476,16 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                       className={STAFFING_GRID_ROW_CLASS}
                     >
                       <td className={`${STAFFING_GRID_CELL_CLASS} ${STAFFING_GRID_STICKY_TD_CLASS} align-top max-w-[260px]`}>
-                        <div className="font-semibold text-[#0e100f] leading-snug break-words group-hover:text-[#0f5c56] transition-colors">
-                          {form.name}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-semibold text-[#0e100f] leading-snug break-words group-hover:text-[#0f5c56] transition-colors">
+                            {form.name}
+                          </span>
+                          <StatusBadge
+                            tone={form.isVendorForm ? 'amber' : 'brand'}
+                            size="xs"
+                            shape="pill"
+                            label={form.isVendorForm ? 'Vendor Form' : 'Direct Apply'}
+                          />
                         </div>
                         <div className="text-[11px] text-[#555958] mt-0.5 leading-snug break-words">
                           {form.heading || 'Apply for this job'}
@@ -480,7 +610,7 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
                           >
                             <Copy className="w-3.5 h-3.5" />
                           </button>
-                          {forms.length > 1 && (
+                          {sameCategoryCount > 1 && forms.length > 1 && (
                             <button
                               type="button"
                               onClick={() =>
@@ -615,6 +745,88 @@ export const ApplicationFormsSection: React.FC<ApplicationFormsSectionProps> = (
           );
         }}
       />
+
+      {/* Form Type Selector Popup on Create */}
+      <AnimatedModal
+        isOpen={showCreateTypeModal}
+        onBackdropClick={() => setShowCreateTypeModal(false)}
+        zIndexClass="z-50"
+        panelClassName="bg-white rounded-2xl popover-shadow border border-[#e8e7e2] w-full max-w-lg overflow-hidden"
+        ariaLabel="Choose Application Form Type"
+      >
+        <div className="px-6 py-4 border-b border-[#eeede7] flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[15px] font-semibold text-[#0e100f] tracking-[-0.015em]">
+              Create New Application Form
+            </h3>
+            <p className="text-[11px] text-[#555958] mt-0.5">
+              Choose whether this form is for Direct Apply candidates or Partner Vendors.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCreateTypeModal(false)}
+            aria-label="Close form type chooser"
+            className="w-7 h-7 rounded-full text-[#7c817f] hover:text-[#0e100f] hover:bg-[#f5f4f0] flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreateTypeModal(false);
+              onCreateForm('direct');
+            }}
+            className="text-left p-4 rounded-2xl border border-[#e8e7e2] hover:border-[#0f5c56] hover:bg-[#eef7f5]/35 bg-[#fafaf8] transition-all cursor-pointer space-y-2 group"
+          >
+            <div className="w-8 h-8 rounded-full bg-white border border-[#e8e7e2] group-hover:border-[#cde6df] text-[#0f5c56] flex items-center justify-center">
+              <UserCheck className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="font-semibold text-[#0e100f] group-hover:text-[#0f5c56] text-[13px]">
+                Direct Apply Form
+              </div>
+              <p className="text-[11px] text-[#555958] leading-relaxed mt-1">
+                Public application form for individual candidates applying directly (no vendor fields mixed in).
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreateTypeModal(false);
+              onCreateForm('vendor');
+            }}
+            className="text-left p-4 rounded-2xl border border-[#e8e7e2] hover:border-[#0f5c56] hover:bg-[#eef7f5]/35 bg-[#fafaf8] transition-all cursor-pointer space-y-2 group"
+          >
+            <div className="w-8 h-8 rounded-full bg-white border border-[#e8e7e2] group-hover:border-[#cde6df] text-amber-700 flex items-center justify-center">
+              <Building2 className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="font-semibold text-[#0e100f] group-hover:text-[#0f5c56] text-[13px]">
+                Vendor Form
+              </div>
+              <p className="text-[11px] text-[#555958] leading-relaxed mt-1">
+                Partner staffing vendor form with multi-CV upload, agency tracking, and vendor fields.
+              </p>
+            </div>
+          </button>
+        </div>
+
+        <div className="px-6 py-3 bg-[#f5f4f0] border-t border-[#e8e7e2] flex items-center justify-end">
+          <button
+            type="button"
+            onClick={() => setShowCreateTypeModal(false)}
+            className="h-8 px-4 rounded-full bg-white border border-[#d5d4ce] text-[#0e100f] hover:bg-[#fafaf8] text-[11px] font-semibold cursor-pointer"
+          >
+            Cancel
+          </button>
+        </div>
+      </AnimatedModal>
     </div>
   );
 };
