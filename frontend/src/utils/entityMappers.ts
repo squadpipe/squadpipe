@@ -286,6 +286,45 @@ export const mapRequirementFromApi = (r: any): Requirement & { createdAt?: strin
       (r.customFields && typeof r.customFields === 'object'
         ? r.customFields._publicFormTemplateId || null
         : null),
+    publicVendorFormTemplateId:
+      r.publicVendorFormTemplateId ||
+      (r.customFields && typeof r.customFields === 'object'
+        ? r.customFields._publicVendorFormTemplateId || null
+        : null),
+    publicFormVendorId:
+      r.publicFormVendorId ||
+      (r.customFields && typeof r.customFields === 'object'
+        ? r.customFields._publicFormVendorId || null
+        : null),
+    publicVendorLinksEnabled:
+      typeof r.publicVendorLinksEnabled === 'boolean'
+        ? r.publicVendorLinksEnabled
+        : r.customFields &&
+            typeof r.customFields === 'object' &&
+            typeof r.customFields._publicVendorLinksEnabled === 'boolean'
+          ? r.customFields._publicVendorLinksEnabled
+          : Boolean(
+              r.publicFormEnabled &&
+                ((Array.isArray(r.publicVendorLinks) && r.publicVendorLinks.length > 0) ||
+                  (r.customFields &&
+                    typeof r.customFields === 'object' &&
+                    Array.isArray(r.customFields._publicVendorLinks) &&
+                    r.customFields._publicVendorLinks.length > 0))
+            ),
+    publicVendorLinks: Array.isArray(r.publicVendorLinks)
+      ? r.publicVendorLinks
+      : r.customFields &&
+          typeof r.customFields === 'object' &&
+          Array.isArray(r.customFields._publicVendorLinks)
+        ? r.customFields._publicVendorLinks
+            .filter((item: any) => item && item.vendorId && item.token)
+            .map((item: any) => ({
+              vendorId: String(item.vendorId),
+              ...(item.vendorName ? { vendorName: String(item.vendorName) } : {}),
+              token: String(item.token),
+              ...(item.createdAt ? { createdAt: String(item.createdAt) } : {}),
+            }))
+        : [],
     customFields: r.customFields,
     createdAt: r.createdAt || new Date().toISOString(),
     updatedAt: r.updatedAt || r.createdAt || new Date().toISOString(),

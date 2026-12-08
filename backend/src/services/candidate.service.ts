@@ -66,6 +66,7 @@ export interface CandidateFilterParams {
   stage?: string;
   workAuth?: string;
   vendorId?: string;
+  vendorName?: string;
   minRate?: number;
   maxRate?: number;
   page?: number;
@@ -119,7 +120,7 @@ export function buildCandidateWhereClause(
   params: CandidateFilterParams,
   parsedQuery?: ReturnType<typeof parseBooleanSearchQuery>
 ): Prisma.CandidateWhereInput {
-  const { search, exactOnly, stage, workAuth, vendorId, minRate, maxRate, tenantId } = params;
+  const { search, exactOnly, stage, workAuth, vendorId, vendorName, minRate, maxRate, tenantId } = params;
   const where: Prisma.CandidateWhereInput = {};
 
   if (tenantId) {
@@ -149,6 +150,22 @@ export function buildCandidateWhereClause(
     });
   }
 
+  const trimmedVendorName = vendorName?.trim();
+  if (vendorId && vendorId !== 'ALL' && vendorId !== 'All' && trimmedVendorName) {
+    andClauses.push({
+      OR: [
+        { vendorId },
+        {
+          submissions: {
+            some: {
+              submittedVendorName: { equals: trimmedVendorName, mode: 'insensitive' },
+            },
+          },
+        },
+      ],
+    });
+  }
+
   if (andClauses.length > 0) {
     where.AND = andClauses;
   }
@@ -160,7 +177,7 @@ export function buildCandidateWhereClause(
   if (workAuth && workAuth !== 'ALL' && workAuth !== 'All') {
     where.workAuth = { contains: String(workAuth).trim(), mode: 'insensitive' };
   }
-  if (vendorId && vendorId !== 'ALL' && vendorId !== 'All') {
+  if (vendorId && vendorId !== 'ALL' && vendorId !== 'All' && !trimmedVendorName) {
     where.vendorId = vendorId;
   }
 
@@ -251,8 +268,28 @@ export class CandidateService {
     ) as Prisma.CandidateOrderByWithRelationInput[];
   }
 
+  private async resolveFilterVendorName(
+    tenantId?: string,
+    vendorId?: string
+  ): Promise<string | undefined> {
+    const cleanId = vendorId ? String(vendorId).trim() : '';
+    if (!cleanId || cleanId === 'ALL' || cleanId === 'All') {
+      return undefined;
+    }
+    try {
+      const matched = await prisma.vendor.findFirst({
+        where: { id: cleanId, ...(tenantId ? { tenantId } : {}) },
+        select: { name: true },
+      });
+      return matched?.name?.trim() || undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async getCandidates(params: CandidateFilterParams) {
-    const where = this.buildWhereClause(params);
+    const vendorName = params.vendorName ?? (await this.resolveFilterVendorName(params.tenantId, params.vendorId));
+    const where = this.buildWhereClause({ ...params, vendorName });
     return prisma.candidate.findMany({
       where,
       include: CANDIDATE_DEFAULT_INCLUDE,
@@ -262,7 +299,8 @@ export class CandidateService {
 
   async getCandidatesPaginated(params: CandidateFilterParams) {
     const parsedSearch = parseBooleanSearchQuery(params.search, { exactOnly: params.exactOnly });
-    const where = this.buildWhereClause(params, parsedSearch);
+    const vendorName = params.vendorName ?? (await this.resolveFilterVendorName(params.tenantId, params.vendorId));
+    const where = this.buildWhereClause({ ...params, vendorName }, parsedSearch);
     const hasPagination = params.page !== undefined || params.limit !== undefined;
     const page = params.page ? Math.max(1, params.page) : 1;
     const limit = params.limit ? Math.max(1, Math.min(100, params.limit)) : 10;

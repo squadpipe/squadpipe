@@ -11,7 +11,10 @@ import {
 import { isRichTextEmpty } from '../../utils/richText';
 
 interface ApplicationFormPreviewProps {
-  template: Omit<ApplicationFormTemplate, 'id'> & { id?: string };
+  template: Omit<ApplicationFormTemplate, 'id'> & {
+    id?: string;
+    selectedVendorName?: string | null;
+  };
   agencyName?: string;
   headerBadgeText?: string;
   subtitleText?: string;
@@ -48,77 +51,77 @@ export const ApplicationFormPreview: React.FC<ApplicationFormPreviewProps> = ({
             className="mt-1 text-xs text-[#555958] [&_p]:!text-xs [&_p]:!leading-relaxed [&_p]:!mb-1 [&_li]:!text-xs [&_ul]:!my-1"
           />
         )}
-      </div>
-
-      {/* Compact Resume Picker matching Live Public Form */}
-      <div className="space-y-1">
-        <label className="block text-xs font-medium text-[#0e100f]">Resume / CV *</label>
-        <div className="px-2.5 py-1.5 rounded-xl border border-[#d5d4ce] flex items-center gap-3 bg-white">
-          <span className="px-3 py-1 rounded-full border border-[#d5d4ce] bg-[#f5f4f0] text-xs font-medium text-[#0e100f] shrink-0">
-            Browse...
-          </span>
-          <span className="text-xs text-[#555958] truncate">No file selected.</span>
-        </div>
-        <p className="text-[11px] text-[#555958]">
-          PDF, DOCX, DOC, TXT or RTF. Up to 15 MB.
-        </p>
+        {template.isVendorForm && template.selectedVendorName && !template.includeVendorName && (
+          <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#eef7f5] border border-[#cde6df] text-[11px] font-medium text-[#0f5c56]">
+            <span>Partner Vendor:</span>
+            <strong className="font-semibold">{template.selectedVendorName}</strong>
+          </div>
+        )}
       </div>
 
       {/* Responsive 2-Column Field Grid with Exact Placement Order & Width Controls */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3.5 gap-y-3.5 text-xs">
-        <div>
-          <label className="block text-xs font-medium text-[#0e100f] mb-1">Full name *</label>
-          <input
-            type="text"
-            readOnly
-            placeholder="e.g. Jordan Patel"
-            className={inputBaseClass}
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-[#0e100f] mb-1">Email *</label>
-          <input
-            type="email"
-            readOnly
-            placeholder="candidate@email.com"
-            className={inputBaseClass}
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-[#0e100f] mb-1">Phone *</label>
-          <input
-            type="tel"
-            readOnly
-            placeholder="+1 (555) 234-5678"
-            className={inputBaseClass}
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-[#0e100f] mb-1">
-            Work authorization *
-          </label>
-          <CustomSelect
-            value={previewWorkAuth}
-            onChange={setPreviewWorkAuth}
-            ariaLabel="Preview Work Authorization"
-            size="sm"
-            className="!rounded-xl !border-[#d5d4ce] hover:!border-[#b8b7af] !h-[34px] text-[#0e100f]"
-            options={[
-              'US Citizen',
-              { value: 'Green Card', label: 'Green Card (Permanent Resident)' },
-              { value: 'H-1B', label: 'H-1B (Transfer Ready)' },
-              { value: 'TN Visa', label: 'TN Visa' },
-              { value: 'OPT EAD', label: 'OPT / CPT EAD' },
-              'Authorized to Work',
-            ]}
-          />
-        </div>
-
         {orderedFields.map((entry) => {
           if (entry.kind === 'standard') {
+            if (entry.key === 'resume') {
+              return (
+                <div key={entry.key} className={`${getFieldWidthColSpanClass(entry.width)} space-y-1`}>
+                  <label className="block text-xs font-medium text-[#0e100f]">
+                    {entry.meta.applicantLabel}{' '}
+                    {entry.required ? (
+                      '*'
+                    ) : (
+                      <span className="text-[#7c817f] font-normal">(optional)</span>
+                    )}
+                  </label>
+                  <div className="px-2.5 py-1.5 rounded-xl border border-[#d5d4ce] flex items-center gap-3 bg-white">
+                    <span className="px-3 py-1 rounded-full border border-[#d5d4ce] bg-[#f5f4f0] text-xs font-medium text-[#0e100f] shrink-0">
+                      Browse...
+                    </span>
+                    <span className="text-xs text-[#555958] truncate">No file selected.</span>
+                  </div>
+                  <p className="text-[11px] text-[#555958]">
+                    PDF, DOCX, DOC, TXT or RTF. Up to 15 MB.
+                  </p>
+                </div>
+              );
+            }
+
+            if (entry.key === 'workAuth') {
+              return (
+                <div key={entry.key} className={getFieldWidthColSpanClass(entry.width)}>
+                  <label className="block text-xs font-medium text-[#0e100f] mb-1">
+                    {entry.meta.applicantLabel}{' '}
+                    {entry.required ? (
+                      '*'
+                    ) : (
+                      <span className="text-[#7c817f] font-normal">(optional)</span>
+                    )}
+                  </label>
+                  <CustomSelect
+                    value={previewWorkAuth}
+                    onChange={setPreviewWorkAuth}
+                    ariaLabel="Preview Work Authorization"
+                    size="sm"
+                    className="!rounded-xl !border-[#d5d4ce] hover:!border-[#b8b7af] !h-[34px] text-[#0e100f]"
+                    options={[
+                      'US Citizen',
+                      { value: 'Green Card', label: 'Green Card (Permanent Resident)' },
+                      { value: 'H-1B', label: 'H-1B (Transfer Ready)' },
+                      { value: 'TN Visa', label: 'TN Visa' },
+                      { value: 'OPT EAD', label: 'OPT / CPT EAD' },
+                      'Authorized to Work',
+                    ]}
+                  />
+                </div>
+              );
+            }
+
+            const sampleValue =
+              entry.key === 'vendorName' && template.isVendorForm && template.selectedVendorName
+                ? template.selectedVendorName
+                : '';
+
             return (
               <div key={entry.key} className={getFieldWidthColSpanClass(entry.width)}>
                 <label className="block text-xs font-medium text-[#0e100f] mb-1">
@@ -132,6 +135,7 @@ export const ApplicationFormPreview: React.FC<ApplicationFormPreviewProps> = ({
                 <input
                   type={entry.meta.inputType}
                   readOnly
+                  value={sampleValue}
                   placeholder={entry.meta.placeholder}
                   className={inputBaseClass}
                 />

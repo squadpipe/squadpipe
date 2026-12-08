@@ -1,8 +1,12 @@
 import 'dotenv/config';
-import { PrismaClient, UserRole, UserStatus } from '@prisma/client';
+import { Prisma, PrismaClient, UserRole, UserStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { DEFAULT_TAXONOMIES } from '../src/config/taxonomies.config';
-import { DEFAULT_GENERAL_SETTINGS } from '../src/config/smtp.config';
+import {
+  DEFAULT_APPLICATION_FORMS,
+  DEFAULT_GENERAL_SETTINGS,
+  normalizeApplicationForms,
+} from '../src/config/smtp.config';
 import { DEFAULT_TENANT_RULES } from '../src/services/automationEngine.service';
 import { DEFAULT_SAAS_PLANS } from '../src/services/ai/aiUsage.service';
 
@@ -140,10 +144,13 @@ async function ensureTenantSettings(tenantId: string, agencyName: string): Promi
     update: {},
     create: {
       tenantId,
-      generalConfig: {
-        ...DEFAULT_GENERAL_SETTINGS,
-        agencyName,
-      },
+      generalConfig: JSON.parse(
+        JSON.stringify({
+          ...DEFAULT_GENERAL_SETTINGS,
+          agencyName,
+          applicationForms: normalizeApplicationForms(DEFAULT_APPLICATION_FORMS),
+        })
+      ) as Prisma.InputJsonValue,
     },
   });
 }

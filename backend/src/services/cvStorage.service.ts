@@ -21,6 +21,22 @@ export interface StoredCvMetadata {
   sizeBytes: number;
 }
 
+export interface StoredLogoMetadata {
+  provider: CvStorageProvider;
+  objectKey: string;
+  storageUri: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+export interface DownloadedLogoResult {
+  buffer: Buffer;
+  contentType: string;
+  dataUrl: string;
+  provider: CvStorageProvider;
+  objectKey: string;
+}
+
 export interface DownloadedCvResult {
   buffer: Buffer;
   contentType: string;
@@ -56,6 +72,21 @@ export interface VerifiedDeleteResult {
 }
 
 const MAX_CV_BYTES = 15 * 1024 * 1024;
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+
+const LOGO_MIME_TO_EXT: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/webp': '.webp',
+};
+
+const LOGO_EXT_TO_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+};
 
 const EXT_TO_FORMAT: Record<string, string> = {
   '.pdf': 'PDF',
@@ -180,6 +211,32 @@ export function buildUniqueCvObjectKey(
     ext,
     resumeFormat: EXT_TO_FORMAT[ext] || 'PDF',
     contentType: EXT_TO_CONTENT_TYPE[ext] || 'application/octet-stream',
+  };
+}
+
+/**
+ * Builds a tenant-isolated object key under `tenants/<tenantId>/logo/` for organization branding assets.
+ */
+export function buildUniqueLogoObjectKey(
+  tenantId: string | undefined,
+  mimeType: string,
+  now: Date = new Date()
+): { objectKey: string; ext: string; contentType: string } {
+  const cleanMime = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  const ext = LOGO_MIME_TO_EXT[cleanMime];
+  if (!ext) {
+    throw new Error('Organization logo must be a valid PNG, JPEG, or WebP image.');
+  }
+  const canonicalMime = LOGO_EXT_TO_MIME[ext] || 'image/png';
+  const safeTenant = sanitizeTenantSegment(tenantId);
+  const timestampMs = now.getTime();
+  const isoStamp = now.toISOString().replace(/[:.]/g, '-');
+  const randomHex = crypto.randomBytes(6).toString('hex');
+
+  return {
+    objectKey: `tenants/${safeTenant}/logo/${timestampMs}_${isoStamp}_${randSafe(randomHex)}_logo${ext}`,
+    ext,
+    contentType: canonicalMime,
   };
 }
 
@@ -480,61 +537,48 @@ function deriveDownloadMeta(objectKey: string, fallbackName?: string): {
 }
 
 class CvStorageService {
-  /**
-   * Uploads a CV file to the configured env provider (`local`, `s3`, or `cloudflare`)
-   * under a tenant-isolated, timestamped unique object key.
-   */
-  async uploadCv(
-    file: UploadedCvFile,
-    tenantId?: string,
-    providerOverride?: string
-  ): Promise<StoredCvMetadata> {
-    validateUploadedFile(file);
-
-    const provider = resolveCvStorageProvider(providerOverride);
-    const { objectKey: rawKey, resumeFormat, contentType } = buildUniqueCvObjectKey(
-      tenantId,
-      file.originalname,
-      file.mimetype
-    );
+  private async uploadBinaryObject(params: {
+    rawKey: string;
+    buffer: Buffer;
+    contentType: string;
+    providerOverride?: string;
+    label: string;
+  }): Promise<{ provider: CvStorageProvider; objectKey: string; storageUri: string }> {
+    const provider = resolveCvStorageProvider(params.providerOverride);
 
     if (provider === 'local') {
       const baseDir = getLocalCvBaseDir();
-      const targetPath = resolveSafeLocalPath(baseDir, rawKey);
+      const targetPath = resolveSafeLocalPath(baseDir, params.rawKey);
       await fs.mkdir(path.dirname(targetPath), { recursive: true });
-      await fs.writeFile(targetPath, file.buffer);
+      await fs.writeFile(targetPath, params.buffer);
 
       return {
         provider: 'local',
-        objectKey: rawKey,
-        storageUri: `local://${rawKey}`,
-        originalFileName: file.originalname,
-        resumeFormat,
-        contentType,
-        sizeBytes: file.buffer.length,
+        objectKey: params.rawKey,
+        storageUri: `local://${params.rawKey}`,
       };
     }
 
     const config = getS3CompatibleConfig(provider);
-    const fullObjectKey = config.keyPrefix ? `${config.keyPrefix}/${rawKey}` : rawKey;
+    const fullObjectKey = config.keyPrefix ? `${config.keyPrefix}/${params.rawKey}` : params.rawKey;
     const signed = buildSignedS3Request({
       config,
       method: 'PUT',
       objectKey: fullObjectKey,
-      body: file.buffer,
-      contentType,
+      body: params.buffer,
+      contentType: params.contentType,
     });
 
     const response = await fetch(signed.url, {
       method: signed.method,
       headers: signed.headers,
-      body: new Uint8Array(file.buffer),
+      body: new Uint8Array(params.buffer),
     });
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => '');
       throw new Error(
-        `Failed to upload CV to ${provider.toUpperCase()} storage (${response.status}): ${errorText.slice(0, 240) || response.statusText}`
+        `Failed to upload ${params.label} to ${provider.toUpperCase()} storage (${response.status}): ${errorText.slice(0, 240) || response.statusText}`
       );
     }
 
@@ -543,34 +587,30 @@ class CvStorageService {
       provider,
       objectKey: fullObjectKey,
       storageUri: `${scheme}://${config.bucket}/${fullObjectKey}`,
-      originalFileName: file.originalname,
-      resumeFormat,
-      contentType,
-      sizeBytes: file.buffer.length,
     };
   }
 
-  /**
-   * Downloads a previously stored CV binary using its canonical storage URI.
-   */
-  async downloadCv(
+  private async downloadBinaryObject(
     storageUri: string,
-    preferredFileName?: string
-  ): Promise<DownloadedCvResult> {
+    missingErrorMessage: string,
+    label: string
+  ): Promise<{
+    buffer: Buffer;
+    headerContentType: string | null;
+    provider: CvStorageProvider;
+    objectKey: string;
+  }> {
     const parsed = parseCvStorageUri(storageUri);
     if (!parsed) {
-      throw new Error('No stored CV file is attached to this consultant');
+      throw new Error(missingErrorMessage);
     }
-
-    const meta = deriveDownloadMeta(parsed.objectKey, preferredFileName);
 
     if (parsed.provider === 'local') {
       const targetPath = resolveSafeLocalPath(getLocalCvBaseDir(), parsed.objectKey);
       const buffer = await fs.readFile(targetPath);
       return {
         buffer,
-        contentType: meta.contentType,
-        fileName: meta.fileName,
+        headerContentType: null,
         provider: 'local',
         objectKey: parsed.objectKey,
       };
@@ -591,17 +631,126 @@ class CvStorageService {
     if (!response.ok) {
       const errorText = await response.text().catch(() => '');
       throw new Error(
-        `Failed to retrieve CV from ${parsed.provider.toUpperCase()} storage (${response.status}): ${errorText.slice(0, 240) || response.statusText}`
+        `Failed to retrieve ${label} from ${parsed.provider.toUpperCase()} storage (${response.status}): ${errorText.slice(0, 240) || response.statusText}`
       );
     }
 
     const arrayBuffer = await response.arrayBuffer();
     return {
       buffer: Buffer.from(arrayBuffer),
-      contentType: response.headers.get('content-type') || meta.contentType,
-      fileName: meta.fileName,
+      headerContentType: response.headers.get('content-type'),
       provider: parsed.provider,
       objectKey: parsed.objectKey,
+    };
+  }
+
+  /**
+   * Uploads an organization logo binary under `tenants/<tenantId>/logo/`
+   * across local, S3, or Cloudflare R2 storage.
+   */
+  async uploadTenantLogo(
+    file: { buffer: Buffer; contentType: string },
+    tenantId?: string,
+    providerOverride?: string
+  ): Promise<StoredLogoMetadata> {
+    if (!file?.buffer || file.buffer.length === 0) {
+      throw new Error('Organization logo image cannot be empty.');
+    }
+    if (file.buffer.length > MAX_LOGO_BYTES) {
+      throw new Error('Organization logo exceeds the 2 MB storage limit.');
+    }
+
+    const { objectKey: rawKey, contentType } = buildUniqueLogoObjectKey(tenantId, file.contentType);
+    const stored = await this.uploadBinaryObject({
+      rawKey,
+      buffer: file.buffer,
+      contentType,
+      providerOverride,
+      label: 'organization logo',
+    });
+
+    return {
+      ...stored,
+      contentType,
+      sizeBytes: file.buffer.length,
+    };
+  }
+
+  /**
+   * Downloads a stored organization logo from `tenants/<tenantId>/logo/`
+   * and returns both raw binary and Data URL forms.
+   */
+  async downloadTenantLogo(storageUri: string): Promise<DownloadedLogoResult> {
+    const result = await this.downloadBinaryObject(
+      storageUri,
+      'No stored organization logo is configured',
+      'organization logo'
+    );
+    const ext = path.extname(result.objectKey).toLowerCase();
+    const contentType =
+      LOGO_EXT_TO_MIME[ext] || result.headerContentType || 'image/png';
+    return {
+      buffer: result.buffer,
+      contentType,
+      dataUrl: `data:${contentType};base64,${result.buffer.toString('base64')}`,
+      provider: result.provider,
+      objectKey: result.objectKey,
+    };
+  }
+
+  /**
+   * Uploads a CV file to the configured env provider (`local`, `s3`, or `cloudflare`)
+   * under a tenant-isolated, timestamped unique object key.
+   */
+  async uploadCv(
+    file: UploadedCvFile,
+    tenantId?: string,
+    providerOverride?: string
+  ): Promise<StoredCvMetadata> {
+    validateUploadedFile(file);
+
+    const { objectKey: rawKey, resumeFormat, contentType } = buildUniqueCvObjectKey(
+      tenantId,
+      file.originalname,
+      file.mimetype
+    );
+    const stored = await this.uploadBinaryObject({
+      rawKey,
+      buffer: file.buffer,
+      contentType,
+      providerOverride,
+      label: 'CV',
+    });
+
+    return {
+      ...stored,
+      originalFileName: file.originalname,
+      resumeFormat,
+      contentType,
+      sizeBytes: file.buffer.length,
+    };
+  }
+
+  /**
+   * Downloads a previously stored CV binary using its canonical storage URI.
+   */
+  async downloadCv(
+    storageUri: string,
+    preferredFileName?: string
+  ): Promise<DownloadedCvResult> {
+    const result = await this.downloadBinaryObject(
+      storageUri,
+      'No stored CV file is attached to this consultant',
+      'CV'
+    );
+    const meta = deriveDownloadMeta(result.objectKey, preferredFileName);
+
+    return {
+      buffer: result.buffer,
+      contentType: result.headerContentType || meta.contentType,
+      fileName: meta.fileName,
+      provider: result.provider,
+      objectKey: result.objectKey,
     };
   }
 

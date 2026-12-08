@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../config/api.config';
 import { getStoredCurrentUserRaw, updateStoredCurrentUser } from './authStorage';
+import { preparePdfLogo, sanitizeOrganizationLogoDataUrl } from './logoProcessor';
 
 export interface WorkspaceBrand {
   agencyName: string;
@@ -9,6 +10,7 @@ export interface WorkspaceBrand {
   supportEmail: string;
   supportPhone: string;
   headquarters: string;
+  organizationLogo?: string;
 }
 
 export interface WorkspacePolicies {
@@ -59,6 +61,7 @@ export const DEFAULT_WORKSPACE_BRAND: WorkspaceBrand = {
   supportEmail: '',
   supportPhone: '',
   headquarters: '',
+  organizationLogo: '',
 };
 
 let currentBrand: WorkspaceBrand = (() => {
@@ -74,7 +77,15 @@ let currentBrand: WorkspaceBrand = (() => {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
-          return { ...DEFAULT_WORKSPACE_BRAND, ...parsed };
+          const restored = {
+            ...DEFAULT_WORKSPACE_BRAND,
+            ...parsed,
+            organizationLogo: sanitizeOrganizationLogoDataUrl(parsed.organizationLogo),
+          };
+          if (restored.organizationLogo) {
+            void preparePdfLogo(restored.organizationLogo);
+          }
+          return restored;
         }
       }
     }
@@ -196,6 +207,10 @@ function normalizeBrand(partial?: Partial<WorkspaceBrand> | null): WorkspaceBran
     supportEmail: sanitizeBrandContact(partial?.supportEmail ?? currentBrand.supportEmail, isDefaultBrand),
     supportPhone: sanitizeBrandContact(partial?.supportPhone ?? currentBrand.supportPhone, isDefaultBrand),
     headquarters: sanitizeBrandContact(partial?.headquarters ?? currentBrand.headquarters, isDefaultBrand),
+    organizationLogo:
+      partial?.organizationLogo !== undefined
+        ? sanitizeOrganizationLogoDataUrl(partial.organizationLogo)
+        : sanitizeOrganizationLogoDataUrl(currentBrand.organizationLogo),
   };
 }
 
@@ -220,10 +235,15 @@ export function setWorkspaceBrand(partial?: Partial<WorkspaceBrand> | null): Wor
     next.website === currentBrand.website &&
     next.supportEmail === currentBrand.supportEmail &&
     next.supportPhone === currentBrand.supportPhone &&
-    next.headquarters === currentBrand.headquarters;
+    next.headquarters === currentBrand.headquarters &&
+    (next.organizationLogo || '') === (currentBrand.organizationLogo || '');
 
   currentBrand = next;
   brandSyncedFromApi = true;
+
+  if (next.organizationLogo) {
+    void preparePdfLogo(next.organizationLogo);
+  }
 
   try {
     if (typeof window !== 'undefined') {

@@ -3,10 +3,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   Check,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
   FileText,
+  Link2,
   Loader2,
   RefreshCw,
   Save,
@@ -20,11 +22,62 @@ import { useCurrency } from '../../utils/currency';
 import { downloadOriginalCandidateCv } from '../../utils/cvFiles';
 import { downloadCandidateResumePdf } from '../../utils/pdfGenerator';
 import { useAiCapabilities, useWorkspaceBrand } from '../../utils/workspaceBrand';
-import { APPLE_EASE, AnimatedDrawer } from '../shared/MotionPrimitives';
+import { APPLE_EASE, AnimatedDrawer, AnimatedPopover } from '../shared/MotionPrimitives';
 import { MaskedPdfToggle } from '../shared/MaskedPdfControl';
 
 export type PitchPurposeOption = 'client_pitch' | 'interview_followup';
 export type PitchToneOption = 'PROFESSIONAL' | 'HIGH_IMPACT' | 'TECHNICAL_FOCUS';
+type PitchSharedDocType = 'profile' | 'masked_profile' | 'original';
+
+const DOC_TYPE_LABELS: Record<PitchSharedDocType, string> = {
+  profile: 'Profile PDF',
+  masked_profile: 'Masked Profile PDF',
+  original: 'Actual Resume',
+};
+
+const CV_LINK_LINE_RE =
+  /^Candidate\s+(Profile PDF|Masked Profile PDF|Actual Resume):\s*(https?:\/\/\S+\/cv\/[A-Za-z0-9_.-]+)\s*$/im;
+
+function detectAttachedCvLinkFromBody(
+  body: string
+): { docType: PitchSharedDocType; label: string; url: string } | null {
+  const match = CV_LINK_LINE_RE.exec(String(body || ''));
+  if (!match) return null;
+  const label = match[1];
+  const url = match[2];
+  const docType: PitchSharedDocType =
+    label === 'Masked Profile PDF'
+      ? 'masked_profile'
+      : label === 'Actual Resume'
+        ? 'original'
+        : 'profile';
+  return { docType, label, url };
+}
+
+function stripCvLinkFromBody(body: string): string {
+  return String(body || '')
+    .split('\n')
+    .filter((line) => !CV_LINK_LINE_RE.test(line.trim()))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trimEnd();
+}
+
+function upsertCvLinkInBody(body: string, label: string, url: string): string {
+  const cleaned = stripCvLinkFromBody(body);
+  const linkLine = `Candidate ${label}: ${url}`;
+  if (!cleaned.trim()) return linkLine;
+
+  const signOffRe =
+    /\n\n((?:Best regards|Kind regards|Warm regards|Regards|Sincerely|Thank you|Thanks),?[\s\S]*)$/i;
+  const match = signOffRe.exec(cleaned);
+  if (match && match.index !== undefined) {
+    const before = cleaned.slice(0, match.index).trimEnd();
+    const after = cleaned.slice(match.index + 2);
+    return `${before}\n\n${linkLine}\n\n${after}`;
+  }
+  return `${cleaned}\n\n${linkLine}`;
+}
 
 export interface PreparePitchModalProps {
   isOpen: boolean;
@@ -121,9 +174,16 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatusText, setSaveStatusText] = useState<'Saved' | ''>('');
   const [draftError, setDraftError] = useState('');
-  const [copiedTarget, setCopiedTarget] = useState<'subject' | 'body' | null>(null);
+  const [copiedTarget, setCopiedTarget] = useState<'subject' | 'body' | 'link' | null>(null);
   const [isMaskedPdf, setIsMaskedPdf] = useState(false);
   const [isDownloadingCv, setIsDownloadingCv] = useState(false);
+  const [showAttachLinkMenu, setShowAttachLinkMenu] = useState(false);
+  const [attachingDocType, setAttachingDocType] = useState<PitchSharedDocType | null>(null);
+  const [attachedCvLink, setAttachedCvLink] = useState<{
+    docType: PitchSharedDocType;
+    label: string;
+    url: string;
+  } | null>(null);
   const latestRequestIdRef = useRef(0);
 
   const loadDraft = async (
@@ -165,8 +225,11 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
           }
           return { hasDraft: false, savedDraftKeys: nextSavedKeys };
         }
-        setSubject(String(data.subject || ''));
-        setBodyText(String(data.bodyText || ''));
+        const loadedSubject = String(data.subject || '');
+        const loadedBody = String(data.bodyText || '');
+        setSubject(loadedSubject);
+        setBodyText(loadedBody);
+        setAttachedCvLink(detectAttachedCvLinkFromBody(loadedBody));
         setRecipientEmail(String(data.recipientEmail || ''));
         setAiUsed(Boolean(data.aiUsed));
         setIsCached(Boolean(data.cached));
@@ -243,6 +306,9 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
     setCopiedTarget(null);
     setDraftError('');
     setIsMaskedPdf(false);
+    setShowAttachLinkMenu(false);
+    setAttachingDocType(null);
+    setAttachedCvLink(null);
     setAiUsed(false);
     setIsCached(false);
     setIsDirty(false);
@@ -326,6 +392,8 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
       setActiveConfig(null);
       setSubject('');
       setBodyText('');
+      setAttachedCvLink(null);
+      setShowAttachLinkMenu(false);
       setAiUsed(false);
       setIsCached(false);
       setIsDirty(false);
@@ -340,6 +408,7 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
         setActiveConfig(null);
         setSubject('');
         setBodyText('');
+        setAttachedCvLink(null);
       }
     } finally {
       setIsLoadingSaved(false);
@@ -369,9 +438,9 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
     }
   };
 
-  const handleDownloadProfilePdf = () => {
+  const handleDownloadProfilePdf = async () => {
     if (!candidate) return;
-    const fileName = downloadCandidateResumePdf(candidate, formattedRate, brand, {
+    const fileName = await downloadCandidateResumePdf(candidate, formattedRate, brand, {
       masked: isMaskedPdf,
     });
     showToast?.(
@@ -398,6 +467,96 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
       setDraftError(err?.response?.data?.message || err?.message || 'Failed to download original CV.');
     } finally {
       setIsDownloadingCv(false);
+    }
+  };
+
+  const handleAttachOrCopyCvLink = async (
+    docType: PitchSharedDocType,
+    mode: 'attach' | 'copy' = 'attach'
+  ) => {
+    if (!submissionId || attachingDocType) return;
+    if (docType === 'original' && !hasStoredOriginalCv) return;
+    setAttachingDocType(docType);
+    setDraftError('');
+    try {
+      const res = await apiClient.post(`/submissions/${submissionId}/cv-share-link`, {
+        docType,
+      });
+      const sharePath = String(res.data?.data?.sharePath || '');
+      if (!sharePath) {
+        throw new Error('Could not generate document share link.');
+      }
+      const shareUrl = `${window.location.origin}${sharePath}`;
+      const label = DOC_TYPE_LABELS[docType];
+
+      if (mode === 'copy') {
+        await navigator.clipboard.writeText(shareUrl);
+        setCopiedTarget('link');
+        setTimeout(() => setCopiedTarget(null), 2000);
+        showToast?.(`${label} Link Copied`, `Copied shareable ${label} link to clipboard.`, 'copy');
+      } else {
+        const nextBody = upsertCvLinkInBody(bodyText, label, shareUrl);
+        setBodyText(nextBody);
+        setAttachedCvLink({ docType, label, url: shareUrl });
+        setIsDirty(true);
+        setShowAttachLinkMenu(false);
+
+        const targetPurpose = activeConfig?.purpose ?? purpose;
+        const targetTone = activeConfig?.tone ?? pitchTone;
+        setIsSaving(true);
+        try {
+          await apiClient.put(`/submissions/${submissionId}/pitch-draft`, {
+            purpose: targetPurpose,
+            pitchTone: targetTone,
+            subject,
+            bodyText: nextBody,
+          });
+          setIsDirty(false);
+          setIsCached(true);
+          setSaveStatusText('Saved');
+          setTimeout(() => setSaveStatusText(''), 2000);
+        } finally {
+          setIsSaving(false);
+        }
+
+        showToast?.(
+          `${label} Link Attached`,
+          `Inserted shareable ${label} link into your email draft.`,
+          'success'
+        );
+      }
+    } catch (err: any) {
+      setDraftError(
+        err?.response?.data?.message || err?.message || 'Could not generate document link.'
+      );
+    } finally {
+      setAttachingDocType(null);
+    }
+  };
+
+  const handleRemoveAttachedCvLink = async () => {
+    if (!attachedCvLink) return;
+    const nextBody = stripCvLinkFromBody(bodyText);
+    setBodyText(nextBody);
+    setAttachedCvLink(null);
+    setIsDirty(true);
+    if (submissionId && (subject.trim() || nextBody.trim())) {
+      setIsSaving(true);
+      try {
+        await apiClient.put(`/submissions/${submissionId}/pitch-draft`, {
+          purpose: activeConfig?.purpose ?? purpose,
+          pitchTone: activeConfig?.tone ?? pitchTone,
+          subject,
+          bodyText: nextBody,
+        });
+        setIsDirty(false);
+        setSaveStatusText('Saved');
+        setTimeout(() => setSaveStatusText(''), 2000);
+      } catch {
+        // Keep editable dirty state if auto-save fails
+      } finally {
+        setIsSaving(false);
+      }
     }
   };
 
@@ -774,7 +933,9 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                     aria-label="Email Body"
                     value={bodyText}
                     onChange={(e) => {
-                      setBodyText(e.target.value);
+                      const next = e.target.value;
+                      setBodyText(next);
+                      setAttachedCvLink(detectAttachedCvLinkFromBody(next));
                       setIsDirty(true);
                       setSaveStatusText('');
                     }}
@@ -795,16 +956,144 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                 </div>
               </div>
 
-              {/* Compact 1-Line Attachment Strip (Step 2 Only) */}
+              {/* Attachment Strip: Shareable CV Link Picker + Direct Downloads (Step 2 Only) */}
               {candidate && (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <div className="bg-white rounded-xl border border-[#e8e7e2] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                    <MaskedPdfToggle
-                      checked={isMaskedPdf}
-                      onChange={setIsMaskedPdf}
-                      popoverPlacement="top"
-                      popoverAlign="left"
-                    />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {/* Attach CV Link Selector (Masked PDF | Profile PDF | Actual Resume) */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          disabled={controlsDisabled || Boolean(attachingDocType)}
+                          onClick={() => setShowAttachLinkMenu((prev) => !prev)}
+                          className="h-8 px-3.5 rounded-full bg-[#eef7f5] hover:bg-[#dff1ec] border border-[#cde6df] text-[#0f5c56] text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-60"
+                        >
+                          {attachingDocType ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
+                          ) : (
+                            <Link2 className="w-3.5 h-3.5 text-[#0f5c56]" />
+                          )}
+                          <span>Attach CV Link</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 opacity-80 transition-transform ${
+                              showAttachLinkMenu ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+
+                        <AnimatePresence>
+                          {showAttachLinkMenu && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-40"
+                                onClick={() => setShowAttachLinkMenu(false)}
+                              />
+                              <AnimatedPopover className="absolute left-0 bottom-full mb-2 w-80 max-w-[calc(100vw-3rem)] bg-white border border-[#e8e7e2] rounded-2xl popover-shadow p-1.5 z-50 space-y-1">
+                                <div className="px-2.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#7c817f]">
+                                  Choose Document Link to Attach
+                                </div>
+
+                                {(
+                                  [
+                                    {
+                                      id: 'masked_profile' as PitchSharedDocType,
+                                      title: 'Masked Profile PDF',
+                                      subtitle: 'Hides personal email, phone & vendor info',
+                                      badge: 'Blind-safe',
+                                      icon: ShieldCheck,
+                                      disabled: false,
+                                    },
+                                    {
+                                      id: 'profile' as PitchSharedDocType,
+                                      title: 'Profile PDF',
+                                      subtitle: 'Clean agency-branded summary PDF',
+                                      icon: FileText,
+                                      disabled: false,
+                                    },
+                                    {
+                                      id: 'original' as PitchSharedDocType,
+                                      title: 'Actual Resume',
+                                      subtitle: hasStoredOriginalCv
+                                        ? candidate.resumeName || `Original ${candidate.resumeFormat || 'CV'} file`
+                                        : 'No uploaded resume file found',
+                                      icon: Download,
+                                      disabled: !hasStoredOriginalCv,
+                                    },
+                                  ] as const
+                                ).map((opt) => {
+                                  const Icon = opt.icon;
+                                  const isSelected = attachedCvLink?.docType === opt.id;
+                                  return (
+                                    <div
+                                      key={opt.id}
+                                      className={`flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 transition-colors ${
+                                        opt.disabled
+                                          ? 'opacity-50 cursor-not-allowed bg-[#fafaf8]'
+                                          : isSelected
+                                            ? 'bg-[#eef7f5]/80 border border-[#cde6df]'
+                                            : 'hover:bg-[#fafaf8] border border-transparent'
+                                      }`}
+                                    >
+                                      <button
+                                        type="button"
+                                        disabled={opt.disabled || Boolean(attachingDocType)}
+                                        onClick={() => void handleAttachOrCopyCvLink(opt.id, 'attach')}
+                                        className="flex-1 min-w-0 flex items-start gap-2.5 text-left cursor-pointer disabled:cursor-not-allowed"
+                                      >
+                                        <span className="w-7 h-7 rounded-lg bg-[#f5f4f0] border border-[#e8e7e2] flex items-center justify-center shrink-0 mt-0.5 text-[#0f5c56]">
+                                          <Icon className="w-3.5 h-3.5" />
+                                        </span>
+                                        <span className="min-w-0">
+                                          <span className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="text-xs font-semibold text-[#0e100f]">
+                                              {opt.title}
+                                            </span>
+                                            {'badge' in opt && opt.badge && (
+                                              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-[#eef7f5] text-[#0f5c56] border border-[#cde6df] leading-none">
+                                                {opt.badge}
+                                              </span>
+                                            )}
+                                            {isSelected && (
+                                              <Check className="w-3 h-3 text-[#0f5c56]" />
+                                            )}
+                                          </span>
+                                          <span className="block text-[11px] text-[#7c817f] truncate mt-0.5">
+                                            {opt.subtitle}
+                                          </span>
+                                        </span>
+                                      </button>
+
+                                      {!opt.disabled && (
+                                        <button
+                                          type="button"
+                                          title={`Copy ${opt.title} link`}
+                                          disabled={Boolean(attachingDocType)}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            void handleAttachOrCopyCvLink(opt.id, 'copy');
+                                          }}
+                                          className="p-1.5 rounded-lg text-[#555958] hover:text-[#0f5c56] hover:bg-white border border-transparent hover:border-[#e8e7e2] cursor-pointer shrink-0 transition-colors"
+                                        >
+                                          <Copy className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </AnimatedPopover>
+                            </>
+                          )}
+                        </AnimatePresence>
+                      </div>
+
+                      <MaskedPdfToggle
+                        checked={isMaskedPdf}
+                        onChange={setIsMaskedPdf}
+                        popoverPlacement="top"
+                        popoverAlign="left"
+                      />
+                    </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
                       <button
@@ -833,10 +1122,52 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
                       )}
                     </div>
                   </div>
-                  <p className="text-[11px] text-[#7c817f] px-1">
-                    Download {candidateName}&apos;s PDF or Original CV above to attach after clicking{' '}
-                    <strong className="font-semibold text-[#555958]">Open in Email</strong>.
-                  </p>
+
+                  {attachedCvLink ? (
+                    <div className="px-3.5 py-2 rounded-xl bg-[#eef7f5]/70 border border-[#cde6df] flex items-center justify-between gap-2 text-[11px]">
+                      <span className="inline-flex items-center gap-1.5 text-[#0f5c56] font-semibold min-w-0 truncate">
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          Attached link: {attachedCvLink.label}
+                        </span>
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(attachedCvLink.url).then(() => {
+                              setCopiedTarget('link');
+                              setTimeout(() => setCopiedTarget(null), 2000);
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 font-semibold text-[#0f5c56] hover:underline cursor-pointer"
+                        >
+                          {copiedTarget === 'link' ? (
+                            <>
+                              <Check className="w-3 h-3" />
+                              <span>Copied Link</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy Link</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveAttachedCvLink()}
+                          className="text-[#555958] hover:text-rose-600 font-semibold cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-[#7c817f] px-1">
+                      Use <strong className="font-semibold text-[#555958]">Attach CV Link</strong> to insert a shareable Masked PDF, Profile PDF, or Actual Resume link into your email — or download files to attach manually.
+                    </p>
+                  )}
                 </div>
               )}
             </motion.div>

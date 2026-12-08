@@ -1,5 +1,7 @@
+import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { prisma } from './prisma.config';
+import { cvStorageService } from '../services/cvStorage.service';
 import { sanitizePublicSummaryHtml } from '../utils/publicSummary';
 
 export type FormFieldWidth = 'half' | 'full';
@@ -47,6 +49,17 @@ export interface ApplicationFormTemplate {
   heading: string;
   subheading: string;
   isDefault: boolean;
+  isVendorForm?: boolean;
+  includeResume?: boolean;
+  requireResume?: boolean;
+  includeFullName?: boolean;
+  requireFullName?: boolean;
+  includeEmail?: boolean;
+  requireEmail?: boolean;
+  includePhone?: boolean;
+  requirePhone?: boolean;
+  includeWorkAuth?: boolean;
+  requireWorkAuth?: boolean;
   includeCurrentTitle: boolean;
   requireCurrentTitle: boolean;
   includeExpectedRate: boolean;
@@ -64,36 +77,125 @@ export interface ApplicationFormTemplate {
   updatedAt: string;
 }
 
+const STANDARD_FORM_FLAG_SPECS = [
+  { includeKey: 'includeResume', requireKey: 'requireResume', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includeFullName', requireKey: 'requireFullName', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includeEmail', requireKey: 'requireEmail', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includePhone', requireKey: 'requirePhone', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includeWorkAuth', requireKey: 'requireWorkAuth', defaultInclude: true, defaultRequire: true },
+  { includeKey: 'includeCurrentTitle', requireKey: 'requireCurrentTitle', defaultInclude: true, defaultRequire: false },
+  { includeKey: 'includeExpectedRate', requireKey: 'requireExpectedRate', defaultInclude: true, defaultRequire: false },
+  { includeKey: 'includeVendorName', requireKey: 'requireVendorName', defaultInclude: false, defaultRequire: false },
+  { includeKey: 'includeNoticePeriod', requireKey: 'requireNoticePeriod', defaultInclude: false, defaultRequire: false },
+  { includeKey: 'includeLinkedinUrl', requireKey: 'requireLinkedinUrl', defaultInclude: false, defaultRequire: false },
+] as const;
+
+export function resolveStandardFormFlags(
+  source: Record<string, any> = {},
+  fallback?: Partial<ApplicationFormTemplate>
+) {
+  const out: Record<string, boolean> = {};
+  for (const spec of STANDARD_FORM_FLAG_SPECS) {
+    const rawInclude = source[spec.includeKey];
+    const fallbackInclude = fallback?.[spec.includeKey];
+    const includeVal =
+      rawInclude !== undefined
+        ? Boolean(rawInclude)
+        : fallbackInclude !== undefined
+          ? Boolean(fallbackInclude)
+          : spec.defaultInclude;
+
+    const rawRequire = source[spec.requireKey];
+    const fallbackRequire = fallback?.[spec.requireKey];
+    const requireVal =
+      rawRequire !== undefined
+        ? Boolean(rawRequire)
+        : fallbackRequire !== undefined
+          ? Boolean(fallbackRequire)
+          : spec.defaultRequire;
+
+    out[spec.includeKey] = includeVal;
+    out[spec.requireKey] = Boolean(includeVal && requireVal);
+  }
+  return out as Pick<
+    ApplicationFormTemplate,
+    | 'includeResume'
+    | 'requireResume'
+    | 'includeFullName'
+    | 'requireFullName'
+    | 'includeEmail'
+    | 'requireEmail'
+    | 'includePhone'
+    | 'requirePhone'
+    | 'includeWorkAuth'
+    | 'requireWorkAuth'
+    | 'includeCurrentTitle'
+    | 'requireCurrentTitle'
+    | 'includeExpectedRate'
+    | 'requireExpectedRate'
+    | 'includeVendorName'
+    | 'requireVendorName'
+    | 'includeNoticePeriod'
+    | 'requireNoticePeriod'
+    | 'includeLinkedinUrl'
+    | 'requireLinkedinUrl'
+  >;
+}
+
 export const DEFAULT_APPLICATION_FORMS: ApplicationFormTemplate[] = [
   {
     id: 'form-standard-default',
-    name: 'Standard Candidate & Partner Form',
-    description: 'Balanced application form for both direct candidates and partner staffing vendors.',
-    heading: 'Submit Candidate Profile & Resume',
+    name: 'Direct Candidate Standard Form',
+    description: 'Default intake form for direct candidates with role title, expected rate, and availability.',
+    heading: 'Apply for This Position',
     subheading:
-      'Candidates applying directly or partner agencies submitting consultants can attach a resume below.',
+      'Upload your resume and share your contact information, work authorization, and availability.',
     isDefault: true,
+    isVendorForm: false,
+    includeResume: true,
+    requireResume: true,
+    includeFullName: true,
+    requireFullName: true,
+    includeEmail: true,
+    requireEmail: true,
+    includePhone: true,
+    requirePhone: true,
+    includeWorkAuth: true,
+    requireWorkAuth: true,
     includeCurrentTitle: true,
     requireCurrentTitle: false,
     includeExpectedRate: true,
     requireExpectedRate: false,
-    includeVendorName: true,
+    includeVendorName: false,
     requireVendorName: false,
     includeNoticePeriod: true,
     requireNoticePeriod: false,
     includeLinkedinUrl: false,
     requireLinkedinUrl: false,
+    fieldWidths: { resume: 'full' },
+    fieldOrder: ['resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod'],
     customFieldKeys: [],
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
   {
     id: 'form-direct-candidate',
     name: 'Direct Candidate Quick Apply',
-    description: 'Streamlined candidate-only form (hides vendor agency & C2C fields).',
+    description: 'Streamlined candidate-only form with required title, availability, and optional LinkedIn URL.',
     heading: 'Apply Directly for This Position',
     subheading:
       'Upload your resume and share your contact information, work authorization, and availability.',
     isDefault: false,
+    isVendorForm: false,
+    includeResume: true,
+    requireResume: true,
+    includeFullName: true,
+    requireFullName: true,
+    includeEmail: true,
+    requireEmail: true,
+    includePhone: true,
+    requirePhone: true,
+    includeWorkAuth: true,
+    requireWorkAuth: true,
     includeCurrentTitle: true,
     requireCurrentTitle: true,
     includeExpectedRate: true,
@@ -104,17 +206,30 @@ export const DEFAULT_APPLICATION_FORMS: ApplicationFormTemplate[] = [
     requireNoticePeriod: true,
     includeLinkedinUrl: true,
     requireLinkedinUrl: false,
+    fieldWidths: { resume: 'full' },
+    fieldOrder: ['resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod', 'linkedinUrl'],
     customFieldKeys: [],
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
   {
     id: 'form-c2c-partner',
     name: 'Partner / C2C Vendor Submittal',
-    description: 'Dedicated submittal form for partner agencies with required vendor & rate fields.',
+    description: 'Default submittal form for partner agencies with C2C hourly rate, availability, and multi-CV intake.',
     heading: 'Partner Vendor Consultant Submittal',
     subheading:
-      'Submit your bench consultant with C2C hourly rate, work authorization, availability, and resume.',
-    isDefault: false,
+      'Submit your bench consultant(s) with C2C hourly rate, work authorization, availability, and resumes.',
+    isDefault: true,
+    isVendorForm: true,
+    includeResume: true,
+    requireResume: true,
+    includeFullName: true,
+    requireFullName: true,
+    includeEmail: true,
+    requireEmail: true,
+    includePhone: true,
+    requirePhone: true,
+    includeWorkAuth: true,
+    requireWorkAuth: true,
     includeCurrentTitle: true,
     requireCurrentTitle: true,
     includeExpectedRate: true,
@@ -125,6 +240,42 @@ export const DEFAULT_APPLICATION_FORMS: ApplicationFormTemplate[] = [
     requireNoticePeriod: true,
     includeLinkedinUrl: false,
     requireLinkedinUrl: false,
+    fieldWidths: { resume: 'full', vendorName: 'full' },
+    fieldOrder: ['vendorName', 'resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod'],
+    customFieldKeys: [],
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'form-vendor-quick',
+    name: 'Partner Vendor Quick Drop',
+    description: 'Fast partner agency intake form requiring only core consultant details and CVs.',
+    heading: 'Quick Vendor Consultant Submittal',
+    subheading:
+      'Attach one or more consultant resumes to submit them directly under your partner vendor account.',
+    isDefault: false,
+    isVendorForm: true,
+    includeResume: true,
+    requireResume: true,
+    includeFullName: true,
+    requireFullName: true,
+    includeEmail: true,
+    requireEmail: true,
+    includePhone: true,
+    requirePhone: true,
+    includeWorkAuth: true,
+    requireWorkAuth: true,
+    includeCurrentTitle: true,
+    requireCurrentTitle: false,
+    includeExpectedRate: true,
+    requireExpectedRate: false,
+    includeVendorName: true,
+    requireVendorName: true,
+    includeNoticePeriod: true,
+    requireNoticePeriod: false,
+    includeLinkedinUrl: false,
+    requireLinkedinUrl: false,
+    fieldWidths: { resume: 'full', vendorName: 'full' },
+    fieldOrder: ['vendorName', 'resume', 'fullName', 'email', 'phone', 'workAuth', 'currentTitle', 'expectedRate', 'noticePeriod'],
     customFieldKeys: [],
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
@@ -139,6 +290,9 @@ export interface GeneralSettings {
   supportEmail: string;
   supportPhone: string;
   headquarters: string;
+  organizationLogo?: string;
+  organizationLogoStorageUri?: string;
+  organizationLogoHash?: string;
   timezone: string;
   dateFormat: string;
   currency: string;
@@ -187,6 +341,9 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   supportEmail: '',
   supportPhone: '',
   headquarters: '',
+  organizationLogo: '',
+  organizationLogoStorageUri: '',
+  organizationLogoHash: '',
   timezone: '',
   dateFormat: 'MM/DD/YYYY',
   currency: 'USD ($)',
@@ -200,9 +357,25 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
 };
 
 const settingsMemoryCache = new Map<string, TenantSettingsBundle>();
+const logoHydrationCache = new Map<string, string>();
+const MAX_LOGO_HYDRATION_CACHE = 32;
+
+function cacheHydratedLogo(storageUri: string, dataUrl: string): void {
+  if (!storageUri || !dataUrl) return;
+  if (logoHydrationCache.size >= MAX_LOGO_HYDRATION_CACHE && !logoHydrationCache.has(storageUri)) {
+    const oldestKey = logoHydrationCache.keys().next().value;
+    if (oldestKey) logoHydrationCache.delete(oldestKey);
+  }
+  logoHydrationCache.set(storageUri, dataUrl);
+}
 
 export function clearTenantSettingsCache(tenantId = 'squadpipe-agency'): void {
-  settingsMemoryCache.delete(tenantId || 'squadpipe-agency');
+  const key = tenantId || 'squadpipe-agency';
+  const existingUri = settingsMemoryCache.get(key)?.general?.organizationLogoStorageUri;
+  if (existingUri) {
+    logoHydrationCache.delete(existingUri);
+  }
+  settingsMemoryCache.delete(key);
 }
 let tableInitialized = false;
 
@@ -276,6 +449,39 @@ export function normalizeCandidateRetentionDays(raw?: unknown): number {
   return Math.max(30, Math.min(1825, parsed));
 }
 
+async function hydrateOrganizationLogo(general: GeneralSettings): Promise<GeneralSettings> {
+  const storageUri = String(general.organizationLogoStorageUri || '').trim();
+  if (!storageUri) {
+    return {
+      ...general,
+      organizationLogo: String(general.organizationLogo || '').trim(),
+    };
+  }
+
+  const cachedDataUrl = logoHydrationCache.get(storageUri);
+  if (cachedDataUrl) {
+    return {
+      ...general,
+      organizationLogo: cachedDataUrl,
+    };
+  }
+
+  try {
+    const downloaded = await cvStorageService.downloadTenantLogo(storageUri);
+    cacheHydratedLogo(storageUri, downloaded.dataUrl);
+    return {
+      ...general,
+      organizationLogo: downloaded.dataUrl,
+    };
+  } catch (err) {
+    console.warn(`Unable to hydrate organization logo from ${storageUri}:`, err);
+    return {
+      ...general,
+      organizationLogo: String(general.organizationLogo || '').trim(),
+    };
+  }
+}
+
 async function resolveTenantBrandDefaults(
   tenantId: string,
   general: GeneralSettings
@@ -294,18 +500,20 @@ async function resolveTenantBrandDefaults(
     }
   }
 
+  const hydrated = await hydrateOrganizationLogo({
+    ...general,
+    agencyName: resolvedAgencyName,
+    // Region & baseline compliance defaults always come from the server's .env (not tenant input)
+    dataRegion: resolveDeploymentDataRegion(),
+    candidateRetentionDays: resolveEnvCandidateRetentionDays(),
+    grievanceEmail: resolveEnvGrievanceEmail() || general.supportEmail || '',
+    // Existing/legacy tenant settings without this flag treat onboarding as completed
+    onboardingCompleted:
+      general.onboardingCompleted !== undefined ? Boolean(general.onboardingCompleted) : true,
+  });
+
   return {
-    general: {
-      ...general,
-      agencyName: resolvedAgencyName,
-      // Region & baseline compliance defaults always come from the server's .env (not tenant input)
-      dataRegion: resolveDeploymentDataRegion(),
-      candidateRetentionDays: resolveEnvCandidateRetentionDays(),
-      grievanceEmail: resolveEnvGrievanceEmail() || general.supportEmail || '',
-      // Existing/legacy tenant settings without this flag treat onboarding as completed
-      onboardingCompleted:
-        general.onboardingCompleted !== undefined ? Boolean(general.onboardingCompleted) : true,
-    },
+    general: hydrated,
   };
 }
 
@@ -355,20 +563,116 @@ export async function getTenantSettings(tenantId = 'squadpipe-agency'): Promise<
   }
 }
 
+const MAX_ORGANIZATION_LOGO_CHARS = 750_000;
+const ORGANIZATION_LOGO_DATA_URL_RE =
+  /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/i;
+
+function parseOrganizationLogoDataUrl(dataUrl: string): {
+  buffer: Buffer;
+  contentType: string;
+  sha256: string;
+} {
+  const match = ORGANIZATION_LOGO_DATA_URL_RE.exec(dataUrl);
+  if (!match) {
+    throw Object.assign(
+      new Error('Organization logo must be a valid PNG, JPEG, or WebP image.'),
+      { statusCode: 400 }
+    );
+  }
+  const rawMime = match[1].toLowerCase();
+  const contentType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length === 0) {
+    throw Object.assign(
+      new Error('Organization logo image payload cannot be empty.'),
+      { statusCode: 400 }
+    );
+  }
+  const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+  return { buffer, contentType, sha256 };
+}
+
+/**
+ * Validates and normalizes an uploaded raster organization logo Data URL.
+ * Returns `undefined` when omitted (preserving the existing logo on partial updates),
+ * `""` when explicitly cleared, or the validated base64 image string.
+ */
+export function sanitizeOrganizationLogo(raw: unknown): string | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null) return '';
+  const trimmed = String(raw).trim();
+  if (!trimmed) return '';
+  if (trimmed.length > MAX_ORGANIZATION_LOGO_CHARS) {
+    throw Object.assign(
+      new Error('Organization logo is too large after optimization. Please upload an image under 500 KB.'),
+      { statusCode: 400 }
+    );
+  }
+  if (!ORGANIZATION_LOGO_DATA_URL_RE.test(trimmed)) {
+    throw Object.assign(
+      new Error('Organization logo must be a valid PNG, JPEG, or WebP image.'),
+      { statusCode: 400 }
+    );
+  }
+  return trimmed;
+}
+
 export async function saveGeneralSettings(
   tenantId: string,
   partial: Partial<GeneralSettings>
 ): Promise<GeneralSettings> {
-  const current = await getTenantSettings(tenantId);
+  const key = tenantId || 'squadpipe-agency';
+  const current = await getTenantSettings(key);
+  const sanitizedLogo = sanitizeOrganizationLogo(partial.organizationLogo);
   const {
     dataRegion: _ignoredRegion,
     candidateRetentionDays: _ignoredRetention,
     grievanceEmail: _ignoredGrievance,
+    organizationLogo: _ignoredLogo,
+    organizationLogoStorageUri: _ignoredLogoUri,
+    organizationLogoHash: _ignoredLogoHash,
     ...safeTenantPartial
   } = partial;
-  const nextGeneral: GeneralSettings = {
+
+  let nextLogoUri = String(current.general.organizationLogoStorageUri || '').trim();
+  let nextLogoHash = String(current.general.organizationLogoHash || '').trim();
+  let nextHydratedLogo = String(current.general.organizationLogo || '').trim();
+
+  if (sanitizedLogo === '') {
+    if (nextLogoUri) {
+      logoHydrationCache.delete(nextLogoUri);
+    }
+    nextLogoUri = '';
+    nextLogoHash = '';
+    nextHydratedLogo = '';
+  } else if (sanitizedLogo !== undefined) {
+    const parsedLogo = parseOrganizationLogoDataUrl(sanitizedLogo);
+    if (nextLogoUri && nextLogoHash && parsedLogo.sha256 === nextLogoHash) {
+      // Unchanged binary logo — keep existing file under tenants/<tenantId>/logo/
+      nextHydratedLogo = sanitizedLogo;
+      cacheHydratedLogo(nextLogoUri, sanitizedLogo);
+    } else {
+      const uploaded = await cvStorageService.uploadTenantLogo(
+        { buffer: parsedLogo.buffer, contentType: parsedLogo.contentType },
+        key
+      );
+      if (nextLogoUri && nextLogoUri !== uploaded.storageUri) {
+        logoHydrationCache.delete(nextLogoUri);
+      }
+      nextLogoUri = uploaded.storageUri;
+      nextLogoHash = parsedLogo.sha256;
+      nextHydratedLogo = sanitizedLogo;
+      cacheHydratedLogo(uploaded.storageUri, sanitizedLogo);
+    }
+  }
+
+  const persistedGeneral: GeneralSettings = {
     ...current.general,
     ...safeTenantPartial,
+    // Store only the tenant storage reference & digest in DB JSONB; keep raw image out of Postgres
+    organizationLogo: '',
+    organizationLogoStorageUri: nextLogoUri,
+    organizationLogoHash: nextLogoHash,
     standardMonthlyHours: Number(partial.standardMonthlyHours ?? current.general.standardMonthlyHours) || 160,
     maskRatesByDefault:
       partial.maskRatesByDefault !== undefined
@@ -388,27 +692,30 @@ export async function saveGeneralSettings(
         ? Boolean(current.general.onboardingCompleted)
         : true,
   };
-  const key = tenantId || 'squadpipe-agency';
   await ensureTenantSettingsTable();
   await prisma.$executeRawUnsafe(
     `INSERT INTO tenant_settings (tenant_id, general_config, updated_at)
      VALUES ($1, $2::jsonb, NOW())
      ON CONFLICT (tenant_id) DO UPDATE SET general_config = $2::jsonb, updated_at = NOW()`,
     key,
-    JSON.stringify(nextGeneral)
+    JSON.stringify(persistedGeneral)
   );
-  if (nextGeneral.agencyName?.trim()) {
+  if (persistedGeneral.agencyName?.trim()) {
     try {
       await prisma.user.updateMany({
         where: { tenantId: key },
-        data: { agencyName: nextGeneral.agencyName.trim() },
+        data: { agencyName: persistedGeneral.agencyName.trim() },
       });
     } catch {
       // Ignore if DB user sync is not available in unit/mock contexts
     }
   }
-  settingsMemoryCache.set(key, { general: nextGeneral });
-  return nextGeneral;
+  const hydratedGeneral: GeneralSettings = {
+    ...persistedGeneral,
+    organizationLogo: nextHydratedLogo,
+  };
+  settingsMemoryCache.set(key, { general: hydratedGeneral });
+  return hydratedGeneral;
 }
 
 export function normalizeApplicationForms(
@@ -431,16 +738,8 @@ export function normalizeApplicationForms(
       typeof item.subheading === 'string' ? item.subheading : ''
     ),
     isDefault: Boolean(item.isDefault),
-    includeCurrentTitle: item.includeCurrentTitle !== false,
-    requireCurrentTitle: Boolean(item.includeCurrentTitle !== false && item.requireCurrentTitle),
-    includeExpectedRate: item.includeExpectedRate !== false,
-    requireExpectedRate: Boolean(item.includeExpectedRate !== false && item.requireExpectedRate),
-    includeVendorName: Boolean(item.includeVendorName),
-    requireVendorName: Boolean(item.includeVendorName && item.requireVendorName),
-    includeNoticePeriod: Boolean(item.includeNoticePeriod),
-    requireNoticePeriod: Boolean(item.includeNoticePeriod && item.requireNoticePeriod),
-    includeLinkedinUrl: Boolean(item.includeLinkedinUrl),
-    requireLinkedinUrl: Boolean(item.includeLinkedinUrl && item.requireLinkedinUrl),
+    isVendorForm: Boolean(item.isVendorForm),
+    ...resolveStandardFormFlags(item),
     fieldWidths: (() => {
       const widths: Record<string, FormFieldWidth> = {};
       if (item.fieldWidths && typeof item.fieldWidths === 'object') {
@@ -450,6 +749,7 @@ export function normalizeApplicationForms(
           widths[cleanKey] = String(v).toLowerCase() === 'full' ? 'full' : 'half';
         }
       }
+      if (!widths.resume) widths.resume = 'full';
       if (!widths.vendorName) widths.vendorName = 'full';
       return widths;
     })(),
@@ -507,12 +807,32 @@ export function normalizeApplicationForms(
     updatedAt: item.updatedAt || new Date().toISOString(),
   }));
 
-  const defaultIndex = normalized.findIndex((f) => f.isDefault);
-  const chosenDefaultIdx = defaultIndex >= 0 ? defaultIndex : 0;
+  const firstDirectIdx = normalized.findIndex((f) => !f.isVendorForm);
+  const directDefaultIdx = normalized.findIndex((f) => !f.isVendorForm && f.isDefault);
+  const chosenDirectDefaultIdx = directDefaultIdx >= 0 ? directDefaultIdx : firstDirectIdx;
+
+  const firstVendorIdx = normalized.findIndex((f) => Boolean(f.isVendorForm));
+  const vendorDefaultIdx = normalized.findIndex((f) => Boolean(f.isVendorForm) && f.isDefault);
+  const chosenVendorDefaultIdx = vendorDefaultIdx >= 0 ? vendorDefaultIdx : firstVendorIdx;
+
   return normalized.map((f, idx) => ({
     ...f,
-    isDefault: idx === chosenDefaultIdx,
+    isDefault: f.isVendorForm ? idx === chosenVendorDefaultIdx : idx === chosenDirectDefaultIdx,
   }));
+}
+
+export function resolveCategoryDefaultFormTemplate(
+  forms: ApplicationFormTemplate[],
+  isVendorForm: boolean
+): ApplicationFormTemplate {
+  const inCategory = forms.filter((f) => Boolean(f.isVendorForm) === isVendorForm);
+  if (inCategory.length > 0) {
+    return inCategory.find((f) => f.isDefault) || inCategory[0];
+  }
+  const fallbackCategory = DEFAULT_APPLICATION_FORMS.filter(
+    (f) => Boolean(f.isVendorForm) === isVendorForm
+  );
+  return fallbackCategory.find((f) => f.isDefault) || fallbackCategory[0] || DEFAULT_APPLICATION_FORMS[0];
 }
 
 export async function getApplicationForms(

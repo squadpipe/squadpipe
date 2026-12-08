@@ -250,5 +250,29 @@ export const runRecruiterWorkflowTests = () => {
   assert.equal(storageSummary.byFormat[0].bytes, 204800);
   assert.equal(storageSummary.byFormat[1].format, 'DOCX');
 
+  // 8. Vendor filter supports direct vendorId links and submission submittedVendorName attribution
+  const vendorIdOnlyWhere = buildCandidateWhereClause({
+    tenantId: 't1',
+    vendorId: 'v-wipro',
+  });
+  assert.equal(vendorIdOnlyWhere.vendorId, 'v-wipro');
+  assert.equal(vendorIdOnlyWhere.AND, undefined);
+
+  const vendorWithNameWhere = buildCandidateWhereClause({
+    tenantId: 't1',
+    vendorId: 'v-wipro',
+    vendorName: 'Wipro IT solution',
+    search: 'React',
+  });
+  assert.equal(vendorWithNameWhere.vendorId, undefined);
+  assert.ok(Array.isArray(vendorWithNameWhere.AND) && vendorWithNameWhere.AND.length === 2);
+  const vendorOrClause = (vendorWithNameWhere.AND[1] as any).OR;
+  assert.ok(Array.isArray(vendorOrClause) && vendorOrClause.length === 2);
+  assert.equal(vendorOrClause[0].vendorId, 'v-wipro');
+  assert.deepEqual(vendorOrClause[1].submissions.some.submittedVendorName, {
+    equals: 'Wipro IT solution',
+    mode: 'insensitive',
+  });
+
   console.log('✅ Recruiter Notes, Performance, Search & Duplicate Tests: PASSED');
 };

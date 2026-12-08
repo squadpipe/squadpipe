@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Briefcase,
@@ -19,10 +19,11 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
+import { apiClient } from '../../config/api.config';
 import { BillablePlacement, Candidate, SlaTask, Vendor } from '../../types';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import { ConfirmDeleteModal } from '../../components/shared/ConfirmDeleteModal';
-import { getInitials } from '../../utils/entityMappers';
+import { getInitials, mapCandidateFromApi } from '../../utils/entityMappers';
 import { SortableTableHeader } from '../../components/shared/SortableTableHeader';
 import {
   ContactActionChips,
@@ -93,6 +94,8 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
     initialAuditTask ? 'terms' : initialTab
   );
   const [candidateSearch, setCandidateSearch] = useState('');
+  const [remoteVendorCandidates, setRemoteVendorCandidates] = useState<Candidate[]>([]);
+  const [isLoadingVendorCandidates, setIsLoadingVendorCandidates] = useState(false);
   const contactsSort = useTableSort<'fullName' | 'designation' | 'isPrimary'>();
   const candidatesSort = useTableSort<'fullName' | 'currentTitle' | 'workAuth' | 'hourlyRate' | 'pipelineStage'>();
   const placementsSort = useTableSort<'resourceName' | 'customer' | 'skillRole' | 'startDate' | 'payRate' | 'status'>();
@@ -106,6 +109,33 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
     placementsSort.resetSort();
   }, [vendor?.id, initialTab, initialAuditTask]);
 
+  useEffect(() => {
+    if (!vendor?.id) {
+      setRemoteVendorCandidates([]);
+      setIsLoadingVendorCandidates(false);
+      return;
+    }
+    let active = true;
+    setRemoteVendorCandidates([]);
+    setIsLoadingVendorCandidates(true);
+    apiClient
+      .get('/candidates', { params: { vendorId: vendor.id } })
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res.data?.data) ? res.data.data : [];
+        setRemoteVendorCandidates(rows.map(mapCandidateFromApi));
+      })
+      .catch(() => {
+        if (!active) return;
+      })
+      .finally(() => {
+        if (active) setIsLoadingVendorCandidates(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [vendor?.id]);
+
   const vendorPlacements = vendor
     ? placements.filter(
         (p) =>
@@ -113,13 +143,23 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
           (p.vendorName && p.vendorName.trim().toLowerCase() === vendor.name.trim().toLowerCase())
       )
     : [];
-  const vendorCandidates = vendor
-    ? candidates.filter(
-        (c) =>
-          (c.vendorId && c.vendorId === vendor.id) ||
-          (c.vendorName && c.vendorName.trim().toLowerCase() === vendor.name.trim().toLowerCase())
-      )
-    : [];
+  const vendorCandidates = useMemo(() => {
+    if (!vendor) return [];
+    const normalizedVendorName = vendor.name.trim().toLowerCase();
+    const byId = new Map<string, Candidate>();
+    for (const c of candidates) {
+      if (
+        (c.vendorId && c.vendorId === vendor.id) ||
+        (c.vendorName && c.vendorName.trim().toLowerCase() === normalizedVendorName)
+      ) {
+        byId.set(c.id, c);
+      }
+    }
+    for (const c of remoteVendorCandidates) {
+      byId.set(c.id, c);
+    }
+    return Array.from(byId.values());
+  }, [vendor, candidates, remoteVendorCandidates]);
   const filteredVendorCandidates = candidateSearch.trim()
     ? vendorCandidates.filter((c) => {
         const q = candidateSearch.toLowerCase();
@@ -453,7 +493,9 @@ export const VendorDetailPage: React.FC<VendorDetailPageProps> = ({
             </div>
             {vendorCandidates.length === 0 ? (
               <div className="py-12 text-center text-[#7c817f]">
-                No bench or pipeline consultants linked to this vendor yet.
+                {isLoadingVendorCandidates
+                  ? 'Loading supplied consultants...'
+                  : 'No bench or pipeline consultants linked to this vendor yet.'}
               </div>
             ) : filteredVendorCandidates.length === 0 ? (
               <div className="py-10 text-center text-[#7c817f]">
