@@ -351,8 +351,8 @@ export const ConsultantDetailPage: React.FC<ConsultantDetailPageProps> = ({
     }
   };
 
-  const downloadProfileBriefPdf = () => {
-    const fileName = downloadCandidateResumePdf(candidate, formattedRate, brand, {
+  const downloadProfileBriefPdf = async () => {
+    const fileName = await downloadCandidateResumePdf(candidate, formattedRate, brand, {
       masked: isMaskedPdf,
     });
 

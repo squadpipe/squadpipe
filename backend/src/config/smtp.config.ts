@@ -1,5 +1,7 @@
+import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { prisma } from './prisma.config';
+import { cvStorageService } from '../services/cvStorage.service';
 import { sanitizePublicSummaryHtml } from '../utils/publicSummary';
 
 export type FormFieldWidth = 'half' | 'full';
@@ -139,6 +141,9 @@ export interface GeneralSettings {
   supportEmail: string;
   supportPhone: string;
   headquarters: string;
+  organizationLogo?: string;
+  organizationLogoStorageUri?: string;
+  organizationLogoHash?: string;
   timezone: string;
   dateFormat: string;
   currency: string;
@@ -187,6 +192,9 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   supportEmail: '',
   supportPhone: '',
   headquarters: '',
+  organizationLogo: '',
+  organizationLogoStorageUri: '',
+  organizationLogoHash: '',
   timezone: '',
   dateFormat: 'MM/DD/YYYY',
   currency: 'USD ($)',
@@ -200,9 +208,25 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
 };
 
 const settingsMemoryCache = new Map<string, TenantSettingsBundle>();
+const logoHydrationCache = new Map<string, string>();
+const MAX_LOGO_HYDRATION_CACHE = 32;
+
+function cacheHydratedLogo(storageUri: string, dataUrl: string): void {
+  if (!storageUri || !dataUrl) return;
+  if (logoHydrationCache.size >= MAX_LOGO_HYDRATION_CACHE && !logoHydrationCache.has(storageUri)) {
+    const oldestKey = logoHydrationCache.keys().next().value;
+    if (oldestKey) logoHydrationCache.delete(oldestKey);
+  }
+  logoHydrationCache.set(storageUri, dataUrl);
+}
 
 export function clearTenantSettingsCache(tenantId = 'squadpipe-agency'): void {
-  settingsMemoryCache.delete(tenantId || 'squadpipe-agency');
+  const key = tenantId || 'squadpipe-agency';
+  const existingUri = settingsMemoryCache.get(key)?.general?.organizationLogoStorageUri;
+  if (existingUri) {
+    logoHydrationCache.delete(existingUri);
+  }
+  settingsMemoryCache.delete(key);
 }
 let tableInitialized = false;
 
@@ -276,6 +300,39 @@ export function normalizeCandidateRetentionDays(raw?: unknown): number {
   return Math.max(30, Math.min(1825, parsed));
 }
 
+async function hydrateOrganizationLogo(general: GeneralSettings): Promise<GeneralSettings> {
+  const storageUri = String(general.organizationLogoStorageUri || '').trim();
+  if (!storageUri) {
+    return {
+      ...general,
+      organizationLogo: String(general.organizationLogo || '').trim(),
+    };
+  }
+
+  const cachedDataUrl = logoHydrationCache.get(storageUri);
+  if (cachedDataUrl) {
+    return {
+      ...general,
+      organizationLogo: cachedDataUrl,
+    };
+  }
+
+  try {
+    const downloaded = await cvStorageService.downloadTenantLogo(storageUri);
+    cacheHydratedLogo(storageUri, downloaded.dataUrl);
+    return {
+      ...general,
+      organizationLogo: downloaded.dataUrl,
+    };
+  } catch (err) {
+    console.warn(`Unable to hydrate organization logo from ${storageUri}:`, err);
+    return {
+      ...general,
+      organizationLogo: String(general.organizationLogo || '').trim(),
+    };
+  }
+}
+
 async function resolveTenantBrandDefaults(
   tenantId: string,
   general: GeneralSettings
@@ -294,18 +351,20 @@ async function resolveTenantBrandDefaults(
     }
   }
 
+  const hydrated = await hydrateOrganizationLogo({
+    ...general,
+    agencyName: resolvedAgencyName,
+    // Region & baseline compliance defaults always come from the server's .env (not tenant input)
+    dataRegion: resolveDeploymentDataRegion(),
+    candidateRetentionDays: resolveEnvCandidateRetentionDays(),
+    grievanceEmail: resolveEnvGrievanceEmail() || general.supportEmail || '',
+    // Existing/legacy tenant settings without this flag treat onboarding as completed
+    onboardingCompleted:
+      general.onboardingCompleted !== undefined ? Boolean(general.onboardingCompleted) : true,
+  });
+
   return {
-    general: {
-      ...general,
-      agencyName: resolvedAgencyName,
-      // Region & baseline compliance defaults always come from the server's .env (not tenant input)
-      dataRegion: resolveDeploymentDataRegion(),
-      candidateRetentionDays: resolveEnvCandidateRetentionDays(),
-      grievanceEmail: resolveEnvGrievanceEmail() || general.supportEmail || '',
-      // Existing/legacy tenant settings without this flag treat onboarding as completed
-      onboardingCompleted:
-        general.onboardingCompleted !== undefined ? Boolean(general.onboardingCompleted) : true,
-    },
+    general: hydrated,
   };
 }
 
@@ -355,20 +414,116 @@ export async function getTenantSettings(tenantId = 'squadpipe-agency'): Promise<
   }
 }
 
+const MAX_ORGANIZATION_LOGO_CHARS = 750_000;
+const ORGANIZATION_LOGO_DATA_URL_RE =
+  /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/i;
+
+function parseOrganizationLogoDataUrl(dataUrl: string): {
+  buffer: Buffer;
+  contentType: string;
+  sha256: string;
+} {
+  const match = ORGANIZATION_LOGO_DATA_URL_RE.exec(dataUrl);
+  if (!match) {
+    throw Object.assign(
+      new Error('Organization logo must be a valid PNG, JPEG, or WebP image.'),
+      { statusCode: 400 }
+    );
+  }
+  const rawMime = match[1].toLowerCase();
+  const contentType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length === 0) {
+    throw Object.assign(
+      new Error('Organization logo image payload cannot be empty.'),
+      { statusCode: 400 }
+    );
+  }
+  const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+  return { buffer, contentType, sha256 };
+}
+
+/**
+ * Validates and normalizes an uploaded raster organization logo Data URL.
+ * Returns `undefined` when omitted (preserving the existing logo on partial updates),
+ * `""` when explicitly cleared, or the validated base64 image string.
+ */
+export function sanitizeOrganizationLogo(raw: unknown): string | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null) return '';
+  const trimmed = String(raw).trim();
+  if (!trimmed) return '';
+  if (trimmed.length > MAX_ORGANIZATION_LOGO_CHARS) {
+    throw Object.assign(
+      new Error('Organization logo is too large after optimization. Please upload an image under 500 KB.'),
+      { statusCode: 400 }
+    );
+  }
+  if (!ORGANIZATION_LOGO_DATA_URL_RE.test(trimmed)) {
+    throw Object.assign(
+      new Error('Organization logo must be a valid PNG, JPEG, or WebP image.'),
+      { statusCode: 400 }
+    );
+  }
+  return trimmed;
+}
+
 export async function saveGeneralSettings(
   tenantId: string,
   partial: Partial<GeneralSettings>
 ): Promise<GeneralSettings> {
-  const current = await getTenantSettings(tenantId);
+  const key = tenantId || 'squadpipe-agency';
+  const current = await getTenantSettings(key);
+  const sanitizedLogo = sanitizeOrganizationLogo(partial.organizationLogo);
   const {
     dataRegion: _ignoredRegion,
     candidateRetentionDays: _ignoredRetention,
     grievanceEmail: _ignoredGrievance,
+    organizationLogo: _ignoredLogo,
+    organizationLogoStorageUri: _ignoredLogoUri,
+    organizationLogoHash: _ignoredLogoHash,
     ...safeTenantPartial
   } = partial;
-  const nextGeneral: GeneralSettings = {
+
+  let nextLogoUri = String(current.general.organizationLogoStorageUri || '').trim();
+  let nextLogoHash = String(current.general.organizationLogoHash || '').trim();
+  let nextHydratedLogo = String(current.general.organizationLogo || '').trim();
+
+  if (sanitizedLogo === '') {
+    if (nextLogoUri) {
+      logoHydrationCache.delete(nextLogoUri);
+    }
+    nextLogoUri = '';
+    nextLogoHash = '';
+    nextHydratedLogo = '';
+  } else if (sanitizedLogo !== undefined) {
+    const parsedLogo = parseOrganizationLogoDataUrl(sanitizedLogo);
+    if (nextLogoUri && nextLogoHash && parsedLogo.sha256 === nextLogoHash) {
+      // Unchanged binary logo — keep existing file under tenants/<tenantId>/logo/
+      nextHydratedLogo = sanitizedLogo;
+      cacheHydratedLogo(nextLogoUri, sanitizedLogo);
+    } else {
+      const uploaded = await cvStorageService.uploadTenantLogo(
+        { buffer: parsedLogo.buffer, contentType: parsedLogo.contentType },
+        key
+      );
+      if (nextLogoUri && nextLogoUri !== uploaded.storageUri) {
+        logoHydrationCache.delete(nextLogoUri);
+      }
+      nextLogoUri = uploaded.storageUri;
+      nextLogoHash = parsedLogo.sha256;
+      nextHydratedLogo = sanitizedLogo;
+      cacheHydratedLogo(uploaded.storageUri, sanitizedLogo);
+    }
+  }
+
+  const persistedGeneral: GeneralSettings = {
     ...current.general,
     ...safeTenantPartial,
+    // Store only the tenant storage reference & digest in DB JSONB; keep raw image out of Postgres
+    organizationLogo: '',
+    organizationLogoStorageUri: nextLogoUri,
+    organizationLogoHash: nextLogoHash,
     standardMonthlyHours: Number(partial.standardMonthlyHours ?? current.general.standardMonthlyHours) || 160,
     maskRatesByDefault:
       partial.maskRatesByDefault !== undefined
@@ -388,27 +543,30 @@ export async function saveGeneralSettings(
         ? Boolean(current.general.onboardingCompleted)
         : true,
   };
-  const key = tenantId || 'squadpipe-agency';
   await ensureTenantSettingsTable();
   await prisma.$executeRawUnsafe(
     `INSERT INTO tenant_settings (tenant_id, general_config, updated_at)
      VALUES ($1, $2::jsonb, NOW())
      ON CONFLICT (tenant_id) DO UPDATE SET general_config = $2::jsonb, updated_at = NOW()`,
     key,
-    JSON.stringify(nextGeneral)
+    JSON.stringify(persistedGeneral)
   );
-  if (nextGeneral.agencyName?.trim()) {
+  if (persistedGeneral.agencyName?.trim()) {
     try {
       await prisma.user.updateMany({
         where: { tenantId: key },
-        data: { agencyName: nextGeneral.agencyName.trim() },
+        data: { agencyName: persistedGeneral.agencyName.trim() },
       });
     } catch {
       // Ignore if DB user sync is not available in unit/mock contexts
     }
   }
-  settingsMemoryCache.set(key, { general: nextGeneral });
-  return nextGeneral;
+  const hydratedGeneral: GeneralSettings = {
+    ...persistedGeneral,
+    organizationLogo: nextHydratedLogo,
+  };
+  settingsMemoryCache.set(key, { general: hydratedGeneral });
+  return hydratedGeneral;
 }
 
 export function normalizeApplicationForms(

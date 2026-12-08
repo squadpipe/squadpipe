@@ -1196,6 +1196,7 @@ export const App: React.FC = () => {
     loadedEntities.current.clear();
     setPlanPolicy(null);
     setAiCapabilities(DEFAULT_AI_CAPABILITIES);
+    setWorkspaceBrand(DEFAULT_WORKSPACE_BRAND);
     setCandidates([]);
     setRequirements([]);
     setClients([]);

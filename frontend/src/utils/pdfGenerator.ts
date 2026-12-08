@@ -3,6 +3,7 @@ import {
   cleanExtractedResumeText,
   parseResumeSections,
   resolveCandidateEducation,
+  ResumeSection,
 } from './resumeFormatter';
 import {
   getWorkspaceBrand,
@@ -10,6 +11,7 @@ import {
   sanitizeBrandContact,
   WorkspaceBrand,
 } from './workspaceBrand';
+import { getCachedPdfLogo, PdfLogoAsset, preparePdfLogo } from './logoProcessor';
 
 type RgbColor = [number, number, number];
 
@@ -39,12 +41,6 @@ const PALETTE = {
   borderLight: [226, 232, 240] as RgbColor, // #E2E8F0 (slate-200)
   borderMedium: [203, 213, 225] as RgbColor, // #CBD5E1 (slate-300)
   white: [255, 255, 255] as RgbColor,
-  // Unified semantic status dots matching stageStyles.ts
-  dotEmerald: [16, 185, 129] as RgbColor, // #10B981
-  dotAmber: [245, 158, 11] as RgbColor, // #F59E0B
-  dotZinc: [63, 63, 70] as RgbColor, // #3F3F46
-  dotRose: [244, 63, 94] as RgbColor, // #F43F5E
-  dotSlate: [148, 163, 184] as RgbColor, // #94A3B8
 };
 
 const SUMMARY_SECTION_TITLES = new Set([
@@ -109,6 +105,48 @@ function toPrintableAscii(input: string): string {
     .replace(/[^\x20-\x7E]/g, ' ')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
+}
+
+function asciiBytes(text: string): Uint8Array {
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) {
+    bytes[i] = text.charCodeAt(i) & 0xff;
+  }
+  return bytes;
+}
+
+function computePdfLogoPlacement(
+  asset: PdfLogoAsset | null | undefined,
+  maxW: number,
+  maxH: number
+): { width: number; height: number } | null {
+  if (!asset || asset.width <= 0 || asset.height <= 0 || asset.jpegBytes.byteLength === 0) {
+    return null;
+  }
+  const ratio = asset.width / asset.height;
+  let width = maxW;
+  let height = width / ratio;
+  if (height > maxH) {
+    height = maxH;
+    width = height * ratio;
+  }
+  return { width, height };
+}
+
+function pushPdfImageDraw(
+  cmds: string[],
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  imageName = 'ImLogo'
+) {
+  cmds.push(
+    'q',
+    `${width.toFixed(2)} 0 0 ${height.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm`,
+    `/${imageName} Do`,
+    'Q'
+  );
 }
 
 function rgbStr(color: RgbColor): string {
@@ -203,29 +241,23 @@ function drawRect(
   cmds.push('Q');
 }
 
-function drawRoundedRect(
+function pushRoundedRectPath(
   cmds: string[],
   x: number,
   yBottom: number,
   w: number,
   h: number,
-  radius: number,
-  fill?: RgbColor,
-  stroke?: RgbColor,
-  lineWidth = 0.75
+  radius: number
 ) {
   const r = Math.max(0, Math.min(radius, w / 2, h / 2));
   if (r <= 0.1) {
-    drawRect(cmds, x, yBottom, w, h, fill, stroke, lineWidth);
+    cmds.push(`${x.toFixed(2)} ${yBottom.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re`);
     return;
   }
   const k = 0.5522847498 * r;
   const xR = x + w;
   const yT = yBottom + h;
 
-  cmds.push('q');
-  if (fill) cmds.push(`${rgbStr(fill)} rg`);
-  if (stroke) cmds.push(`${rgbStr(stroke)} RG ${lineWidth.toFixed(2)} w`);
   cmds.push(`${(x + r).toFixed(2)} ${yBottom.toFixed(2)} m`);
   cmds.push(`${(xR - r).toFixed(2)} ${yBottom.toFixed(2)} l`);
   cmds.push(
@@ -244,10 +276,126 @@ function drawRoundedRect(
     `${x.toFixed(2)} ${(yBottom + r - k).toFixed(2)} ${(x + r - k).toFixed(2)} ${yBottom.toFixed(2)} ${(x + r).toFixed(2)} ${yBottom.toFixed(2)} c`
   );
   cmds.push('h');
+}
+
+function drawRoundedRect(
+  cmds: string[],
+  x: number,
+  yBottom: number,
+  w: number,
+  h: number,
+  radius: number,
+  fill?: RgbColor,
+  stroke?: RgbColor,
+  lineWidth = 0.75
+) {
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+  if (r <= 0.1) {
+    drawRect(cmds, x, yBottom, w, h, fill, stroke, lineWidth);
+    return;
+  }
+  cmds.push('q');
+  if (fill) cmds.push(`${rgbStr(fill)} rg`);
+  if (stroke) cmds.push(`${rgbStr(stroke)} RG ${lineWidth.toFixed(2)} w`);
+  pushRoundedRectPath(cmds, x, yBottom, w, h, r);
   if (fill && stroke) cmds.push('B');
   else if (fill) cmds.push('f');
   else if (stroke) cmds.push('S');
   cmds.push('Q');
+}
+
+function drawRoundedLogoIfPresent(
+  cmds: string[],
+  params: {
+    x: number;
+    yCenter: number;
+    logoAsset: PdfLogoAsset | null;
+    maxLogoW: number;
+    maxLogoH: number;
+    plateRadius?: number;
+    clipRadius?: number;
+  }
+): { tileW: number; tileH: number } {
+  const {
+    x,
+    yCenter,
+    logoAsset,
+    maxLogoW,
+    maxLogoH,
+    plateRadius = 6,
+    clipRadius = 4,
+  } = params;
+  const placement = computePdfLogoPlacement(logoAsset, maxLogoW, maxLogoH);
+  if (!placement) {
+    return { tileW: 0, tileH: 0 };
+  }
+
+  const pad = maxLogoH >= 24 ? 4 : 2.5;
+  const tileW = placement.width + pad * 2;
+  const tileH = Math.max(maxLogoH >= 24 ? 36 : 20, placement.height + pad * 2);
+  const tileBottom = yCenter - tileH / 2;
+  const imgX = x + pad;
+  const imgY = yCenter - placement.height / 2;
+
+  drawRoundedRect(cmds, x, tileBottom, tileW, tileH, plateRadius, PALETTE.white);
+  cmds.push('q');
+  pushRoundedRectPath(cmds, imgX, imgY, placement.width, placement.height, clipRadius);
+  cmds.push('W n');
+  pushPdfImageDraw(cmds, imgX, imgY, placement.width, placement.height);
+  cmds.push('Q');
+  drawRoundedRect(cmds, x, tileBottom, tileW, tileH, plateRadius, undefined, PALETTE.borderLight, 0.65);
+
+  return { tileW, tileH };
+}
+
+function resolveCandidateLocation(candidate: Candidate, parsedSections: ResumeSection[]): string {
+  const cf = (candidate.customFields || {}) as Record<string, any>;
+  const direct = String(
+    (candidate as any).location ||
+      cf.location ||
+      cf.Location ||
+      cf.city ||
+      cf.City ||
+      cf.currentLocation ||
+      cf['Current Location'] ||
+      ''
+  ).trim();
+  if (direct) return cleanExtractedResumeText(direct);
+
+  const headerSection = parsedSections.find((s) => s.title === 'Header & Links');
+  const snippetTopLines = cleanExtractedResumeText(candidate.rawSnippet)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  const candidateLines = [...(headerSection?.items || []), ...snippetTopLines];
+
+  const titleLower = (candidate.currentTitle || '').trim().toLowerCase();
+  const nameLower = (candidate.fullName || '').trim().toLowerCase();
+  for (const rawItem of candidateLines) {
+    const tokens = String(rawItem || '')
+      .split(/[|•·]/)
+      .map((t) => cleanExtractedResumeText(t))
+      .filter(Boolean);
+    for (const token of tokens) {
+      const lower = token.toLowerCase();
+      if (
+        token.length < 3 ||
+        token.length > 48 ||
+        token.includes('@') ||
+        /\d{6,}/.test(token) ||
+        /(?:https?:\/\/|linkedin\.|github\.|www\.)/i.test(token) ||
+        (titleLower && lower === titleLower) ||
+        (nameLower && lower === nameLower)
+      ) {
+        continue;
+      }
+      if (/^[A-Za-z .'-]+,\s*[A-Za-z .'-]{2,20}$/.test(token)) {
+        return token;
+      }
+    }
+  }
+  return '';
 }
 
 function drawLine(
@@ -295,42 +443,6 @@ function cleanDisplayUrl(url?: string): string {
     .replace(/\/+$/, '');
 }
 
-function getStageColors(stage?: string): {
-  bg: RgbColor;
-  border: RgbColor;
-  text: RgbColor;
-  dot: RgbColor;
-} {
-  const key = (stage || '').trim().toLowerCase();
-  const base = { bg: PALETTE.white, border: PALETTE.borderLight, text: PALETTE.slateText };
-
-  if (
-    key.includes('available') ||
-    key.includes('bench') ||
-    key.includes('onboarding') ||
-    key.includes('placed') ||
-    key.includes('billable') ||
-    key.includes('active') ||
-    key.includes('extended') ||
-    key.includes('msa executed')
-  ) {
-    return { ...base, dot: PALETTE.dotEmerald };
-  }
-  if (key.includes('submitted') || key.includes('expiring')) {
-    return { ...base, dot: PALETTE.dotAmber };
-  }
-  if (key.includes('interview')) {
-    return { ...base, dot: PALETTE.brandPrimary };
-  }
-  if (key.includes('selected')) {
-    return { ...base, dot: PALETTE.dotZinc };
-  }
-  if (key.includes('closed') || key.includes('terminated')) {
-    return { ...base, dot: PALETTE.dotRose };
-  }
-  return { ...base, dot: PALETTE.dotSlate };
-}
-
 function maskCandidateContacts(text: string): string {
   return String(text || '')
     .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[Email hidden]')
@@ -345,14 +457,21 @@ export interface ResumePdfOptions {
 /**
  * Downloads the generated Candidate Profile PDF cleanly in the browser.
  */
-export function downloadCandidateResumePdf(
+export async function downloadCandidateResumePdf(
   candidate: Candidate,
   formattedRate: string,
   brandOverride?: Partial<WorkspaceBrand>,
   options?: ResumePdfOptions
-): string {
+): Promise<string> {
   const isMasked = Boolean(options?.masked ?? options?.blind);
-  const blob = generateCandidateResumePdf(candidate, formattedRate, brandOverride, options);
+  const resolvedBrand: WorkspaceBrand = {
+    ...getWorkspaceBrand(),
+    ...(brandOverride || {}),
+  };
+  if (resolvedBrand.organizationLogo && !getCachedPdfLogo(resolvedBrand.organizationLogo)) {
+    await preparePdfLogo(resolvedBrand.organizationLogo);
+  }
+  const blob = generateCandidateResumePdf(candidate, formattedRate, resolvedBrand, options);
   const url = URL.createObjectURL(blob);
   const safeName = (candidate.fullName || 'Consultant').replace(/\s+/g, '_');
   const fileName = `${safeName}${isMasked ? '_Masked_Profile' : '_Profile_Brief'}.pdf`;
@@ -362,7 +481,7 @@ export function downloadCandidateResumePdf(
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   return fileName;
 }
 
@@ -383,11 +502,21 @@ export function generateCandidateResumePdf(
   };
   const brandName = (brand.agencyName || brand.legalEntityName || 'Staffing Agency').trim();
   const isDefaultBrand = isDefaultBrandName(brandName);
-  const brandLegal = (brand.legalEntityName || '').trim();
+  const rawLegal = (brand.legalEntityName || '').trim();
+  const brandLegal =
+    !isDefaultBrand &&
+    (rawLegal.toLowerCase() === 'squadpipe staffing solutions llc' ||
+      rawLegal.toLowerCase() === 'talentos staffing solutions llc')
+      ? ''
+      : rawLegal;
   const brandWebsite = cleanDisplayUrl(sanitizeBrandContact(brand.website, isDefaultBrand));
   const brandEmail = sanitizeBrandContact(brand.supportEmail, isDefaultBrand);
   const brandPhone = sanitizeBrandContact(brand.supportPhone, isDefaultBrand);
   const brandHq = sanitizeBrandContact(brand.headquarters, isDefaultBrand);
+  const logoAsset = getCachedPdfLogo(brand.organizationLogo);
+  const hasLogo = Boolean(
+    logoAsset && logoAsset.width > 0 && logoAsset.height > 0 && logoAsset.jpegBytes.byteLength > 0
+  );
 
   const skills = (candidate.skillset || '')
     .split(',')
@@ -405,15 +534,18 @@ export function generateCandidateResumePdf(
   const summarySection = parsedSections.find((s) =>
     SUMMARY_SECTION_TITLES.has(s.title.toLowerCase())
   );
-  const educationSection = parsedSections.find((s) =>
-    s.title.toLowerCase().includes('education')
-  );
   const detailSections = parsedSections.filter(
     (s) =>
       !SUMMARY_SECTION_TITLES.has(s.title.toLowerCase()) &&
       !s.title.toLowerCase().includes('education')
   );
   const resolvedEducation = resolveCandidateEducation(candidate.education, candidate.rawSnippet);
+  const resolvedLocation = resolveCandidateLocation(candidate, parsedSections);
+  const relocRaw = String(candidate.relocation || 'Open').trim();
+  const relocLabel = relocRaw.toLowerCase() === 'yes' ? 'Open' : relocRaw;
+  const locationDisplay = resolvedLocation
+    ? `${resolvedLocation} - Reloc: ${relocLabel}`
+    : `Relocation: ${relocLabel}`;
 
   const pages: string[][] = [[]];
   let cmds = pages[0];
@@ -424,24 +556,37 @@ export function generateCandidateResumePdf(
     pages.push(nextCmds);
     cmds = nextCmds;
 
-    drawRect(cmds, 0, PAGE_HEIGHT - 40, PAGE_WIDTH, 40, PALETTE.surfaceSubtle);
-    drawLine(cmds, 0, PAGE_HEIGHT - 40, PAGE_WIDTH, PAGE_HEIGHT - 40, PALETTE.borderLight, 0.8);
-    drawRect(cmds, 0, PAGE_HEIGHT - 42, PAGE_WIDTH, 2, PALETTE.brandPrimary);
+    drawRect(cmds, 0, PAGE_HEIGHT - 42, PAGE_WIDTH, 42, PALETTE.cardBg);
+    drawLine(cmds, MARGIN_X, PAGE_HEIGHT - 42, RIGHT_X, PAGE_HEIGHT - 42, PALETTE.borderLight, 0.7);
+
+    const contTile = drawRoundedLogoIfPresent(cmds, {
+      x: MARGIN_X,
+      yCenter: PAGE_HEIGHT - 21,
+      logoAsset: hasLogo ? logoAsset : null,
+      maxLogoW: 44,
+      maxLogoH: 16,
+      plateRadius: 4,
+      clipRadius: 2.5,
+    });
+    const contBrandX = contTile.tileW > 0 ? MARGIN_X + contTile.tileW + 8 : MARGIN_X;
+    const contMaxW = Math.max(150, 310 - contTile.tileW);
+    const contPrefix = [brandName, brandHq].filter(Boolean).join(' - ');
+
     drawText(
       cmds,
-      `${truncateTextToWidth(brandName, 250, 8.8, true)}  |  Executive Consultant Profile`,
-      MARGIN_X,
-      PAGE_HEIGHT - 25,
-      8.8,
+      `${truncateTextToWidth(contPrefix, contMaxW, 8.6, true)}  |  Executive Consultant Profile`,
+      contBrandX,
+      PAGE_HEIGHT - 24,
+      8.6,
       true,
       PALETTE.ink
     );
     drawText(
       cmds,
-      truncateTextToWidth(`${candidate.fullName || 'Consultant'} (Continued)`, 220, 8.2, false),
+      truncateTextToWidth(`${candidate.fullName || 'Consultant'} (Continued)`, 200, 8.0, false),
       RIGHT_X,
-      PAGE_HEIGHT - 25,
-      8.2,
+      PAGE_HEIGHT - 24,
+      8.0,
       false,
       PALETTE.mutedText,
       'right'
@@ -463,88 +608,193 @@ export function generateCandidateResumePdf(
   });
 
   // =========================================================================
-  // 1. MINIMALIST TOP ACCENT & BRAND HEADER (Page 1)
+  // 1. BORDERLESS ROUNDED LETTERHEAD HEADER (Page 1 — Design B)
   // =========================================================================
-  drawRect(cmds, 0, PAGE_HEIGHT - 3.5, PAGE_WIDTH, 3.5, PALETTE.brandPrimary);
+  const headerYCenter = 740;
+  const logoTile = drawRoundedLogoIfPresent(cmds, {
+    x: MARGIN_X,
+    yCenter: headerYCenter,
+    logoAsset: hasLogo ? logoAsset : null,
+    maxLogoW: 92,
+    maxLogoH: 30,
+    plateRadius: 6.5,
+    clipRadius: 4.5,
+  });
 
-  const brandSize = measurePdfTextWidth(brandName, 12.5, true) > 280 ? 10.5 : 12.5;
+  const leftBrandX = logoTile.tileW > 0 ? MARGIN_X + logoTile.tileW + 12 : MARGIN_X;
+  const leftBrandMaxW = Math.max(160, 295 - logoTile.tileW);
+  const brandSize = measurePdfTextWidth(brandName, 12.5, true) > leftBrandMaxW ? 10.8 : 12.5;
   drawText(
     cmds,
-    truncateTextToWidth(brandName, 300, brandSize, true),
-    MARGIN_X,
-    756,
+    truncateTextToWidth(brandName, leftBrandMaxW, brandSize, true),
+    leftBrandX,
+    744,
     brandSize,
     true,
     PALETTE.obsidian
   );
 
+  const normalizedBrandKey = brandName.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const normalizedLegalKey = brandLegal.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const distinctLegal =
+    brandLegal && normalizedLegalKey !== normalizedBrandKey ? brandLegal : '';
+  const leftIdentityMeta =
+    [distinctLegal, brandHq].filter(Boolean).join('  |  ') || 'Official Candidate Brief';
   drawText(
     cmds,
-    isMasked ? 'MASKED CANDIDATE PROFILE' : 'CANDIDATE PROFILE',
-    RIGHT_X,
-    761,
-    7.6,
-    true,
-    PALETTE.brandPrimary,
-    'right'
-  );
-  drawText(cmds, `Prepared ${preparedDate}`, RIGHT_X, 748, 8.0, false, PALETTE.mutedText, 'right');
-
-  // =========================================================================
-  // 2. HERO CONSULTANT IDENTITY & RATE
-  // =========================================================================
-  drawText(cmds, 'PRESENTED CONSULTANT', MARGIN_X, 718, 7.2, true, PALETTE.mutedText);
-
-  const fullNameText = truncateTextToWidth(candidate.fullName || 'Consultant Profile', 360, 21.5, true);
-  drawText(cmds, fullNameText, MARGIN_X, 691, 21.5, true, PALETTE.ink);
-
-  const roleTitleText = truncateTextToWidth(candidate.currentTitle || 'Technology Consultant', 260, 10.2, false);
-  const roleTitleW = measurePdfTextWidth(roleTitleText, 10.2, false);
-  drawText(cmds, roleTitleText, MARGIN_X, 669, 10.2, false, PALETTE.slateText);
-
-  const stageLabel = candidate.pipelineStage || 'Available / Bench';
-  const stagePalette = getStageColors(stageLabel);
-  const stagePillW = Math.min(148, Math.max(66, measurePdfTextWidth(stageLabel, 7.8, true) + 27));
-  const stagePillX = MARGIN_X + roleTitleW + 10;
-  drawRoundedRect(cmds, stagePillX, 664.2, stagePillW, 16, 8, stagePalette.bg, stagePalette.border, 0.6);
-  drawRoundedRect(cmds, stagePillX + 8.5, 669.9, 4.6, 4.6, 2.3, stagePalette.dot);
-  drawText(
-    cmds,
-    truncateTextToWidth(stageLabel, stagePillW - 25.5, 7.8, true),
-    stagePillX + 17.5,
-    669.4,
-    7.8,
-    true,
-    stagePalette.text,
-    'left'
+    truncateTextToWidth(leftIdentityMeta, leftBrandMaxW, 8.0, false),
+    leftBrandX,
+    729.5,
+    8.0,
+    false,
+    PALETTE.mutedText
   );
 
-  // Right-aligned Bill / Target Rate block
+  // Right-aligned agency contacts & document classification
+  const rightDocLabel = `${isMasked ? 'MASKED CANDIDATE PROFILE' : 'CANDIDATE PROFILE'}  |  ${preparedDate}`;
+  drawText(cmds, rightDocLabel, RIGHT_X, 749, 7.6, true, PALETTE.brandPrimary, 'right');
+
+  const agencyContactLine1 = [brandEmail, brandPhone].filter(Boolean).join('  |  ') || brandWebsite;
+  const agencyContactLine2 = brandEmail || brandPhone ? brandWebsite : '';
+  if (agencyContactLine1) {
+    drawText(
+      cmds,
+      truncateTextToWidth(agencyContactLine1, 235, 8.0, false),
+      RIGHT_X,
+      736,
+      8.0,
+      false,
+      PALETTE.slateText,
+      'right'
+    );
+  }
+  if (agencyContactLine2) {
+    drawText(
+      cmds,
+      truncateTextToWidth(agencyContactLine2, 235, 8.0, false),
+      RIGHT_X,
+      723.5,
+      8.0,
+      false,
+      PALETTE.mutedText,
+      'right'
+    );
+  }
+
+  // =========================================================================
+  // 2. UNIFIED ARCHITECTURAL HERO & METADATA CARD (Design B)
+  // =========================================================================
+  const cardTop = 702;
+  const heroTopH = 66;
+  const metaRowH = 44;
+  const metaGridH = metaRowH * 2;
+  const totalCardH = heroTopH + metaGridH;
+  const cardBottom = cardTop - totalCardH;
+  const metaTopY = cardBottom + metaGridH;
+  const cardRadius = 9;
+
+  // Draw bottom Warm Alabaster fill + crisp clipped top White split & grid hairlines
+  drawRoundedRect(cmds, MARGIN_X, cardBottom, CONTENT_WIDTH, totalCardH, cardRadius, PALETTE.cardBg);
+  cmds.push('q');
+  pushRoundedRectPath(cmds, MARGIN_X, cardBottom, CONTENT_WIDTH, totalCardH, cardRadius);
+  cmds.push('W n');
+  drawRect(cmds, MARGIN_X, metaTopY, CONTENT_WIDTH, heroTopH, PALETTE.white);
+  drawLine(cmds, MARGIN_X, metaTopY, RIGHT_X, metaTopY, PALETTE.borderLight, 0.7);
+  drawLine(cmds, MARGIN_X, cardBottom + metaRowH, RIGHT_X, cardBottom + metaRowH, PALETTE.borderLight, 0.55);
+  const colW = CONTENT_WIDTH / 3;
+  drawLine(cmds, MARGIN_X + colW, cardBottom, MARGIN_X + colW, metaTopY, PALETTE.borderLight, 0.55);
+  drawLine(cmds, MARGIN_X + colW * 2, cardBottom, MARGIN_X + colW * 2, metaTopY, PALETTE.borderLight, 0.55);
+  cmds.push('Q');
+  drawRoundedRect(cmds, MARGIN_X, cardBottom, CONTENT_WIDTH, totalCardH, cardRadius, undefined, PALETTE.borderLight, 0.75);
+
+  const heroPadX = 16;
+  const heroLeftX = MARGIN_X + heroPadX;
+  const heroRightX = RIGHT_X - heroPadX;
+
+  drawText(cmds, 'PRESENTED CONSULTANT', heroLeftX, cardTop - 18, 7.0, true, PALETTE.mutedText);
+
+  const heroNameMaxW = formattedRate ? 345 : CONTENT_WIDTH - heroPadX * 2;
+  const fullNameText = truncateTextToWidth(candidate.fullName || 'Consultant Profile', heroNameMaxW, 20.5, true);
+  drawText(cmds, fullNameText, heroLeftX, cardTop - 42, 20.5, true, PALETTE.ink);
+
+  const roleTitleText = truncateTextToWidth(candidate.currentTitle || 'Technology Consultant', heroNameMaxW, 9.8, false);
+  drawText(cmds, roleTitleText, heroLeftX, cardTop - 57, 9.8, false, PALETTE.slateText);
+
+  // Right-aligned Bill / Target Rate inside unified card top zone
   if (formattedRate) {
-    drawText(cmds, 'BILL / TARGET RATE', RIGHT_X, 718, 7.2, true, PALETTE.mutedText, 'right');
+    drawText(cmds, 'BILL / TARGET RATE', heroRightX, cardTop - 18, 7.0, true, PALETTE.mutedText, 'right');
     const rateRaw = String(formattedRate).trim();
     const slashIdx = rateRaw.indexOf('/');
     const mainRate = slashIdx > 0 ? rateRaw.slice(0, slashIdx) : rateRaw;
     const suffixRate = slashIdx > 0 ? rateRaw.slice(slashIdx) : '';
-    const suffixW = suffixRate ? measurePdfTextWidth(suffixRate, 9.2, false) : 0;
+    const suffixW = suffixRate ? measurePdfTextWidth(suffixRate, 8.8, false) : 0;
 
     if (suffixRate) {
-      drawText(cmds, suffixRate, RIGHT_X, 692, 9.2, false, PALETTE.mutedText, 'right');
+      drawText(cmds, suffixRate, heroRightX, cardTop - 41, 8.8, false, PALETTE.mutedText, 'right');
     }
-    drawText(cmds, mainRate, RIGHT_X - suffixW - (suffixW ? 1.5 : 0), 691, 21.5, true, PALETTE.ink, 'right');
+    drawText(
+      cmds,
+      mainRate,
+      heroRightX - suffixW - (suffixW ? 1.5 : 0),
+      cardTop - 42,
+      20.5,
+      true,
+      PALETTE.ink,
+      'right'
+    );
 
     const rateTypeLabel = String((candidate as any).rateType || '').trim();
     if (rateTypeLabel) {
-      drawText(cmds, rateTypeLabel, RIGHT_X, 671, 8.6, false, PALETTE.mutedText, 'right');
+      drawText(cmds, rateTypeLabel, heroRightX, cardTop - 57, 8.0, true, PALETTE.brandPrimary, 'right');
     }
   }
 
-  cursorY = 636;
+  // Attached 3 x 2 Metadata Grid (Contacts, Location, Recruiter, Work Auth, Education)
+  const metaCells: Array<{ label: string; value: string }> = [
+    {
+      label: 'EMAIL ADDRESS',
+      value: isMasked ? 'Hidden - Contact Staffing Team' : candidate.email || 'Available upon request',
+    },
+    {
+      label: 'DIRECT PHONE',
+      value: isMasked ? 'Hidden' : candidate.phone || 'Available upon request',
+    },
+    {
+      label: 'LOCATION & RELOCATION',
+      value: locationDisplay,
+    },
+    {
+      label: 'REPRESENTING RECRUITER',
+      value: candidate.assignedRecruiter || brandName,
+    },
+    {
+      label: 'WORK AUTHORIZATION',
+      value: candidate.workAuth || 'Authorized',
+    },
+    {
+      label: 'EDUCATION',
+      value: resolvedEducation,
+    },
+  ];
+
+  metaCells.forEach((cell, idx) => {
+    const colIdx = idx % 3;
+    const rowIdx = Math.floor(idx / 3);
+    const cellX = MARGIN_X + colIdx * colW;
+    const cellTopY = metaTopY - rowIdx * metaRowH;
+
+    drawText(cmds, cell.label, cellX + 14, cellTopY - 13.5, 6.4, true, PALETTE.mutedText);
+    const valLines = wrapText(cell.value, colW - 26, 8.5, true).slice(0, 2);
+    valLines.forEach((line, lIdx) => {
+      drawText(cmds, line, cellX + 14, cellTopY - 26 - lIdx * 10.5, 8.5, true, PALETTE.ink);
+    });
+  });
+
+  cursorY = cardBottom - 26;
 
   // =========================================================================
   // 3. CLEAN SECTION HEADER HELPER (Short rounded accent dash + Uppercase label)
   // =========================================================================
-  const softCardBg = PALETTE.cardBg;
   const drawSectionHeader = (title: string) => {
     ensureSpace(44);
     drawRoundedRect(cmds, MARGIN_X, cursorY + 1.5, 13, 2.4, 1.2, PALETTE.brandPrimary);
@@ -553,85 +803,19 @@ export function generateCandidateResumePdf(
   };
 
   // =========================================================================
-  // 4. CONTACT (3 rounded cards)
-  // =========================================================================
-  drawSectionHeader('Contact');
-  const contactGap = 10;
-  const c1W = 132;
-  const c2W = 222;
-  const c3W = CONTENT_WIDTH - c1W - c2W - contactGap * 2;
-  const contactCardH = 48;
-  const contactBottom = cursorY - contactCardH + 10;
-
-  const contactCards: Array<{ x: number; w: number; label: string; value: string; twoLineLabel?: string }> = [
-    {
-      x: MARGIN_X,
-      w: c1W,
-      label: 'REPRESENTING',
-      twoLineLabel: 'RECRUITER',
-      value: candidate.assignedRecruiter || brandName,
-    },
-    {
-      x: MARGIN_X + c1W + contactGap,
-      w: c2W,
-      label: 'EMAIL ADDRESS',
-      value: isMasked
-        ? 'Hidden - Contact Staffing Team'
-        : candidate.email || 'Available upon request',
-    },
-    {
-      x: MARGIN_X + c1W + contactGap + c2W + contactGap,
-      w: c3W,
-      label: 'DIRECT PHONE',
-      value: isMasked ? 'Hidden' : candidate.phone || 'Available upon request',
-    },
-  ];
-
-  contactCards.forEach((card) => {
-    drawRoundedRect(cmds, card.x, contactBottom, card.w, contactCardH, 7, softCardBg, PALETTE.borderLight, 0.55);
-    if (card.twoLineLabel) {
-      drawText(cmds, card.label, card.x + 12, contactBottom + 34.5, 6.5, true, PALETTE.mutedText);
-      drawText(cmds, card.twoLineLabel, card.x + 12, contactBottom + 26.5, 6.5, true, PALETTE.mutedText);
-      drawText(
-        cmds,
-        truncateTextToWidth(card.value, card.w - 24, 9.0, true),
-        card.x + 12,
-        contactBottom + 11.5,
-        9.0,
-        true,
-        PALETTE.ink
-      );
-    } else {
-      drawText(cmds, card.label, card.x + 12, contactBottom + 31.5, 6.5, true, PALETTE.mutedText);
-      drawText(
-        cmds,
-        truncateTextToWidth(card.value, card.w - 24, 9.0, true),
-        card.x + 12,
-        contactBottom + 15.5,
-        9.0,
-        true,
-        PALETTE.ink
-      );
-    }
-  });
-
-  cursorY = contactBottom - 24;
-
-  // =========================================================================
   // 5. PROFILE SUMMARY (Clean unboxed copy)
   // =========================================================================
   drawSectionHeader('Profile Summary');
   const overviewLines =
     summarySection && summarySection.items.length > 0
       ? summarySection.items.map((l) => {
-          const cleaned = cleanExtractedResumeText(l.replace(/^[•\-\s]+/, ''));
-          return isMasked ? maskCandidateContacts(cleaned) : cleaned;
-        })
+        const cleaned = cleanExtractedResumeText(l.replace(/^[•\-\s]+/, ''));
+        return isMasked ? maskCandidateContacts(cleaned) : cleaned;
+      })
       : [
-          `${candidate.currentTitle || 'Technology Consultant'}${
-            skills.length > 0 ? ` specializing in ${skills.slice(0, 6).join(', ')}` : ''
-          }. Prepared by ${brandName} as a structured client submittal summary.`,
-        ];
+        `${candidate.currentTitle || 'Technology Consultant'}${skills.length > 0 ? ` specializing in ${skills.slice(0, 6).join(', ')}` : ''
+        }. Prepared by ${brandName} as a structured client submittal summary.`,
+      ];
 
   for (const para of overviewLines) {
     const wrapped = wrapText(para, CONTENT_WIDTH - 4, 9.4, false);
@@ -677,82 +861,7 @@ export function generateCandidateResumePdf(
   }
 
   // =========================================================================
-  // 7. SUBMITTAL READINESS & ELIGIBILITY (4-card row + full-width Education card)
-  // =========================================================================
-  drawSectionHeader('Submittal Readiness & Eligibility');
-  const gridGap = 10;
-  const col4W = (CONTENT_WIDTH - gridGap * 3) / 4;
-  const readinessCardH = 56;
-  ensureSpace(readinessCardH + 62);
-  const readinessBottom = cursorY - readinessCardH + 10;
-
-  const readinessCards: Array<{
-    label1: string;
-    label2?: string;
-    value: string;
-    valueColor?: RgbColor;
-    statusDot?: RgbColor;
-  }> = [
-    {
-      label1: 'PRIMARY',
-      label2: 'SPECIALIZATION',
-      value: candidate.currentTitle || 'Technology Consultant',
-    },
-    {
-      label1: 'PIPELINE READINESS',
-      value: stageLabel,
-      valueColor: PALETTE.ink,
-      statusDot: stagePalette.dot,
-    },
-    {
-      label1: 'WORK AUTHORIZATION',
-      value: candidate.workAuth || 'Authorized',
-    },
-    {
-      label1: 'RELOCATION',
-      value: candidate.relocation || 'Open',
-    },
-  ];
-
-  readinessCards.forEach((rc, idx) => {
-    const cx = MARGIN_X + idx * (col4W + gridGap);
-    drawRoundedRect(cmds, cx, readinessBottom, col4W, readinessCardH, 7, softCardBg, PALETTE.borderLight, 0.55);
-    if (rc.label2) {
-      drawText(cmds, rc.label1, cx + 11, readinessBottom + 41.5, 6.4, true, PALETTE.mutedText);
-      drawText(cmds, rc.label2, cx + 11, readinessBottom + 33.5, 6.4, true, PALETTE.mutedText);
-      const valLines = wrapText(rc.value, col4W - 22, 8.8, true).slice(0, 2);
-      valLines.forEach((vl, lIdx) => {
-        drawText(cmds, vl, cx + 11, readinessBottom + 19 - lIdx * 11, 8.8, true, rc.valueColor || PALETTE.ink);
-      });
-    } else {
-      drawText(cmds, rc.label1, cx + 11, readinessBottom + 40, 6.4, true, PALETTE.mutedText);
-      if (rc.statusDot) {
-        drawRoundedRect(cmds, cx + 11, readinessBottom + 23.9, 4.4, 4.4, 2.2, rc.statusDot);
-      }
-      const valLines = wrapText(rc.value, col4W - (rc.statusDot ? 30 : 22), 8.8, true).slice(0, 2);
-      valLines.forEach((vl, lIdx) => {
-        const valX = rc.statusDot && lIdx === 0 ? cx + 19 : cx + 11;
-        drawText(cmds, vl, valX, readinessBottom + 23 - lIdx * 11, 8.8, true, rc.valueColor || PALETTE.ink);
-      });
-    }
-  });
-
-  cursorY = readinessBottom - 10;
-
-  // Full-width Education card
-  const eduLines = wrapText(resolvedEducation, CONTENT_WIDTH - 24, 9.0, true).slice(0, 3);
-  const eduCardH = Math.max(44, 26 + Math.max(1, eduLines.length) * 12);
-  ensureSpace(eduCardH + 10);
-  const eduBottom = cursorY - eduCardH;
-  drawRoundedRect(cmds, MARGIN_X, eduBottom, CONTENT_WIDTH, eduCardH, 7, softCardBg, PALETTE.borderLight, 0.55);
-  drawText(cmds, 'EDUCATION', MARGIN_X + 12, eduBottom + eduCardH - 15, 6.5, true, PALETTE.mutedText);
-  eduLines.forEach((line, idx) => {
-    drawText(cmds, line, MARGIN_X + 12, eduBottom + eduCardH - 30 - idx * 12, 9.0, true, PALETTE.ink);
-  });
-  cursorY = eduBottom - 22;
-
-  // =========================================================================
-  // 8. EXTRACTED RESUME HIGHLIGHTS & EXPERIENCE (when parsed CV text exists)
+  // 4. EXTRACTED RESUME HIGHLIGHTS & EXPERIENCE (when parsed CV text exists)
   // =========================================================================
   if (detailSections.length > 0) {
     drawSectionHeader('Experience & Profile Highlights');
@@ -818,30 +927,27 @@ export function generateCandidateResumePdf(
   // 6. CONSISTENT BRANDED FOOTER ACROSS ALL PAGES
   // =========================================================================
   const totalPages = pages.length;
-  const footerMeta = [brandName, brandWebsite, brandEmail].filter(Boolean).join('  |  ');
+  const footerMeta = [brandName, brandHq, brandWebsite, brandEmail, brandPhone]
+    .filter(Boolean)
+    .join('  |  ');
 
   pages.forEach((pageCmds, idx) => {
     drawLine(pageCmds, MARGIN_X, 46, RIGHT_X, 46, PALETTE.borderLight, 0.75);
     drawText(
       pageCmds,
-      truncateTextToWidth(footerMeta || brandName, 420, 7.8, true),
+      truncateTextToWidth(footerMeta || brandName, 455, 7.6, true),
       MARGIN_X,
       32,
-      7.8,
+      7.6,
       true,
       PALETTE.inkAlt
     );
     drawText(
       pageCmds,
-      truncateTextToWidth(
-        `Candidate summary prepared by ${brandName} (formatted profile sheet - not the original CV)`,
-        430,
-        7.0,
-        false
-      ),
+      truncateTextToWidth(`Candidate summary prepared by ${brandName}`, 455, 7.2, false),
       MARGIN_X,
       21,
-      7.0,
+      7.2,
       false,
       PALETTE.mutedText
     );
@@ -860,43 +966,71 @@ export function generateCandidateResumePdf(
   // =========================================================================
   // 7. ASSEMBLE STANDARDS-COMPLIANT PDF 1.4 STREAM
   // =========================================================================
-  const objects: string[] = [];
-  objects.push('<< /Type /Catalog /Pages 2 0 R >>');
+  const objects: Array<Array<string | Uint8Array>> = [];
+  const firstPageObjNum = hasLogo ? 6 : 5;
+  objects.push(['<< /Type /Catalog /Pages 2 0 R >>']);
 
   const pageObjNums: number[] = [];
   for (let i = 0; i < pages.length; i++) {
-    pageObjNums.push(5 + i * 2);
+    pageObjNums.push(firstPageObjNum + i * 2);
   }
-  objects.push(
-    `<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(' ')}] /Count ${pages.length} >>`
-  );
-  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
-  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+  objects.push([
+    `<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(' ')}] /Count ${pages.length} >>`,
+  ]);
+  objects.push(['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']);
+  objects.push(['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>']);
 
-  pages.forEach((pageCmds, i) => {
-    const pageObjNum = 5 + i * 2;
-    const contentObjNum = pageObjNum + 1;
-    const stream = pageCmds.join('\n');
-    objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentObjNum} 0 R >>`
-    );
-    objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  if (hasLogo && logoAsset) {
+    objects.push([
+      `<< /Type /XObject /Subtype /Image /Width ${logoAsset.width} /Height ${logoAsset.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logoAsset.jpegBytes.byteLength} >>\nstream\n`,
+      logoAsset.jpegBytes,
+      '\nendstream',
+    ]);
+  }
+
+  const xObjectDict = hasLogo ? ' /XObject << /ImLogo 5 0 R >>' : '';
+  pages.forEach((pageCmds) => {
+    const pageIdx = objects.length + 1;
+    const contentObjNum = pageIdx + 1;
+    const streamBytes = asciiBytes(pageCmds.join('\n'));
+    objects.push([
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xObjectDict} >> /Contents ${contentObjNum} 0 R >>`,
+    ]);
+    objects.push([
+      `<< /Length ${streamBytes.byteLength} >>\nstream\n`,
+      streamBytes,
+      '\nendstream',
+    ]);
   });
 
-  let pdf = '%PDF-1.4\n';
+  const chunks: BlobPart[] = [];
+  let totalBytes = 0;
+  const pushPart = (part: string | Uint8Array) => {
+    const bytes = typeof part === 'string' ? asciiBytes(part) : part;
+    chunks.push(bytes as BlobPart);
+    totalBytes += bytes.byteLength;
+  };
+
+  // Standard PDF 1.4 binary header comment
+  pushPart(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
   const offsets: number[] = [0];
-  objects.forEach((obj, idx) => {
-    offsets.push(pdf.length);
-    pdf += `${idx + 1} 0 obj\n${obj}\nendobj\n`;
+  objects.forEach((parts, idx) => {
+    offsets.push(totalBytes);
+    pushPart(`${idx + 1} 0 obj\n`);
+    for (const part of parts) {
+      pushPart(part);
+    }
+    pushPart('\nendobj\n');
   });
 
-  const xrefStart = pdf.length;
-  pdf += `xref\n0 ${objects.length + 1}\n`;
-  pdf += '0000000000 65535 f \n';
+  const xrefStart = totalBytes;
+  pushPart(`xref\n0 ${objects.length + 1}\n`);
+  pushPart('0000000000 65535 f \n');
   for (let i = 1; i <= objects.length; i++) {
-    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    pushPart(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
   }
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+  pushPart(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
 
-  return new Blob([pdf], { type: 'application/pdf' });
+  return new Blob(chunks, { type: 'application/pdf' });
 }

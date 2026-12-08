@@ -2724,7 +2724,8 @@ router.put('/settings/general', requireRole([UserRole.ADMINISTRATOR]), async (re
     });
     res.json({ success: true, data: updated, message: 'General settings updated' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Failed to save general settings' });
+    const status = Number(error?.statusCode) || 500;
+    res.status(status).json({ success: false, message: error.message || 'Failed to save general settings' });
   }
 });
 

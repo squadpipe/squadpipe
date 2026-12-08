@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Calendar,
@@ -9,6 +9,7 @@ import {
   FileCheck2,
   Globe,
   KeyRound,
+  Loader2,
   LocateFixed,
   Mail,
   MapPin,
@@ -19,6 +20,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { apiClient } from '../../config/api.config';
 import {
@@ -27,6 +29,10 @@ import {
   setWorkspaceCurrency,
 } from '../../utils/currency';
 import { getInitials } from '../../utils/entityMappers';
+import {
+  ALLOWED_LOGO_ACCEPT,
+  processUploadedOrganizationLogo,
+} from '../../utils/logoProcessor';
 import {
   detectBrowserTimezone,
   formatTimezonePreview,
@@ -48,6 +54,7 @@ interface GeneralSettings {
   supportEmail: string;
   supportPhone: string;
   headquarters: string;
+  organizationLogo: string;
   timezone: string;
   dateFormat: string;
   currency: string;
@@ -85,6 +92,7 @@ const DEFAULT_GENERAL: GeneralSettings = {
   supportEmail: '',
   supportPhone: '',
   headquarters: '',
+  organizationLogo: '',
   timezone: 'America/Chicago',
   dateFormat: 'MM/DD/YYYY',
   currency: 'USD ($)',
@@ -129,6 +137,7 @@ function normalizeLoadedGeneral(raw?: Partial<GeneralSettings> | null): GeneralS
   const merged = { ...DEFAULT_GENERAL, ...(raw || {}) };
   return {
     ...merged,
+    organizationLogo: String(merged.organizationLogo || '').trim(),
     timezone: normalizeTimezoneValue(merged.timezone),
     currency: String(merged.currency || DEFAULT_GENERAL.currency).trim() || DEFAULT_GENERAL.currency,
     standardMonthlyHours: Number(merged.standardMonthlyHours) || 160,
@@ -218,6 +227,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [savedGeneral, setSavedGeneral] = useState<GeneralSettings>(DEFAULT_GENERAL);
   const [loading, setLoading] = useState(true);
   const [savingGeneral, setSavingGeneral] = useState(false);
+  const [processingLogo, setProcessingLogo] = useState(false);
+  const [logoDragActive, setLogoDragActive] = useState(false);
+  const logoFileInputRef = useRef<HTMLInputElement | null>(null);
   const [previewNow, setPreviewNow] = useState<Date>(() => new Date());
 
   const [aiUsage, setAiUsage] = useState<AiUsageSummaryResponse | null>(null);
@@ -417,6 +429,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     showToast('Timezone Detected', `Selected ${detected} from your browser.`, 'success');
   };
 
+  const handleProcessLogoFile = async (file: File) => {
+    if (processingLogo) return;
+    setProcessingLogo(true);
+    try {
+      const dataUrl = await processUploadedOrganizationLogo(file);
+      setGeneral((prev) => ({ ...prev, organizationLogo: dataUrl }));
+      showToast(
+        'Organization Logo Ready',
+        'Live preview updated. Save General Settings to apply it across Profile PDFs and your workspace.',
+        'success'
+      );
+    } catch (err: any) {
+      showToast(
+        'Invalid Logo Image',
+        err?.message || 'Could not process the selected logo image.',
+        'error'
+      );
+    } finally {
+      setProcessingLogo(false);
+      if (logoFileInputRef.current) {
+        logoFileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      void handleProcessLogoFile(file);
+    }
+  };
+
+  const handleRemoveLogo = () => {
+    setGeneral((prev) => ({ ...prev, organizationLogo: '' }));
+    if (logoFileInputRef.current) {
+      logoFileInputRef.current.value = '';
+    }
+    showToast(
+      'Logo Removed',
+      'Initials monogram restored in preview. Save General Settings to apply.',
+      'success'
+    );
+  };
+
   return (
     <section className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4 space-y-5 pb-10 animate-fade-in">
       <PageHeader
@@ -507,7 +563,93 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </span>
                 </div>
 
-                <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div className="p-6 space-y-5 text-xs">
+                  <input
+                    ref={logoFileInputRef}
+                    type="file"
+                    accept={ALLOWED_LOGO_ACCEPT}
+                    onChange={handleLogoFileChange}
+                    className="hidden"
+                    aria-label="Upload organization logo"
+                  />
+
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setLogoDragActive(true);
+                    }}
+                    onDragLeave={() => setLogoDragActive(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setLogoDragActive(false);
+                      const dropped = e.dataTransfer.files?.[0];
+                      if (dropped) void handleProcessLogoFile(dropped);
+                    }}
+                    className={`rounded-xl border border-dashed p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                      logoDragActive
+                        ? 'border-[#0f5c56] bg-[#eef7f5]/60'
+                        : 'border-[#d5d4ce] bg-[#fafaf8]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      {general.organizationLogo ? (
+                        <div className="w-14 h-14 rounded-xl border border-[#e8e7e2] bg-white p-1.5 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                          <img
+                            src={general.organizationLogo}
+                            alt={general.agencyName || 'Organization logo'}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-14 h-14 rounded-xl bg-[#0e100f] text-white font-semibold text-sm flex items-center justify-center shrink-0">
+                          {getInitials(general.agencyName || 'SquadPipe Staffing', 'SP')}
+                        </div>
+                      )}
+
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-semibold text-[#0e100f]">
+                            Organization Logo
+                          </span>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#eef7f5] text-[#0f5c56] border border-[#cde6df]">
+                            Used on Profile PDF
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#555958] leading-snug">
+                          Drag &amp; drop or upload PNG, JPG, WebP, or SVG (max 5 MB). Shown in Workspace Preview and exported Candidate Profile PDFs.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {general.organizationLogo && (
+                        <button
+                          type="button"
+                          disabled={processingLogo}
+                          onClick={handleRemoveLogo}
+                          className="h-8 px-3 rounded-full border border-[#e8e7e2] bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-[11px] font-semibold text-[#555958] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={processingLogo}
+                        onClick={() => logoFileInputRef.current?.click()}
+                        className="h-8 px-3.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[#0e100f] text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {processingLogo ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f5c56]" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5 text-[#0f5c56]" />
+                        )}
+                        <span>{general.organizationLogo ? 'Change Logo' : 'Upload Logo'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     label="Agency Display Name"
                     htmlFor="settings-agency-name"
@@ -593,6 +735,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       />
                     </div>
                   </FormField>
+                  </div>
                 </div>
               </div>
 
@@ -935,25 +1078,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               {/* Agency Brand Preview */}
-              <div className="p-3.5 rounded-xl bg-[#fafaf8] border border-[#e8e7e2] flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#0e100f] text-white font-semibold text-xs flex items-center justify-center shrink-0">
-                  {getInitials(general.agencyName || 'SquadPipe Staffing', 'SP')}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#0e100f] truncate">
-                    {general.agencyName.trim() || 'Your Staffing Agency'}
-                  </div>
-                  <div className="text-[11px] text-[#555958] truncate mt-0.5">
-                    {general.legalEntityName.trim() || 'Legal entity not set'}
-                  </div>
-                  {(general.headquarters.trim() || general.website.trim()) && (
-                    <div className="text-[10px] text-[#7c817f] truncate mt-0.5">
-                      {[general.headquarters.trim(), general.website.trim()]
-                        .filter(Boolean)
-                        .join(' · ')}
+              <div className="p-3.5 rounded-xl bg-[#fafaf8] border border-[#e8e7e2] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    disabled={processingLogo}
+                    onClick={() => logoFileInputRef.current?.click()}
+                    title={
+                      general.organizationLogo
+                        ? 'Click to change organization logo'
+                        : 'Click to upload organization logo'
+                    }
+                    className={`group relative w-11 h-11 rounded-xl flex items-center justify-center shrink-0 overflow-hidden cursor-pointer transition-all ${
+                      general.organizationLogo
+                        ? 'bg-white border border-[#e8e7e2] p-1 hover:border-[#0f5c56]'
+                        : 'bg-[#0e100f] text-white font-semibold text-xs hover:bg-[#1c1f1e]'
+                    }`}
+                  >
+                    {general.organizationLogo ? (
+                      <img
+                        src={general.organizationLogo}
+                        alt={general.agencyName || 'Organization logo'}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <span>{getInitials(general.agencyName || 'SquadPipe Staffing', 'SP')}</span>
+                    )}
+                    <span className="absolute inset-0 bg-[#0e100f]/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                      <Upload className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#0e100f] truncate">
+                      {general.agencyName.trim() || 'Your Staffing Agency'}
                     </div>
-                  )}
+                    <div className="text-[11px] text-[#555958] truncate mt-0.5">
+                      {general.legalEntityName.trim() || 'Legal entity not set'}
+                    </div>
+                    {(general.headquarters.trim() || general.website.trim()) && (
+                      <div className="text-[10px] text-[#7c817f] truncate mt-0.5">
+                        {[general.headquarters.trim(), general.website.trim()]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    )}
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  disabled={processingLogo}
+                  onClick={() => logoFileInputRef.current?.click()}
+                  className="h-7 px-2.5 rounded-full border border-[#d5d4ce] bg-white hover:bg-[#f5f4f0] text-[10px] font-semibold text-[#0e100f] whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {general.organizationLogo ? 'Change' : 'Upload Logo'}
+                </button>
               </div>
 
               {/* Regional Format Live Readout */}

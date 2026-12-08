@@ -369,9 +369,9 @@ export const PreparePitchModal: React.FC<PreparePitchModalProps> = ({
     }
   };
 
-  const handleDownloadProfilePdf = () => {
+  const handleDownloadProfilePdf = async () => {
     if (!candidate) return;
-    const fileName = downloadCandidateResumePdf(candidate, formattedRate, brand, {
+    const fileName = await downloadCandidateResumePdf(candidate, formattedRate, brand, {
       masked: isMaskedPdf,
     });
     showToast?.(
