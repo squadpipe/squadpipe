@@ -138,6 +138,7 @@ function buildPublicSubmissionFormData(params: {
   noticePeriod: string;
   linkedinUrl: string;
   customFieldValues: Record<string, string>;
+  privacyConsent: boolean;
   privacyNoticeVersion: string;
   honeypotWebsite: string;
   file?: File | null;
@@ -155,7 +156,7 @@ function buildPublicSubmissionFormData(params: {
   if (Object.keys(params.customFieldValues).length > 0) {
     fd.append('customFields', JSON.stringify(params.customFieldValues));
   }
-  fd.append('privacyConsent', 'true');
+  fd.append('privacyConsent', params.privacyConsent ? 'true' : 'false');
   fd.append('privacyNoticeVersion', params.privacyNoticeVersion);
   if (params.honeypotWebsite.trim()) fd.append('_hpWebsite', params.honeypotWebsite.trim());
   if (params.file) {
@@ -464,7 +465,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
   const [noticePeriod, setNoticePeriod] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
-  const [privacyConsent, setPrivacyConsent] = useState(false);
+  const [privacyConsent, setPrivacyConsent] = useState(true);
   const [honeypotWebsite, setHoneypotWebsite] = useState('');
   const [cvFile, setCvFile] = useState<File | null>(null);
   const [isParsingCv, setIsParsingCv] = useState(false);
@@ -971,6 +972,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
             noticePeriod: target.noticePeriod,
             linkedinUrl: target.linkedinUrl,
             customFieldValues: target.customFieldValues,
+            privacyConsent,
             privacyNoticeVersion: roleDetails?.privacyNotice?.version || '2026-11-22',
             honeypotWebsite,
             file: targetFile,
@@ -1135,6 +1137,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
       noticePeriod,
       linkedinUrl,
       customFieldValues,
+      privacyConsent,
       privacyNoticeVersion: roleDetails?.privacyNotice?.version || '2026-11-22',
       honeypotWebsite,
       file: includeResume ? cvFile : null,
@@ -2196,7 +2199,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
               <div className="pt-1 space-y-3">
                 <label
                   className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-colors ${
-                    validationAttempted && !privacyConsent
+                    !privacyConsent
                       ? 'border-rose-400 bg-rose-50/40 text-rose-900'
                       : 'border-[#e8e7e2] bg-[#fafaf8] text-[#555958] hover:border-[#d5d4ce]'
                   }`}
@@ -2226,6 +2229,11 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                       {roleDetails.privacyNotice?.grievanceEmail || 'privacy@squadpipe.com'}
                     </span>
                     . *
+                    {!privacyConsent && (
+                      <span className="block text-[11px] font-medium text-rose-700 mt-1">
+                        Privacy consent must stay checked to submit this application.
+                      </span>
+                    )}
                   </span>
                 </label>
 
@@ -2240,13 +2248,14 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                 <button
                   type="submit"
                   disabled={
+                    !privacyConsent ||
                     isSubmitting ||
                     (isVendorBatchForm &&
                       (vendorBatch.some((it) => it.parsing) ||
                         (vendorBatch.length > 0 &&
                           vendorBatch.every((it) => it.status === 'submitted'))))
                   }
-                  className="w-full py-2.5 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-full bg-[#0f5c56] hover:bg-[#0b4641] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>
