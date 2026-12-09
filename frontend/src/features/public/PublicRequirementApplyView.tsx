@@ -2198,7 +2198,7 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
 
               <div className="pt-1 space-y-3">
                 <label
-                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-colors ${
+                  className={`flex items-start gap-2 px-2.5 py-2 rounded-xl border text-[11px] leading-snug cursor-pointer transition-colors ${
                     !privacyConsent
                       ? 'border-rose-400 bg-rose-50/40 text-rose-900'
                       : 'border-[#e8e7e2] bg-[#fafaf8] text-[#555958] hover:border-[#d5d4ce]'
@@ -2208,30 +2208,27 @@ export const PublicRequirementApplyView: React.FC<PublicRequirementApplyViewProp
                     type="checkbox"
                     checked={privacyConsent}
                     onChange={(e) => setPrivacyConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-[#d5d4ce] accent-[#0f5c56] focus:ring-[#0f5c56] shrink-0 cursor-pointer"
+                    className="mt-0.5 h-3.5 w-3.5 rounded border-[#d5d4ce] accent-[#0f5c56] focus:ring-[#0f5c56] shrink-0 cursor-pointer"
                   />
-                  <span className="leading-relaxed">
-                    I consent to{' '}
+                  <span>
+                    I agree to{' '}
                     <strong className="font-semibold text-[#0e100f]">
                       {roleDetails.agencyName}
-                    </strong>{' '}
-                    processing and storing my application, resume, and contact details for recruiting and bench consideration until I withdraw consent or request deletion in accordance with the{' '}
+                    </strong>
+                    &apos;s{' '}
                     <a
                       href={roleDetails.privacyNotice?.privacyPolicyUrl || 'https://squadpipe.com/privacy-policy'}
                       target="_blank"
                       rel="noopener noreferrer"
+                      title={`Request deletion or withdraw consent anytime via ${roleDetails.privacyNotice?.grievanceEmail || 'privacy@squadpipe.com'}`}
                       className="text-[#0f5c56] hover:text-[#0c4c47] underline underline-offset-2 font-medium"
                     >
                       Privacy Policy
-                    </a>
-                    . I may withdraw consent or request deletion anytime via{' '}
-                    <span className="font-medium text-[#0e100f]">
-                      {roleDetails.privacyNotice?.grievanceEmail || 'privacy@squadpipe.com'}
-                    </span>
-                    . *
+                    </a>{' '}
+                    to process my application. *
                     {!privacyConsent && (
-                      <span className="block text-[11px] font-medium text-rose-700 mt-1">
-                        Privacy consent must stay checked to submit this application.
+                      <span className="block text-[10px] font-medium text-rose-700 mt-0.5">
+                        Privacy consent must stay checked to submit.
                       </span>
                     )}
                   </span>
