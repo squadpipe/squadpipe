@@ -32,6 +32,7 @@ export const ApplicationFormPreview: React.FC<ApplicationFormPreviewProps> = ({
 }) => {
   const [previewWorkAuth, setPreviewWorkAuth] = useState('US Citizen');
   const [previewCustomValues, setPreviewCustomValues] = useState<Record<string, string>>({});
+  const [previewPrivacyConsent, setPreviewPrivacyConsent] = useState(true);
 
   const orderedFields = resolveOrderedFormEntries(template);
   const heading = template.heading?.trim() || 'Apply for this job';
@@ -173,6 +174,26 @@ export const ApplicationFormPreview: React.FC<ApplicationFormPreviewProps> = ({
       </div>
 
       <div className="pt-1 space-y-3">
+        <label
+          className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-colors ${
+            !previewPrivacyConsent
+              ? 'border-rose-400 bg-rose-50/40 text-rose-900'
+              : 'border-[#e8e7e2] bg-[#fafaf8] text-[#555958] hover:border-[#d5d4ce]'
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={previewPrivacyConsent}
+            onChange={(e) => setPreviewPrivacyConsent(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-[#d5d4ce] accent-[#0f5c56] focus:ring-[#0f5c56] shrink-0 cursor-pointer"
+          />
+          <span className="leading-relaxed">
+            I consent to <strong className="font-semibold text-[#0e100f]">{agencyName}</strong>{' '}
+            processing and storing this application, resume, and contact details for recruiting and
+            bench consideration in accordance with the Privacy Policy. *
+          </span>
+        </label>
+
         {!isPreviewNotice && (
           <div className="flex items-center gap-1.5 text-[11px] text-[#555958]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#0f5c56] shrink-0" />
@@ -182,7 +203,8 @@ export const ApplicationFormPreview: React.FC<ApplicationFormPreviewProps> = ({
 
         <button
           type="button"
-          className="w-full py-2.5 px-4 rounded-full bg-[#0f5c56] text-white text-xs font-semibold inline-flex items-center justify-center cursor-default"
+          disabled={!previewPrivacyConsent}
+          className="w-full py-2.5 px-4 rounded-full bg-[#0f5c56] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center justify-center cursor-default"
         >
           Submit application
         </button>
