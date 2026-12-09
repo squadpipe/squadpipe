@@ -49,173 +49,130 @@ import { AccessRestrictedView } from './components/shared/AccessRestrictedView';
 import { UpgradePromptModal } from './components/shared/UpgradePromptModal';
 import type { WorkspacePlanPolicy } from './features/usage/billingTypes';
 import { canUserManageWorkspaceBilling } from './features/user-management/userUtils';
+import { lazyNamed } from './utils/lazyRetry';
 
 // Feature Views
 import { DashboardView } from './features/dashboard/DashboardView';
 import { PipelineView } from './features/pipeline/PipelineView';
 import { ConsultantsView } from './features/consultants/ConsultantsView';
 
-const ClientsView = React.lazy(() =>
-  import('./features/clients/ClientsView').then((m) => ({ default: m.ClientsView }))
-);
-const VendorsView = React.lazy(() =>
-  import('./features/vendors/VendorsView').then((m) => ({ default: m.VendorsView }))
-);
-const BillablePlacementsView = React.lazy(() =>
-  import('./features/billable/BillablePlacementsView').then((m) => ({
-    default: m.BillablePlacementsView,
-  }))
+const ClientsView = lazyNamed(() => import('./features/clients/ClientsView'), 'ClientsView');
+const VendorsView = lazyNamed(() => import('./features/vendors/VendorsView'), 'VendorsView');
+const BillablePlacementsView = lazyNamed(
+  () => import('./features/billable/BillablePlacementsView'),
+  'BillablePlacementsView'
 );
 import type { BillableStatusFilter } from './features/billable/BillablePlacementsView';
-const UserManagementView = React.lazy(() =>
-  import('./features/user-management/UserManagementView').then((m) => ({
-    default: m.UserManagementView,
-  }))
+const UserManagementView = lazyNamed(
+  () => import('./features/user-management/UserManagementView'),
+  'UserManagementView'
 );
-const UserDetailPage = React.lazy(() =>
-  import('./features/user-management/UserDetailPage').then((m) => ({
-    default: m.UserDetailPage,
-  }))
+const UserDetailPage = lazyNamed(
+  () => import('./features/user-management/UserDetailPage'),
+  'UserDetailPage'
 );
-const UserEditPage = React.lazy(() =>
-  import('./features/user-management/UserEditPage').then((m) => ({
-    default: m.UserEditPage,
-  }))
+const UserEditPage = lazyNamed(
+  () => import('./features/user-management/UserEditPage'),
+  'UserEditPage'
 );
-const UserInvitePage = React.lazy(() =>
-  import('./features/user-management/UserInvitePage').then((m) => ({
-    default: m.UserInvitePage,
-  }))
+const UserInvitePage = lazyNamed(
+  () => import('./features/user-management/UserInvitePage'),
+  'UserInvitePage'
 );
-const CustomFieldsView = React.lazy(() =>
-  import('./features/custom-fields/CustomFieldsView').then((m) => ({
-    default: m.CustomFieldsView,
-  }))
+const CustomFieldsView = lazyNamed(
+  () => import('./features/custom-fields/CustomFieldsView'),
+  'CustomFieldsView'
 );
-const AutomationsView = React.lazy(() =>
-  import('./features/automations/AutomationsView').then((m) => ({
-    default: m.AutomationsView,
-  }))
+const AutomationsView = lazyNamed(
+  () => import('./features/automations/AutomationsView'),
+  'AutomationsView'
 );
-const ImportDataView = React.lazy(() =>
-  import('./features/import-data/ImportDataView').then((m) => ({
-    default: m.ImportDataView,
-  }))
+const ImportDataView = lazyNamed(
+  () => import('./features/import-data/ImportDataView'),
+  'ImportDataView'
 );
-const RequirementDetailPage = React.lazy(() =>
-  import('./features/requirements/RequirementDetailPage').then((m) => ({
-    default: m.RequirementDetailPage,
-  }))
+const RequirementDetailPage = lazyNamed(
+  () => import('./features/requirements/RequirementDetailPage'),
+  'RequirementDetailPage'
 );
-const ConsultantDetailPage = React.lazy(() =>
-  import('./features/consultants/ConsultantDetailPage').then((m) => ({
-    default: m.ConsultantDetailPage,
-  }))
+const ConsultantDetailPage = lazyNamed(
+  () => import('./features/consultants/ConsultantDetailPage'),
+  'ConsultantDetailPage'
 );
-const ClientDetailPage = React.lazy(() =>
-  import('./features/clients/ClientDetailPage').then((m) => ({
-    default: m.ClientDetailPage,
-  }))
+const ClientDetailPage = lazyNamed(
+  () => import('./features/clients/ClientDetailPage'),
+  'ClientDetailPage'
 );
-const ClientEditPage = React.lazy(() =>
-  import('./features/clients/ClientEditPage').then((m) => ({
-    default: m.ClientEditPage,
-  }))
+const ClientEditPage = lazyNamed(
+  () => import('./features/clients/ClientEditPage'),
+  'ClientEditPage'
 );
-const VendorDetailPage = React.lazy(() =>
-  import('./features/vendors/VendorDetailPage').then((m) => ({
-    default: m.VendorDetailPage,
-  }))
+const VendorDetailPage = lazyNamed(
+  () => import('./features/vendors/VendorDetailPage'),
+  'VendorDetailPage'
 );
-const VendorEditPage = React.lazy(() =>
-  import('./features/vendors/VendorEditPage').then((m) => ({
-    default: m.VendorEditPage,
-  }))
+const VendorEditPage = lazyNamed(
+  () => import('./features/vendors/VendorEditPage'),
+  'VendorEditPage'
 );
-const PlacementDetailPage = React.lazy(() =>
-  import('./features/billable/PlacementDetailPage').then((m) => ({
-    default: m.PlacementDetailPage,
-  }))
+const PlacementDetailPage = lazyNamed(
+  () => import('./features/billable/PlacementDetailPage'),
+  'PlacementDetailPage'
 );
-const PlacementCreatePage = React.lazy(() =>
-  import('./features/billable/PlacementCreatePage').then((m) => ({
-    default: m.PlacementCreatePage,
-  }))
+const PlacementCreatePage = lazyNamed(
+  () => import('./features/billable/PlacementCreatePage'),
+  'PlacementCreatePage'
 );
-const RequirementFromEmailPage = React.lazy(() =>
-  import('./features/requirements/RequirementFromEmailPage').then((m) => ({
-    default: m.RequirementFromEmailPage,
-  }))
+const RequirementFromEmailPage = lazyNamed(
+  () => import('./features/requirements/RequirementFromEmailPage'),
+  'RequirementFromEmailPage'
 );
-const RequirementFormPage = React.lazy(() =>
-  import('./features/requirements/RequirementFormPage').then((m) => ({
-    default: m.RequirementFormPage,
-  }))
+const RequirementFormPage = lazyNamed(
+  () => import('./features/requirements/RequirementFormPage'),
+  'RequirementFormPage'
 );
-const RequirementFormPreviewPage = React.lazy(() =>
-  import('./features/requirements/RequirementFormPreviewPage').then((m) => ({
-    default: m.RequirementFormPreviewPage,
-  }))
+const RequirementFormPreviewPage = lazyNamed(
+  () => import('./features/requirements/RequirementFormPreviewPage'),
+  'RequirementFormPreviewPage'
 );
-const ConsultantCreatePage = React.lazy(() =>
-  import('./features/consultants/ConsultantCreatePage').then((m) => ({
-    default: m.ConsultantCreatePage,
-  }))
+const ConsultantCreatePage = lazyNamed(
+  () => import('./features/consultants/ConsultantCreatePage'),
+  'ConsultantCreatePage'
 );
-const ResumeImportPage = React.lazy(() =>
-  import('./features/import-data/ResumeImportPage').then((m) => ({
-    default: m.ResumeImportPage,
-  }))
+const ResumeImportPage = lazyNamed(
+  () => import('./features/import-data/ResumeImportPage'),
+  'ResumeImportPage'
 );
-const CsvImportPage = React.lazy(() =>
-  import('./features/import-data/CsvImportPage').then((m) => ({
-    default: m.CsvImportPage,
-  }))
+const CsvImportPage = lazyNamed(
+  () => import('./features/import-data/CsvImportPage'),
+  'CsvImportPage'
 );
-const SettingsView = React.lazy(() =>
-  import('./features/settings/SettingsView').then((m) => ({
-    default: m.SettingsView,
-  }))
+const SettingsView = lazyNamed(() => import('./features/settings/SettingsView'), 'SettingsView');
+const TeamPerformanceView = lazyNamed(
+  () => import('./features/team-performance/TeamPerformanceView'),
+  'TeamPerformanceView'
 );
-const TeamPerformanceView = React.lazy(() =>
-  import('./features/team-performance/TeamPerformanceView').then((m) => ({
-    default: m.TeamPerformanceView,
-  }))
+const UsageView = lazyNamed(() => import('./features/usage/UsageView'), 'UsageView');
+const BillingView = lazyNamed(() => import('./features/usage/BillingView'), 'BillingView');
+const BillingCheckoutPage = lazyNamed(
+  () => import('./features/usage/BillingCheckoutPage'),
+  'BillingCheckoutPage'
 );
-const UsageView = React.lazy(() =>
-  import('./features/usage/UsageView').then((m) => ({
-    default: m.UsageView,
-  }))
+const HelpSupportView = lazyNamed(
+  () => import('./features/support/HelpSupportView'),
+  'HelpSupportView'
 );
-const BillingView = React.lazy(() =>
-  import('./features/usage/BillingView').then((m) => ({
-    default: m.BillingView,
-  }))
+const PublicRequirementApplyView = lazyNamed(
+  () => import('./features/public/PublicRequirementApplyView'),
+  'PublicRequirementApplyView'
 );
-const BillingCheckoutPage = React.lazy(() =>
-  import('./features/usage/BillingCheckoutPage').then((m) => ({
-    default: m.BillingCheckoutPage,
-  }))
+const PublicCandidateCvView = lazyNamed(
+  () => import('./features/public/PublicCandidateCvView'),
+  'PublicCandidateCvView'
 );
-const HelpSupportView = React.lazy(() =>
-  import('./features/support/HelpSupportView').then((m) => ({
-    default: m.HelpSupportView,
-  }))
-);
-const PublicRequirementApplyView = React.lazy(() =>
-  import('./features/public/PublicRequirementApplyView').then((m) => ({
-    default: m.PublicRequirementApplyView,
-  }))
-);
-const PublicCandidateCvView = React.lazy(() =>
-  import('./features/public/PublicCandidateCvView').then((m) => ({
-    default: m.PublicCandidateCvView,
-  }))
-);
-const TenantOnboardingPage = React.lazy(() =>
-  import('./features/onboarding/TenantOnboardingPage').then((m) => ({
-    default: m.TenantOnboardingPage,
-  }))
+const TenantOnboardingPage = lazyNamed(
+  () => import('./features/onboarding/TenantOnboardingPage'),
+  'TenantOnboardingPage'
 );
 
 // Auth View
