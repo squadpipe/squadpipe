@@ -175,7 +175,7 @@ export const ApplicationFormPreview: React.FC<ApplicationFormPreviewProps> = ({
 
       <div className="pt-1 space-y-3">
         <label
-          className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-colors ${
+          className={`flex items-start gap-2 px-2.5 py-2 rounded-xl border text-[11px] leading-snug cursor-pointer transition-colors ${
             !previewPrivacyConsent
               ? 'border-rose-400 bg-rose-50/40 text-rose-900'
               : 'border-[#e8e7e2] bg-[#fafaf8] text-[#555958] hover:border-[#d5d4ce]'
@@ -185,12 +185,11 @@ export const ApplicationFormPreview: React.FC<ApplicationFormPreviewProps> = ({
             type="checkbox"
             checked={previewPrivacyConsent}
             onChange={(e) => setPreviewPrivacyConsent(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-[#d5d4ce] accent-[#0f5c56] focus:ring-[#0f5c56] shrink-0 cursor-pointer"
+            className="mt-0.5 h-3.5 w-3.5 rounded border-[#d5d4ce] accent-[#0f5c56] focus:ring-[#0f5c56] shrink-0 cursor-pointer"
           />
-          <span className="leading-relaxed">
-            I consent to <strong className="font-semibold text-[#0e100f]">{agencyName}</strong>{' '}
-            processing and storing this application, resume, and contact details for recruiting and
-            bench consideration in accordance with the Privacy Policy. *
+          <span>
+            I agree to <strong className="font-semibold text-[#0e100f]">{agencyName}</strong>
+            &apos;s Privacy Policy to process my application. *
           </span>
         </label>
 

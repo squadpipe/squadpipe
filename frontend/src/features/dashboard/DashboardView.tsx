@@ -32,7 +32,6 @@ import {
   BillablePlacement,
   SlaTask,
 } from '../../types';
-import { MaskedValue } from '../../components/shared/MaskedValue';
 import { SortableTableHeader } from '../../components/shared/SortableTableHeader';
 import {
   GridColumnHeader,
@@ -825,11 +824,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {b.customer} &bull; {b.skillRole}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <span className="font-bold text-emerald-700 text-xs">
-                      <MaskedValue value={b.billing} isMasked={rateMasked} />
-                    </span>
-                    <div className="text-[11px] text-[#7c817f]">Ends {b.endDate}</div>
+                  <div className="text-right shrink-0 ml-2">
+                    <StatusBadge
+                      label={b.status === 'Extended' ? 'Extended' : 'Active'}
+                      tone={b.status === 'Extended' ? 'amber' : 'emerald'}
+                      size="xs"
+                    />
+                    <div className="text-[11px] text-[#7c817f] mt-1">Ends {b.endDate}</div>
                   </div>
                 </div>
               ))
