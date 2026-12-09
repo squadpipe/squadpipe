@@ -1,9 +1,11 @@
 import React from 'react';
 import { clearAuthSession } from '../../utils/authStorage';
+import { attemptChunkRecoveryReload, isChunkLoadError } from '../../utils/lazyRetry';
 
 interface ErrorBoundaryState {
   hasError: boolean;
   errorMessage: string;
+  isChunkError: boolean;
 }
 
 export class ErrorBoundary extends React.Component<
@@ -12,17 +14,21 @@ export class ErrorBoundary extends React.Component<
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, errorMessage: '' };
+    this.state = { hasError: false, errorMessage: '', isChunkError: false };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
       errorMessage: error?.message || 'An unexpected interface error occurred.',
+      isChunkError: isChunkLoadError(error),
     };
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    if (isChunkLoadError(error) && attemptChunkRecoveryReload()) {
+      return;
+    }
     console.error('Unhandled React UI error:', error, errorInfo);
   }
 
@@ -44,9 +50,13 @@ export class ErrorBoundary extends React.Component<
               !
             </div>
             <div className="space-y-1.5">
-              <h1 className="text-lg sm:text-[19px] font-semibold text-[#0e100f] tracking-[-0.024em]">Something went wrong</h1>
+              <h1 className="text-lg sm:text-[19px] font-semibold text-[#0e100f] tracking-[-0.024em]">
+                {this.state.isChunkError ? 'App update or network issue' : 'Something went wrong'}
+              </h1>
               <p className="text-xs text-[#7c817f]">
-                The workspace encountered an unexpected error. Your saved CRM records are safe.
+                {this.state.isChunkError
+                  ? 'A newer version of SquadPipe was deployed or your connection dropped. Reload to fetch the latest page.'
+                  : 'The workspace encountered an unexpected error. Your saved CRM records are safe.'}
               </p>
             </div>
             <div className="flex items-center justify-center gap-2 pt-2">
